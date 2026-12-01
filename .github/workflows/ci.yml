@@ -65,3 +65,4 @@ jobs:
       - run: node --check assets/v025/pilot.js
       - run: node --check assets/v025/admin.js
       - run: node --check assets/v025/admin-intent.js
+      - run: node tests/pilot-platform-browser.cjs
