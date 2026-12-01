@@ -24,3 +24,5 @@ jobs:
       - run: node tests/v3-browser.cjs
       - run: node --check assets/v005/app.js
       - run: node --check assets/v005/public.js
+      - run: node --check < gas/staging-v3/Integration.gs
+      - run: node --check assets/v006/app.js
