@@ -1,0 +1,1 @@
+document.addEventListener('click',e=>{if(e.target.closest('[data-action]'))location.href='auth.html'});

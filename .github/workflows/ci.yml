@@ -37,3 +37,6 @@ jobs:
       - run: node --check assets/v010/public.js
       - run: node --check assets/v011/app.js
       - run: node --check v4/competition.js
+      - run: node --check < gas/pilot/Pilot.gs
+      - run: node --check assets/v012/pilot.js
+      - run: node tests/pilot-browser.cjs

@@ -2,7 +2,7 @@
   "id": "./",
   "name": "GASBOLA — Main Bareng",
   "short_name": "GASBOLA",
-  "description": "Kelola komunitas sepak bola, mini soccer dan futsal. Demo interaktif.",
+  "description": "Kelola komunitas sepak bola, mini soccer dan futsal.",
   "lang": "id",
   "start_url": "./?source=pwa",
   "scope": "./",
