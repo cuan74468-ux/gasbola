@@ -103,6 +103,11 @@ function fixture() {
     await close();
     await nav('Profil');
     await page.locator('#statClub').selectOption(clubs[1].id);
+    await page.getByRole('heading',{name:'Biodata pemain',exact:true}).waitFor();
+    await page.getByRole('heading',{name:'Performa karier',exact:true}).waitFor();
+    assert.equal(await page.locator('.football-section .football-stats strong').first().innerText(),'1');
+    assert.ok((await page.locator('.football-bio').first().innerText()).includes('Klub Contoh Selatan'));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     await button('Unduh poster karier').click();
     await image.waitFor();
     assert.match(await image.getAttribute('alt'), /FW · #9 · Kota Contoh · Klub Contoh Selatan · Main 1 · Gol 1 · Assist 1 · Save 0 · Own goal 0 · MOTM 1/);

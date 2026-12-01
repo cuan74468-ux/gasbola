@@ -1,0 +1,8 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),C=require('../assets/v035/career.js');
+const state={clubs:[{id:'A',status:'APPROVED',name:'A'},{id:'B',status:'APPROVED',name:'B'},{id:'C',status:'SUSPENDED'}],myMemberships:[{clubId:'A',id:'a',status:'APPROVED'},{clubId:'C',id:'c',status:'APPROVED'}],members:[{clubId:'A',id:'a',status:'APPROVED',position:'FW'},{clubId:'A',id:'b',status:'APPROVED',position:'GK'},{clubId:'B',id:'x',status:'APPROVED',position:'DF'}],comps:[]};
+function comp(clubId,id){return {clubId,name:'Liga',teams:[{id:'h',label:'H',players:[{id}]},{id:'v',label:'V',players:[]}],fixtures:[{status:'FINISHED',date:'2026-12-01',home:'h',away:'v',played:[id],motm:id,events:[{kind:'GOAL',memberId:id,teamId:'h'}]},{status:'SCHEDULED',played:[id],events:[{kind:'GOAL',memberId:id,teamId:'h'}]},{status:'FINISHED',played:[],events:[{kind:'GOAL',memberId:id,teamId:'h'}]}]}}
+state.comps=[comp('A','a'),comp('B','x'),comp('C','c')];
+test('actual participation, approved club scope and form',()=>{const p=C.performance(state);assert.deepEqual(p.totals,[1,1,0,0,0,1]);assert.equal(p.matches[0].form,'M');assert.equal(p.matches.length,1);assert.deepEqual(C.performance(state,'B','x').totals,[0,0,0,0,0,0]);assert.deepEqual(C.performance(state,'C').totals,[0,0,0,0,0,0]);});
+test('squad scope and member dossier',()=>{assert.equal(C.clubSummary(state,'B'),null);assert.deepEqual(C.clubSummary(state,'A').counts,{GK:1,DF:0,MF:0,FW:1});assert.deepEqual(C.performance(state,'A','b').totals,[0,0,0,0,0,0]);});
+test('missing data is not invented',()=>{assert.deepEqual(C.performance({}).totals,[0,0,0,0,0,0]);assert.equal(C.clubSummary({},'A'),null);});
