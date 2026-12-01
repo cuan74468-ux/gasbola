@@ -20,3 +20,5 @@ jobs:
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install chromium --with-deps
       - run: node tests/browser-smoke.cjs
+      - run: node --check assets/v004/app.js
+      - run: node tests/v3-browser.cjs
