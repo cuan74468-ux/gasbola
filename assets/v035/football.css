@@ -6,3 +6,5 @@
 
 /* Identity stage is edge-to-edge even when legacy hero classes remain for compatibility. */
 .football-hero.hero,.football-hero.career-card{padding:0}.football-club .football-stats>div{border-inline-end:1px solid #ffffff32}.football-club .football-stats>div:last-child{border-inline-end:0}.football-hero .player-identity p{font-size:.82rem}.football-hero .player-identity .football-heading{font-size:.68rem}.football-hero .avatar{overflow:hidden}.football-section .football-form:empty{display:none}
+
+.attribute-intro{margin-bottom:12px;font-size:.82rem}.attribute-details{border-top:3px solid #175b37;margin-top:22px;padding-top:14px}.attribute-details h3{font-size:1.1rem}.attribute-details dl{margin:10px 0}.attribute-details dl div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.attribute-details dt{font-weight:700}.attribute-details dd{margin:0;color:#175b37;text-align:right;font-size:.86rem;font-weight:750}

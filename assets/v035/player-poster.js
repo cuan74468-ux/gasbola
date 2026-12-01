@@ -11,7 +11,7 @@ window.GBPlayerPoster = (() => {
   }
   function rect(g,color,x,y,w,h) { g.fillStyle=color; g.fillRect(x,y,w,h); }
   function description(m) {
-    return [m.name,m.identity,m.scope,m.period,...(m.stats ? labels.map((v,i)=>v+' '+m.stats[i]) : []),...(m.lines || []).map(r=>r.join(' · '))].filter(Boolean).join(' · ');
+    return [m.name,m.identity,m.scope,m.period,...(m.stats ? labels.map((v,i)=>v+' '+m.stats[i]) : []),...(m.attributes || []).map(a=>a.label+' '+(a.value===null?'Belum ada data':a.value+'% ('+a.count+'/'+a.total+')')),...(m.lines || []).map(r=>r.join(' · '))].filter(Boolean).join(' · ');
   }
   async function decode(url) {
     const photo = new Image();
@@ -56,7 +56,52 @@ window.GBPlayerPoster = (() => {
     rect(g,dark,0,1270,W,80);text(g,'CATATAN SEPAK BOLA NYATA',48,1320,984,30,750,paper);
     return c.toDataURL('image/jpeg',.94);
   }
+  // Performance card: original sports-game-inspired data graphic.
+  function drawAttributes(m,image,fill){
+    const c=document.createElement('canvas');c.width=W;c.height=H;
+    const g=c.getContext('2d'),accent='#d9f76b',dark='#10271c',muted='#b7cbbd',white='#f4f6f1';
+    rect(g,dark,0,0,W,H);
+    g.strokeStyle='#284838';g.lineWidth=2;
+    for(let i=-800;i<W;i+=100){g.beginPath();g.moveTo(i,530);g.lineTo(i+440,0);g.stroke();}
+    rect(g,accent,0,0,16,530);
+    text(g,'GASBOLA',48,70,350,48,900,white);
+    text(g,'PLAYER ATTRIBUTES',490,70,542,36,850,accent);
+    const ix=565,iy=98,iw=467,ih=417;
+    g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
+    if(image){const k=(fill?Math.max:Math.min)(iw/image.naturalWidth,ih/image.naturalHeight);const w=image.naturalWidth*k,h=image.naturalHeight*k;g.drawImage(image,ix+(iw-w)/2,iy+ih-h,w,h);}
+    else{g.textAlign='center';text(g,m.name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase(),ix+iw/2,iy+ih*.64,iw-20,145,900,muted);g.textAlign='left';}
+    g.restore();
+    text(g,m.jersey?'#'+m.jersey:m.position,48,250,490,126,900,accent);
+    text(g,m.position||'',50,302,490,37,750,white);
+    text(g,m.name.toUpperCase(),48,403,512,78,900,white);
+    text(g,m.scope,50,457,508,33,650,muted);
+    text(g,m.city||'',50,498,508,28,550,muted);
+    rect(g,'#1d3a2b',0,530,W,132);
+    m.stats.forEach((n,i)=>{const x=48+i*166;text(g,n,x,594,144,58,900,accent);text(g,labels[i].toUpperCase(),x,632,148,27,700,white);});
+    text(g,'PROFIL PERFORMA',48,718,990,40,900,white);
+    text(g,'Persentase laga tercatat · bukan rating kemampuan',48,755,990,28,600,muted);
+    const a=m.attributes,cx=270,cy=1002,R=158;
+    const pt=(i,v)=>[cx+Math.sin(i*Math.PI/3)*R*v,cy-Math.cos(i*Math.PI/3)*R*v];
+    function poly(vs){g.beginPath();vs.forEach((v,i)=>{const [x,y]=pt(i,v);if(i)g.lineTo(x,y);else g.moveTo(x,y);});g.closePath();}
+    for(const scale of [.25,.5,.75,1]){poly(a.map(()=>scale));g.strokeStyle='#496455';g.lineWidth=2;g.stroke();}
+    a.forEach((v,i)=>{const [x,y]=pt(i,1);g.beginPath();g.moveTo(cx,cy);g.lineTo(x,y);g.strokeStyle='#496455';g.stroke();const [lx,ly]=pt(i,1.25);g.textAlign='center';text(g,v.short,lx,ly+9,100,27,800,muted);g.textAlign='left';});
+    if(a.every(v=>v.value!==null)){poly(a.map(v=>v.value/100));g.fillStyle='#d9f76b33';g.fill();g.strokeStyle=accent;g.lineWidth=5;g.stroke();}
+    a.forEach((v,i)=>{if(v.value===null)return;const [x,y]=pt(i,v.value/100);g.beginPath();g.arc(x,y,6,0,Math.PI*2);g.fillStyle=accent;g.fill();});
+    a.forEach((v,i)=>{
+      const x=525,y=800+i*66, val=v.value===null?'—':v.value+'%';
+      text(g,v.label,x,y,338,27,750,white);
+      g.textAlign='right';text(g,val,1030,y,125,30,900,accent);g.textAlign='left';
+      rect(g,'#345141',x,y+10,505,10);
+      if(v.value!==null)rect(g,accent,x,y+10,505*v.value/100,10);
+      text(g,v.total?v.count+' / '+v.total+' laga':'Belum ada data',x,y+43,490,22,550,muted);
+    });
+    rect(g,'#355341',48,1217,984,2);
+    text(g,'SAMPEL: '+m.stats[0]+' LAGA SELESAI',48,1258,980,29,850,accent);
+    text(g,'Win: hanya laga dengan identitas tim diketahui. — = belum ada data.',48,1301,984,24,550,muted);
+    return c.toDataURL('image/jpeg',.94);
+  }
   function draw(m, image, fill) {
+    if(m.attributes)return drawAttributes(m,image,fill);
     if(m.period)return drawIssue(m,image,fill);
     const c=document.createElement('canvas'); c.width=W; c.height=H;
     const g=c.getContext('2d'), club=m.kind==='club', edge=club?780:(m.period?805:940);

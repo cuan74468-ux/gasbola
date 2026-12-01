@@ -42,5 +42,21 @@
     for(const m of roster)if(Object.prototype.hasOwnProperty.call(counts,m.position))counts[m.position]++;
     return {roster:roster.length,counts,competitions:comps.length,finished:fixtures.filter(f=>f.status==='FINISHED').length,scheduled:fixtures.filter(f=>f.status==='SCHEDULED').length};
   }
-  return {own,performance,clubSummary};
+  // Observed match frequencies, not scouting ratings. Missing denominators remain unknown.
+  function attributes(perf){
+    const matches=list(perf?.matches),known=matches.filter(m=>['M','S','K'].includes(m.form)),n=matches.length;
+    const rate=(label,short,rows,predicate)=>{
+      const count=rows.filter(predicate).length,total=rows.length;
+      return {label,short,count,total,value:total?Math.round(100*count/total):null};
+    };
+    return [
+      rate('Cetak gol','GOL',matches,m=>m.stats[1]>0),
+      rate('Beri assist','AST',matches,m=>m.stats[2]>0),
+      rate('Penyelamatan','SAVE',matches,m=>m.stats[3]>0),
+      rate('Pemain terbaik','MOTM',matches,m=>m.stats[5]>0),
+      rate('Menang bersama tim','WIN',known,m=>m.form==='M'),
+      rate('Kontribusi gol / assist','G+A',matches,m=>m.stats[1]>0||m.stats[2]>0)
+    ];
+  }
+  return {own,performance,clubSummary,attributes};
 });

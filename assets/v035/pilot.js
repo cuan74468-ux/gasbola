@@ -37,7 +37,7 @@ function playerCardModel(clubId) {
 function imageEditor(root, model, clubId='', issue='') {
   const clubImage=model.kind==='club', key=clubImage?'club:'+clubId:'player';
   const subject=clubImage?clubId:'', epoch=mediaEpoch;
-  const filename='gasbola-'+(issue?'buletin-':'poster-')+
+  const filename='gasbola-'+(model.attributes?'atribut-':issue?'buletin-':'poster-')+
     (model.name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'')||model.kind)+(issue?'-'+issue:'')+'.jpg';
   GBPlayerPoster.editor(root,{model,filename,remembered:bulletinPhotos.get(key),
     photo:()=>feature('media')?readMedia(clubImage?'CLUB':'PROFILE',subject):null,
@@ -83,6 +83,13 @@ function bulletin(personal, clubId='') {
     imageEditor(root,model,clubId,week);
   }
   $('editionWeek').onchange=draw;draw();
+}
+function shareAttributes(){
+ const m=playerCardModel(statClub);if(!m){notice('Keanggotaan klub tidak tersedia.');return;}
+ const perf=GBCareer.performance(state,statClub);m.attributes=GBCareer.attributes(perf);
+ const details='<section class="attribute-details"><h3>Dasar perhitungan</h3><p>Persentase pertandingan dengan kejadian tercatat. Ini bukan rating kemampuan, kecepatan, akurasi umpan, atau kualitas teknik.</p><dl>'+m.attributes.map(a=>'<div><dt>'+E(a.label)+'</dt><dd>'+E(a.value===null?'Belum ada data':a.value+'% · '+a.count+'/'+a.total+' laga')+'</dd></div>').join('')+'</dl><p>Win hanya memakai pertandingan dengan tim pemain diketahui. Gol bunuh diri tidak dihitung sebagai gol atau assist. Tidak ada penilaian kemampuan rekaan.</p></section>';
+ openPanel('Player Attributes','<p class="attribute-intro">Pratinjau kartu performa • '+E(m.scope)+' • '+m.stats[0]+' pertandingan selesai. Periksa sebelum membagikan ke luar GASBOLA.</p><div id="editionImage"></div>'+details+'<div class="actions">'+btn('Bagikan sebagai teks','shareCareerText')+'</div>');
+ imageEditor($('editionImage'),m,statClub);
 }
 function shareText(title,t){openPanel(title,'<p>Periksa isi sebelum membagikan ke luar GASBOLA.</p><textarea id="shareText" readonly rows="10">'+E(t)+'</textarea><div class="actions">'+btn('Salin teks','copyShare')+'<a class="share-link" target="_blank" rel="noopener noreferrer" href="https://wa.me/?text='+E(encodeURIComponent(t))+'">Bagikan ke WhatsApp</a></div>')}
 function shareMatch(id){const [c,f]=getFixture(id);shareText('Bagikan hasil',club().name+'\n'+c.name+'\n'+f.date+' • '+f.time+' WIB\n'+c.teams.find(t=>t.id===f.home).label+' '+score(f)+' '+c.teams.find(t=>t.id===f.away).label+'\n'+(f.status==='FINISHED'?'Hasil akhir':'Skor sementara')+'\nGASBOLA')}
@@ -307,7 +314,8 @@ case 'pitchSave':pitchSave(id);break;case 'clock':clockPanel(id);break;
 case 'clockRefresh':load().then(()=>{if(state)clockPanel(id)});break;
 case 'clockStart':case 'clockPause':case 'clockReset':{const [c,f]=getFixture(id);if(!can('OWNER','MATCH_ADMIN')||f.status!=='SCHEDULED')throw Error('FORBIDDEN');if(feature('sharedClock')){mutate('match.clock',{compId:c.id,fixtureId:f.id,command:{clockStart:'START',clockPause:'PAUSE',clockReset:'RESET'}[a]}).then(ok=>{if(ok&&$('dialog').open)clockPanel(id)});break}const k=clocks.get(id);if(a==='clockStart'&&!k.end&&k.left>0)k.end=Date.now()+k.left;else if(a==='clockPause'){k.left=remaining(k);k.end=0}else if(a==='clockReset'){k.left=k.initial;k.end=0}break}
 case 'poster':poster();break;case 'shareInvite':shareInvite();break;case 'shareAgenda':shareAgenda(id);break;case 'shareMatch':shareMatch(id);break;
-case 'shareCareer':{const s=careerStats(statClub);shareText('Bagikan statistik',state.profile.name+' • GASBOLA\n'+['Main','Gol','Assist','Save','Own goal','MOTM'].map((k,i)=>k+': '+s[i]).join('\n'));break}
+case 'shareCareer':shareAttributes();break;
+case 'shareCareerText':{const s=careerStats(statClub);shareText('Bagikan statistik',state.profile.name+' • GASBOLA\n'+['Main','Gol','Assist','Save','Own goal','MOTM'].map((k,i)=>k+': '+s[i]).join('\n'));break}
 case 'copyShare':navigator.clipboard.writeText($('shareText').value).then(()=>notice('Teks disalin')).catch(()=>{const x=$('shareText');x.select();notice('Salin teks yang dipilih.')});break;
 case 'pick':if(!state.myMemberships.some(m=>m.clubId===id&&m.status==='APPROVED')||!state.clubs.some(c=>c.id===id&&c.status==='APPROVED'))throw Error('FORBIDDEN');cid=id;resetClubUI();change('team');break;case 'clubSection':if(['overview','members','season','finance'].includes(id)){clubSection=id;render()}break;case 'memberFilter':if(['ALL','PENDING','APPROVED','INACTIVE','REJECTED'].includes(id)){memberFilter=id;render()}break;case 'dueFilter':if(['ALL','UNPAID','PAID','FREE'].includes(id)){dueFilter=id;render()}break;case 'scheduleSection':if(['active','league','history'].includes(id)){scheduleSection=id;scheduleCompetition='';render();scrollTo(0,0)}break;case 'gotoSchedule':scheduleSection='active';scheduleCompetition='';change('schedule');break;case 'gotoTeam':change('team');break;case 'directory':directoryPanel();break;case 'joinSelected':{const v=$('joinClubSelect')?.value;if(!v){notice('Pilih klub terlebih dahulu.');break}action('join',v);break}case 'join':if(!availableClubs().some(c=>c.id===id)){notice('Klub tidak tersedia untuk pengajuan baru. Segarkan data.');break}if(feature('clubPlayerIdentity')){joinClubProfile(id);break}if(confirm('Ajukan bergabung ke '+state.directory.find(c=>c.id===id).name+'? Pengurus klub akan memeriksa permintaan Anda.'))mutate('club.join',{clubId:id}).then(ok=>{if(ok){if($('dialog').open)$('dialog').close();notice('Pengajuan dikirim. Menunggu persetujuan pengurus klub.')}});break;
 case 'joinCode':joinForm();break;

@@ -14,3 +14,6 @@ Candidate only. Baseline / rollback: 661328e8bff0204d0efac3bb479c0f7483f64dea.
 - Actual visual review at 360/390/768/desktop and multi-account real UAT required. No readiness or visual-quality claim until checked.
 - Long biography, height, dominant foot, player skills, honors, transfer chronology, persistent high-resolution pose and audience consent require versioned server schema, media storage policy and approval. Do not invent them. No synthetic skill ratings or ranking. Position counts are distribution, not tactical lineup.
 - Existing 1.9.8 backend candidate and deployed version need separate verification; V035 only changes frontend. No change to real club or member records.
+
+## V035 follow-up — Player Attributes
+The Share Statistics action now generates a distinct original 1080×1350 JPEG with full-pose photo, cumulative totals, six observed match-frequency attributes, radar and bar chart. Percentages are per finished appearance with recorded events; win uses known team assignment only. Missing denominators show —, never zero rating. No overall skill rating, speed, passing accuracy or tackling scores are inferred. Text sharing remains optional. Native image share is explicit, with download fallback. Test scope: multi-club fixture, image export and no mutations. No backend or production data changes.
