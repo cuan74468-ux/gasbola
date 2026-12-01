@@ -16,3 +16,6 @@ jobs:
       - run: node --check assets/app.js
       - run: node --check < gas/Code.gs
       - run: node --test tests/*.test.cjs
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/browser-smoke.cjs
