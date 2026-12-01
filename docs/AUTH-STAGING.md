@@ -13,3 +13,6 @@ Real browser CORS/redirect behavior of Apps Script ContentService with text/plai
 https://developers.google.com/identity/openid-connect/openid-connect
 https://developers.google.com/identity/protocols/oauth2/web-server
 https://developers.google.com/apps-script/guides/web
+
+## Deployment checkpoint — 1 Dec 2026
+Owner supplied isolated web app /exec URL; frontend configuration updated. auth_accounts and auth_sessions confirmed in STAGING metadata. HTTP health response not yet independently verified. Keep GB_AUTH_ENABLED=false pending verification and explicit server-side testing access restriction. Shared GitHub Pages origin and public GAS quota risk require review before production.

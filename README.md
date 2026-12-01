@@ -14,4 +14,4 @@ V008 uses owner-supplied ZIP artwork, removes initials-only logo, adds explorati
 
 [V009 full exploration](docs/V009-EXPLORATION.md)
 
-Google Auth STAGING candidate: [setup & acceptance](docs/AUTH-STAGING.md). Endpoint blank, no real login enabled.
+Google Auth STAGING candidate: [setup & acceptance](docs/AUTH-STAGING.md). Auth STAGING endpoint configured; real login remains disabled pending runtime verification.
