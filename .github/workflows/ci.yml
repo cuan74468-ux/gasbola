@@ -72,3 +72,5 @@ jobs:
       - run: node tests/pilot-club-profile-browser.cjs
       - run: node --check assets/v028/pilot.js
       - run: node tests/pilot-season-admission-browser.cjs
+      - run: node --check assets/v029/pilot.js
+      - run: node tests/pilot-player-identity-browser.cjs
