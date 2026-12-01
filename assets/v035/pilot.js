@@ -24,14 +24,14 @@ function pitchSave(id){const [compId,teamId]=id.split('|'),c=find('comps',compId
 function careerStats(clubId=''){return GBCareer.performance(state,clubId).totals}
 const bulletinPhotos = new Map();
 function playerCardModel(clubId) {
-  const own=state.myMemberships.filter(m=>m.status==='APPROVED');
+  const own=GBCareer.own(state);
   const member=own.find(m=>m.clubId===clubId);
   const selected=member && state.clubs.find(c=>c.id===clubId && c.status==='APPROVED');
   if(clubId && !selected) return null;
   const p=state.profile, jersey=member?member.jersey:p.jersey, position=member?.position||p.position;
   return {kind:'player', name:p.name||'Pemain', jersey, position, city:p.city,
     identity:[position,jersey?'#'+jersey:'',p.city].filter(Boolean).join(' · '),
-    scope:selected?selected.name:'Semua klub · '+own.filter(m=>m.clubStatus!=='SUSPENDED').length+' klub aktif',
+    scope:selected?selected.name:'Semua klub · '+own.length+' klub aktif',
     stats:careerStats(clubId),kicker:'KARTU KARIER'};
 }
 function imageEditor(root, model, clubId='', issue='') {
@@ -45,7 +45,7 @@ function imageEditor(root, model, clubId='', issue='') {
     save:v=>{
       const before=bulletinPhotos.get(key);
       if(v)bulletinPhotos.set(key,v);else bulletinPhotos.delete(key);
-      if(!clubImage && tab==='home' && before?.src!==v?.src) render();
+      if(!clubImage && (tab==='home'||tab==='profile') && before?.src!==v?.src) render();
     }});
 }
 function poster(clubId=statClub) {

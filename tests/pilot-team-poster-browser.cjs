@@ -186,6 +186,11 @@ function fixture() {
     assert.equal(weeklyDownload.suggestedFilename(),'gasbola-buletin-klub-contoh-utara-2026-11-23.jpg');
     assert.equal(weeklyDownload.suggestedFilename(),shared.name);
     await close();await page.locator('#activeClub').selectOption(clubs[1].id);
+    await page.getByRole('heading',{name:'Komposisi skuad',exact:true}).waitFor();
+    await button('Anggota').click();
+    await button('Profil pemain',page.locator('#memberRows')).first().click();
+    await page.getByRole('heading',{name:'Performa di klub',exact:true}).waitFor();
+    await close(); await button('Ringkasan').click();
     await button('Buka buletin klub').click();
     await image.waitFor();
     assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Selatan'));

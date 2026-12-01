@@ -20,7 +20,7 @@
           if(e.memberId===id){if(e.kind==='GOAL')stats[1]++;else if(e.kind==='SAVE')stats[3]++;else if(e.kind==='OWN_GOAL')stats[4]++;}
           if(e.kind==='GOAL'&&e.assistId===id)stats[2]++;
           if(e.kind==='GOAL'||e.kind==='OWN_GOAL'){
-            if(e.teamId!==f.home&&e.teamId!==f.away)continue;
+            if(!f.home||!f.away||(e.teamId!==f.home&&e.teamId!==f.away))continue;
             if(e.kind==='GOAL'?e.teamId===f.home:e.teamId===f.away)h++;else a++;
           }
         }
