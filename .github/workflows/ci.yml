@@ -50,3 +50,4 @@ jobs:
       - run: node tests/pilot-matchflow-browser.cjs
       - run: node --check assets/v018/pilot.js
       - run: node tests/pilot-guest-browser.cjs
+      - run: node --check assets/v019/pilot.js
