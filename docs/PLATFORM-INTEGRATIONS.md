@@ -1,0 +1,16 @@
+# GASBOLA — Platform entry, approvals & provider integrations (1 Dec 2026)
+Public homepage with original football/pitch branding, separate club demo and isolated onboarding/approval simulation. No real credential collection. No provider calls, charges, or outbound messages. Existing V3 workspace remains memory-only. Platform domain candidate tests trusted identity, superadmin approval, role escalation, payment evidence and notification dedupe; does not implement real sessions or GAS adapter.
+## Auth & permissions
+Google Identity Services is candidate: verify signature, audience, issuer, expiration and sub server side; CSRF/replay protection; user/session per account then club membership. WA verification separate, no raw PIN recovery. Superadmin allowlist configured privately, never from request payload. Owner club approval and every treasurer/match-admin elevation require platform review; member onboarding ACC remains club scope. Existing workspace demo role switching is explicitly fictional, not enforcing platform approval yet. Preserve 28 roster, cycles, leagues and all V2 evidence. 
+## Payment
+Mayar candidate supports invoices, dynamic QR and status lookup: https://docs.mayar.id/api-reference-v2/invoice/create.md ; https://docs.mayar.id/api-reference-v2/invoice/detail.md ; https://mayar.id/pricing . No provider account configured. Separate platform subscription from club dues; each club must have verified receiving merchant or explicitly approved settlement architecture; no pooled club funds by default. Validate KYC, merchant ownership, terms, fees and webhook signing version before enable. Create invoice server-side from authoritative due and merchant; persist provider ID + currency + amount; validate notification and independently fetch paid status via authenticated API; no trust redirect/body flags. GAS event doesn't expose arbitrary headers per https://developers.google.com/apps-script/guides/web ; if signature header required use secure receiver, or provider polling; no unsigned webhook money mutation. Reconcile under lock with idempotency and journal, including refunds/fees/net settlement before updating due and cash. All disabled until sandbox/runtime PASS and explicit approval.
+## Notifications
+Official WA Business Cloud API https://developers.facebook.com/documentation/business-messaging/whatsapp/overview ; opt-in, approved templates as required, budget and rate limits, provider credential stored server-side; queued reminders for dues, confirmed payment, match, sparring, approval. In-app and copy-to-WA fallback. No WhatsApp automation until consent, credentials, cost cap and delivery validation. Domain queue only, no actual trigger. 
+## Storage plan, not applied
+Map existing 18 V3 tabs before expansion: global accounts, membership roles, club verification requests, payment invoices/events and reconciliation, notification outbox/preferences. Keep separate from club dues/cash. No schema changes in this release. Need consistent transaction persistence and real auth adapter before user data. 
+## Sources
+https://developers.google.com/identity/gsi/web/guides/verify-google-id-token
+https://docs.mayar.id/llms.txt
+https://mayar.id/pricing
+https://developers.google.com/apps-script/guides/web
+https://developers.facebook.com/documentation/business-messaging/whatsapp/overview

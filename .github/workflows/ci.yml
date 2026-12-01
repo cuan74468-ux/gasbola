@@ -22,3 +22,5 @@ jobs:
       - run: node tests/browser-smoke.cjs
       - run: node --check assets/v004/app.js
       - run: node tests/v3-browser.cjs
+      - run: node --check assets/v005/app.js
+      - run: node --check assets/v005/public.js
