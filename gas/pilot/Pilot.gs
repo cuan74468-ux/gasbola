@@ -22,9 +22,7 @@ function stagingOwnerAllowed(email,owner){return typeof email==='string'&&typeof
 const api={validateClaims,challengeValid,verifierValid,activeSession,stagingOwnerAllowed};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAuthCore=api
 })(globalThis);
 
-/* GASBOLA AUTH STAGING — isolated Apps Script project only.
- Do not paste into the V2/V3 test project. Enable advanced Sheets v4.
- No business mutations, no WhatsApp verification, no payment operations. */
+/* GASBOLA pilot auth and business API. Existing Auth STAGING project only. Advanced Sheets v4 required. No automatic payments or WhatsApp verification. */
 const GBA_HEADERS={auth_accounts:['user_id','google_subject','email','display_name','status','created_at','last_login_at'],auth_sessions:['session_hash','user_id','status','created_at_ms','expires_at_ms','revoked_at_ms']};
 const GBA_REDIRECT='https://cuan74468-ux.github.io/gasbola/auth.html';
 const GBA_DB_NAME='GASBOLA — STAGING (Data Uji)';
@@ -75,9 +73,9 @@ function gbaExchange_(c,p){const ch=gbaConsume_(p);
  const claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(jwt.split('.')[1])).getDataAsString('UTF-8'));
  const identity=GBAuthCore.validateClaims(claims,c.client,ch.nonce,Math.floor(Date.now()/1000));return gbaIssue_(c,identity)
 }
-function gbaIssue_(c,identity){gbaNeed_(gbpAllowed_(identity.email,c),'TEST_USER_DENIED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbaSheet_(ss,'auth_accounts'),s=gbaSheet_(ss,'auth_sessions'),accounts=gbaRows_(a,7);gbaRows_(s,6);
+function gbaIssue_(c,identity){return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbaSheet_(ss,'auth_accounts'),s=gbaSheet_(ss,'auth_sessions'),accounts=gbaRows_(a,7);gbaRows_(s,6);
  const found=accounts.map((r,i)=>({r,i})).filter(x=>x.r[1]===identity.subject);gbaNeed_(found.length<=1,'ACCOUNT_CONFLICT');const existing=found[0],now=Date.now(),iso=new Date(now).toISOString(),uid=existing?existing.r[0]:'USR-'+Utilities.getUuid();
- if(existing)gbaNeed_(existing.r[4]==='ACTIVE','ACCOUNT_DISABLED');
+ gbpAdmission_(identity,c,accounts,existing);
  const token=gbaRandom_(c.key,'session'),hash=gbaHash_(token),expiresAt=now+30*60000,requests=[];
  if(existing){requests.push(gbaUpdate_(a,existing.i+1,2,[identity.email,identity.name]),gbaUpdate_(a,existing.i+1,6,[iso]))}else requests.push(gbaAppend_(a,[uid,identity.subject,identity.email,identity.name,'ACTIVE',iso,iso]));
  requests.push(gbaAppend_(s,[hash,uid,'ACTIVE',now,expiresAt,'']));gbaBatch_(c.db,requests);
@@ -91,11 +89,11 @@ function gbaSession_(c,p,revoke){gbaNeed_(GBAuthCore.challengeValid(p.token),'SE
  const u=users[0];gbaNeed_(gbpAllowed_(u[2],c),'TEST_USER_DENIED');return {expiresAt:r[4],account:{userId:u[0],name:u[3],email:u[2],accountType:'MEMBER',waVerified:false}}
  })}
 function gbaJson_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(){return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.1.0',pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
+function doGet(){return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.1.1',signupOpen:gbpSignupOpen_(),pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
 function doPost(e){try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=10000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');const c=gbaConfig_(true);let data;
  switch(p.action){case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;case 'pilot.view':case 'pilot.mutate':data=gbpDispatch_(c,p);break;default:throw Error('ACTION_DENIED')}
  return gbaJson_({ok:true,data})
- }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','TEST_USER_DENIED','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];return gbaJson_({ok:false,error:allowed.concat(['PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m)?m:'AUTH_ERROR'})}}
+ }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','TEST_USER_DENIED','SIGNUP_CLOSED','SIGNUP_FULL','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];return gbaJson_({ok:false,error:allowed.concat(['PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m)?m:'AUTH_ERROR'})}}
 
 /* V4 competition candidate. Pure domain; actor authorization and atomic storage are mandatory at server boundary. */
 (function(root){'use strict';
@@ -148,7 +146,11 @@ const api={empty,view,mutate,member};if(typeof module==='object'&&module.exports
 
 // Closed pilot: new isolated snapshot sheet, no legacy rows imported. All mutations run under same ScriptLock as auth.
 const GBP_TAB='pilot_state_v1',GBP_CHUNKS=20,GBP_SIZE=30000;
-function gbpAllowed_(email,c){const e=String(email||'').trim().toLowerCase();return GBAuthCore.stagingOwnerAllowed(e,c.owner)||gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&String(gbaProps_().getProperty('GB_PILOT_TEST_EMAILS')||'').split(/[\s,;]+/).some(x=>x.trim().toLowerCase()===e&&e.length>0)}
+// Self-registration during the enabled pilot. No email collection by the operator.
+const GBP_ACCOUNT_CAP=150;
+function gbpAllowed_(email,c){return GBAuthCore.stagingOwnerAllowed(email,c.owner)||(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&typeof email==='string'&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))}
+function gbpSignupOpen_(){return gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&gbaProps_().getProperty('GB_PILOT_SIGNUP_CLOSED')!=='true'}
+function gbpAdmission_(identity,c,accounts,existing){gbaNeed_(gbpAllowed_(identity.email,c),'TEST_USER_DENIED');if(existing){gbaNeed_(existing.r[4]==='ACTIVE','ACCOUNT_DISABLED');return}if(GBAuthCore.stagingOwnerAllowed(identity.email,c.owner))return;gbaNeed_(gbpSignupOpen_(),'SIGNUP_CLOSED');gbaNeed_(accounts.length<GBP_ACCOUNT_CAP,'SIGNUP_FULL')}
 function setupPilot(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db);let sh=ss.getSheetByName(GBP_TAB);if(!sh){sh=ss.insertSheet(GBP_TAB);sh.getRange(1,1,1,2).setValues([['chunk','json']]);sh.setFrozenRows(1);SpreadsheetApp.flush();gbpWrite_(c,sh,GBPilot.empty())}else gbpRead_(sh);if(gbaProps_().getProperty('GB_PILOT_ENABLED')===null)gbaProps_().setProperty('GB_PILOT_ENABLED','false');console.log('GASBOLA_PILOT_SCHEMA_READY');return {status:'READY'}})}
 function gbpRead_(sh){gbaNeed_(sh&&JSON.stringify(sh.getRange(1,1,1,2).getValues()[0])==='["chunk","json"]','PILOT_NOT_READY');const rows=sh.getRange(2,1,GBP_CHUNKS,2).getValues();gbaNeed_(rows.every((r,i)=>r[0]===i+1),'PILOT_SCHEMA');const raw=rows.map(r=>String(r[1]||'')).join(''),s=JSON.parse(raw);gbaNeed_(Number.isInteger(s.rev)&&Object.keys(GBPilot.empty()).every(k=>k==='rev'||Array.isArray(s[k])),'PILOT_SCHEMA');return s}
 function gbpWrite_(c,sh,s){const raw=JSON.stringify(s);gbaNeed_(raw.length<=GBP_CHUNKS*GBP_SIZE,'PILOT_CAPACITY');const rows=Array.from({length:GBP_CHUNKS},(_,i)=>({values:[gbaCell_(i+1),gbaCell_(raw.slice(i*GBP_SIZE,(i+1)*GBP_SIZE))]}));gbaBatch_(c.db,[{updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:1,columnIndex:0},rows,fields:'userEnteredValue'}}])}
