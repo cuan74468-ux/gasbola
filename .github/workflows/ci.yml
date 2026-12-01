@@ -26,3 +26,5 @@ jobs:
       - run: node --check assets/v005/public.js
       - run: node --check < gas/staging-v3/Integration.gs
       - run: node --check assets/v006/app.js
+      - run: node --check assets/v007/public.js
+      - run: node --check sw.js

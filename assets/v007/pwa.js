@@ -1,0 +1,1 @@
+'use strict';if('serviceWorker' in navigator&&window.isSecureContext){window.addEventListener('load',()=>{navigator.serviceWorker.register(new URL('sw.js',document.baseURI)).catch(()=>{/* App remains usable online. */})});}
