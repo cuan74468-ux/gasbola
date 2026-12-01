@@ -81,3 +81,5 @@ jobs:
       - run: node tests/pilot-tactics-browser.cjs
       - run: node --check assets/v032/pilot.js
       - run: node tests/pilot-multi-role-browser.cjs
+      - run: node --check assets/v033/pilot.js
+      - run: node tests/pilot-fixture-edit-browser.cjs
