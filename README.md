@@ -17,3 +17,5 @@ V008 uses owner-supplied ZIP artwork, removes initials-only logo, adds explorati
 Google Auth STAGING candidate: [setup & acceptance](docs/AUTH-STAGING.md). Owner-only STAGING login and database read-back PASS (1 Dec 2026); logout/relogin and denial tests pending.
 
 Latest client requirements: [revised product baseline](docs/CLIENT-REQUIREMENTS-20261201.md). Supersedes fixed club capacity and league scheduling assumptions; implementation pending.
+
+[V011 player dashboard and flexible competition](docs/V011-COMPETITION.md) — candidate sandbox, live auth remains separate.

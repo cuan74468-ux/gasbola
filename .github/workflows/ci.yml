@@ -35,3 +35,5 @@ jobs:
       - run: node --check < gas/auth-staging/Auth.gs
       - run: node --check assets/v010/auth.js
       - run: node --check assets/v010/public.js
+      - run: node --check assets/v011/app.js
+      - run: node --check v4/competition.js
