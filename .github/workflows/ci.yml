@@ -55,3 +55,4 @@ jobs:
       - run: node --check assets/v020/pilot.js
       - run: node --check assets/v020/invite.js
       - run: node tests/pilot-invitation-browser.cjs
+      - run: node --check assets/v021/pilot.js
