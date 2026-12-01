@@ -30,3 +30,5 @@ jobs:
       - run: node --check sw.js
       - run: node --check assets/v008/app.js
       - run: node --check assets/v008/public.js
+      - run: node --check assets/v009/app.js
+      - run: node --check assets/v009/public.js
