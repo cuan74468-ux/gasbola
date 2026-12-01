@@ -35,9 +35,14 @@ function fixture() {
   try {
     const ctx = await browser.newContext({viewport: {width: 360, height: 800}, permissions: ['clipboard-read','clipboard-write']});
     const page = await ctx.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-02T04:00:00Z'));
     const data = fixture(), operations = [], errors = [];
     let photo = null, waitForPhoto;
     page.on('pageerror', err => errors.push(err.message));
+    await ctx.addInitScript(()=>{
+      Object.defineProperty(navigator,'canShare',{value:d=>d.files?.length===1});
+      Object.defineProperty(navigator,'share',{value:async d=>{ window.sentFile={name:d.files[0].name,type:d.files[0].type,size:d.files[0].size}; }});
+    });
     await ctx.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token: 'fixture', expiresAt: Date.now() + 600000})));
     await ctx.route('**/*', async route => {
       const url = new URL(route.request().url());
@@ -133,6 +138,55 @@ function fixture() {
       return [...g.getImageData(0,0,1,1).data];
     });
     assert.ok(rgb[0] > 245 && rgb[1] < 8 && rgb[2] < 8);
+    await close();
+    const acceptPhoto=page.locator('#editionImage input[type=file]');
+    await button('Buletin saya').click();
+    await page.locator('#editionNews').getByText('Belum ada pertandingan selesai pada edisi ini.').waitFor();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Main 0'));
+    const portraitBuffer=Buffer.from(photo,'base64');
+    await acceptPhoto.setInputFiles({name:'pose.jpg',mimeType:'image/jpeg',buffer:portraitBuffer});
+    await button('Lepas foto pilihan').waitFor();
+    const full=await image.getAttribute('src');
+    await page.locator('#editionImage select').selectOption('fill');
+    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);
+    await acceptPhoto.setInputFiles({name:'rusak.jpg',mimeType:'image/jpeg',buffer:Buffer.from('rusak')});
+    await page.getByText('Isi berkas tidak terbaca sebagai foto.').waitFor();
+    assert.equal(await link.isVisible(),true);
+    await close();
+    await button('Poster karier').click();
+    await button('Lepas foto pilihan').click();
+    await button('Lepas foto pilihan').waitFor({state:'hidden'});
+    await close();
+    // Two clubs share the same account; each bulletin uses only its active club projection.
+    data.comps.forEach((comp,i)=>{
+      comp.name='Liga contoh '+i;
+      comp.teams=[{id:'T1',label:'Tim Alfa '+i,players:[data.myMemberships[i]]},{id:'T2',label:'Tim Beta '+i,players:[]}];
+      comp.fixtures.forEach((f,j)=>Object.assign(f,{date:j?'2026-12-04':(i?'2026-12-01':'2026-11-29'),time:'19:00',home:'T1',away:'T2'}));
+    });
+    await page.reload();
+    await nav('Tim'); await button('Buka buletin klub').click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Utara'));
+    assert.equal(await button('Lepas foto pilihan').isVisible(),false);
+    await page.locator('#editionWeek').selectOption('2026-11-23');
+    await page.locator('#editionNews').getByText(/Tim Alfa 0/).waitFor();
+    assert.equal((await page.locator('#editionNews').innerText()).includes('Tim Alfa 1'),false);
+    await image.waitFor();
+    assert.equal(await page.evaluate(()=>window.sentFile),undefined);
+    await button('Bagikan JPG').click();
+    const shared=await page.evaluate(()=>window.sentFile);
+    assert.equal(shared.type,'image/jpeg');assert.ok(shared.size>3000);
+    const [weeklyDownload]=await Promise.all([page.waitForEvent('download'),link.click()]);
+    assert.equal(weeklyDownload.suggestedFilename(),'gasbola-buletin-klub-contoh-utara-2026-11-23.jpg');
+    assert.equal(weeklyDownload.suggestedFilename(),shared.name);
+    await close();await page.locator('#activeClub').selectOption(clubs[1].id);
+    await button('Buka buletin klub').click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Selatan'));
+    assert.ok((await page.locator('#editionNews').innerText()).includes('Tim Alfa 1'));
+    assert.ok(!(await page.locator('#editionNews').innerText()).includes('Tim Alfa 0'));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     assert.deepEqual(errors, []);
     assert.equal(operations.includes('pilot.mutate'), false);
     console.log('Team ID lookup, copy, scoped player posters, JPEG download and read-only flow PASS');
