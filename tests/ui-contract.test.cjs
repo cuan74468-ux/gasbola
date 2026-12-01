@@ -1,0 +1,5 @@
+const test=require('node:test'),assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const read=p=>fs.readFileSync(path.join(__dirname,'..',p),'utf8');
+test('app shell has one navigation, dialog and accessible status',()=>{const h=read('index.html');assert.equal((h.match(/<nav\b/g)||[]).length,1);assert.match(h,/<dialog id="sheet" aria-labelledby="sheetTitle"/);assert.match(h,/role="status" aria-live="polite"/);assert.match(h,/viewport-fit=cover/)});
+test('mobile CSS reserves bottom safe area and uses fixed tab bar',()=>{const css=read('assets/style.css');assert.match(css,/\.tabbar\{position:fixed;bottom:0/);assert.match(css,/safe-area-inset-bottom/);assert.match(css,/grid-template-columns:repeat\(4,minmax\(0,1fr\)\)/)});
+test('demo contains no network request or storage APIs',()=>{const js=read('assets/app.js')+read('assets/core.js');assert.doesNotMatch(js,/\b(fetch|XMLHttpRequest|localStorage|sessionStorage|indexedDB)\s*[.(]/);assert.match(js,/\.showModal\(\)/);assert.match(js,/hashchange/)});
