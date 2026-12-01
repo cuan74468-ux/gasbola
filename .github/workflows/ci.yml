@@ -40,3 +40,4 @@ jobs:
       - run: node --check < gas/pilot/Pilot.gs
       - run: node --check assets/v012/pilot.js
       - run: node tests/pilot-browser.cjs
+      - run: node --check assets/v013/pilot.js
