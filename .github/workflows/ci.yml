@@ -70,3 +70,5 @@ jobs:
       - run: node tests/pilot-league-plan-browser.cjs
       - run: node --check assets/v027/pilot.js
       - run: node tests/pilot-club-profile-browser.cjs
+      - run: node --check assets/v028/pilot.js
+      - run: node tests/pilot-season-admission-browser.cjs
