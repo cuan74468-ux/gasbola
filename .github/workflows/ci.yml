@@ -74,3 +74,5 @@ jobs:
       - run: node tests/pilot-season-admission-browser.cjs
       - run: node --check assets/v029/pilot.js
       - run: node tests/pilot-player-identity-browser.cjs
+      - run: node --check assets/v030/pilot.js
+      - run: node tests/pilot-schedule-workspace-browser.cjs
