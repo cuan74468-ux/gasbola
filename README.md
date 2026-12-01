@@ -13,3 +13,5 @@ Branding V007: [release notes](docs/PUBLIC-V007.md). V3 normalized STAGING test:
 V008 uses owner-supplied ZIP artwork, removes initials-only logo, adds exploration and contextual guides. Production gates unchanged.
 
 [V009 full exploration](docs/V009-EXPLORATION.md)
+
+Google Auth STAGING candidate: [setup & acceptance](docs/AUTH-STAGING.md). Endpoint blank, no real login enabled.
