@@ -62,3 +62,6 @@ jobs:
       - run: node --check assets/v023/pilot.js
       - run: node tests/pilot-onboarding-browser.cjs
       - run: node --check assets/v024/pilot.js
+      - run: node --check assets/v025/pilot.js
+      - run: node --check assets/v025/admin.js
+      - run: node --check assets/v025/admin-intent.js
