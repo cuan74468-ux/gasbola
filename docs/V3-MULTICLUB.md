@@ -1,4 +1,6 @@
 # GASBOLA — Multi-club & self-service specification (V3 extension, 1 Dec 2026)
+
+**Historical baseline:** capacity and fixed league assumptions superseded by [client requirements revision](CLIENT-REQUIREMENTS-20261201.md). Existing implementation remains as audited until versioned migration.
 ## Owner mandate
 28 active slots per club (24 outfield/4 GK); join invitation with logo/name/caption/remaining slots; player name, verified WhatsApp unique per club, position, optional jersey 1–99, digital card, auto or approval; owner/treasurer/match-admin/member permissions; logo 256×256 under 50 KB, fallback initials; self attendance; cross-club sparring; cash ledger; copy WA summaries. Preserve four-day internal league, scores and assists per league from V3.
 ## Architectural decision requiring runtime validation
