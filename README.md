@@ -1,7 +1,9 @@
 # GASBOLA
 
-Eksperimen Vibe Coding oleh Linggau AI Studio. Manajemen klub, iuran, spin tim, sparring dan liga internal.
+Eksperimen Vibe Coding oleh Linggau AI Studio — platform pengelolaan komunitas sepak bola, mini soccer dan futsal.
 
-**DEMO V3 — data fiktif dalam memori browser, bukan produksi.** Ganti akun untuk menguji peran. Tidak ada login nyata, penyimpanan server, QRIS aktif atau pembayaran asli. [Demo](https://cuan74468-ux.github.io/gasbola/) · [Blueprint](docs/V3-MULTICLUB.md) · [Benchmark](docs/BENCHMARK.md).
+- [Beranda & alur masuk](https://cuan74468-ux.github.io/gasbola/)
+- [Workspace klub demo](https://cuan74468-ux.github.io/gasbola/demo.html?release=v005)
+- [Blueprint multiklub](docs/V3-MULTICLUB.md) · [Integrasi platform](docs/PLATFORM-INTEGRATIONS.md) · [Benchmark](docs/BENCHMARK.md)
 
-Backend STAGING V2 teruji 9 skenario nyata; V3 domain dan skema kandidat belum terpasang di GAS. Demo lama: `legacy.html`. Tidak ada lisensi penggunaan ulang kode yang ditetapkan.
+**DEMO, bukan produksi.** Identitas fiktif, data dalam memori. Registrasi/login asli, integrasi GAS V3, pembayaran dan pengiriman WA belum aktif. Simulasi pengajuan klub dan workspace klub adalah dua demo terpisah. Backend STAGING V2 telah lulus sembilan uji nyata dan dipertahankan. Jangan masukkan data pribadi atau kredensial. Lisensi penggunaan ulang kode belum ditetapkan.
