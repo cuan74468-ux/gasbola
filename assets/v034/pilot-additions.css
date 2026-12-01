@@ -1,0 +1,13 @@
+.team-id {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.hero .team-id { margin: 0 0 8px; }
+.player-poster {
+  display: block;
+  width: min(100%, 400px);
+  height: auto;
+  margin-inline: auto;
+  border-radius: 10px;
+}
+.poster-download { display: flex; justify-content: center; margin: 12px auto 0; }
