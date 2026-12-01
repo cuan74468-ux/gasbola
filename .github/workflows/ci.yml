@@ -76,3 +76,6 @@ jobs:
       - run: node tests/pilot-player-identity-browser.cjs
       - run: node --check assets/v030/pilot.js
       - run: node tests/pilot-schedule-workspace-browser.cjs
+      - run: node --check assets/v031/pilot.js
+      - run: node --check assets/v031/tactics.js
+      - run: node tests/pilot-tactics-browser.cjs
