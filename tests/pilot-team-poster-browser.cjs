@@ -1,0 +1,196 @@
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs/promises');
+const path = require('node:path');
+const {chromium} = require('playwright');
+
+const base = 'http://localhost:4177';
+const root = path.resolve(__dirname, '..');
+const clubs = [
+  {id: '1234abcd-1111-4000-8000-000000000001', name: 'Klub Contoh Utara'},
+  {id: 'abcd1234-2222-4000-8000-000000000002', name: 'Klub Contoh Selatan'},
+  {id: 'abcd1234-3333-4000-8000-000000000003', name: 'Klub Contoh Timur'}
+].map(c => ({...c, status: 'APPROVED', sport: 'FUTSAL', city: 'Kota Contoh', venue: 'Lapangan Contoh', count: 1}));
+
+function fixture() {
+  const members = clubs.slice(0, 2).map((c, i) => ({
+    id: 'member-' + i, clubId: c.id, uid: 'player', name: 'Raka Contoh', position: ['GK','FW'][i],
+    jersey: [12,9][i], role: 'MEMBER', status: 'APPROVED', clubStatus: 'APPROVED'
+  }));
+  const comps = members.map((member, i) => {
+    const events = [{memberId: member.id, kind: i ? 'GOAL' : 'SAVE'}, {memberId: 'other', kind: 'GOAL', assistId: i ? member.id : null}];
+    const f = {status: 'FINISHED', played: [member.id], events, motm: i ? member.id : 'other'};
+    return {clubId: member.clubId, teams: [], fixtures: [f, {...f, status: 'SCHEDULED'}]};
+  });
+  return {
+    profile: {name: 'Raka Contoh', city: 'Kota Contoh', position: 'MF', jersey: 8},
+    clubs: clubs.slice(0, 2).map(c => ({...c, inviteCode: 'PRIVATE-CODE'})), directory: clubs,
+    myMemberships: members, members, comps, requests: [], reviewClubs: [], days: [], seasons: [],
+    cycles: [], dues: [], cash: [], attendance: [], features: {clubPlayerIdentity: true, media: true}
+  };
+}
+
+(async () => {
+  const browser = await chromium.launch();
+  try {
+    const ctx = await browser.newContext({viewport: {width: 360, height: 800}, permissions: ['clipboard-read','clipboard-write']});
+    const page = await ctx.newPage();
+    await page.clock.setFixedTime(new Date('2026-12-02T04:00:00Z'));
+    const data = fixture(), operations = [], errors = [];
+    let photo = null, waitForPhoto;
+    page.on('pageerror', err => errors.push(err.message));
+    await ctx.addInitScript(()=>{
+      Object.defineProperty(navigator,'canShare',{value:d=>d.files?.length===1});
+      Object.defineProperty(navigator,'share',{value:async d=>{ window.sentFile={name:d.files[0].name,type:d.files[0].type,size:d.files[0].size}; }});
+    });
+    await ctx.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token: 'fixture', expiresAt: Date.now() + 600000})));
+    await ctx.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.origin === base) {
+        const pathname = path.resolve(root, '.' + url.pathname);
+        assert.ok(pathname.startsWith(root + path.sep));
+        return route.fulfill({path: pathname});
+      }
+      assert.equal(url.origin, 'https://script.google.com');
+      const {action, payload} = route.request().postDataJSON();
+      operations.push(action);
+      assert.ok(['pilot.view','media.get'].includes(action));
+      if (action === 'media.get' && payload.kind === 'PROFILE' && waitForPhoto) await waitForPhoto;
+      const result = action === 'pilot.view' ? data : {jpeg: payload.kind === 'PROFILE' ? photo : null};
+      await route.fulfill({json: {ok: true, data: result}, headers: {'Access-Control-Allow-Origin': '*'}});
+    });
+    const button = (name, parent = page) => parent.getByRole('button', {name, exact: true});
+    const nav = name => button(name, page.getByRole('navigation')).click();
+    const close = () => button('Tutup').click();
+    const image = page.locator('img.player-poster');
+    await page.goto(base + '/app.html');
+    await button('Cari tim').click();
+    const query = page.locator('#directorySearch'), rows = page.locator('#directoryRows .row');
+    for (const input of ['#1234AbCd', '1234abcd', clubs[0].id, 'Utara']) {
+      await query.fill(input);
+      assert.equal(await rows.count(), 1);
+      assert.match(await rows.innerText(), /Utara/);
+    }
+    await button('Salin ID tim', rows.first()).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '#1234ABCD');
+    await query.fill('#abcd1234');
+    assert.equal(await rows.count(), 2);
+    await button('Salin ID tim', rows.last()).click();
+    const fullCode = await page.evaluate(() => navigator.clipboard.readText());
+    assert.equal(fullCode, '#' + clubs[2].id.replace(/-/g, '').toUpperCase());
+    await query.fill(fullCode);
+    assert.equal(await rows.count(), 1);
+    assert.equal(await button('Gabung', rows.first()).count(), 1);
+    await query.fill('PRIVATE-CODE');
+    assert.equal(await rows.count(), 0);
+    await close();
+
+    await nav('Tim');
+    assert.match(await page.locator('.hero .team-id').innerText(), /#1234ABCD/);
+    await button('Poster pemain').click();
+    await image.waitFor();
+    assert.match(await image.getAttribute('alt'), /GK · #12 · Kota Contoh · Klub Contoh Utara · Main 1 · Gol 0 · Assist 0 · Save 1 · Own goal 0 · MOTM 0/);
+    assert.deepEqual(await image.evaluate(async img => {
+      await img.decode();
+      return [img.naturalWidth, img.naturalHeight, document.documentElement.scrollWidth <= innerWidth, img.getBoundingClientRect().width <= innerWidth];
+    }), [1080, 1350, true, true]);
+    const link = page.getByRole('link', {name: 'Unduh JPG HD'});
+    const [dl] = await Promise.all([page.waitForEvent('download'), link.click()]);
+    assert.equal(dl.suggestedFilename(), 'gasbola-poster-raka-contoh.jpg');
+    const file = await fs.readFile(await dl.path());
+    assert.deepEqual([...file.subarray(0, 3)], [255,216,255]);
+    assert.equal((await image.getAttribute('src')).split(',')[1], file.toString('base64'));
+    await close();
+    await nav('Profil');
+    await page.locator('#statClub').selectOption(clubs[1].id);
+    await button('Unduh poster karier').click();
+    await image.waitFor();
+    assert.match(await image.getAttribute('alt'), /FW · #9 · Kota Contoh · Klub Contoh Selatan · Main 1 · Gol 1 · Assist 1 · Save 0 · Own goal 0 · MOTM 1/);
+    await close();
+
+    // A delayed photo from a dismissed preview must leave the current dialog alone.
+    photo = await page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const g = c.getContext('2d');
+      g.fillStyle = 'red'; g.fillRect(0, 0, 256, 256);
+      return c.toDataURL('image/jpeg').split(',')[1];
+    });
+    let release;
+    waitForPhoto = new Promise(resolve => { release = resolve; });
+    await page.reload();
+    await button('Poster karier').click();
+    await page.locator('#posterStatus').waitFor();
+    await close();
+    await button('Cari tim').click();
+    release();
+    await page.locator('[data-media-kind=PROFILE] img').waitFor({state:'attached'});
+    assert.equal(await image.count(), 0);
+    await close();
+    await button('Poster karier').click();
+    await image.waitFor();
+    assert.match(await image.getAttribute('alt'), /MF · #8 · Kota Contoh · Semua klub · 2 klub aktif · Main 2 · Gol 1 · Assist 1 · Save 1/);
+    const rgb = await image.evaluate(async img => {
+      await img.decode();
+      const c = document.createElement('canvas');
+      const g = c.getContext('2d');
+      g.drawImage(img, 540, 432, 1, 1, 0, 0, 1, 1);
+      return [...g.getImageData(0,0,1,1).data];
+    });
+    assert.ok(rgb[0] > 245 && rgb[1] < 8 && rgb[2] < 8);
+    await close();
+    const acceptPhoto=page.locator('#editionImage input[type=file]');
+    await button('Buletin saya').click();
+    await page.locator('#editionNews').getByText('Belum ada pertandingan selesai pada edisi ini.').waitFor();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Main 0'));
+    const portraitBuffer=Buffer.from(photo,'base64');
+    await acceptPhoto.setInputFiles({name:'pose.jpg',mimeType:'image/jpeg',buffer:portraitBuffer});
+    await button('Lepas foto pilihan').waitFor();
+    const full=await image.getAttribute('src');
+    await page.locator('#editionImage select').selectOption('fill');
+    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);
+    await acceptPhoto.setInputFiles({name:'rusak.jpg',mimeType:'image/jpeg',buffer:Buffer.from('rusak')});
+    await page.getByText('Isi berkas tidak terbaca sebagai foto.').waitFor();
+    assert.equal(await link.isVisible(),true);
+    await close();
+    await button('Poster karier').click();
+    await button('Lepas foto pilihan').click();
+    await button('Lepas foto pilihan').waitFor({state:'hidden'});
+    await close();
+    // Two clubs share the same account; each bulletin uses only its active club projection.
+    data.comps.forEach((comp,i)=>{
+      comp.name='Liga contoh '+i;
+      comp.teams=[{id:'T1',label:'Tim Alfa '+i,players:[data.myMemberships[i]]},{id:'T2',label:'Tim Beta '+i,players:[]}];
+      comp.fixtures.forEach((f,j)=>Object.assign(f,{date:j?'2026-12-04':(i?'2026-12-01':'2026-11-29'),time:'19:00',home:'T1',away:'T2'}));
+    });
+    await page.reload();
+    await nav('Tim'); await button('Buka buletin klub').click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Utara'));
+    assert.equal(await button('Lepas foto pilihan').isVisible(),false);
+    await page.locator('#editionWeek').selectOption('2026-11-23');
+    await page.locator('#editionNews').getByText(/Tim Alfa 0/).waitFor();
+    assert.equal((await page.locator('#editionNews').innerText()).includes('Tim Alfa 1'),false);
+    await image.waitFor();
+    assert.equal(await page.evaluate(()=>window.sentFile),undefined);
+    await button('Bagikan JPG').click();
+    const shared=await page.evaluate(()=>window.sentFile);
+    assert.equal(shared.type,'image/jpeg');assert.ok(shared.size>3000);
+    const [weeklyDownload]=await Promise.all([page.waitForEvent('download'),link.click()]);
+    assert.equal(weeklyDownload.suggestedFilename(),'gasbola-buletin-klub-contoh-utara-2026-11-23.jpg');
+    assert.equal(weeklyDownload.suggestedFilename(),shared.name);
+    await close();await page.locator('#activeClub').selectOption(clubs[1].id);
+    await button('Buka buletin klub').click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Selatan'));
+    assert.ok((await page.locator('#editionNews').innerText()).includes('Tim Alfa 1'));
+    assert.ok(!(await page.locator('#editionNews').innerText()).includes('Tim Alfa 0'));
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    assert.deepEqual(errors, []);
+    assert.equal(operations.includes('pilot.mutate'), false);
+    console.log('Team ID lookup, copy, scoped player posters, JPEG download and read-only flow PASS');
+  } finally {
+    await browser.close();
+  }
+})().catch(err => { console.error(err); process.exitCode = 1; });
