@@ -17,3 +17,6 @@ Candidate only. Baseline / rollback: 661328e8bff0204d0efac3bb479c0f7483f64dea.
 
 ## V035 follow-up — Player Attributes
 The Share Statistics action now generates a distinct original 1080×1350 JPEG with full-pose photo, cumulative totals, six observed match-frequency attributes, radar and bar chart. Percentages are per finished appearance with recorded events; win uses known team assignment only. Missing denominators show —, never zero rating. No overall skill rating, speed, passing accuracy or tackling scores are inferred. Text sharing remains optional. Native image share is explicit, with download fallback. Test scope: multi-club fixture, image export and no mutations. No backend or production data changes.
+
+## Follow-up — tactical board
+Progressive setup: 18 formations across futsal, mini soccer and football; four scenario dropdown templates; one or two visible teams; independent formation and player count (1–5/7/11), drag or tap-to-move, keyboard nudges, arrows, undo, optional names and numbers from authorized active-club roster, PNG export. Anonymous custom layout stored only in current page memory; no names persisted. No changes to official lineups, club records or GAS. Browser test expanded for template selection, custom counts, single-team view, roster naming and anonymous template reload. Actual mobile touch UAT still required.
