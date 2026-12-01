@@ -46,3 +46,4 @@ jobs:
       - run: node --check assets/v015/pilot.js
       - run: node --check assets/v016/pilot.js
       - run: node tests/pilot-logout-browser.cjs
+      - run: node --check assets/v017/pilot.js
