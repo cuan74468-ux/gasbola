@@ -1,4 +1,4 @@
-'use strict';const CACHE='gasbola-public-v007',OFFLINE=new URL('offline.html',self.registration.scope).href;
+'use strict';const CACHE='gasbola-public-v008',OFFLINE=new URL('offline.html',self.registration.scope).href;
 self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.add(OFFLINE)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(ks=>Promise.all(ks.filter(k=>k.startsWith('gasbola-public-')&&k!==CACHE).map(k=>caches.delete(k)))).then(()=>self.clients.claim())));
 self.addEventListener('fetch',e=>{const r=e.request;if(r.method!=='GET'||r.mode!=='navigate'||!r.url.startsWith(self.registration.scope))return;e.respondWith(fetch(r).catch(async()=>{const fallback=await caches.match(OFFLINE);return fallback||new Response('GASBOLA: sambungkan kembali internet.',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8'}})}))});
