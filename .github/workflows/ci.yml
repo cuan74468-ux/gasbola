@@ -43,3 +43,4 @@ jobs:
       - run: node --check assets/v013/pilot.js
       - run: node --check assets/v014/pilot.js
       - run: node tests/pilot-matchday-browser.cjs
+      - run: node --check assets/v015/pilot.js
