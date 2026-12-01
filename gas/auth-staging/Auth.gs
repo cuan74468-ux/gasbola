@@ -18,7 +18,8 @@ function validateClaims(c,clientId,nonce,seconds){
 function challengeValid(v){return typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v)}
 function verifierValid(v){return typeof v==='string'&&/^[A-Za-z0-9._~-]{43,128}$/.test(v)}
 function activeSession(row,now){return !!(row&&row.status==='ACTIVE'&&typeof row.expiresAt==='number'&&row.expiresAt>now)}
-const api={validateClaims,challengeValid,verifierValid,activeSession};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAuthCore=api
+function stagingOwnerAllowed(email,owner){return typeof email==='string'&&typeof owner==='string'&&owner.trim().length>0&&email.trim().toLowerCase()===owner.trim().toLowerCase()}
+const api={validateClaims,challengeValid,verifierValid,activeSession,stagingOwnerAllowed};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAuthCore=api
 })(globalThis);
 
 /* GASBOLA AUTH STAGING — isolated Apps Script project only.
@@ -31,7 +32,7 @@ function gbaNeed_(v,m){if(!v)throw Error(m)}
 function gbaProps_(){return PropertiesService.getScriptProperties()}
 function gbaConfig_(enabled){
  const p=gbaProps_(),c={db:p.getProperty('GB_AUTH_DB_ID'),client:p.getProperty('GB_AUTH_CLIENT_ID'),secret:p.getProperty('GB_AUTH_CLIENT_SECRET'),key:p.getProperty('GB_AUTH_SESSION_KEY'),owner:p.getProperty('GB_AUTH_OWNER_EMAIL'),enabled:p.getProperty('GB_AUTH_ENABLED')==='true'};
- gbaNeed_(c.db&&c.client&&/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.client)&&c.secret&&c.secret.length>=16&&c.key&&/^[A-Za-z0-9_-]{43}$/.test(c.key),'AUTH_NOT_CONFIGURED');
+ gbaNeed_(c.owner&&c.db&&c.client&&/^[A-Za-z0-9_-]+\.apps\.googleusercontent\.com$/.test(c.client)&&c.secret&&c.secret.length>=16&&c.key&&/^[A-Za-z0-9_-]{43}$/.test(c.key),'AUTH_NOT_CONFIGURED');
  if(enabled)gbaNeed_(c.enabled,'AUTH_DISABLED');return c
 }
 function gbaB64_(bytes){return Utilities.base64EncodeWebSafe(bytes).replace(/=+$/,'')}
@@ -74,7 +75,7 @@ function gbaExchange_(c,p){const ch=gbaConsume_(p);
  const claims=JSON.parse(Utilities.newBlob(Utilities.base64DecodeWebSafe(jwt.split('.')[1])).getDataAsString('UTF-8'));
  const identity=GBAuthCore.validateClaims(claims,c.client,ch.nonce,Math.floor(Date.now()/1000));return gbaIssue_(c,identity)
 }
-function gbaIssue_(c,identity){return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbaSheet_(ss,'auth_accounts'),s=gbaSheet_(ss,'auth_sessions'),accounts=gbaRows_(a,7);gbaRows_(s,6);
+function gbaIssue_(c,identity){gbaNeed_(GBAuthCore.stagingOwnerAllowed(identity.email,c.owner),'TEST_USER_DENIED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbaSheet_(ss,'auth_accounts'),s=gbaSheet_(ss,'auth_sessions'),accounts=gbaRows_(a,7);gbaRows_(s,6);
  const found=accounts.map((r,i)=>({r,i})).filter(x=>x.r[1]===identity.subject);gbaNeed_(found.length<=1,'ACCOUNT_CONFLICT');const existing=found[0],now=Date.now(),iso=new Date(now).toISOString(),uid=existing?existing.r[0]:'USR-'+Utilities.getUuid();
  if(existing)gbaNeed_(existing.r[4]==='ACTIVE','ACCOUNT_DISABLED');
  const token=gbaRandom_(c.key,'session'),hash=gbaHash_(token),expiresAt=now+30*60000,requests=[];
@@ -87,11 +88,11 @@ function gbaSession_(c,p,revoke){gbaNeed_(GBAuthCore.challengeValid(p.token),'SE
  gbaNeed_(found.length===1,'SESSION_INVALID');const {r,i}=found[0];gbaNeed_(GBAuthCore.activeSession({status:r[2],expiresAt:r[4]},Date.now()),'SESSION_EXPIRED');
  const users=gbaRows_(a,7).filter(x=>x[0]===r[1]&&x[4]==='ACTIVE');gbaNeed_(users.length===1,'ACCOUNT_DISABLED');
  if(revoke){gbaBatch_(c.db,[gbaUpdate_(s,i+1,2,['REVOKED']),gbaUpdate_(s,i+1,5,[Date.now()])]);return {revoked:true}}
- const u=users[0];return {expiresAt:r[4],account:{userId:u[0],name:u[3],email:u[2],accountType:'MEMBER',waVerified:false}}
+ const u=users[0];gbaNeed_(GBAuthCore.stagingOwnerAllowed(u[2],c.owner),'TEST_USER_DENIED');return {expiresAt:r[4],account:{userId:u[0],name:u[3],email:u[2],accountType:'MEMBER',waVerified:false}}
  })}
 function gbaJson_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(){return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.0.0',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
+function doGet(){return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.0.1',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
 function doPost(e){try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=10000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');const c=gbaConfig_(true);let data;
  switch(p.action){case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;default:throw Error('ACTION_DENIED')}
  return gbaJson_({ok:true,data})
- }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];return gbaJson_({ok:false,error:allowed.includes(m)?m:'AUTH_ERROR'})}}
+ }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','TEST_USER_DENIED','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];return gbaJson_({ok:false,error:allowed.includes(m)?m:'AUTH_ERROR'})}}

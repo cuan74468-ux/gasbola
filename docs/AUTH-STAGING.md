@@ -16,3 +16,5 @@ https://developers.google.com/apps-script/guides/web
 
 ## Deployment checkpoint — 1 Dec 2026
 Owner supplied isolated web app /exec URL; frontend configuration updated. auth_accounts and auth_sessions confirmed in STAGING metadata. HTTP health response not yet independently verified. Keep GB_AUTH_ENABLED=false pending verification and explicit server-side testing access restriction. Shared GitHub Pages origin and public GAS quota risk require review before production.
+## Owner-only STAGING v1.0.1
+Google's basic OIDC scope exception means Testing audience does not enforce a test-user list for this sign-in flow (https://support.google.com/cloud/answer/15549945). Backend now denies account creation and profile access unless Google-verified email matches private GB_AUTH_OWNER_EMAIL. Keep enabled=false while replacing Auth.gs and updating existing web app deployment to new version, preserving /exec URL. Verify GET version 1.0.1 and disabled response before activation. No admin elevation or public registration. Owner-only is deliberate and must be replaced with reviewed enrollment policy before production.

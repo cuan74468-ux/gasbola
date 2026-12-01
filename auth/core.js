@@ -18,5 +18,6 @@ function validateClaims(c,clientId,nonce,seconds){
 function challengeValid(v){return typeof v==='string'&&/^[A-Za-z0-9_-]{43}$/.test(v)}
 function verifierValid(v){return typeof v==='string'&&/^[A-Za-z0-9._~-]{43,128}$/.test(v)}
 function activeSession(row,now){return !!(row&&row.status==='ACTIVE'&&typeof row.expiresAt==='number'&&row.expiresAt>now)}
-const api={validateClaims,challengeValid,verifierValid,activeSession};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAuthCore=api
+function stagingOwnerAllowed(email,owner){return typeof email==='string'&&typeof owner==='string'&&owner.trim().length>0&&email.trim().toLowerCase()===owner.trim().toLowerCase()}
+const api={validateClaims,challengeValid,verifierValid,activeSession,stagingOwnerAllowed};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAuthCore=api
 })(globalThis);
