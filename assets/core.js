@@ -1,0 +1,17 @@
+(function(root){
+'use strict';
+const positions=['GK','DEF','MID','FWD'];
+function assert(ok,msg){if(!ok)throw new Error(msg)}
+function fixture(){return {match:{title:'Mini soccer komunitas',date:'2026-12-06',time:'19:00',venue:'Lapangan Demo',quota:6,cost:300000,locked:false,closed:false},players:[{id:1,name:'Pemain Demo 01',position:'GK',skill:3,paid:false},{id:2,name:'Pemain Demo 02',position:'DEF',skill:4,paid:false},{id:3,name:'Pemain Demo 03',position:'MID',skill:3,paid:false},{id:4,name:'Pemain Demo 04',position:'FWD',skill:2,paid:false}],nextId:5}}
+function main(s){return s.players.slice(0,s.match.quota)}
+function reserve(s){return s.players.slice(s.match.quota)}
+function share(s){let n=main(s).length;return n?Math.ceil(s.match.cost/n):0}
+function join(s,p){assert(!s.match.locked&&!s.match.closed,'Pendaftaran sudah ditutup.');const name=String(p.name||'').trim();assert(name.length>=2&&name.length<=40,'Nama fiktif 2–40 karakter.');assert(positions.includes(p.position),'Posisi tidak valid.');assert(Number.isInteger(p.skill)&&p.skill>=1&&p.skill<=5,'Level 1–5.');assert(!s.players.some(x=>x.name.toLowerCase()===name.toLowerCase()),'Nama tersebut sudah terdaftar.');assert(s.players.length<100,'Batas peserta demo tercapai.');s.players.push({id:s.nextId++,name,position:p.position,skill:p.skill,paid:false})}
+function remove(s,id){assert(!s.match.locked&&!s.match.closed,'Roster terkunci.');assert(s.players.some(p=>p.id===id),'Pemain tidak ditemukan.');s.players=s.players.filter(p=>p.id!==id)}
+function lock(s){assert(!s.match.closed&&!s.match.locked,'Roster sudah dikunci.');assert(main(s).length>=2,'Minimal dua pemain utama.');s.match.locked=true}
+function paid(s,id){assert(s.match.locked&&!s.match.closed,'Kunci roster terlebih dahulu.');const p=main(s).find(p=>p.id===id);assert(p,'Peserta cadangan tidak ditagih.');p.paid=!p.paid}
+function close(s){assert(s.match.locked&&!s.match.closed,'Kunci roster sebelum menyelesaikan.');assert(main(s).every(p=>p.paid)||s.match.cost===0,'Masih ada pembayaran simulasi yang belum lunas.');s.match.closed=true}
+function teams(s,n){assert([2,3].includes(n),'Jumlah tim 2 atau 3.');const list=main(s);assert(list.length>=n,'Pemain tidak cukup.');const ts=Array.from({length:n},(_,i)=>({name:'Tim '+String.fromCharCode(65+i),capacity:Math.floor(list.length/n)+(i<list.length%n?1:0),score:0,players:[]}));for(const p of [...list].sort((a,b)=>b.skill-a.skill||a.id-b.id)){const t=ts.filter(x=>x.players.length<x.capacity).sort((a,b)=>a.players.filter(x=>x.position===p.position).length-b.players.filter(x=>x.position===p.position).length||a.score-b.score||a.players.length-b.players.length)[0];t.players.push(p);t.score+=p.skill}return ts}
+function newMatch(s,m){assert(s.match.closed,'Selesaikan jadwal aktif dahulu.');assert(m.title&&m.venue&&/^\d{4}-\d{2}-\d{2}$/.test(m.date)&&/^\d{2}:\d{2}$/.test(m.time),'Lengkapi jadwal.');assert(Number.isInteger(m.quota)&&m.quota>=2&&m.quota<=60,'Kuota 2–60.');assert(Number.isInteger(m.cost)&&m.cost>=0&&m.cost<=100000000,'Biaya tidak valid.');s.match={...m,locked:false,closed:false};s.players=[]}
+const api={fixture,main,reserve,share,join,remove,lock,paid,close,teams,newMatch};if(typeof module==='object'&&module.exports)module.exports=api;else root.GB=api
+})(globalThis);
