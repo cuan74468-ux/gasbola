@@ -124,15 +124,15 @@ function fixture() {
     let release;
     waitForPhoto = new Promise(resolve => { release = resolve; });
     await page.reload();
-    await nav('Beranda'); await button('Poster karier').click();
+    await nav('Profil'); await page.locator('#statClub').selectOption(''); await button('Unduh poster karier').click();
     await page.locator('#posterStatus').waitFor();
     await close();
-    await button('Cari tim').click();
+    await nav('Beranda');await button('Cari tim').click();
     release();
-    await page.locator('[data-media-kind=PROFILE] img').waitFor({state:'attached'});
+    await page.locator('#navProfilePhoto img').waitFor({state:'attached'});
     assert.equal(await image.count(), 0);
     await close();
-    await button('Poster karier').click();
+    await nav('Profil');await button('Unduh poster karier').click();
     await image.waitFor();
     assert.match(await image.getAttribute('alt'), /MF · #8 · Kota Contoh · Semua klub · 2 klub aktif · Main 2 · Gol 1 · Assist 1 · Save 1/);
     const rgb = await image.evaluate(async img => {
@@ -159,7 +159,7 @@ function fixture() {
     await page.getByText('Isi berkas tidak terbaca sebagai foto.').waitFor();
     assert.equal(await link.isVisible(),true);
     await close();
-    await button('Poster karier').click();
+    await button('Unduh poster karier').click();
     await button('Lepas foto pilihan').click();
     await button('Lepas foto pilihan').waitFor({state:'hidden'});
     await close();
