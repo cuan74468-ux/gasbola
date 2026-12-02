@@ -1,0 +1,72 @@
+name: Prune audited merged branches (one time)
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/prune-audited-branches.yml'
+permissions:
+  contents: write
+concurrency:
+  group: prune-audited-branches
+  cancel-in-progress: false
+jobs:
+  prune:
+    if: github.repository == 'cuan74468-ux/gasbola' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Validate exact audited branch tips and delete atomically
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^1)" = "616aed8a1228d3f6992b379d9c0604dc68f31560"
+          banner_head="$(git rev-parse HEAD^2)"
+          git merge-base --is-ancestor "a86ceed84c81dc6670cc3c3ebc931d4b3760bd3a" "$banner_head"
+          remote="$(git ls-remote --heads origin)"
+          test "$(awk '$2=="refs/heads/main"{print $1}' <<< "$remote")" = "$GITHUB_SHA"
+          leases=()
+          deletions=()
+          while read -r expected branch; do
+            [[ -n "$expected" && "$branch" != main && "$branch" =~ ^(feature|audit)/[a-z0-9-]+$ ]]
+            ref="refs/heads/$branch"
+            actual="$(awk -v ref="$ref" '$2==ref{print $1}' <<< "$remote")"
+            if [[ -z "$actual" ]]; then echo "ALREADY ABSENT $branch"; continue; fi
+            if [[ "$actual" != "$expected" ]]; then echo "STOP changed tip: $branch"; exit 1; fi
+            git merge-base --is-ancestor "$expected" "$GITHUB_SHA"
+            leases+=("--force-with-lease=$ref:$expected")
+            deletions+=(":$ref")
+            echo "VERIFIED $branch $expected"
+          done <<EOF
+            c18c731a90ff8a29d19737acdb1776b79f91c2c5 audit/club-finance-and-signin
+            1161f3870b240089d49ddfa082b74c2542f37970 audit/open-season-navigation
+            8e2c9a29c52e58f31bf62a8c0ed96e9cc66a7e2b feature/club-setup-first
+            5277a88a965074b29f2ce23c509cc0ec49c1ec3e feature/compact-landing-final
+            6416c98dc127467aa18e0cedf4a35d52d8d70cbf feature/elegant-landing-live-ring
+            477ced8bf027902a95cfbe65f9025d69b9c8aa14 feature/internal-workspaces-lifecycle
+            9159746d796fcd47586ee9fe87dff2a033fdc70f feature/landing-detail-polish
+            790f0d8de25e1b7f05c23297dd9c43d799a43088 feature/metallic-branding
+            8b1a20f74cca3da1a96b0ff4dfc4a7012c1f11d4 feature/portfolio-style-orbit
+            e3bf2117cb2f6593da24439b21fbeb7d957333ba feature/unified-shell-owner-parity
+            0c5bb073e777217cd99004017cf8ead64cddbefb feature/v034-team-id-player-poster
+            59055928989ef6d275de8886d73d144ebcbbcaf0 feature/v035-football-career
+            93043dc49e83ebd36c9ba2c93dacceb664a69647 feature/v036-cuan-hoki-demo
+            6a1c411a77ce3916e0d4b06cbb0c2832c492f87d feature/v037-matchday-operations
+            9ae467c58546dbfdcd3edef7b49d8afc979dcb0f feature/v038-cms-workspace
+            e40edc7f2d17793c343619e4079cab6d9596dc98 feature/v039-governance
+            6c12e040b4bb7ebf732f4cbbfa0aaef1a61eca2a feature/v040-dynamic-cms
+            e01c3b7771e3012adec323b9706ef06648fcde68 feature/v041-club-settings
+            d46055c123bc17259730a049105cac8c819dacb6 feature/v042-client-matchday
+            c913399d3d94ca9ad4e53d29ddd671c9a63feb36 feature/v042b-fixture-reserves
+            c843214b2701b738083e35984db7f14f6cb0682e feature/v042c-unified-experience
+            17e2ffc5b92cae058f063cbb1fee9a94ed992008 feature/v043a-agenda-configuration
+            b0b953d863976374ce90d6f6f03e8a3aff6c3e61 feature/v043b-navigation-sharing
+            $banner_head feature/community-photo-banner
+          EOF
+          if (( ${#deletions[@]} )); then
+            git push --atomic "${leases[@]}" origin "${deletions[@]}"
+          fi
+          echo "Remaining branch heads:"
+          git ls-remote --heads origin
