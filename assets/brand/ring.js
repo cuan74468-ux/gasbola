@@ -9,7 +9,7 @@
  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  const mod=(x,n)=>((x%n)+n)%n,wrap=x=>mod(x+180,360)-180;
  function showDetail(i){if(!items.length||logical===i)return;logical=i;const item=items[i];detail.replaceChildren(make('h3',item.name),make('p',item.example?'Klub contoh · ilustrasi, bukan anggota terdaftar.':'Klub disetujui platform · izin publikasi aktif.'))}
- function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(142,Math.min(252,w*.23));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',Math.round(cw*1.24)+'px');stage.style.setProperty('--ring-p',radius+'px');draw()}
+ function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(142,Math.min(252,w*.23));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',Math.round(cw*1.24)+'px');stage.style.setProperty('--ring-p',radius+'px');const crest=stage.querySelector('.ring-character');if(crest&&crest.offsetHeight)stage.style.setProperty('--orbit-y',(crest.offsetTop+crest.offsetHeight/2)+'px');draw()}
  function draw(){if(!cards.length)return;const nearest=mod(Math.round(-angle/step),cards.length);selected=mod(nearest,items.length);
   for(let i=0;i<cards.length;i++){const c=cards[i],theta=wrap(angle+i*step),a=Math.abs(theta);const hidden=a>83;
    if(c.dataset.offscreen!==String(hidden))c.dataset.offscreen=String(hidden);
