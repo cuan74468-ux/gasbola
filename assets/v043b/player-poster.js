@@ -177,23 +177,17 @@ window.GBPlayerPoster = (() => {
       '<div class="bulletin-editor"><label class="photo-control">Pilih foto '+(model.kind==='club'?'klub':'pose pemain')+'<input type="file" accept="image/jpeg,image/png,image/webp"></label>'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
       '<button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
-      '<p class="bulletin-note">Foto pilihan hanya dipakai di tab ini. JPG 1080 × 1350.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><button type="button" class="bulletin-share" hidden>Bagikan JPG</button><div class="poster-share-options"></div>';
+      '<p class="bulletin-note">Foto pilihan hanya dipakai di tab ini. JPG 1080 × 1350.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div>';
     const img=root.querySelector('img'), status=root.querySelector('[role=status]'), input=root.querySelector('input'),
       fit=root.querySelector('select'), remove=root.querySelector('button'), link=root.querySelector('a');
     img.alt=description(model);link.download=filename;
-    const share=root.querySelector('.bulletin-share');
-    let chosen=remembered?.src || '', revision=0, shareFile=null;const shareOptions=root.querySelector('.poster-share-options'),caption=(model.demo?'[DEMO — DATA FIKTIF] ':'')+model.name+' · '+(model.kicker||'GASBOLA')+' · GASBOLA';
-    share.onclick=async()=>{
-      if(!active() || !shareFile)return;
-      try { await navigator.share({files:[shareFile]}); }
-      catch(e){ if(e.name!=='AbortError' && root.isConnected) status.textContent='Gunakan Unduh JPG HD untuk membagikan berkas.'; }
-    };
+    let chosen=remembered?.src || '', revision=0;const shareOptions=root.querySelector('.poster-share-options'),caption=(model.demo?'[DEMO — DATA FIKTIF] ':'')+model.name+' · '+(model.kicker||'GASBOLA')+' · GASBOLA';
     fit.value=remembered?.fit || 'whole';
     function current(n){return n===revision && root.isConnected && active();}
     async function redraw(file, reset=false) {
       const n=++revision;
       if(file){fit.disabled=true;remove.disabled=true;}
-      link.hidden=true;share.hidden=true;shareOptions.replaceChildren();status.textContent='Menyiapkan gambar…';
+      link.hidden=true;shareOptions.replaceChildren();status.textContent='Menyiapkan gambar…';
       try {
         const next=file?await prepare(file):(reset?'':chosen);
         const jpeg=next?'':await photo();
@@ -206,19 +200,18 @@ window.GBPlayerPoster = (() => {
         if(!current(n))return;
         const src=draw(model,picture,fit.value==='fill');
         chosen=next;save(chosen?{src:chosen,fit:fit.value}:null);
-        shareFile=null;
         if (typeof File==='function') {
           try {
             const binary=atob(src.slice(src.indexOf(',')+1));
             const file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});
-            shareFile=file;if(GBShare.supported({files:[file]}))share.hidden=false;GBShare.mount(shareOptions,{text:caption,title:'GASBOLA',file,active:()=>current(n),download:()=>link.click()});
+            GBShare.mount(shareOptions,{text:caption,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)});
           } catch { /* The download link is available on all devices. */ }
         }
         img.src=src;img.hidden=false;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';
       } catch(err) {
         if(!current(n))return;
         status.textContent=file ? (err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.') : 'Gambar belum bisa dibuat. Buka kembali buletin.';
-        link.hidden=!link.hasAttribute('href');share.hidden=!shareFile||!GBShare.supported({files:[shareFile]});
+        link.hidden=!link.hasAttribute('href');
       } finally {if(current(n)){fit.disabled=false;remove.disabled=false;}}
     }
     input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f);};
