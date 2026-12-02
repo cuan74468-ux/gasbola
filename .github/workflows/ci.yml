@@ -112,3 +112,4 @@ jobs:
       - run: node --check assets/v043b/player-poster.js
       - run: node --check assets/v043b/tactics.js
       - run: node tests/pilot-sharing-browser.cjs
+      - run: node tests/pilot-social-profile-browser.cjs
