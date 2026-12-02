@@ -9,11 +9,11 @@
  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  const mod=(x,n)=>((x%n)+n)%n,wrap=x=>mod(x+180,360)-180;
  function showDetail(i){if(!items.length||logical===i)return;logical=i;const item=items[i];detail.replaceChildren(make('h3',item.name),make('p',item.example?'Klub contoh · ilustrasi, bukan anggota terdaftar.':'Klub disetujui platform · izin publikasi aktif.'))}
- function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(108,Math.min(200,w*.22));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',Math.round(cw*1.24)+'px');stage.style.setProperty('--ring-p',radius+'px');draw()}
+ function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(142,Math.min(252,w*.23));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',Math.round(cw*1.24)+'px');stage.style.setProperty('--ring-p',radius+'px');draw()}
  function draw(){if(!cards.length)return;const nearest=mod(Math.round(-angle/step),cards.length);selected=mod(nearest,items.length);
   for(let i=0;i<cards.length;i++){const c=cards[i],theta=wrap(angle+i*step),a=Math.abs(theta);const hidden=a>83;
    if(c.dataset.offscreen!==String(hidden))c.dataset.offscreen=String(hidden);
-   if(hidden)continue;
+   if(hidden){c.tabIndex=-1;c.setAttribute('aria-hidden','true');continue;}
    c.style.transform='translateZ('+(radius-depth)+'px) rotateY('+(-theta)+'deg) translateZ('+(-radius)+'px)';
    c.style.opacity=a>63?String(Math.max(0,1-(a-63)/20)):'1';
    const active=nearest===i;if(c.getAttribute('aria-pressed')!==String(active))c.setAttribute('aria-pressed',String(active));
@@ -35,7 +35,7 @@
  function setPause(v){paused=v;if(!v)target=null;pause.textContent=v?'Putar galeri':'Jeda putaran';pause.setAttribute('aria-pressed',String(v));if(v&&target===null)velocity=0;sync()}
  function render(real,available){const nextItems=real.concat(examples.slice(0,Math.max(0,5-real.length))),sig=JSON.stringify(nextItems);
   status.textContent=available?'Klub berizin tampil otomatis; slot contoh hanya pelengkap.':'Galeri contoh · daftar klub belum tersedia.';
-  if(sig===signature)return;signature=sig;const previous=items[selected]?.name;const position=nextItems.findIndex(x=>x.name===previous);items=nextItems;const copies=Math.max(2,Math.ceil(15/items.length));step=360/(copies*items.length);angle=-(position<0?0:position)*step;velocity=0;target=null;logical=-1;orbit.replaceChildren();
+  if(sig===signature)return;signature=sig;const previous=items[selected]?.name;focused=false;drag=null;const position=nextItems.findIndex(x=>x.name===previous);items=nextItems;const copies=Math.max(2,Math.ceil(15/items.length));step=360/(copies*items.length);angle=-(position<0?0:position)*step;velocity=0;target=null;logical=-1;orbit.replaceChildren();
   cards=Array.from({length:copies*items.length},(_,i)=>{const item=items[i%items.length],b=make('button',undefined,'ring-card');b.type='button';b.dataset.primary=String(i<items.length);b.setAttribute('aria-controls','clubDetail');b.setAttribute('aria-label',item.name+(item.example?', klub contoh':', klub disetujui'));const img=make('img');img.alt='';img.width=128;img.height=128;img.draggable=false;img.src=item.logo||'assets/gasbola-icon-192.png';img.onerror=()=>{img.onerror=null;img.src='assets/gasbola-icon-192.png'};b.append(img,make('strong',item.name),make('span',item.example?'CONTOH':'KLUB DISETUJUI','ring-badge'));b.onclick=e=>{if(suppressClick||e.detail!==0)return;selectPhysical(i)};b.addEventListener('focus',()=>{if(b.matches(':focus-visible')){focused=true;selectPhysical(i)}});orbit.append(b);return b});
   stage.classList.add('ready');size();sync();
  }
@@ -48,7 +48,7 @@
  stage.addEventListener('focusout',()=>queueMicrotask(()=>{focused=stage.contains(document.activeElement);sync()}));
  stage.addEventListener('pointerdown',e=>{if(e.button!==0||drag)return;const card=e.target.closest('.ring-card');drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,at:performance.now(),card};target=null;velocity=0;sync()});
  stage.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,travelX=e.clientX-drag.startX,travelY=e.clientY-drag.startY;if(!drag.moved&&Math.abs(travelX)>8&&Math.abs(travelX)>Math.abs(travelY)){drag.moved=true;stage.classList.add('dragging');try{stage.setPointerCapture(e.pointerId)}catch{}}if(drag.moved){const now=performance.now(),d=dx*90/Math.max(stage.clientWidth,1);angle+=d;velocity=velocity*.6+d/Math.max(.008,(now-drag.at)/1000)*.4;drag.at=now;draw()}drag.x=e.clientX;drag.y=e.clientY});
- function release(e){if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;stage.classList.remove('dragging');if(e.type==='pointerup'&&d.moved){const v=Math.max(-110,Math.min(110,velocity));moveTo(Math.round((angle+v*.15)/step)*step)}else if(e.type==='pointerup'&&d.card&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<8){selectPhysical(cards.indexOf(d.card))}else velocity=0;sync()}
+ function release(e){if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;stage.classList.remove('dragging');if(e.type==='pointerup'&&d.moved){const v=Math.max(-110,Math.min(110,velocity));moveTo(Math.round((angle+v*.15)/step)*step)}else if(e.type==='pointerup'&&d.card&&cards.includes(d.card)&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<8){selectPhysical(cards.indexOf(d.card))}else velocity=0;sync()}
  window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
  prev.onclick=()=>turn(-1);next.onclick=()=>turn(1);pause.onclick=()=>setPause(!paused);
  media.addEventListener('change',()=>{if(media.matches){target=null;velocity=0;angle=Math.round(angle/step)*step;draw()}setPause(media.matches)});
