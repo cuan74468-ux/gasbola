@@ -4,17 +4,17 @@
 .brand-app h1,.brand-admin h1{font-size:clamp(1.35rem,4vw,1.75rem)}
 .brand-app h2,.brand-admin h2{font-size:1.08rem}.brand-app h3,.brand-admin h3{font-size:.98rem}
 .brand-app .app{max-width:760px;padding-bottom:calc(92px + env(safe-area-inset-bottom))}
-.brand-app .app>header,.brand-admin>header.workspace-header{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;background:#0b1711;color:#f1f5f9;border:0;border-bottom:1px solid #263d30;min-height:64px;gap:8px;padding:8px 14px}
+.brand-app .app>header,.brand-admin>header.workspace-header{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;background:var(--gb-chrome);color:#f1f5f9;border:0;border-bottom:1px solid var(--gb-chrome-line);min-height:64px;gap:8px;padding:8px 14px}
 .brand-app .app>header{padding-top:calc(8px + env(safe-area-inset-top))}
 .brand-app .app>header>a,.brand-admin .admin-wordmark{display:flex;flex:0 1 auto;min-width:0;align-items:center}
 .brand-app .app>header>a img,.brand-admin .admin-wordmark img{width:clamp(108px,35vw,188px);height:auto;max-width:100%;max-height:45px;object-fit:contain;display:block;background:transparent;padding:0;border:0;border-radius:0}
 .brand-app .app>header .head-actions,.brand-admin .admin-head-actions,.brand-admin #actions{display:flex;align-items:center;flex-wrap:nowrap;gap:5px;flex:none;margin:0}
-.brand-app .app>header button,.brand-admin>header button{background:#142a20;border:1px solid #344e3e;color:#edf7f0;min-height:44px;border-radius:10px;padding:7px 10px;font-size:.74rem}
+.brand-app .app>header button,.brand-admin>header button{background:#282828;border:1px solid var(--gb-chrome-line);color:#eeeeee;min-height:44px;border-radius:10px;padding:7px 10px;font-size:.74rem}
 .brand-app .app>header #signout,.brand-admin>header #logout{color:#ffd8d8}
 .brand-app .app>header #gbThemeToggle,.brand-admin>header #gbThemeToggle{display:grid;place-items:center;min-width:40px;width:40px;min-height:44px;padding:0;background:transparent;border-color:transparent;font-size:1.15rem}
-.brand-app #nav{width:min(100%,760px);background:#0b1711;border-color:#344e3e;padding-inline:5px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:60px!important}
-.brand-app #nav button{background:transparent;color:#d2e1d7;border-radius:10px;min-height:56px}
-.brand-app #nav button[aria-current=page]{background:#234936;color:#a8f4c7}
+.brand-app #nav{width:min(100%,760px);background:var(--gb-chrome);border-color:var(--gb-chrome-line);padding-inline:5px;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:60px!important}
+.brand-app #nav button{background:transparent;color:#d3d3d3;border-radius:10px;min-height:56px}
+.brand-app #nav button[aria-current=page]{background:#303030;color:#a8f4c7}
 .brand-app #nav button:focus-visible,.brand-app .app>header button:focus-visible,.brand-admin>header button:focus-visible{outline-color:#a8f4c7}
 .brand-app #screen{padding:16px clamp(12px,3vw,24px)}
 .workspace-context{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;color:var(--text-muted);font-size:.75rem;font-weight:650;margin:0 0 14px;overflow-wrap:anywhere}
@@ -31,5 +31,5 @@
 .brand-admin .admin-sidebar nav button{border-radius:9px}.brand-admin .admin-sidebar nav button[aria-pressed=true]{background:#08794d;color:#fff}
 .brand-admin article{border-color:var(--border-metallic)}
 .brand-admin .metrics small{color:var(--text-muted)}
-.brand-app .hero h2,.brand-app .hero h3,.brand-app .hero .football-heading{color:#eaf5ed}
+.brand-app .hero h2,.brand-app .hero h3,.brand-app .hero .football-heading{color:#f2f2f2}
 @media(max-width:380px){.brand-app .app>header,.brand-admin>header.workspace-header{padding-inline:8px;gap:4px}.brand-app .app>header>a img,.brand-admin .admin-wordmark img{width:112px;max-width:100%}.brand-app .head-actions,.brand-admin .admin-head-actions,.brand-admin #actions{gap:3px}.brand-app .app>header button,.brand-admin>header button{padding-inline:6px;font-size:.7rem}}
