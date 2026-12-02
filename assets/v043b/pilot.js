@@ -181,14 +181,15 @@ const mediaCache=new Map(),mediaInflight=new Map();
 let mediaEpoch=0;
 function mediaKey(kind,id){return kind+':'+(kind==='PROFILE'?'SELF':id)}
 function avatar(kind,id,name){const demoImage=state?.demo===true?(kind==='CLUB'?DEMO_CREST:kind==='PROFILE'?DEMO_POSE:''):'';return '<span class="avatar '+(kind==='CLUB'?'club-avatar':'')+'" data-media-kind="'+kind+'" data-media-id="'+E(id||'')+'" aria-label="'+E(name)+'">'+(demoImage?'<img src="'+demoImage+'" alt="">':E(String(name||'GB').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()))+'</span>'}
-function resetNavPhoto(){const el=$('navProfilePhoto');if(!el)return;el.replaceChildren();el.hidden=true;const fallback=$('navProfileIcon');if(fallback)fallback.hidden=false}
+function resetNavPhoto(){const el=$('navProfilePhoto');if(!el)return;el.replaceChildren();el.hidden=true;const fallback=$('navProfileIcon');if(fallback)fallback.removeAttribute('hidden')}
 function hydrateNavPhoto(){
  const el=$('navProfilePhoto'),fallback=$('navProfileIcon');if(!el||!fallback)return;
  resetNavPhoto();if(!state||!feature('media')||leaving||$('nav').hidden)return;
  const epoch=mediaEpoch;readMedia('PROFILE','').then(jpeg=>{
   if(epoch!==mediaEpoch||leaving||!state||$('nav').hidden||!jpeg||typeof jpeg!=='string'||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)||jpeg.length>53336)return;
-  const img=document.createElement('img');img.alt='';img.src='data:image/jpeg;base64,'+jpeg;
-  img.onload=()=>{if(epoch!==mediaEpoch||leaving||!state||$('nav').hidden)return;el.replaceChildren(img);el.hidden=false;fallback.hidden=true};
+  const img=document.createElement('img');img.alt='';
+  img.onload=()=>{if(epoch!==mediaEpoch||leaving||!state||$('nav').hidden)return;el.replaceChildren(img);el.hidden=false;fallback.setAttribute('hidden','')};
+  img.src='data:image/jpeg;base64,'+jpeg;
  }).catch(()=>{});
 }
 function applyAvatar(el,jpeg){if(!el.isConnected||!jpeg||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)||jpeg.length>53336)return;const img=document.createElement('img');img.alt='';img.src='data:image/jpeg;base64,'+jpeg;el.replaceChildren(img)}
