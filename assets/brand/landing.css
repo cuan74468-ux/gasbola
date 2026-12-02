@@ -100,3 +100,5 @@
 /* Photo-only editorial: preserve the entire composition on phones; keep faces in the upper focal area on wider screens. */
 .brand-public .hero .hero-image{height:auto;max-height:none;aspect-ratio:2/1;object-fit:cover;object-position:50% 8%;width:100%}
 @media(max-width:760px){.brand-public .hero .hero-image{height:auto;aspect-ratio:auto;object-fit:contain;object-position:center;max-height:none}}
+
+@media(prefers-reduced-motion:no-preference){.brand-public .hero-media{transform:translateY(var(--gb-parallax,0px));will-change:transform}.brand-public .stage-glow{transform:translateY(var(--gb-stage-parallax,0px))}}
