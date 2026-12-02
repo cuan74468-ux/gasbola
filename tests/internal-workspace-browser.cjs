@@ -4,12 +4,10 @@ const geometry=()=>p.evaluate(()=>{const nav=document.querySelector('#nav'),scre
 const layout=async()=>{const g=await geometry();a.equal(g.overflow,false);a.equal(g.active,1);if(g.width>=768){a.equal(g.navPosition,'sticky');a.ok(g.screenLeft>=g.navRight);a.ok(g.screenWidth>=Math.min(g.width,1600)*.72);a.ok(Math.abs(g.appWidth-Math.min(g.width,1600))<2);a.ok(Math.abs(g.screenWidth-g.footerWidth)<2)}else{a.equal(g.navPosition,'fixed');a.ok(g.screenWidth>=g.width-2)}if(g.width>=1000&&['home','team','profile'].includes(await p.locator('#screen').getAttribute('data-page')))a.equal(g.columns.split(' ').length,2);};
 await layout();
 const modulePanel=p.locator('.gb-workspace-launcher');
-a.equal(await modulePanel.count(),1);a.ok(await modulePanel.locator('button.gb-module').count()>=6);
+a.equal(await modulePanel.count(),1);a.ok(await modulePanel.locator('button.gb-module').count()>=4);
 a.equal(await modulePanel.getByRole('button',{name:'Buka ruang pengurus',exact:true}).count(),0);
-a.ok(await p.evaluate(()=>{const section=document.querySelector('.gb-workspace-launcher'),hero=document.querySelector('.career-card'),avatar=hero.querySelector('.player-stage .avatar');return section.getBoundingClientRect().top<hero.getBoundingClientRect().top&&avatar.getBoundingClientRect().height<=85&&hero.getBoundingClientRect().height<350&&getComputedStyle(hero,'::before').display==='none'}));
-await modulePanel.getByRole('button',{name:'Jadwal klub',exact:true}).click();a.equal(await p.locator('#screen').getAttribute('data-page'),'schedule');
-await p.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Beranda',exact:true}).click();
-await modulePanel.getByRole('button',{name:'Profil pemain',exact:true}).click();a.equal(await p.locator('#screen').getAttribute('data-page'),'profile');
+a.equal(await p.locator('#screen .career-card,#screen #joinClubSelect').count(),0);a.equal(await modulePanel.locator('[data-a=gotoProfile],[data-a=gotoTeam],[data-a=gotoSchedule]').count(),0);
+await p.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Profil',exact:true}).click();a.equal(await p.locator('#screen').getAttribute('data-page'),'profile');a.equal(await p.locator('#screen .career-card').count(),1);a.ok(await p.locator('#screen .career-card .avatar').evaluate(x=>x.getBoundingClientRect().height<=85));
 await p.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Beranda',exact:true}).click();
 if(width>=768){for(const [label,key] of [['Tim','team'],['Jadwal','schedule'],['Profil','profile'],['Beranda','home']]){await p.getByRole('navigation').getByRole('button',{name:label,exact:true}).click();a.equal(await p.locator('#screen').getAttribute('data-page'),key);await layout()}
 await p.getByRole('navigation').getByRole('button',{name:'Profil',exact:true}).click();await p.getByRole('button',{name:'Edit profil',exact:true}).click();const dialog=await p.locator('#dialog').boundingBox();a.ok(dialog.x>=0&&dialog.x+dialog.width<=width+1);a.ok(dialog.width>=Math.min(width-48,700));await p.getByRole('button',{name:'Tutup',exact:true}).click();
