@@ -124,7 +124,7 @@ function fixture() {
     let release;
     waitForPhoto = new Promise(resolve => { release = resolve; });
     await page.reload();
-    await button('Poster karier').click();
+    await nav('Beranda'); await button('Poster karier').click();
     await page.locator('#posterStatus').waitFor();
     await close();
     await button('Cari tim').click();
