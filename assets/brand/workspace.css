@@ -383,8 +383,6 @@
   }
   .brand-app .app[data-sidebar=compact] #nav button[data-tab] svg {width:23px;height:23px}
   .brand-app .app[data-sidebar=compact] #nav .gb-nav-label {max-width:100%}
-  .brand-app .app>header #gbSidebarToggle {width:44px;min-width:44px;padding:0;display:grid;place-items:center}
-  .brand-app .app>header #gbSidebarToggle[aria-expanded=false] svg {transform:scaleX(-1)}
 }
 @media(min-width:768px) and (max-width:1023px) {
   .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:192px}
@@ -408,4 +406,29 @@
 .brand-app .app>header #signout:disabled {opacity:.45;cursor:wait}
 @media(hover:hover) {
  .brand-app .app>header #signout:not(:disabled):hover {background:#303030;color:#ffd8d8}
+}
+
+/* Workspace controls: settings stay in Profile, rail control at the actual seam. */
+.brand-app .gb-theme-setting {display:flex;align-items:center;justify-content:space-between;gap:12px}
+.brand-app .gb-theme-setting > div {min-width:0;flex:1}
+.brand-app .gb-theme-setting strong {font-size:.85rem;color:var(--text-chrome)}
+.brand-app .gb-theme-setting p {font-size:.76rem;line-height:1.5;margin:4px 0 0;color:var(--text-muted)}
+.brand-app #screen #gbThemeToggle {min-width:84px;min-height:44px;flex:none;padding:8px 12px;border-radius:8px;font-size:.78rem;font-weight:650}
+.brand-app #screen #gbThemeToggle[aria-pressed=true] {background:#08794d;color:#fff;border-color:#08794d}
+@media(min-width:768px) {
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle {
+   grid-column:2;grid-row:2;align-self:start;justify-self:start;
+   position:sticky;top:78px;margin:14px 0 0;transform:translateX(-50%);z-index:7;
+   display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;
+   background:#282828;color:#e5e5e5;border:1px solid #4a4a4a;border-radius:8px;box-shadow:0 2px 6px #0002;
+ }
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle[aria-expanded=false] svg {transform:scaleX(-1)}
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle:focus-visible {outline:2px solid #a8f4c7;outline-offset:2px}
+ .brand-app .app:has(> #nav:not([hidden])) > #screen {padding-inline:clamp(28px,2.5vw,40px)}
+}
+@media(min-width:768px) and (max-height:480px) {
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle {top:14px}
+}
+@media(hover:hover) {
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle:hover {background:#383838;color:#a8f4c7}
 }
