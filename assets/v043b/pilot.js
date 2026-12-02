@@ -263,9 +263,15 @@ function home(){
  const searchIcon=icon('<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>');
  const inviteIcon=icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>');
  const pitchIcon=icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 8h4v8H3m18-8h-4v8h4"/><circle cx="12" cy="12" r="3"/>');
- return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+
- '<section class="gb-workspace-launcher" aria-label="Modul GASBOLA"><div class="gb-section-head"><h2>Ruang kerja</h2><p>Pilih modul untuk memulai aktivitas.</p></div><div class="gb-module-grid">'+
+ const waiting=state.myMemberships.filter(m=>m.status==='PENDING').length;
+ const current=cid&&mine()?club():null;
+ const statusTitle=current?'Klub aktif':waiting?'Pengajuan sedang diperiksa':'Belum memiliki klub aktif';
+ const statusDetail=current?current.name+' · '+(roles[mine().role]||mine().role):waiting?waiting+' pengajuan menunggu persetujuan. Buka Tim untuk memeriksa status.':'Mulai dengan membuat tim, mencari klub atau menggunakan kode undangan.';
+ const context='<section class="gb-home-status" aria-label="Status aktivitas"><div class="gb-home-status-icon" aria-hidden="true">'+teamIcon+'</div><div class="gb-home-status-copy"><h2>'+E(statusTitle)+'</h2><p>'+E(statusDetail)+'</p></div>'+(waiting&&!current?btn('Lihat status','gotoTeam','',true):'')+'</section>';
+ return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+context+
+ '<section class="gb-workspace-launcher" aria-label="Modul GASBOLA"><div class="gb-section-head"><h2>Akses cepat</h2></div><div class="gb-module-grid">'+
  (clubAdminAllowed()?module('Buka ruang pengurus','cmsOpen','Operasional klub',gridIcon,true):'')+
+ (can('OWNER')?module('Buat promosi klub','recruitment','Materi rekrutmen',inviteIcon):'')+
  (canCreateClub()?module('Buat tim','request','Ajukan klub baru',plusIcon,true):'')+
  module('Cari tim','directory','Jelajahi klub',searchIcon)+
  module('Kode undangan','joinCode','Gabung melalui kode',inviteIcon)+
@@ -274,10 +280,8 @@ function home(){
  module('Papan taktik','tacticalBoard','Strategi & formasi',pitchIcon)+
  '</div></section>'+
  nextClubTask()+
- (can('OWNER')?footballSection('Siapkan klub & rekrut pemain',empty('Bangun profil, program, jadwal dan promosi klub dahulu. Pemain dapat bergabung setelah klub siap.')+btn('Mulai setup klub','cmsOpen','',true)+btn('Buat promosi klub','recruitment')):'')+
  (adminWorkspaceLink()?card('Ruang kerja platform',empty('Anda memiliki akses Super Admin. Di ruang pemain, hak akses tetap mengikuti keanggotaan klub.')+adminWorkspaceLink()):'')+
- (state.platform&&!feature('platformConsole')?card('Pengelola platform',empty(pending?pending+' pengajuan perlu diperiksa.':'Tidak ada pengajuan menunggu.')+btn('Verifikasi klub & pengurus','review','',true)):'')+
- (!state.myMemberships.some(m=>m.status==='APPROVED')?card('Mulai aktivitas',empty('Anda belum memiliki klub aktif. Buat tim atau ajukan bergabung melalui menu Tim. Periksa status pengajuan di sana.')+btn('Lihat klub saya','gotoTeam','',true)):'')
+ (state.platform&&!feature('platformConsole')?card('Pengelola platform',empty(pending?pending+' pengajuan perlu diperiksa.':'Tidak ada pengajuan menunggu.')+btn('Verifikasi klub & pengurus','review','',true)):'')
 }
 let clubSection='overview',memberFilter='ALL',memberSearch='',cycleSelection='',seasonSelection='',dueFilter='ALL';
 function resetClubUI(){statClub='';scheduleSection='active';scheduleCompetition='';matchdayFocus='';clubSection='overview';memberFilter='ALL';memberSearch='';cycleSelection='';seasonSelection='';dueFilter='ALL'}

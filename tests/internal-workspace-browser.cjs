@@ -5,6 +5,11 @@ const layout=async()=>{const g=await geometry();a.equal(g.overflow,false);a.equa
 await layout();
 const modulePanel=p.locator('.gb-workspace-launcher');
 a.equal(await modulePanel.count(),1);a.ok(await modulePanel.locator('button.gb-module').count()>=4);
+a.equal(await p.locator('.gb-home-status').count(),1);
+a.ok(await p.locator('.gb-home-status').innerText().then(t=>/Pengajuan sedang diperiksa|Belum memiliki klub aktif/.test(t)));
+a.ok(await p.evaluate(()=>{const g=document.querySelector('.gb-module-grid'),r=g.getBoundingClientRect(),buttons=[...g.querySelectorAll('.gb-module')].map(b=>b.getBoundingClientRect()),rows=Object.values(buttons.reduce((o,b)=>{(o[Math.round(b.top)]??=[]).push(b);return o},{}));return rows.every(bs=>Math.abs((bs[0].left+bs.at(-1).right)/2-(r.left+r.right)/2)<3&&bs.every(b=>Math.abs(b.width-buttons[0].width)<2))}));
+if(width>=1280)a.equal(await modulePanel.locator('.gb-module').evaluateAll(bs=>new Set(bs.map(b=>Math.round(b.getBoundingClientRect().top))).size),1);
+if(width>=768)a.ok(await p.evaluate(()=>{const n=document.querySelector('#nav'),h=document.querySelector('.app>header').getBoundingClientRect(),a=document.querySelector('.app').getBoundingClientRect(),r=n.getBoundingClientRect();return Math.abs(r.left-a.left)<2&&Math.abs(r.top-h.bottom)<2&&r.height>=innerHeight-h.height-2&&getComputedStyle(n).borderRadius==='0px'}));
 a.equal(await modulePanel.getByRole('button',{name:'Buka ruang pengurus',exact:true}).count(),0);
 a.equal(await p.locator('#screen .career-card,#screen #joinClubSelect').count(),0);a.equal(await modulePanel.locator('[data-a=gotoProfile],[data-a=gotoTeam],[data-a=gotoSchedule]').count(),0);
 await p.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Profil',exact:true}).click();a.equal(await p.locator('#screen').getAttribute('data-page'),'profile');a.equal(await p.locator('#screen .career-card').count(),1);a.ok(await p.locator('#screen .career-card .avatar').evaluate(x=>x.getBoundingClientRect().height<=85));
