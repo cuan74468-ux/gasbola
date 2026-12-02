@@ -1,0 +1,1 @@
+GBLocations.observe(document.body);
