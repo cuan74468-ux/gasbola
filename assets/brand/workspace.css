@@ -280,3 +280,17 @@
   .brand-app .gb-module-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce) {.brand-app .gb-module-grid .gb-module{transition:none}}
+
+/* Persistent navigation avatar, scoped to the signed-in profile tab. */
+.brand-app #nav .nav-profile-photo {
+  width:24px;height:24px;min-width:24px;flex:none;border-radius:50%;
+  border:1px solid #ffffff40;overflow:hidden;display:block;background:#303030;
+}
+.brand-app #nav .nav-profile-photo img {
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+}
+.brand-app #nav #navProfileIcon {flex:none}
+.brand-app #nav [data-tab=profile][aria-current=page] .nav-profile-photo {border-color:#a8f4c7}
+@media(min-width:768px) {
+  .brand-app #nav .nav-profile-photo {width:26px;height:26px;min-width:26px}
+}
