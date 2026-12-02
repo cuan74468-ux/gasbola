@@ -127,7 +127,7 @@ function fixture() {
     await nav('Profil'); await page.locator('#statClub').selectOption(''); await button('Unduh poster karier').click();
     await page.locator('#posterStatus').waitFor();
     await close();
-    await nav('Beranda');await button('Cari tim').click();
+    await nav('Dashboard');await button('Cari tim').click();
     release();
     await page.locator('#navProfilePhoto img').waitFor({state:'attached'});
     assert.equal(await image.count(), 0);
