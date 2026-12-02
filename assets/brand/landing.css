@@ -56,7 +56,7 @@
 @media(max-width:350px){.brand-public header .brand img{width:89px}.brand-public .entry-actions a{padding-inline:6px;font-size:.66rem}.brand-public .theme-toggle{width:36px;min-width:36px}.brand-public .hero h1{font-size:31px}.ring-stage{--stage-h:365px}}
 @media(prefers-reduced-motion:reduce){.crest-cutout{animation:none!important}}
 
-/* Full-size collectible faces; a calm monochrome surround lets club colors lead. */
+
 
 
 /* Owner review 02 Dec: fixed dark brand chrome, centered wordmark, concise Google CTA. */
@@ -178,8 +178,8 @@
 :root[data-theme=dark] .brand-public .stage-glow {
   background:radial-gradient(ellipse at 50% 65%,var(--gb-ambient),transparent 73%);
 }
-.brand-public 
-.brand-public 
+
+
 .brand-public .hero-media {
   box-shadow:0 18px 38px -22px var(--gb-soft-depth);
 }
