@@ -124,10 +124,9 @@
   .brand-app #screen .pitch,.brand-app #screen .tactic-field {max-width:760px;margin-inline:auto}
   .brand-app dialog,.brand-admin dialog {width:min(calc(100% - 48px),760px);max-height:calc(100dvh - 48px)}
   .brand-app dialog #body {padding:clamp(18px,3vw,28px)}
-  .brand-app dialog :is(input,select,textarea),.brand-admin dialog :is(input,select,textarea) {width:100%}
   .brand-app dialog :is(.pitch,.tactic-field) {width:100%;max-width:680px;margin-inline:auto}
   .brand-app dialog .clock {font-size:clamp(3.2rem,8vw,5rem)}
-  .brand-app dialog .poster-preview,.brand-app dialog canvas {max-width:100%;height:auto}
+  .brand-app dialog .poster-preview {max-width:100%}
   .brand-app dialog .owner-setup .setup-step .actions {align-items:center}
   .brand-admin > main {max-width:1600px;padding:24px clamp(18px,3vw,40px)}
   .brand-admin .admin-layout {grid-template-columns:220px minmax(0,1fr);gap:24px}
@@ -136,8 +135,8 @@
   .brand-admin article {flex-wrap:wrap}
   .brand-admin article .buttons {flex:0 1 auto;max-width:100%}
 }
-@media (min-width: 1100px) {
-  .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:224px}
+@media (min-width: 1000px) {
+  .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:clamp(180px,17vw,224px)}
   .brand-app .app:has(> #nav:not([hidden])) > #nav {margin-left:20px;padding:12px}
   /* Direct-child grids only: do not alter pagination, nested rows or form order. */
   .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) {
