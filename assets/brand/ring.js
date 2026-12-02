@@ -6,10 +6,40 @@
  // time-based damping, and curved perspective rather than integer slot jumps.
  let items=[],cards=[],selected=0,logical=-1,angle=0,velocity=0,target=null,step=24,radius=541,depth=227,raf=0,last=0,visible=false,hover=false,focused=false,drag=null,lastFetch=0,fetching=false,signature='',suppressClick=false;
  const validJpeg=x=>typeof x==='string'&&x.length<=53336&&x.length%4===0&&/^[A-Za-z0-9+/]+={0,2}$/.test(x);
+
+ // JPEG is the legacy public API format. Only remove a near-uniform, edge-connected
+ // backdrop when all four corners agree. Preserve complex artwork and original data.
+ const logoCache=new Map(),fallbackLogo='assets/brand/club-placeholder.svg';
+ function floatingLogo(src){
+  if(!src||!src.startsWith('data:image/jpeg;base64,'))return Promise.resolve(src||fallbackLogo);
+  if(logoCache.has(src))return logoCache.get(src);
+  const task=(async()=>{try{
+   const img=new Image();img.src=src;await img.decode();
+   if(!img.naturalWidth||!img.naturalHeight)return fallbackLogo;
+   const scale=Math.min(1,256/Math.max(img.naturalWidth,img.naturalHeight)),w=Math.max(1,Math.round(img.naturalWidth*scale)),h=Math.max(1,Math.round(img.naturalHeight*scale));
+   if(w<24||h<24)return src;
+   const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,w,h);
+   const d=ctx.getImageData(0,0,w,h),p=d.data,at=(x,y)=>(y*w+x)*4;
+   const corners=[at(1,1),at(w-2,1),at(1,h-2),at(w-2,h-2)],ref=[0,1,2].map(k=>Math.round(corners.reduce((s,i)=>s+p[i+k],0)/4));
+   const distance=i=>Math.max(Math.abs(p[i]-ref[0]),Math.abs(p[i+1]-ref[1]),Math.abs(p[i+2]-ref[2]));
+   if(corners.some(i=>distance(i)>14))return src;
+   // Do not infer a background from saturated brand colors.
+   if(Math.max(...ref)-Math.min(...ref)>32)return src;
+   const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+   const add=n=>{if(seen[n])return;seen[n]=1;if(distance(n*4)<=24)queue[tail++]=n};
+   for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}
+   for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}
+   while(head<tail){const n=queue[head++],x=n%w,y=Math.floor(n/w);if(x>0)add(n-1);if(x<w-1)add(n+1);if(y>0)add(n-w);if(y<h-1)add(n+w)}
+   if(tail<w*h*.08||tail>w*h*.78)return src;
+   for(let n=0;n<tail;n++)p[queue[n]*4+3]=0;
+   ctx.putImageData(d,0,0);return canvas.toDataURL('image/png');
+  }catch{return src}})();
+  if(logoCache.size>=20)logoCache.clear();logoCache.set(src,task);return task;
+ }
  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  const mod=(x,n)=>((x%n)+n)%n,wrap=x=>mod(x+180,360)-180;
  function showDetail(i){if(!items.length||logical===i)return;logical=i;const item=items[i];detail.replaceChildren(make('h3',item.name),make('p',item.example?'Klub contoh · ilustrasi, bukan anggota terdaftar.':'Klub disetujui platform · izin publikasi aktif.'))}
- function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(142,Math.min(252,w*.23));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',Math.round(cw*1.24)+'px');stage.style.setProperty('--ring-p',radius+'px');const crest=stage.querySelector('.ring-character');if(crest&&crest.offsetHeight)stage.style.setProperty('--orbit-y',(crest.offsetTop+crest.offsetHeight/2)+'px');draw()}
+ function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(108,Math.min(204,w*.25));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',cw+'px');stage.style.setProperty('--ring-p',radius+'px');const crest=stage.querySelector('.ring-character');if(crest&&crest.offsetHeight)stage.style.setProperty('--orbit-y',(crest.offsetTop+crest.offsetHeight/2)+'px');draw()}
  function draw(){if(!cards.length)return;const nearest=mod(Math.round(-angle/step),cards.length);selected=mod(nearest,items.length);
   for(let i=0;i<cards.length;i++){const c=cards[i],theta=wrap(angle+i*step),a=Math.abs(theta);const hidden=a>83;
    if(c.dataset.offscreen!==String(hidden))c.dataset.offscreen=String(hidden);
@@ -34,9 +64,9 @@
  function turn(dir){const base=target===null?angle:target;moveTo((Math.round(base/step)-dir)*step)}
  
  function render(real,available){const nextItems=real.concat(examples.slice(0,Math.max(0,5-real.length))),sig=JSON.stringify(nextItems);
-  status.textContent=available?'Klub berizin tampil otomatis; slot contoh hanya pelengkap.':'Galeri contoh · daftar klub belum tersedia.';
+  status.textContent=available?'Klub berizin tampil otomatis. Pilih logo untuk melihat identitas dan status klub. Slot contoh hanya pelengkap.':'Galeri contoh · daftar klub belum tersedia.';
   if(sig===signature)return;signature=sig;const previous=items[selected]?.example&&real.length&&!items.some(x=>!x.example)?null:items[selected]?.name;focused=false;drag=null;const position=nextItems.findIndex(x=>x.name===previous);items=nextItems;const copies=Math.max(2,Math.ceil(15/items.length));step=360/(copies*items.length);angle=-(position<0?0:position)*step;velocity=0;target=null;logical=-1;orbit.replaceChildren();
-  cards=Array.from({length:copies*items.length},(_,i)=>{const item=items[i%items.length],b=make('button',undefined,'ring-card');b.type='button';b.dataset.primary=String(i<items.length);b.setAttribute('aria-controls','clubDetail');b.setAttribute('aria-label',item.name+(item.example?', klub contoh':', klub disetujui'));const img=make('img');img.alt='';img.width=128;img.height=128;img.draggable=false;img.src=item.logo||'assets/gasbola-icon-192.png';img.onerror=()=>{img.onerror=null;img.src='assets/gasbola-icon-192.png'};b.append(img,make('strong',item.name),make('span',item.example?'CONTOH':'KLUB DISETUJUI','ring-badge'));b.onclick=e=>{if(suppressClick||e.detail!==0)return;selectPhysical(i)};b.addEventListener('focus',()=>{if(b.matches(':focus-visible')){focused=true;selectPhysical(i)}});orbit.append(b);return b});
+  cards=Array.from({length:copies*items.length},(_,i)=>{const item=items[i%items.length],b=make('button',undefined,'ring-logo');b.type='button';b.dataset.primary=String(i<items.length);b.setAttribute('aria-controls','clubDetail');b.setAttribute('aria-label',item.name+(item.example?', klub contoh':', klub disetujui'));const img=make('img');img.alt='';img.width=128;img.height=128;img.draggable=false;img.src=item.logo?.startsWith('data:image/jpeg;base64,')?fallbackLogo:(item.logo||fallbackLogo);img.onerror=()=>{img.onerror=null;img.src=fallbackLogo};b.append(img);floatingLogo(item.logo).then(src=>{if(img.isConnected&&src!==img.src)img.src=src});b.onclick=e=>{if(suppressClick||e.detail!==0)return;selectPhysical(i)};b.addEventListener('focus',()=>{if(b.matches(':focus-visible')){focused=true;selectPhysical(i)}});orbit.append(b);return b});
   stage.classList.add('ready');size();sync();
  }
  async function refresh(){if(fetching||Date.now()-lastFetch<30000)return;lastFetch=Date.now();fetching=true;const endpoint=window.GASBOLA_AUTH_ENDPOINT;if(!/^https:\/\/script\.google\.com\/macros\/s\/[A-Za-z0-9_-]+\/exec$/.test(endpoint||'')){fetching=false;return}const c=new AbortController(),t=setTimeout(()=>c.abort(),8000);try{const r=await fetch(endpoint+'?view=public_club_ring',{credentials:'omit',signal:c.signal});const x=await r.json();if(!r.ok||x.ok!==true||!Array.isArray(x.data?.clubs)||x.data.clubs.length>10)throw Error('UNAVAILABLE');const real=x.data.clubs.filter(v=>v&&typeof v.name==='string'&&v.name.trim().length>0&&v.name.length<=80).map(v=>({name:v.name,example:false,logo:validJpeg(v.jpeg)?'data:image/jpeg;base64,'+v.jpeg:null}));render(real,true)}catch{render([],false)}finally{clearTimeout(t);fetching=false}}
@@ -46,7 +76,7 @@
  stage.addEventListener('pointerleave',()=>{hover=false;sync()});
  stage.addEventListener('focusin',e=>{focused=e.target.matches(':focus-visible');sync()});
  stage.addEventListener('focusout',()=>queueMicrotask(()=>{focused=stage.contains(document.activeElement)&&document.activeElement.matches(':focus-visible');sync()}));
- stage.addEventListener('pointerdown',e=>{if(e.button!==0||drag)return;const card=e.target.closest('.ring-card');drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,at:performance.now(),card};target=null;velocity=0;sync()});
+ stage.addEventListener('pointerdown',e=>{if(e.button!==0||drag)return;const card=e.target.closest('.ring-logo');drag={id:e.pointerId,x:e.clientX,y:e.clientY,startX:e.clientX,startY:e.clientY,at:performance.now(),card};target=null;velocity=0;sync()});
  stage.addEventListener('pointermove',e=>{if(!drag||e.pointerId!==drag.id)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y,travelX=e.clientX-drag.startX,travelY=e.clientY-drag.startY;if(!drag.moved&&Math.abs(travelX)>8&&Math.abs(travelX)>Math.abs(travelY)){drag.moved=true;stage.classList.add('dragging');try{stage.setPointerCapture(e.pointerId)}catch{}}if(drag.moved){const now=performance.now(),d=dx*90/Math.max(stage.clientWidth,1);angle+=d;velocity=velocity*.6+d/Math.max(.008,(now-drag.at)/1000)*.4;drag.at=now;draw()}drag.x=e.clientX;drag.y=e.clientY});
  function release(e){if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;stage.classList.remove('dragging');if(e.type==='pointerup'&&d.moved){const v=Math.max(-110,Math.min(110,velocity));moveTo(Math.round((angle+v*.15)/step)*step)}else if(e.type==='pointerup'&&d.card&&cards.includes(d.card)&&Math.hypot(e.clientX-d.startX,e.clientY-d.startY)<8){selectPhysical(cards.indexOf(d.card))}else velocity=0;if(e.pointerType==='touch'||e.pointerType==='pen'){hover=false;focused=false}sync()}
  window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
