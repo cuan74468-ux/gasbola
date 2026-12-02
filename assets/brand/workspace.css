@@ -33,3 +33,137 @@
 .brand-admin .metrics small{color:var(--text-muted)}
 .brand-app .hero h2,.brand-app .hero h3,.brand-app .hero .football-heading{color:#f2f2f2}
 @media(max-width:380px){.brand-app .app>header,.brand-admin>header.workspace-header{padding-inline:8px;gap:4px}.brand-app .app>header>a img,.brand-admin .admin-wordmark img{width:112px;max-width:100%}.brand-app .head-actions,.brand-admin .admin-head-actions,.brand-admin #actions{gap:3px}.brand-app .app>header button,.brand-admin>header button{padding-inline:6px;font-size:.7rem}}
+
+/* Responsive authenticated workspace. Public landing and auth screens are unaffected.
+   Keep existing navigation, action handlers, role gates and DOM reading order. */
+@media (min-width: 768px) {
+  .brand-app .app:has(> #nav:not([hidden])) {
+    --workspace-rail: 172px;
+    display:grid;
+    grid-template-columns:var(--workspace-rail) minmax(0,1fr);
+    grid-template-rows:auto 1fr auto;
+    align-items:start;
+    width:100%;
+    max-width:1600px;
+    min-height:100dvh;
+    padding-bottom:0;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > header {
+    grid-column:1/-1;
+    grid-row:1;
+    min-height:72px;
+    padding-inline:24px;
+    z-index:8;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > #nav {
+    grid-column:1;
+    grid-row:2;
+    position:sticky;
+    top:84px;
+    bottom:auto;
+    left:auto;
+    transform:none;
+    width:auto;
+    max-height:calc(100dvh - 96px);
+    overflow:auto;
+    margin:12px 0 12px 12px;
+    padding:10px;
+    border:1px solid var(--gb-chrome-line);
+    border-radius:14px;
+    grid-auto-flow:row;
+    grid-auto-columns:auto;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:none!important;
+    grid-auto-rows:minmax(48px,auto);
+    gap:6px;
+    align-self:start;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > #nav button {
+    flex-direction:row;
+    justify-content:flex-start;
+    gap:10px;
+    padding:10px 12px;
+    min-height:48px;
+    font-size:.88rem;
+    text-align:left;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > #screen {
+    grid-column:2;
+    grid-row:2;
+    min-width:0;
+    width:100%;
+    padding:20px clamp(16px,2.5vw,36px) 32px;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > .site-footer {
+    grid-column:2;
+    grid-row:3;
+    flex-direction:row;
+    flex-wrap:wrap;
+    justify-content:space-between;
+    gap:12px;
+    margin:0;
+    padding:16px 24px;
+  }
+  .brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand {margin:0}
+  .brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand img {width:150px}
+  .brand-app .app:has(> #nav:not([hidden])) > #notice {
+    bottom:20px;left:auto;right:20px;transform:none;width:min(460px,calc(100% - 40px));
+  }
+  .brand-app #screen > .workspace-context {font-size:.86rem}
+  .brand-app #screen > h1 {font-size:clamp(1.6rem,2.5vw,2rem)}
+  .brand-app #screen > .subtabs {flex-wrap:wrap;overflow:visible}
+  .brand-app #screen > .schedule-tabs {grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
+  .brand-app #screen .row > div:first-child {min-width:0}
+  .brand-app #screen .row > .actions {flex:0 1 auto;justify-content:flex-end}
+  .brand-app #screen .row:has(> .actions) > div:first-child {flex:1 1 210px}
+  .brand-app #screen .row:has(> .actions) {align-items:center}
+  .brand-app #screen .row .actions button {white-space:normal}
+  .brand-app #screen .community-grid {grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+  .brand-app #screen .table,.brand-app #screen .prep-table {max-width:100%;overflow-x:auto}
+  .brand-app #screen table {font-size:.85rem}
+  .brand-app #screen .pitch,.brand-app #screen .tactic-field {max-width:760px;margin-inline:auto}
+  .brand-app dialog,.brand-admin dialog {width:min(calc(100% - 48px),760px);max-height:calc(100dvh - 48px)}
+  .brand-app dialog #body {padding:clamp(18px,3vw,28px)}
+  .brand-app dialog :is(input,select,textarea),.brand-admin dialog :is(input,select,textarea) {width:100%}
+  .brand-app dialog :is(.pitch,.tactic-field) {width:100%;max-width:680px;margin-inline:auto}
+  .brand-app dialog .clock {font-size:clamp(3.2rem,8vw,5rem)}
+  .brand-app dialog .poster-preview,.brand-app dialog canvas {max-width:100%;height:auto}
+  .brand-app dialog .owner-setup .setup-step .actions {align-items:center}
+  .brand-admin > main {max-width:1600px;padding:24px clamp(18px,3vw,40px)}
+  .brand-admin .admin-layout {grid-template-columns:220px minmax(0,1fr);gap:24px}
+  .brand-admin .admin-sidebar {position:sticky;top:16px;max-height:calc(100dvh - 32px);overflow:auto}
+  .brand-admin .admin-layout #content {min-width:0;overflow-wrap:anywhere}
+  .brand-admin article {flex-wrap:wrap}
+  .brand-admin article .buttons {flex:0 1 auto;max-width:100%}
+}
+@media (min-width: 1100px) {
+  .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:224px}
+  .brand-app .app:has(> #nav:not([hidden])) > #nav {margin-left:20px;padding:12px}
+  /* Direct-child grids only: do not alter pagination, nested rows or form order. */
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) {
+    display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;
+  }
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) > * {
+    grid-column:1/-1;min-width:0;margin-block:0;
+  }
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) > :is(.card,.football-section,.football-issue,.cms-published) {
+    grid-column:auto;align-self:stretch;padding:18px;border:1px solid var(--border-metallic);
+    border-radius:14px;background:var(--bg-surface);
+  }
+  .brand-app #screen[data-page=team] > .card {grid-column:1/-1}
+  .brand-app #screen > .football-hero {max-width:none}
+  .brand-app #screen > .football-hero .player-stage {min-height:240px}
+  .brand-app #screen > .football-hero .player-stage .avatar {min-height:240px;max-height:320px}
+  .brand-app #screen > .football-hero .player-stage .avatar img {max-height:320px}
+  .brand-app #screen > .football-hero .club-stage .avatar {width:110px;height:110px}
+  .brand-app #screen[data-page=schedule] > .card {padding:20px}
+  .brand-app #screen[data-page=schedule] .competition-preparation .prep-fixture {flex-direction:row;justify-content:space-between;align-items:center}
+  .brand-app #screen[data-page=schedule] .league-block {padding-block:16px}
+  .brand-app #screen[data-page=schedule] .league-block .competition-preparation {max-width:none}
+  .brand-admin .admin-layout {grid-template-columns:248px minmax(0,1fr)}
+  .brand-admin .metrics {grid-template-columns:repeat(auto-fit,minmax(145px,1fr))}
+}
+@media (min-width:768px) and (max-height:480px) {
+  .brand-app .app:has(> #nav:not([hidden])) > header {position:static}
+  .brand-app .app:has(> #nav:not([hidden])) > #nav {top:8px;max-height:calc(100dvh - 16px)}
+}
