@@ -1,0 +1,2 @@
+# V037 candidate: backend 1.9.10
+Explicitly configured demo account may retain one same-name legacy profile only if no real memberships, clubs, requests, guests, non-profile audit actions or admin role. No deletion. New optional FIFO queue, informational GK/player fees (no ledger), authorized manual squad reassignment before any match activity. Legacy full capacity behavior unchanged unless opted in. Backend not deployed; owner release audits and same-endpoint deployment required.
