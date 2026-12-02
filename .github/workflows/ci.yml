@@ -104,3 +104,5 @@ jobs:
       - run: node --check assets/v041/pilot.js
       - run: node --check assets/v042/pilot.js
       - run: node --check assets/v042b/pilot.js
+      - run: node --check assets/v042c/pilot.js
+      - run: node tests/pilot-parity-browser.cjs
