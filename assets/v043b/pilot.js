@@ -375,7 +375,23 @@ function preparationEditor(id){if(!feature('competitionPreparation')||!can('OWNE
 function trashButton(t,a,id){return '<button type="button" class="gb-trash" data-a="'+E(a)+'" data-id="'+E(id)+'" aria-label="'+E(t)+'" title="'+E(t)+'"><svg aria-hidden="true" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>'}
 function deleteConfirm(){const form=$('form'),submit=form.querySelector('button[type=submit]');submit.textContent='Ya, hapus';submit.classList.add('gb-danger');const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Batal';cancel.className='gb-delete-cancel';cancel.onclick=()=>$('dialog').close();submit.before(cancel);if(form.elements.reason&&!form.elements.reason.value)form.elements.reason.value='Dihapus oleh pengurus';cancel.focus()}
 function pageList(items,size=8){if(items.length<=size)return items.join('');return '<div class="gb-page-list" data-page-size="'+size+'" data-page="0"><div class="gb-page-items">'+items.map((item,n)=>'<div class="gb-page-item"'+(n>=size?' hidden':'')+'>'+item+'</div>').join('')+'</div><div class="gb-pagination"><button type="button" data-page-step="-1" aria-label="Halaman sebelumnya" disabled>‹</button><span class="gb-page-status" role="status">1–'+size+' dari '+items.length+'</span><button type="button" data-page-step="1" aria-label="Halaman berikutnya">›</button></div></div>'}
-document.addEventListener('click',e=>{const button=e.target.closest('[data-page-step]');if(!button)return;const list=button.closest('.gb-page-list'),items=[...list.querySelector('.gb-page-items').children],size=Number(list.dataset.pageSize),page=Math.min(Math.ceil(items.length/size)-1,Math.max(0,Number(list.dataset.page)+Number(button.dataset.pageStep)));list.dataset.page=String(page);items.forEach((x,j)=>x.hidden=j<page*size||j>=(page+1)*size);list.querySelector('.gb-page-status').textContent=(page*size+1)+'–'+Math.min(items.length,(page+1)*size)+' dari '+items.length;list.querySelector('[data-page-step="-1"]').disabled=page===0;list.querySelector('[data-page-step="1"]').disabled=(page+1)*size>=items.length;});
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-page-step]');
+  if (!button) return;
+  const controls = button.closest('.gb-pagination');
+  const list = controls.parentElement;
+  const items = list.querySelector(':scope > .gb-page-items').children;
+  const size = Number(list.dataset.pageSize);
+  const lastPage = Math.ceil(items.length / size) - 1;
+  const page = Math.max(0, Math.min(lastPage, Number(list.dataset.page) + Number(button.dataset.pageStep)));
+  list.dataset.page = String(page);
+  const first = page * size;
+  const end = Math.min(first + size, items.length);
+  Array.from(items).forEach((item, index) => { item.hidden = index < first || index >= end; });
+  controls.querySelector('.gb-page-status').textContent = (first + 1) + '–' + end + ' dari ' + items.length;
+  controls.querySelector('[data-page-step="-1"]').disabled = page === 0;
+  controls.querySelector('[data-page-step="1"]').disabled = page === lastPage;
+});
 function seasonLifecycleStatus(q){return q.archivedAt?'Diarsipkan':q.cancelledAt?'Dibatalkan':q.open?'Pendaftaran terbuka':'Pendaftaran ditutup'}
 function seasonLifecycleActions(q){if(!can('OWNER','MATCH_ADMIN')||scoped('comps').some(c=>c.seasonId===q.id))return '';if(!feature('seasonLifecycle'))return empty('Pengelolaan arsip season memerlukan pembaruan backend.');if(q.archivedAt)return btn('Pulihkan season','seasonUnarchive',q.id);if(q.cancelledAt)return '<div class="actions">'+btn('Pulihkan season','seasonUnarchive',q.id)+trashButton('Hapus season','seasonArchive',q.id)+'</div>';return '<div class="actions">'+btn('Edit season','seasonMeta',q.id)+btn('Batalkan season','seasonCancel',q.id)+trashButton('Hapus season','seasonArchive',q.id)+'</div>'}
 function archivedSeasons(){const qs=scoped('seasons').filter(q=>q.archivedAt);return feature('seasonLifecycle')&&can('OWNER','MATCH_ADMIN')&&qs.length?card('Arsip season',pageList(qs.map(q=>row(q.name,q.start+' — '+q.end+' · '+q.entries.length+' peserta · '+(q.archiveReason||'Diarsipkan'),seasonLifecycleActions(q))))):''}
