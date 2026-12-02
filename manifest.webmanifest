@@ -7,23 +7,23 @@
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fafbf9",
-  "theme_color": "#183d2c",
+  "background_color": "#07140E",
+  "theme_color": "#07140E",
   "icons": [
     {
-      "src": "assets/v008/icon-192.png",
+      "src": "assets/gasbola-icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/v008/icon-512.png",
+      "src": "assets/gasbola-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "assets/v008/icon-maskable-512.png",
+      "src": "assets/gasbola-icon-maskable-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "maskable"
