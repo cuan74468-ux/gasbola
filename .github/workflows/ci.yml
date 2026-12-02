@@ -89,4 +89,6 @@ jobs:
       - run: node --check assets/v035/pilot.js
       - run: node --check assets/v035/player-poster.js
       - run: node --check assets/v035/career.js
+      - run: node --check assets/v036/pilot.js
+      - run: node --check assets/v036/player-poster.js
       - run: node tests/pilot-team-poster-browser.cjs
