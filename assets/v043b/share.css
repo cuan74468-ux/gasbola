@@ -1,0 +1,1 @@
+.share-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.share-actions>*{min-height:44px;max-width:100%;overflow-wrap:anywhere}.share-preview{width:100%;height:auto;display:block}.poster-share-options{margin-top:8px}.share-actions button:disabled{opacity:.55}
