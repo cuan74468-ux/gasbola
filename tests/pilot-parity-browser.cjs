@@ -29,7 +29,7 @@ async function checkSeasonNavigation(browser, url, role) {
   await page.getByRole('button',{name:'Lihat season',exact:true}).click();
   a.equal(await page.locator('#seasonSelect').inputValue(),'open');
   await page.locator('#seasonSelect').selectOption('closed');
-  await page.getByRole('navigation').getByRole('button',{name:'Beranda'}).click();
+  await page.getByRole('navigation').getByRole('button',{name:'Dashboard'}).click();
   await page.getByRole('button',{name:'Lihat season',exact:true}).click();
   a.equal(await page.locator('#seasonSelect').inputValue(),'open');
   await page.getByRole('navigation').getByRole('button',{name:'Jadwal'}).click();
