@@ -116,3 +116,4 @@ jobs:
       - run: node --check assets/brand/mode.js
       - run: node --check assets/brand/ring.js
       - run: node tests/brand-browser.cjs
+      - run: node tests/internal-workspace-browser.cjs
