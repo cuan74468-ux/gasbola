@@ -25,13 +25,13 @@
 .ring-stage.dragging{cursor:grabbing}
 .stage-glow{position:absolute;inset:5% 0 0;pointer-events:none;background:radial-gradient(ellipse at 50% 66%,#75bc892b,transparent 67%);z-index:0}
 .ring-orbit{position:absolute;top:var(--orbit-y,66%);left:50%;width:0;height:0;transform-style:preserve-3d;z-index:1}
-.ring-card{position:absolute;top:0;left:0;width:var(--card-w);height:var(--card-h);margin:calc(var(--card-h) / -2) 0 0 calc(var(--card-w) / -2);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;padding:13px 7px;text-align:center;background:var(--bg-surface);color:var(--landing-ink);border:1px solid var(--border-metallic);border-radius:18px;box-shadow:0 22px 34px -24px #07140e99;backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;overflow:hidden;transition:none;pointer-events:auto}
-.ring-card img{width:72%;height:58%;object-fit:contain;border-radius:12px;display:block;pointer-events:none}
-.ring-card strong{font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:clamp(.64rem,1.2vw,.87rem);line-height:1.2;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
-.ring-badge{font-size:.53rem;font-weight:800;letter-spacing:.045em;color:var(--landing-accent);line-height:1.15;pointer-events:none}
-.ring-card[aria-pressed=true]{border:2px solid var(--brand-emerald)}
-.ring-card:focus-visible{outline:3px solid var(--brand-emerald);outline-offset:3px}
-.ring-card[data-offscreen=true]{visibility:hidden;pointer-events:none}
+
+
+
+
+
+
+
 .ring-stage:not(.ready) .ring-orbit{display:none}
 .ring-character{position:absolute;left:50%;bottom:5%;width:clamp(170px,27%,265px);aspect-ratio:240/273;z-index:3;transform:translateX(-50%);pointer-events:none;filter:drop-shadow(0 15px 13px #0a281f55)}
 .crest-cutout{position:absolute;inset:0;overflow:hidden;clip-path:polygon(50% 0%,68% 4%,85% 10%,100% 13%,100% 53%,97% 65%,90% 75%,78% 86%,64% 94%,50% 100%,36% 94%,22% 86%,10% 75%,3% 65%,0% 53%,0% 13%,15% 10%,32% 4%);transform-origin:center;animation:crest-float 5.8s ease-in-out infinite}
@@ -54,10 +54,10 @@
 .brand-public .faq{margin:28px 0}.brand-public .faq h2{font-size:1.3rem}.brand-public footer{max-width:1180px;margin:auto}
 @media(max-width:760px){.brand-public main{padding-inline:12px}.brand-public .public>header{width:calc(100% - 16px);top:5px;margin-top:5px;padding:5px 8px;gap:4px}.brand-public header nav{display:none}.brand-public .entry-actions a{font-size:.7rem;padding:6px 9px}.brand-public .hero{padding-top:34px}.brand-public .hero-copy{gap:13px;padding:0 4px}.brand-public .hero h1{font-size:clamp(32px,8.7vw,48px);line-height:1.12}.brand-public .hero p{font-size:14px;line-height:1.6}.brand-public .hero-actions{gap:6px;width:100%}.brand-public .hero-actions a{min-width:0;flex:0 1 auto;padding-inline:13px;font-size:.78rem}.ring-stage{--stage-h:385px}.ring-character{width:clamp(166px,48%,218px);bottom:6%}.ring-heading h2{font-size:18px}.club-showcase{margin-top:17px}.hero-media{margin-top:18px;border-radius:17px}.brand-public .hero .hero-image{height:clamp(260px,75vw,390px);object-position:10% center}.features{grid-template-columns:repeat(2,minmax(0,1fr))}.features article{padding:13px}.brand-public .closing{grid-template-columns:1fr;gap:16px}.brand-public .theme-toggle{width:40px;min-width:40px;min-height:44px}}
 @media(max-width:350px){.brand-public header .brand img{width:89px}.brand-public .entry-actions a{padding-inline:6px;font-size:.66rem}.brand-public .theme-toggle{width:36px;min-width:36px}.brand-public .hero h1{font-size:31px}.ring-stage{--stage-h:365px}}
-@media(prefers-reduced-motion:reduce){.crest-cutout{animation:none!important}.ring-card{transition:none!important}}
+@media(prefers-reduced-motion:reduce){.crest-cutout{animation:none!important}}
 
 /* Full-size collectible faces; a calm monochrome surround lets club colors lead. */
-.ring-card{padding:14px 8px;gap:7px}.ring-card img{background:var(--bg-elevated);border-radius:12px;padding:8px;width:78%;height:65%;object-fit:contain}.ring-card[data-primary=true] strong{font-weight:750}.ring-card[aria-pressed=true]{box-shadow:0 22px 36px -22px #075f3d99;border-color:var(--brand-emerald)}
+
 
 /* Owner review 02 Dec: fixed dark brand chrome, centered wordmark, concise Google CTA. */
 .brand-public .public>header{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;align-items:center;justify-items:center;background:var(--gb-chrome);border:1px solid var(--gb-chrome-line);color:#f1f5f9;min-height:70px;padding:7px 14px;border-radius:999px}
@@ -178,13 +178,8 @@
 :root[data-theme=dark] .brand-public .stage-glow {
   background:radial-gradient(ellipse at 50% 65%,var(--gb-ambient),transparent 73%);
 }
-.brand-public .ring-card {
-  background-image:linear-gradient(155deg,var(--gb-sheen),transparent 55%);
-  box-shadow:0 20px 30px -18px var(--gb-soft-depth),inset 0 1px 0 var(--gb-sheen);
-}
-.brand-public .ring-card[aria-pressed=true] {
-  box-shadow:0 18px 30px -16px #08794d7a,inset 0 1px 0 var(--gb-sheen);
-}
+.brand-public 
+.brand-public 
 .brand-public .hero-media {
   box-shadow:0 18px 38px -22px var(--gb-soft-depth);
 }
@@ -208,3 +203,35 @@
 @media(prefers-reduced-motion:reduce) {
   .brand-public .hero-copy {animation:none}
 }
+
+/* Floating crest orbit: no visible card, border, or rectangular image backing. */
+.brand-public .ring-logo {
+  position:absolute;top:0;left:0;width:var(--card-w);height:var(--card-h);
+  margin:calc(var(--card-h) / -2) 0 0 calc(var(--card-w) / -2);
+  display:grid;place-items:center;padding:0;min-width:0;min-height:0;
+  border:0;border-radius:0;background:transparent;box-shadow:none;
+  overflow:visible;cursor:pointer;backface-visibility:hidden;
+  -webkit-backface-visibility:hidden;will-change:transform;transition:none;
+}
+.brand-public .ring-logo img {
+  display:block;width:94%;height:94%;object-fit:contain;max-width:none;
+  padding:0;border:0;border-radius:0;background:none;pointer-events:none;
+  filter:drop-shadow(0 12px 8px #0005) drop-shadow(0 1px 1px #0003);
+}
+.brand-public .ring-logo[aria-pressed=true] img {
+  filter:drop-shadow(0 10px 9px #0005) drop-shadow(0 0 10px #10b98155);
+}
+.brand-public .ring-logo:focus-visible {outline:2px solid var(--brand-emerald);outline-offset:3px;border-radius:12px}
+.brand-public .ring-logo[data-offscreen=true]{visibility:hidden;pointer-events:none}
+.brand-public .stage-floor {width:clamp(130px,34%,360px);height:25px;filter:blur(9px);background:#10271c35}
+:root[data-theme=dark] .brand-public .stage-floor {background:#0008}
+.brand-public .ring-stage::before {opacity:.95}
+.brand-public .ring-stage::after {box-shadow:0 0 0 18px var(--gb-texture-ink),0 0 0 19px var(--gb-field-line),0 0 0 36px var(--gb-texture-ink),0 0 0 37px var(--gb-field-line)}
+.brand-public .stage-glow {background:radial-gradient(ellipse at 50% 65%,#74c69d55,transparent 75%)}
+:root[data-theme=dark] .brand-public .stage-glow {background:radial-gradient(ellipse at 50% 65%,#10b98130,transparent 75%)}
+@media(prefers-reduced-motion:no-preference) {
+  .brand-public .ring-logo img {animation:gb-orbit-float 4.5s ease-in-out infinite;animation-delay:calc(var(--gb-logo-phase,0)*-.7s)}
+  @keyframes gb-orbit-float {0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+  .brand-public .ring-stage[data-motion=paused] .ring-logo img {animation-play-state:paused}
+}
+@media(prefers-reduced-motion:reduce) {.brand-public .ring-logo img{animation:none}}
