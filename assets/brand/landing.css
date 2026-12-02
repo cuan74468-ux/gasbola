@@ -88,7 +88,7 @@
 .brand-public .hero{padding-top:clamp(24px,3.5vw,48px)}
 .brand-public .hero-copy{gap:12px}.brand-public .hero .hero-note{margin:0;color:var(--text-muted)}
 .club-showcase{margin-top:24px}.ring-heading{margin:0;text-wrap:balance}.ring-heading h2{margin:3px 0 0;font-size:clamp(18px,2vw,25px)}
-.ring-stage{--stage-h:350px;border-radius:0;margin:0}.ring-stage:focus-visible{outline:2px solid var(--brand-lime);outline-offset:-2px}
+.ring-stage{--stage-h:clamp(270px,calc(25vw + 95px),350px);border-radius:0;margin:0}.ring-stage:focus-visible{outline:2px solid var(--brand-lime);outline-offset:-2px}
 .club-detail{margin:0 auto;min-height:0}.snapshot-note{margin:5px auto 0}
 .brand-public .hero-media{border-radius:0;margin-top:20px}
 .brand-public .faq .faq-pagination{display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap;margin-top:14px}
