@@ -176,7 +176,7 @@ case 'season.reopen':member(s,c,a,matchRoles);{const q=find(s.seasons,p.seasonId
 case 'season.join':m=member(s,c,a);{const q=find(s.seasons,p.seasonId);ok(q.clubId===c,'FORBIDDEN');seasonUnlocked(s,q);seasonEnroll(q,m,day);break}
 case 'season.close':member(s,c,a,matchRoles);{const q=find(s.seasons,p.seasonId);ok(q.clubId===c,'FORBIDDEN');q.open=false;break}
 case 'day.create':member(s,c,a,matchRoles);ok(/^([01]\d|2[0-3]):[0-5]\d$/.test(p.time),'INVALID_INPUT');s.days.push({id:id(),clubId:c,date:date(p.date),time:p.time,venue:txt(p.venue),capacity:p.capacity===undefined?100:num(p.capacity,2,100),status:'OPEN',...(p.waitlistEnabled!==undefined||p.playerFee!==undefined||p.goalkeeperFee!==undefined?agendaOptions(p):{})});break;
-case 'day.rsvp':m=member(s,c,a);{const d=find(s.days,p.dayId);ok(!s.comps.some(z=>z.clubId===c&&z.dayId===d.id),'RSVP_LOCKED');ok(d.clubId===c&&d.status==='OPEN'&&d.date>=day&&['PRESENT','ABSENT'].includes(p.status),'INVALID_STATE');const old=s.attendance.find(x=>x.dayId===d.id&&x.memberId===m.id);if(p.status==='PRESENT'&&old?.status==='PRESENT')break;
+case 'day.rsvp':m=member(s,c,a);{const d=find(s.days,p.dayId);ok(!s.comps.some(z=>z.clubId===c&&z.dayId===d.id),'RSVP_LOCKED');ok(d.clubId===c&&d.status==='OPEN'&&d.date>=day&&['PRESENT','ABSENT'].includes(p.status),'INVALID_STATE');promoteQueue(s,d,day);const old=s.attendance.find(x=>x.dayId===d.id&&x.memberId===m.id);if(p.status==='PRESENT'&&old?.status==='PRESENT')break;
 if(p.status==='PRESENT'&&old?.status==='WAITING'){promoteQueue(s,d,day);break}
 let status=p.status;if(status==='PRESENT'&&attendanceCount(s,d)+guestCount(s,d)>=(d.capacity??100)){ok(d.waitlistEnabled===true,'RSVP_FULL');status='WAITING'}
 const row=old||{clubId:c,dayId:d.id,memberId:m.id};row.status=status;delete row.waitOrder;
@@ -249,7 +249,7 @@ function gbpActor_(c,p,ss){gbaNeed_(GBAuthCore.challengeValid(p.token),'SESSION_
   const uid=actor.uid,legacy=arr(real.profiles).filter(p=>p.uid===uid);
   if(actor.admin===true||arr(real.members).some(m=>m.uid===uid)||arr(real.clubs).some(c=>c.requestedBy===uid)||arr(real.guests).some(g=>g.uid===uid)||arr(real.requests).some(r=>r.requestedBy===uid||r.uid===uid))throw Error('DEMO_ACCOUNT_CONFLICT');
   if(legacy.length){const dp=arr(demo?.profiles).filter(p=>p.uid===uid);
-   if(legacy.length!==1||dp.length!==1||legacy[0].name!==dp[0].name||arr(real.audit).some(r=>r.uid===uid&&r.action!=='profile.save'))throw Error('DEMO_ACCOUNT_CONFLICT');
+   if(legacy.length!==1||dp.length!==1||config.label!=='CUAN HOKI — PRIVATE DEMO'||legacy[0].name!=='Cuan Hoki'||arr(real.audit).some(r=>r.uid===uid&&r.action!=='profile.save'))throw Error('DEMO_ACCOUNT_CONFLICT');
   }
   return true;
  }
@@ -270,7 +270,7 @@ function gbDemoContext_(ss,a,real){
  gbaNeed_(cfg.getLastRow()===2&&JSON.stringify(rows[0])==='["user_id","enabled","label"]','DEMO_INTEGRITY');
  const sh=ss.getSheetByName(GBD_STATE),media=ss.getSheetByName(GBD_MEDIA);
  gbaNeed_(sh&&media,'DEMO_INTEGRITY');const state=GBDemo.validate(gbpRead_(sh),a.uid,GBIntegrity.inspect);
- gbaNeed_(GBDemo.select({uid:rows[1][0],enabled:rows[1][1]},a,real,state),'DEMO_INTEGRITY');
+ gbaNeed_(GBDemo.select({uid:rows[1][0],enabled:rows[1][1],label:rows[1][2]},a,real,state),'DEMO_INTEGRITY');
  return {demo:true,sh,state};
 }
 function auditDemoCuanHoki(){
