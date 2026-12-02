@@ -397,3 +397,15 @@
 @media(hover:hover) {
   .brand-app #nav button[data-tab]:not([aria-current=page]):hover {background:#292929;color:#fff}
 }
+
+/* Minimal signed-in header: consistent accessible icon targets. */
+.brand-app .app>header #signout {
+ display:grid;place-items:center;width:44px;min-width:44px;height:44px;
+ padding:0;background:transparent;border:1px solid transparent;border-radius:8px;
+ color:#d4d4d4;flex:none;
+}
+.brand-app .app>header #signout svg {display:block;width:21px;height:21px}
+.brand-app .app>header #signout:disabled {opacity:.45;cursor:wait}
+@media(hover:hover) {
+ .brand-app .app>header #signout:not(:disabled):hover {background:#303030;color:#ffd8d8}
+}
