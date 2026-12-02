@@ -113,3 +113,5 @@ jobs:
       - run: node --check assets/v043b/tactics.js
       - run: node tests/pilot-sharing-browser.cjs
       - run: node tests/pilot-social-profile-browser.cjs
+      - run: node --check assets/brand/ring.js
+      - run: node tests/brand-browser.cjs
