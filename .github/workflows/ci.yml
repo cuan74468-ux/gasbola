@@ -108,3 +108,8 @@ jobs:
       - run: node tests/pilot-parity-browser.cjs
       - run: node --check assets/v043a/pilot.js
       - run: node tests/pilot-agenda-config-browser.cjs
+      - run: node --check assets/v043b/pilot.js
+      - run: node --check assets/v043b/player-poster.js
+      - run: node --check assets/v043b/tactics.js
+      - run: node tests/pilot-sharing-browser.cjs
+      - run: node tests/pilot-social-profile-browser.cjs

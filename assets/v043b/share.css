@@ -1,0 +1,2 @@
+.share-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.share-actions>*{min-height:44px;max-width:100%;overflow-wrap:anywhere}.share-preview{width:100%;height:auto;display:block}.poster-share-options{margin-top:8px}.share-actions button:disabled{opacity:.55}
+.social-field{border:1px solid #d4ded4;border-radius:8px;margin:10px 0;padding:8px 12px;min-width:0}.social-field legend{font-weight:650;padding:0 4px}.share-copy-fallback{width:100%;min-height:100px}.share-actions a{overflow-wrap:anywhere}
