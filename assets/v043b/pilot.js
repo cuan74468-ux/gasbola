@@ -242,7 +242,39 @@ function nextClubTask() {
   return footballSection('Aktivitas berikutnya', empty(matchAdmin ? 'Belum ada agenda mendatang. Buat kegiatan pertama melalui ruang pengurus.' :
     'Belum ada agenda mendatang. Pengurus klub akan menyiapkan jadwal.') + (matchAdmin ? btn('Siapkan agenda','gotoSchedule','',true) : ''));
 }
-function home(){const pending=state.reviewClubs.length+state.requests.filter(r=>r.status==='PENDING').length;return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+careerCard()+(can('OWNER')?footballSection('Siapkan klub & rekrut pemain',empty('Bangun profil, program, jadwal dan promosi klub dahulu. Pemain dapat bergabung setelah klub siap.')+btn('Mulai setup klub','cmsOpen','',true)+btn('Buat promosi klub','recruitment')):'')+nextClubTask()+(clubAdminAllowed()?footballSection('Ruang pengurus klub',empty('Kelola '+club().name+' sesuai peran Anda.')+btn('Buka ruang pengurus','cmsOpen','',true)):'')+(adminWorkspaceLink()?card('Ruang kerja platform',empty('Anda memiliki akses Super Admin. Di ruang pemain, hak akses tetap mengikuti keanggotaan klub.')+adminWorkspaceLink()):'')+(state.platform&&!feature('platformConsole')?card('Pengelola platform',empty(pending?pending+' pengajuan perlu diperiksa.':'Tidak ada pengajuan menunggu.')+btn('Verifikasi klub & pengurus','review','',true)):'')+'<h2 class="section-title">Komunitas & pertandingan</h2><div class="community-grid">'+(canCreateClub()?btn('Buat tim','request','',true):'<div class="community-note">Anda sudah memiliki klub atau pengajuan aktif.</div>')+btn('Cari tim','directory')+btn('Kode undangan','joinCode')+(feature('openMabar')?btn('Cari jadwal main','guestBrowse'):'')+(feature('sparring')&&cid?btn('Cari lawan','sparring'):'')+btn('Papan taktik','tacticalBoard')+'</div>'+card('Klub saya',membershipCards())+card('Gabung klub',empty('Pilih klub aktif atau gunakan tautan undangan.')+clubPicker())+(!state.myMemberships.some(m=>m.status==='APPROVED')?card('Langkah berikutnya',empty('Lengkapi profil, buat klub sendiri atau ajukan bergabung dengan klub terverifikasi.')+btn('Edit profil','profileEdit')):'')+card('Papan taktik virtual',empty('Simulasikan dua tim, pilih formasi dan gambar arah pergerakan pemain. Hasil bisa diunduh sebagai PNG.')+btn('Buka papan taktik','tacticalBoard','',true))}
+function home(){
+ const pending=state.reviewClubs.length+state.requests.filter(r=>r.status==='PENDING').length;
+ const module=(title,action,desc,icon,primary=false)=>'<button type="button" class="gb-module'+(primary?' gb-module-primary':'')+'" data-a="'+action+'" data-id="" aria-label="'+E(title)+'"><span class="gb-module-icon" aria-hidden="true">'+icon+'</span><span class="gb-module-copy"><strong>'+E(title)+'</strong><small>'+E(desc)+'</small></span></button>';
+ const icon=d=>'<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+d+'</svg>';
+ const teamIcon=icon('<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5v2"/>');
+ const calendarIcon=icon('<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18m-13 5h8"/>');
+ const userIcon=icon('<circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/>');
+ const gridIcon=icon('<rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/>');
+ const plusIcon=icon('<rect x="3" y="3" width="18" height="18" rx="3"/><path d="M12 8v8m-4-4h8"/>');
+ const searchIcon=icon('<circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/>');
+ const inviteIcon=icon('<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 6 9 7 9-7"/>');
+ const pitchIcon=icon('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 8h4v8H3m18-8h-4v8h4"/><circle cx="12" cy="12" r="3"/>');
+ return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+
+ '<section class="gb-workspace-launcher" aria-label="Modul GASBOLA"><div class="gb-section-head"><h2>Ruang kerja</h2><p>Pilih modul untuk memulai aktivitas.</p></div><div class="gb-module-grid">'+
+ module('Tim saya','gotoTeam','Klub & anggota',teamIcon)+
+ module('Jadwal klub','gotoSchedule','Agenda & kompetisi',calendarIcon)+
+ module('Profil pemain','gotoProfile','Identitas & statistik',userIcon)+
+ (clubAdminAllowed()?module('Buka ruang pengurus','cmsOpen','Operasional klub',gridIcon,true):'')+
+ (canCreateClub()?module('Buat tim','request','Ajukan klub baru',plusIcon,true):'')+
+ module('Cari tim','directory','Jelajahi klub',searchIcon)+
+ module('Kode undangan','joinCode','Gabung melalui kode',inviteIcon)+
+ (feature('openMabar')?module('Cari jadwal main','guestBrowse','Temukan open mabar',calendarIcon):'')+
+ (feature('sparring')&&cid?module('Cari lawan','sparring','Sparring antarklub',teamIcon):'')+
+ module('Papan taktik','tacticalBoard','Strategi & formasi',pitchIcon)+
+ '</div></section>'+
+ nextClubTask()+
+ (can('OWNER')?footballSection('Siapkan klub & rekrut pemain',empty('Bangun profil, program, jadwal dan promosi klub dahulu. Pemain dapat bergabung setelah klub siap.')+btn('Mulai setup klub','cmsOpen','',true)+btn('Buat promosi klub','recruitment')):'')+
+ (adminWorkspaceLink()?card('Ruang kerja platform',empty('Anda memiliki akses Super Admin. Di ruang pemain, hak akses tetap mengikuti keanggotaan klub.')+adminWorkspaceLink()):'')+
+ (state.platform&&!feature('platformConsole')?card('Pengelola platform',empty(pending?pending+' pengajuan perlu diperiksa.':'Tidak ada pengajuan menunggu.')+btn('Verifikasi klub & pengurus','review','',true)):'')+
+ careerCard()+card('Klub saya',membershipCards())+card('Gabung klub',empty('Pilih klub aktif atau gunakan tautan undangan.')+clubPicker())+
+ (!state.myMemberships.some(m=>m.status==='APPROVED')?card('Langkah berikutnya',empty('Lengkapi profil, buat klub sendiri atau ajukan bergabung dengan klub terverifikasi.')+btn('Edit profil','profileEdit')):'')+
+ card('Papan taktik virtual',empty('Simulasikan dua tim, pilih formasi dan gambar arah pergerakan pemain. Hasil bisa diunduh sebagai PNG.')+btn('Buka papan taktik','tacticalBoard','',true))
+}
 let clubSection='overview',memberFilter='ALL',memberSearch='',cycleSelection='',seasonSelection='',dueFilter='ALL';
 function resetClubUI(){statClub='';scheduleSection='active';scheduleCompetition='';matchdayFocus='';clubSection='overview';memberFilter='ALL';memberSearch='';cycleSelection='';seasonSelection='';dueFilter='ALL'}
 function clubSwitcher(){const options=state.myMemberships.filter(m=>m.status==='APPROVED'&&state.clubs.some(c=>c.id===m.clubId&&c.status==='APPROVED'));return options.length>1?'<label>Klub aktif<select id="activeClub">'+options.map(m=>'<option value="'+E(m.clubId)+'" '+(m.clubId===cid?'selected':'')+'>'+E(state.clubs.find(c=>c.id===m.clubId).name+' · '+(roles[m.role]||m.role))+'</option>').join('')+'</select></label>':''}
