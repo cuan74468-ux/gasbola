@@ -27,3 +27,7 @@ Status: requirements baseline for next implementation; not a release claim. Sour
 
 ## Current gaps verified against source
 v3/community.js capacity hardcodes 24 outfield/4 GK; club roster is currently used for finance cycles. v3/domain.js spin supports 2–4 teams, league requires completed spin and active cycle, goal/assist only. v3/runtime.js prevents concurrent unfinished active league and binds spin/league to financial cycle. Existing V009 CMS/demo remains local. These contracts must be updated coherently, not by changing labels or constants alone.
+
+## Client addendum 2 Dec 2026
+- Jadwal: provide a delete action. Implement reversible archival of agendas without linked matches; preserve attendance, guest records and audit. Restoring returns a cancelled agenda to history, not an active booking.
+- Rename Team/Season tab to Member season ini. Admin can add eligible members, record absence, choose replacement now or later, or restore an unreplaced absence; enforce capacity and GK/outfield quotas. Admin attendance override follows RSVP/queue rules and requires reason. Pre-draw roster only. After fixtures exist, future fixture-specific substitution requires a separate immutable participant snapshot design; do not edit existing results or historic rosters. No client screenshot or personal identity committed.
