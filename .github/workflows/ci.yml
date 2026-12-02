@@ -103,3 +103,4 @@ jobs:
       - run: node tests/pilot-public-cms-browser.cjs
       - run: node --check assets/v041/pilot.js
       - run: node --check assets/v042/pilot.js
+      - run: node --check assets/v042b/pilot.js
