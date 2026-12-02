@@ -9,6 +9,35 @@ async function checkFinance(page, role) {
   a.match(await page.locator('.cash-total').innerText(),/75/);
   a.equal(await page.getByText('Unrelated teammate',{exact:true}).count(),manager ? 1 : 0);
 }
+async function checkSeasonNavigation(browser, url, role) {
+  const data = fixture(role, false);
+  const period = {clubId:'C', start:'2098-12-04', end:'2098-12-11', entries:[], cap:24};
+  data.seasons = [
+    {...period, id:'closed', name:'Musim sebelumnya', open:false},
+    {...period, id:'open', name:'Musim terbuka', open:true}
+  ];
+  data.days = [{id:'cancelled', clubId:'C', date:period.start, time:'19:00', venue:'Lapangan', status:'CANCELLED'}];
+  const page = await browser.newPage({viewport:{width:390,height:844}});
+  await page.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:Date.now()+120000})));
+  await page.route('https://script.google.com/macros/s/**', route => {
+    a.equal(route.request().postDataJSON().action,'pilot.view');
+    return route.fulfill({json:{ok:true,data}});
+  });
+  await page.goto(url);
+  await page.getByRole('heading',{name:'Halo, Player One'}).waitFor();
+  a.equal(await page.getByRole('button',{name:'Lihat season',exact:true}).count(),1);
+  await page.getByRole('button',{name:'Lihat season',exact:true}).click();
+  a.equal(await page.locator('#seasonSelect').inputValue(),'open');
+  await page.locator('#seasonSelect').selectOption('closed');
+  await page.getByRole('navigation').getByRole('button',{name:'Beranda'}).click();
+  await page.getByRole('button',{name:'Lihat season',exact:true}).click();
+  a.equal(await page.locator('#seasonSelect').inputValue(),'open');
+  await page.getByRole('navigation').getByRole('button',{name:'Jadwal'}).click();
+  await page.getByRole('button',{name:'Lihat riwayat agenda',exact:true}).click();
+  await page.getByText('Dibatalkan',{exact:true}).waitFor();
+  a.equal(await page.getByRole('button',{name:'Hadir',exact:true}).count(),0);
+  await page.close();
+}
 async function checkSignIn(browser, url) {
   const page = await browser.newPage();
   await page.goto(url);
@@ -31,4 +60,4 @@ async function checkSignIn(browser, url) {
     data.cash=[];data.dues=data.dues.slice(0,1);
   }
 }
-p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:Date.now()+120000})));await p.route('https://script.google.com/macros/s/**',r=>{const x=r.request().postDataJSON();if(x.action==='pilot.mutate'){writes.push(x.payload);if(x.payload.action==='profile.bio')data.profile.bio=x.payload.bio;if(x.payload.action==='day.create')data.days.push({id:'D1',clubId:'C',date:x.payload.date,time:x.payload.time,venue:x.payload.venue,capacity:x.payload.capacity,status:'OPEN'})}return r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({ok:true,data})})});await p.goto('http://127.0.0.1:'+server.address().port+'/app.html');await p.getByRole('heading',{name:'Halo, Player One'}).waitFor();await p.getByRole('navigation').getByRole('button',{name:'Profil'}).click();await p.getByRole('heading',{name:'Biodata lengkap',exact:true}).waitFor();await p.getByRole('heading',{name:'Indikator performa',exact:true}).waitFor();a.equal(await p.locator('.career-grid strong').evaluateAll(xs=>xs.length===4&&xs.every(x=>x.textContent==='0')),true);await p.getByRole('button',{name:'Lengkapi biodata',exact:true}).click();await p.locator('[name=heightCm]').fill('180');await p.getByRole('button',{name:'Simpan',exact:true}).click();await p.getByText('180 cm',{exact:true}).waitFor();a.equal(writes.at(-1).action,'profile.bio');await p.getByRole('navigation').getByRole('button',{name:'Tim'}).click();const manager=['OWNER','MATCH_ADMIN','TREASURER'].includes(role),match=['OWNER','MATCH_ADMIN'].includes(role);a.equal(await p.getByRole('button',{name:'Kelola klub',exact:true}).count(),manager?1:0);await checkFinance(p,role);if(manager){await p.getByRole('button',{name:'Kelola klub',exact:true}).click();a.equal(await p.getByRole('button',{name:'Edit pengaturan',exact:true}).count(),role==='OWNER'?1:0);a.equal(await p.getByRole('button',{name:'Kelola keuangan',exact:true}).count(),['OWNER','TREASURER'].includes(role)?1:0)}await p.getByRole('navigation').getByRole('button',{name:'Jadwal'}).click();a.equal(await p.getByRole('button',{name:'Buat jadwal',exact:true}).count(),match?1:0);if(match){await p.getByRole('button',{name:'Buat jadwal',exact:true}).click();await p.getByRole('button',{name:'Simpan',exact:true}).click();await p.locator('.matchday-hero').waitFor();a.equal(writes.at(-1).action,'day.create')}a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));a.deepEqual(errors,[]);await p.close()}await checkSignIn(b,'http://127.0.0.1:'+server.address().port+'/app.html');console.log('UNIFIED ROLE WORKFLOW PASS')}finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
+p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:Date.now()+120000})));await p.route('https://script.google.com/macros/s/**',r=>{const x=r.request().postDataJSON();if(x.action==='pilot.mutate'){writes.push(x.payload);if(x.payload.action==='profile.bio')data.profile.bio=x.payload.bio;if(x.payload.action==='day.create')data.days.push({id:'D1',clubId:'C',date:x.payload.date,time:x.payload.time,venue:x.payload.venue,capacity:x.payload.capacity,status:'OPEN'})}return r.fulfill({contentType:'application/json',headers:{'Access-Control-Allow-Origin':'*'},body:JSON.stringify({ok:true,data})})});await p.goto('http://127.0.0.1:'+server.address().port+'/app.html');await p.getByRole('heading',{name:'Halo, Player One'}).waitFor();await p.getByRole('navigation').getByRole('button',{name:'Profil'}).click();await p.getByRole('heading',{name:'Biodata lengkap',exact:true}).waitFor();await p.getByRole('heading',{name:'Indikator performa',exact:true}).waitFor();a.equal(await p.locator('.career-grid strong').evaluateAll(xs=>xs.length===4&&xs.every(x=>x.textContent==='0')),true);await p.getByRole('button',{name:'Lengkapi biodata',exact:true}).click();await p.locator('[name=heightCm]').fill('180');await p.getByRole('button',{name:'Simpan',exact:true}).click();await p.getByText('180 cm',{exact:true}).waitFor();a.equal(writes.at(-1).action,'profile.bio');await p.getByRole('navigation').getByRole('button',{name:'Tim'}).click();const manager=['OWNER','MATCH_ADMIN','TREASURER'].includes(role),match=['OWNER','MATCH_ADMIN'].includes(role);a.equal(await p.getByRole('button',{name:'Kelola klub',exact:true}).count(),manager?1:0);await checkFinance(p,role);if(manager){await p.getByRole('button',{name:'Kelola klub',exact:true}).click();a.equal(await p.getByRole('button',{name:'Edit pengaturan',exact:true}).count(),role==='OWNER'?1:0);a.equal(await p.getByRole('button',{name:'Kelola keuangan',exact:true}).count(),['OWNER','TREASURER'].includes(role)?1:0)}await p.getByRole('navigation').getByRole('button',{name:'Jadwal'}).click();a.equal(await p.getByRole('button',{name:'Buat jadwal',exact:true}).count(),match?1:0);if(match){await p.getByRole('button',{name:'Buat jadwal',exact:true}).click();await p.getByRole('button',{name:'Simpan',exact:true}).click();await p.locator('.matchday-hero').waitFor();a.equal(writes.at(-1).action,'day.create')}a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));a.deepEqual(errors,[]);await p.close()}const entry='http://127.0.0.1:'+server.address().port+'/app.html';await checkSignIn(b,entry);for(const role of ['OWNER','MEMBER'])await checkSeasonNavigation(b,entry,role);console.log('UNIFIED ROLE WORKFLOW PASS')}finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});
