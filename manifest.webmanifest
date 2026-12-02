@@ -7,8 +7,8 @@
   "start_url": "./?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#07140E",
-  "theme_color": "#07140E",
+  "background_color": "#F5F7F3",
+  "theme_color": "#F5F7F3",
   "icons": [
     {
       "src": "assets/gasbola-icon-192.png",
