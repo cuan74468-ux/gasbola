@@ -1,0 +1,1 @@
+.gb-location-picker{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px;min-width:0}.gb-location-picker button{min-height:44px}.gb-location-picker small{display:block;width:100%;color:var(--text-muted,#6b7280);font-size:.75rem}.gb-location-picker>div{width:100%;display:grid;gap:6px}.gb-location-picker>div[hidden]{display:none}.gb-location-picker select{width:100%;min-width:0}
