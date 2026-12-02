@@ -24,3 +24,5 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 .theme-toggle{display:inline-grid;place-items:center;width:40px;min-width:40px;min-height:40px;padding:0;margin:0;border-radius:10px;font-size:1.2rem;line-height:1;flex:none}
 .brand-auth header{display:flex;justify-content:space-between;align-items:center}
 @media(max-width:380px){.brand-public header .brand img{width:94px}.brand-public .entry-actions a{padding-inline:5px;font-size:.65rem}.brand-public .theme-toggle{width:32px;min-width:32px}}
+
+:root:not([data-theme=dark]) :is(.primary,.share-link,.entry-register):hover{background:#075f3d;color:#fff;border-color:#075f3d}:root:not([data-theme=dark]) .brand-app .hero .primary{color:#fff}:root:not([data-theme=dark]) .brand-app .hero .outline{background:#fff;color:#173126}.brand-public .theme-toggle{min-height:44px}.brand-app .head-actions{flex-wrap:wrap;justify-content:flex-end}.brand-app label select[name=publicShowcase]{width:100%;margin-top:4px}
