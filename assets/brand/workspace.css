@@ -166,3 +166,131 @@
   .brand-app .app:has(> #nav:not([hidden])) > header {position:static}
   .brand-app .app:has(> #nav:not([hidden])) > #nav {top:8px;max-height:calc(100dvh - 16px)}
 }
+
+/* Operations-first workspace: Odoo-inspired module launcher, compact identity
+   and dense task-oriented panels. GASBOLA theme and role contracts remain intact. */
+.brand-app #screen {
+  font-size:.88rem;line-height:1.5;
+}
+.brand-app #screen > h1 {
+  font-size:clamp(1.35rem,2.2vw,1.75rem);font-weight:750;letter-spacing:-.035em;
+  margin-block:0 12px;line-height:1.2;
+}
+.brand-app #screen > .workspace-context {
+  margin:0 0 8px;padding-bottom:10px;border-bottom:1px solid var(--border-metallic);
+}
+.brand-app #screen > .gb-workspace-launcher {grid-column:1/-1;min-width:0;margin:0 0 16px}
+.brand-app .gb-section-head {display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.brand-app .gb-section-head h2 {font-size:1rem;margin:0;color:var(--text-chrome)}
+.brand-app .gb-section-head p {font-size:.78rem;color:var(--text-muted);margin:0}
+.brand-app .gb-module-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app .gb-module-grid button.gb-module {
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  gap:8px;text-align:left;width:100%;min-width:0;min-height:105px;padding:12px;
+  border:1px solid var(--border-metallic);border-radius:9px;
+  background:var(--bg-surface);color:var(--text-chrome);box-shadow:none;white-space:normal;
+}
+.brand-app .gb-module-grid .gb-module-icon {
+  display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:8px;
+  background:var(--bg-elevated);color:var(--brand-lime);
+}
+.brand-app .gb-module-grid .gb-module-icon svg {width:21px;height:21px;display:block}
+.brand-app .gb-module-grid .gb-module-primary .gb-module-icon {background:#08794d;color:#fff}
+.brand-app .gb-module-grid .gb-module-copy {min-width:0;display:grid;gap:3px}
+.brand-app .gb-module-grid .gb-module-copy strong {font-size:.84rem;font-weight:750;line-height:1.3;overflow-wrap:anywhere}
+.brand-app .gb-module-grid .gb-module-copy small {font-size:.71rem;font-weight:450;line-height:1.35;color:var(--text-muted);overflow-wrap:anywhere}
+.brand-app .gb-module-grid .gb-module:hover {border-color:var(--brand-emerald);background:var(--bg-elevated)}
+.brand-app .gb-module-grid .gb-module:focus-visible {outline:2px solid var(--brand-lime);outline-offset:2px}
+.brand-app #screen > .football-hero {
+  background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);
+  border-radius:10px;box-shadow:none;margin:0 0 12px;
+}
+.brand-app #screen > .football-hero::before {display:none}
+.brand-app #screen > .football-hero :is(h2,h3,p,.football-heading,.football-position) {color:var(--text-chrome)}
+.brand-app #screen > .football-hero .football-heading {font-size:.67rem;color:var(--text-muted);letter-spacing:.045em}
+.brand-app #screen > .football-hero .player-stage {
+  display:grid;grid-template-columns:76px minmax(0,1fr);gap:14px;align-items:center;
+  padding:14px;min-height:0;
+}
+.brand-app #screen > .football-hero .player-stage .avatar {
+  grid-column:1;grid-row:1;align-self:center;display:grid;place-items:center;
+  width:76px;height:76px;min-height:0;max-height:76px;border:1px solid var(--border-metallic);
+  background:var(--bg-elevated);border-radius:10px;color:var(--text-chrome);font-size:1.65rem;
+}
+.brand-app #screen > .football-hero .player-stage .avatar img {
+  display:block;width:100%;height:100%;max-height:100%;object-fit:cover;object-position:center 30%;
+}
+.brand-app #screen > .football-hero .player-identity {grid-column:2;grid-row:1;align-self:center;padding:0;min-width:0}
+.brand-app #screen > .football-hero .player-identity h2 {font-size:1.25rem;text-transform:none;line-height:1.2;margin:3px 0}
+.brand-app #screen > .football-hero .player-identity p {margin:3px 0;color:var(--text-muted)}
+.brand-app #screen > .football-hero .football-number {display:inline;font-size:1rem;letter-spacing:0;line-height:1.3;margin-right:6px;color:var(--brand-lime)}
+.brand-app #screen > .football-hero .football-position {font-size:.75rem;color:var(--brand-lime)}
+.brand-app #screen > .football-hero :is(.career-grid,.football-stats) {
+  border:0;border-top:1px solid var(--border-metallic);border-bottom:1px solid var(--border-metallic);
+  background:var(--bg-elevated);padding:0;margin:0;
+}
+.brand-app #screen > .football-hero :is(.career-grid,.football-stats)>div {padding:10px 5px;border:0;border-right:1px solid var(--border-metallic)}
+.brand-app #screen > .football-hero :is(.career-grid,.football-stats)>div:last-child {border-right:0}
+.brand-app #screen > .football-hero :is(.career-grid,.football-stats) strong {color:var(--text-chrome);font-size:1.25rem;line-height:1.2}
+.brand-app #screen > .football-hero :is(.career-grid,.football-stats) small {color:var(--text-muted);font-size:.72rem}
+.brand-app #screen > .football-hero .actions {margin:0;padding:10px;justify-content:flex-start;gap:6px}
+.brand-app #screen > .football-hero .actions button {
+  flex:0 1 auto;min-height:40px;background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);font-size:.77rem;
+}
+.brand-app #screen > .football-hero .actions button.primary {background:#08794d;color:#fff;border-color:#08794d}
+.brand-app #screen > .football-club .club-stage {padding:14px;grid-template-columns:minmax(0,1fr) auto;min-height:0}
+.brand-app #screen > .football-club .club-stage h2 {font-size:1.3rem;text-transform:none;margin:0 0 5px}
+.brand-app #screen > .football-club .club-stage .avatar {width:72px;height:72px;background:var(--bg-elevated);color:var(--text-chrome);border:1px solid var(--border-metallic)}
+.brand-app #screen > .football-club .club-stage p {margin:3px 0;color:var(--text-muted)}
+.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published) {border-radius:9px;padding:14px;box-shadow:none}
+.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published)>h2 {font-size:1rem;letter-spacing:-.015em;margin:0 0 8px}
+.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published)>p {font-size:.82rem;line-height:1.5}
+.brand-app #screen :is(.row,.readiness-row) {border-radius:0}
+.brand-app #screen .cms-workspace {border-radius:9px}
+.brand-app #screen .cms-heading h2 {font-size:1.3rem}
+.brand-app #screen .cms-group h3 {font-size:.95rem}
+.brand-app #screen .cms-group p {font-size:.82rem}
+.brand-app #screen .subtabs {gap:4px}
+.brand-app #screen .subtabs button {border-radius:6px;min-height:44px;font-size:.8rem}
+@media(min-width:600px) {
+  .brand-app .gb-module-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .brand-app .gb-module-grid button.gb-module {flex-direction:row;align-items:center;min-height:76px}
+}
+@media(min-width:768px) {
+  .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:172px}
+  .brand-app .app:has(> #nav:not([hidden])) > #nav {border-radius:9px}
+  .brand-app .app:has(> #nav:not([hidden])) > #nav button {border-radius:6px}
+  .brand-app .app:has(> #nav:not([hidden])) > #screen {padding-top:14px}
+  .brand-app .app:has(> #nav:not([hidden])) > .site-footer {padding:10px 20px;font-size:.75rem}
+  .brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand img {width:116px}
+  .brand-app #screen > .football-hero .player-stage {grid-template-columns:84px minmax(0,1fr);padding:16px}
+  .brand-app #screen > .football-hero .player-stage .avatar {width:84px;height:84px;max-height:84px}
+}
+@media(min-width:1000px) {
+  .brand-app .app:has(> #nav:not([hidden])) {--workspace-rail:clamp(172px,15vw,208px)}
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) {gap:12px;align-items:start}
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) > :is(.card,.football-section,.football-issue,.cms-published) {align-self:start}
+  .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) > .football-hero {grid-column:1/-1}
+  .brand-app #screen[data-page=home] > .football-hero {grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
+  .brand-app #screen[data-page=home] > .football-hero .career-grid {align-self:stretch;align-items:center;border-top:0;border-bottom:0;border-left:1px solid var(--border-metallic)}
+  .brand-app #screen[data-page=home] > .football-hero .actions {grid-column:1/-1;border-top:1px solid var(--border-metallic)}
+  .brand-app #screen > .gb-workspace-launcher {margin:0}
+}
+@media(min-width:1280px) {
+  .brand-app .gb-module-grid {grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(prefers-reduced-motion:reduce) {.brand-app .gb-module-grid .gb-module{transition:none}}
+
+/* Persistent navigation avatar, scoped to the signed-in profile tab. */
+.brand-app #nav .nav-profile-photo {
+  width:24px;height:24px;min-width:24px;flex:none;border-radius:50%;
+  border:1px solid #ffffff40;overflow:hidden;display:block;background:#303030;
+}
+.brand-app #nav .nav-profile-photo img {
+  display:block;width:100%;height:100%;object-fit:cover;object-position:center;
+}
+.brand-app #nav #navProfileIcon {flex:none}
+.brand-app #nav [data-tab=profile][aria-current=page] .nav-profile-photo {border-color:#a8f4c7}
+@media(min-width:768px) {
+  .brand-app #nav .nav-profile-photo {width:26px;height:26px;min-width:26px}
+}

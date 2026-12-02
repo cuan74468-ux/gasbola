@@ -10,7 +10,9 @@ async function checkNestedPagination(browser, url, view) {
   let expanded = false;
   await page.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token:'fixture',expiresAt:Date.now()+60000})));
   await page.route('https://script.google.com/macros/s/**', route => {
-    a.equal(route.request().postDataJSON().action,'pilot.view');
+    const req=route.request().postDataJSON();
+    if(req.action==='media.get'){a.equal(req.payload.kind,'PROFILE');a.equal(req.payload.subject,undefined);return route.fulfill({json:{ok:true,data:{jpeg:null}}});}
+    a.equal(req.action,'pilot.view');
     return route.fulfill({json:{ok:true,data:{...view,features:{...view.features,expandedPlayingFormats:expanded}}}});
   });
   try {
