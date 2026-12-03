@@ -229,7 +229,7 @@ window.GBPlayerPoster = (() => {
       try {
         const next=file?await prepare(file):(reset?'':chosen);let jpeg='';if(!next){try{jpeg=await photo()}catch{}}if(!current(n))return;let nextPicture=null;
         if(next)nextPicture=await decode(next);
-        else if(defaultSrc&&(model.kind!=='club'||!jpeg)){try{nextPicture=await decode(defaultSrc)}catch{}}
+        else if(defaultSrc&&!jpeg){try{nextPicture=await decode(defaultSrc)}catch{}}
         if(!nextPicture&&jpeg&&jpeg.length<=53336&&/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)){try{nextPicture=await decode('data:image/jpeg;base64,'+jpeg)}catch{}}
         if(!current(n))return;
         if(file||reset){adjustments.reset();fit.value='whole'}
