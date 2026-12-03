@@ -62,3 +62,9 @@ test('creator can prepare a closed future season while a different season accept
  run(s,owner,'season.close',{clubId,seasonId:active.id});run(s,owner,'season.reopen',{clubId,seasonId:draft.id});
  assert.equal(draft.open,true);assert.equal(active.open,false);assert.ok(I.inspect(s).ok);
 });
+
+test('independent GAS Creator smoke uses only synthetic in-memory state and no demo dependency',()=>{
+ const env={};vm.runInNewContext(fs.readFileSync('gas/pilot/Pilot.gs','utf8'),env);
+ const result=JSON.parse(JSON.stringify(env.gbCreatorSmoke_()));
+ assert.deepEqual(result,{status:'PASS',members:1,draftOffers:1,draftSlots:7,officialMatches:0,realWrites:0});
+});
