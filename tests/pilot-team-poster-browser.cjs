@@ -126,6 +126,7 @@ function fixture() {
     await page.reload();
     await nav('Profil'); await page.locator('#statClub').selectOption(''); await button('Unduh poster karier').click();
     await page.locator('#posterStatus').waitFor();
+    assert.equal(await page.locator('#editionImage input[type=file]').isEnabled(),true);
     await close();
     await nav('Dashboard');await button('Cari tim').click();
     release();
@@ -148,7 +149,7 @@ function fixture() {
     await button('Buletin saya').click();
     await page.locator('#editionNews').getByText('Belum ada pertandingan selesai pada edisi ini.').waitFor();
     await image.waitFor();
-    assert.ok((await image.getAttribute('alt')).includes('Main 0'));
+    assert.ok((await image.getAttribute('alt')).includes('Main 0'));for(const width of [360,768,1366]){await page.setViewportSize({width,height:900});const shape=await image.evaluate(e=>{const b=e.getBoundingClientRect();return [b.width/b.height,document.documentElement.scrollWidth<=innerWidth]});assert.ok(Math.abs(shape[0]-.8)<.02);assert.equal(shape[1],true)}await page.setViewportSize({width:360,height:900});
     const portraitBuffer=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=300;const g=c.getContext('2d');g.fillStyle='#d22';g.fillRect(0,0,160,300);g.fillStyle='#29e';g.fillRect(0,0,80,120);return c.toDataURL('image/jpeg').split(',')[1]}),'base64');
     await acceptPhoto.setInputFiles({name:'pose.jpg',mimeType:'image/jpeg',buffer:portraitBuffer});
     await button('Lepas foto pilihan').waitFor();
