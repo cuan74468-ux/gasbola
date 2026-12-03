@@ -107,3 +107,7 @@
 .brand-app .gb-integration-panel h3{font-size:1.2rem}
 @media(min-width:1000px){.brand-app .gb-pilot-summary>.gb-command-card{padding:16px}.gb-pilot-summary .gb-command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-app .gb-pilot-summary .gb-command-steps button{grid-template-columns:14px minmax(0,1fr) auto;font-size:.82rem}.gb-pilot-summary .gb-command-steps small{grid-column:auto}.brand-app .gb-command-group .gb-command-actions{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:339px){.gb-pilot-summary{grid-template-columns:minmax(0,1fr)}}
+
+/* Starter and owner share the same dashboard and rail; no synthetic club data. */
+.brand-app .gb-command-intro>button{margin-top:10px;min-height:44px;white-space:normal}
+.brand-app .gb-command-intro>button.primary{background:#08794d;color:#fff;border-color:#65b98b}
