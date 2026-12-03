@@ -50,3 +50,15 @@ test('draft formation maps only real members on full roster and club defaults do
  assert.deepEqual(f.careerCounting,{goals:false,assists:false});assert.equal(require('../v4/competition').standings(comp)[0].gf,1);
  run(s,owner,'club.careerDefaults',{clubId,counting:{goals:true,assists:true}});assert.deepEqual(f.careerCounting,{goals:false,assists:false});assert.ok(I.inspect(s).ok);
 });
+
+test('creator can prepare a closed future season while a different season accepts players',()=>{
+ const s=P.empty();run(s,owner,'club.request',identity);const clubId=s.clubs[0].id;run(s,admin,'club.review',{clubId,approve:true});
+ const base={clubId,start:'2026-12-04',end:'2026-12-20',cap:14};
+ run(s,owner,'season.create',{...base,name:'Active season'});run(s,owner,'season.create',{...base,name:'Next draft',registrationOpen:false});
+ const [active,draft]=s.seasons;assert.equal(active.open,true);assert.equal(draft.open,false);
+ assert.throws(()=>run(s,owner,'season.reopen',{clubId,seasonId:draft.id}),/SEASON_WINDOW/);
+ assert.throws(()=>run(s,owner,'season.create',{...base,name:'Invalid',registrationOpen:'false'}),/INVALID_INPUT/);
+ assert.throws(()=>run(s,owner,'season.join',{clubId,seasonId:draft.id}),/SEASON_WINDOW/);
+ run(s,owner,'season.close',{clubId,seasonId:active.id});run(s,owner,'season.reopen',{clubId,seasonId:draft.id});
+ assert.equal(draft.open,true);assert.equal(active.open,false);assert.ok(I.inspect(s).ok);
+});
