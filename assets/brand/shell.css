@@ -43,7 +43,7 @@
 .site-footer .footer-brand{margin:0;max-width:none}
 .site-footer .footer-brand img{width:84px;max-width:84px;height:auto}
 .site-footer p{margin:0;font-size:inherit}
-.site-footer>a:not(.footer-brand){display:inline-flex;align-items:center;min-height:32px;padding:0 4px}
+.site-footer>a:not(.footer-brand){display:inline-flex;align-items:center;min-height:44px;padding:0 4px}.site-footer .footer-brand{min-height:44px;align-items:center}
 .brand-app .site-footer{margin-top:12px}
 .brand-app .app:has(> #nav:not([hidden])) > .site-footer{padding:6px 14px;min-height:36px;gap:4px 12px}
 .brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand img{width:84px;max-width:84px}
@@ -61,3 +61,10 @@
 .brand-app .gb-form-heading{border-inline-start:4px solid var(--brand-lime)}
 .brand-app .gb-pilot-context:not(.demo-strip){padding:6px 10px;font-size:.75rem;line-height:1.35}
 @media(max-width:360px){.site-footer{column-gap:7px;padding-inline:8px}.site-footer .footer-brand img{width:72px;max-width:72px}}
+
+/* CMS publications retain full text and safe textContent rendering. */
+.brand-public .cms-public-note{border:1px solid var(--border-metallic);border-inline-start:3px solid var(--brand-emerald);border-radius:8px;padding:14px;margin-block:12px;background:var(--bg-surface);overflow-wrap:anywhere}
+.brand-public .cms-public-note h2{font-size:1.15rem;margin:0 0 6px}
+.brand-public .cms-public-note p{margin:0;line-height:1.5}
+.brand-public .cms-public-note img{display:block;max-width:100%;height:auto;margin-top:10px}
+.brand-auth .login-security{border-inline-start:3px solid var(--brand-emerald);text-align:left}

@@ -31,3 +31,15 @@
 .brand-app :is(#dialog,#screen) :is(input[type=checkbox],input[type=radio]){accent-color:#08794d}
 .brand-app :is(#dialog,#screen) label.check{min-height:44px;align-items:center;gap:10px}
 @media(prefers-reduced-motion:reduce){.gb-switch-track::after{transition:none}}
+
+/* Option geometry is scoped to homogeneous choices, not data or tactical grids. */
+.brand-app :is(#screen,#dialog) .gb-mode-grid{padding:0;border:0;background:transparent;gap:8px}
+.brand-app :is(#screen,#dialog) .gb-mode-grid>button{margin:0;min-width:0;overflow-wrap:anywhere}
+.brand-app :is(#screen,#dialog) .gb-mode-grid>button:only-child{grid-column:1/-1}
+@media(max-width:767px){
+ .brand-app :is(#screen,#dialog) .gb-mode-grid:has(>button:not([hidden]):nth-child(odd of button:not([hidden])):nth-last-child(1 of button:not([hidden]))){grid-template-columns:minmax(0,1fr)}
+}
+.brand-app :is(#screen,#dialog) .gb-game-switch{border-radius:5px}
+.gb-switch-track{background:#626964}
+.brand-app :is(#screen,#dialog) .gb-number-stepper>.gb-step{border-radius:5px}
+.brand-app :is(#screen,#dialog) .gb-number-stepper>input{font-variant-numeric:tabular-nums;font-weight:750}
