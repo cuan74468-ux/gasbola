@@ -23,7 +23,7 @@ async function checkCreatorFoundation(browser,url){
  const p2=await browser.newPage({viewport:{width:390,height:850}});try{
  run(s,player,'club.join',{clubId});run(s,owner,'member.review',{clubId,memberId:s.members.at(-1).id,approve:true});
  await p2.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'player-only',expiresAt:Date.now()+600000})));
- await p2.route('https://script.google.com/macros/s/**',r=>r.fulfill({json:{ok:true,data:P.view(s,player)}}));await p2.goto(url+'/app.html#business');await p2.getByRole('heading',{name:'Halo, Player'}).waitFor();a.equal(await p2.locator('#nav button').count(),4);a.equal(await p2.locator('#screen [data-a=businessEdit]').count(),0);a.equal(new URL(p2.url()).hash,'#home');
+ await p2.route('https://script.google.com/macros/s/**',r=>r.fulfill({json:{ok:true,data:P.view(s,player)}}));await p2.goto(url+'/app.html#business');await p2.getByRole('heading',{name:'Halo, Player'}).waitFor();a.equal(await p2.locator('#nav button').count(),5);a.equal(await p2.locator('#nav [data-tab=business]').count(),0);a.equal(await p2.locator('#screen [data-a=businessEdit]').count(),0);a.equal(new URL(p2.url()).hash,'#home');
  }finally{await p2.close()}
  console.log('SINGLE OWNER / BUSINESS DRAFT / FORMATION RELOAD / CREATOR NAVIGATION / PLAYER ROUTE DENIAL PASS');
  }finally{await page.close()}
