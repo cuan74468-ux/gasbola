@@ -146,7 +146,7 @@ async function checkMatchdayResults(browser,url){
   run(state,owner,'match.event',{clubId,compId:comp.id,fixtureId:f.id,event:{kind:'OWN_GOAL',memberId:opponent.id,minute:2}});
   const page=await browser.newPage({viewport:{width:390,height:850}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
-  let actor=owner,jpeg=null,flags=true;
+  let actor=owner,jpeg=null,flags=true,awardHistory=false;
   await page.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test',expiresAt:Date.now()+600000})));
   await page.route('https://script.google.com/macros/s/**',async route=>{
     const req=route.request().postDataJSON(),p=req.payload;
@@ -158,6 +158,7 @@ async function checkMatchdayResults(browser,url){
       }else run(state,actor,p.action,p);
     }
     const v=P.view(state,actor);v.features.squadLogos=flags;v.features.keeperCleanSheets=flags;v.features.sessionMotm=flags;
+    if(awardHistory){const target=v.comps.find(x=>x.id===comp.id);target.fixtures=[...target.fixtures,...Array.from({length:9},(_,i)=>({...target.fixtures[0],id:'award-fixture-'+i,date:'2026-11-'+String(10+i).padStart(2,'0')})),{...target.fixtures[0],id:'unfinished-award',date:'2026-11-30',status:'SCHEDULED'}]}
     return route.fulfill({json:{ok:true,data:v}});
   });
   try{
@@ -207,6 +208,17 @@ async function checkMatchdayResults(browser,url){
     a.equal(await platforms.locator('a').count(),9);a.equal(await platforms.locator('a svg').count(),9);a.equal(await platforms.getByRole('link',{name:'WhatsApp',exact:true}).count(),1);
     a.ok(await platforms.locator('a').evaluateAll(links=>links.every(el=>getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(el).borderTopWidth==='0px'&&el.getBoundingClientRect().width>=44)));
     await page.locator('#dialog').getByRole('button',{name:'Tutup',exact:true}).click();
+    awardHistory=true;await page.reload();await page.getByRole('button',{name:/Riwayat/}).first().click();await panel.waitFor();
+    const awards=page.getByRole('region',{name:'MOTM sesi'}),beforeAwards=JSON.stringify(state);
+    a.equal(await awards.locator('.gb-award-row:visible').count(),3);
+    a.equal(await awards.locator('time').first().getAttribute('datetime'),'2026-12-04');
+    a.equal(await awards.locator('time[datetime="2026-11-30"]').count(),0);
+    const awardNext=awards.getByRole('button',{name:'Halaman berikutnya'}),awardPrev=awards.getByRole('button',{name:'Halaman sebelumnya'});
+    await awardNext.click();a.equal(await awards.locator('.gb-page-status').innerText(),'4–6 dari 10');
+    await awardNext.click();await awardNext.click();a.equal(await awards.locator('.gb-award-row:visible').count(),1);a.ok(await awardNext.isDisabled());
+    await awardPrev.click();a.equal(await awards.locator('.gb-award-row:visible').count(),3);
+    for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:850});await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));const geometry=await awards.locator('.gb-award-row:visible').evaluateAll(rows=>rows.map(row=>{const r=row.getBoundingClientRect(),info=row.firstElementChild.getBoundingClientRect(),b=row.querySelector('button').getBoundingClientRect();return {rowWidth:r.width,textWidth:info.width,buttonHeight:b.height,buttonRight:b.right,rowRight:r.right,buttonLeft:b.left,textRight:info.right}}));for(const g of geometry)a.ok(g.textWidth>=Math.min(90,g.rowWidth*.4)&&g.buttonLeft>=g.textRight-1&&g.buttonRight<=g.rowRight+1&&g.buttonHeight>=44,'MOTM geometry '+width+' '+JSON.stringify(g));a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'MOTM overflow '+width)}
+    a.equal(JSON.stringify(state),beforeAwards);awardHistory=false;
     actor=player;await page.reload();await page.getByRole('button',{name:/Riwayat/}).first().click();await panel.waitFor();
     a.equal(await page.getByText('Logo tim',{exact:true}).count(),0);
     a.equal(await page.getByRole('button',{name:'Ganti MOTM sesi'}).count(),0);
