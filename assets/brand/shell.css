@@ -80,7 +80,7 @@
 .brand-app #screen[data-page=finance],.brand-app #nav [data-tab=finance]{--gb-section-accent:var(--brand-emerald)}
 .brand-app #screen[data-page=profile],.brand-app #nav [data-tab=profile]{--gb-section-accent:var(--gb-cyan)}
 .brand-app #screen>h1::before{background:var(--gb-section-accent,var(--brand-emerald))}
-.brand-app #screen>:is(.card,.football-section,.cms-workspace) h2{border-inline-start:3px solid var(--gb-section-accent,var(--brand-emerald));padding-inline-start:8px}
+ .brand-app #screen>:is(.card,.football-section,.cms-workspace)>h2{border-inline-start:3px solid var(--gb-section-accent,var(--brand-emerald));padding-inline-start:8px}
 .brand-app #nav button:not([aria-current=page]) svg{color:var(--gb-section-accent,#b5b5b5)}
 /* Fixed dark navigation needs high contrast even in light page mode. */
 .brand-app #nav [data-tab=schedule]:not([aria-current=page]) svg{color:#65c6ff}
@@ -97,7 +97,14 @@
 .gb-pagination{gap:8px;border-top:1px solid var(--border-metallic);padding-top:6px}
 .gb-pagination .gb-page-status{min-width:88px;text-align:center}
 @media(prefers-reduced-motion:no-preference){
- @keyframes gb-list-enter{from{opacity:.72;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+ @keyframes gb-list-enter{from{transform:translateY(2px)}to{transform:translateY(0)}}
  .gb-page-item:not([hidden]),.cms-asset-row:not([hidden]),.brand-admin #rows article:not([hidden]){animation:gb-list-enter .18s ease-out}
  .brand-app #screen>.workspace-context{animation:gb-list-enter .18s ease-out}
 }
+
+/* Keep pagination legible at all widths; preserve the original semantic labels. */
+.gb-pagination{min-height:52px;box-sizing:border-box;flex-wrap:wrap}
+.gb-pagination button{border-radius:6px}
+.gb-pagination button:disabled{opacity:.55}
+.gb-page-status{font-size:.82rem;font-weight:600;line-height:1.4}
+.brand-app #screen .gb-page-item,.brand-admin #rows .card,.dynamic-cms{min-width:0}

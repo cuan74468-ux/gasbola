@@ -757,7 +757,7 @@ document.addEventListener('click', event => {
   const first = page * size;
   const end = Math.min(first + size, items.length);
   Array.from(items).forEach((item, index) => { item.hidden = index < first || index >= end; });
-  controls.querySelector('.gb-page-status').textContent = (first + 1) + '–' + end + ' dari ' + items.length;
+  const status=controls.querySelector('.gb-page-status');status.textContent = (first + 1) + '–' + end + ' dari ' + items.length;status.setAttribute('aria-label','Halaman '+(page+1)+' dari '+(lastPage+1)+'. '+status.textContent);
   controls.querySelector('[data-page-step="-1"]').disabled = page === 0;
   controls.querySelector('[data-page-step="1"]').disabled = page === lastPage;
   if(button.disabled)controls.querySelector(button.dataset.pageStep==='1'?'[data-page-step="-1"]':'[data-page-step="1"]').focus({preventScroll:true});
