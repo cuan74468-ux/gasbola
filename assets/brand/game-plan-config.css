@@ -1,0 +1,39 @@
+/* Page-mode configuration reuses native non-modal host; confirmation dialogs remain modal. */
+.gb-config-brand{display:none}
+body.brand-app:has(#dialog.gb-config-page[open]) .app{display:contents!important}
+body.brand-app:has(#dialog.gb-config-page[open]) .app>:not(#notice){display:none!important}
+body.brand-app:has(#dialog.gb-config-page[open]) #notice{z-index:20;bottom:76px;left:50%;right:auto;transform:translateX(-50%);width:min(92%,550px)}
+body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display:block;box-sizing:border-box;width:100%;max-width:none;min-height:100vh;min-height:100dvh;max-height:none;margin:0;border:0;border-radius:0;overflow:visible;background:var(--bg-obsidian,#171917);color:var(--text-chrome,#f2f2f2);overscroll-behavior:auto}
+.brand-app #dialog.gb-config-page>header{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr) 48px;gap:12px;align-items:center;padding:12px clamp(10px,3vw,36px);background:#181a19;color:#eff6f1;border-bottom:1px solid #46594c}
+.brand-app #dialog.gb-config-page .gb-config-brand{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+.gb-config-brand img{width:min(154px,100%);height:auto;object-fit:contain}
+.gb-config-brand span{font-size:.6rem;letter-spacing:.06em;font-weight:750;color:#a6dcb9}
+.brand-app #dialog.gb-config-page #title{margin:0;min-width:0;font-size:clamp(1.25rem,2.5vw,2rem);line-height:1.15;color:#f2f7f3;overflow-wrap:anywhere;text-align:center}
+.brand-app #dialog.gb-config-page #close{width:44px;min-height:44px;background:#29382e;color:#f1f7f3;border:1px solid #52695b;border-radius:6px}
+.brand-app #dialog.gb-config-page #body{box-sizing:border-box;width:100%;max-width:1440px;margin:auto;padding:clamp(12px,2.5vw,28px);overflow-wrap:anywhere;min-width:0}
+.brand-app #dialog.gb-config-page #body:has(>.gb-config-rail){display:grid;grid-template-columns:minmax(210px,.7fr) minmax(0,1.7fr);gap:20px;align-items:start}
+.gb-config-rail{position:sticky;top:100px;min-width:0;background:#1b2d23;color:#f2f7f3;border:1px solid #425b4a;border-radius:8px;padding:16px;display:grid;gap:12px}
+.gb-config-eyebrow{font-size:.68rem;letter-spacing:.08em;font-weight:800;color:#b6e5c7}
+.gb-config-rail h3{color:#fff;margin:0;font-size:1.45rem;overflow-wrap:anywhere}
+.gb-config-fieldmark{background:#254a34;border:1px solid #527c60;border-radius:5px;padding:12px}
+.gb-config-fieldmark svg{display:block;width:100%;max-height:145px}
+.gb-config-live{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin:0;font-size:.8rem;align-items:center}
+.gb-config-live dt{color:#b8d2c1}.gb-config-live dd{margin:0;font-weight:750;color:#f0f8f2;overflow-wrap:anywhere}
+.gb-config-rail p{font-size:.78rem;line-height:1.4;color:#bfcec4;margin:0}
+.brand-app #dialog.gb-config-page #form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start;min-width:0;margin:0}
+.brand-app #dialog.gb-config-page #form>*{min-width:0;max-width:100%}
+.brand-app #dialog.gb-config-page #form>:not(label){grid-column:1/-1}
+.brand-app #dialog.gb-config-page #form>label:has(textarea),.brand-app #dialog.gb-config-page #form>label:has(.gb-location-picker),.brand-app #dialog.gb-config-page #form>label:has(input[type=file]){grid-column:1/-1}
+.brand-app #dialog.gb-config-page #form label{margin:0;font-size:.86rem;line-height:1.4}
+.brand-app #dialog.gb-config-page #form :is(input:not([type=checkbox]):not([type=radio]),select,textarea){width:100%;max-width:100%;min-width:0;box-sizing:border-box;min-height:46px;font-size:1rem}
+.brand-app #dialog.gb-config-page #form fieldset{min-width:0;max-width:100%;margin:0;padding:14px;border:1px solid var(--border-metallic,#52695b);border-radius:7px;background:var(--bg-surface,#1e1e1e)}
+.brand-app #dialog.gb-config-page #form fieldset legend{font-weight:800;padding:0 6px}
+.brand-app #dialog.gb-config-page #form .gb-config-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.brand-app #dialog.gb-config-page #form .gb-config-section>label:has(textarea){grid-column:1/-1}
+.brand-app #dialog.gb-config-page #form .gb-config-section>:not(label){grid-column:1/-1}
+.brand-app #dialog.gb-config-page #form .gb-config-squad{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:12px;padding:10px;border:1px solid var(--border-metallic);border-radius:6px}
+.brand-app #dialog.gb-config-page #form .error:empty{display:none}
+.gb-config-actions{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:var(--bg-surface,#1e1e1e);border:1px solid var(--border-metallic,#52695b);border-radius:7px;box-shadow:0 -3px 12px #0002}
+.brand-app #dialog.gb-config-page .gb-config-actions>button{min-height:48px;width:100%;margin:0;padding:8px;font-weight:750;white-space:normal;overflow-wrap:anywhere;border-radius:6px}
+.brand-app #dialog.gb-config-page .gb-config-actions>button.primary{background:#08794d;border-color:#08794d;color:#fff}
+@media(max-width:767px){.brand-app #dialog.gb-config-page>header{grid-template-columns:minmax(82px,.7fr) minmax(0,1.3fr) 44px;gap:6px;padding:9px}.gb-config-brand span{font-size:.48rem;letter-spacing:0}.brand-app #dialog.gb-config-page #title{font-size:1.15rem}.brand-app #dialog.gb-config-page #body:has(>.gb-config-rail){grid-template-columns:minmax(0,1fr);gap:12px}.gb-config-rail{position:static;grid-template-columns:1fr 1fr;padding:12px;gap:6px}.gb-config-eyebrow,.gb-config-rail h3,.gb-config-rail p{grid-column:1/-1}.gb-config-fieldmark{padding:6px}.gb-config-fieldmark svg{max-height:64px}.gb-config-live{font-size:.72rem;gap:4px}.brand-app #dialog.gb-config-page #form,.brand-app #dialog.gb-config-page #form .gb-config-section{grid-template-columns:minmax(0,1fr)}.gb-config-actions{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}}
