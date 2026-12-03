@@ -193,6 +193,7 @@ async function checkMatchdayResults(browser,url){
   try{
     await page.goto(url+'/app.html#schedule');
     const panel=page.getByRole('region',{name:'Klasemen lengkap'});await panel.waitFor();
+    a.equal(await page.locator('.gb-match-card-head strong').first().innerText(),'LAGA #1');a.equal(await page.locator('.gb-match-team-events').count(),2);const ownGoal=page.locator('.gb-match-team-events').filter({hasText:'Gol bunuh diri'});a.equal(await ownGoal.count(),1);a.match(await ownGoal.innerText(),new RegExp(opponent.name));a.equal(await ownGoal.getByRole('button',{name:'Batalkan',exact:true}).count(),1);
     a.deepEqual(await panel.locator('thead th').allTextContents(),['Tim','Main','M','S','K','GM','GK','SG','Poin']);
     await page.getByText('Logo tim',{exact:true}).click();
     await page.getByRole('button',{name:'Logo '+comp.teams[0].label,exact:true}).click();
