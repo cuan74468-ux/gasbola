@@ -587,3 +587,12 @@
 .brand-app #screen .gb-optional-rehearsal{margin:8px 0;padding:6px 0}
 .brand-app #screen .gb-optional-rehearsal summary{font-size:.8rem;color:var(--text-muted);cursor:pointer;min-height:44px;align-content:center}
 .brand-app #screen [data-gb-results],.brand-app #screen .card:has(>[data-gb-results]){scroll-margin-top:88px}
+
+/* Tab-local beta scoring, no simulation navigation. */
+.brand-app #screen .gb-beta-label{padding:10px;border-inline-start:3px solid var(--gb-amber);font-size:.8rem;color:var(--text-chrome);background:var(--bg-elevated);overflow-wrap:anywhere}
+.brand-app #screen .gb-beta-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.brand-app #screen .gb-beta-goals button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.brand-app #screen .gb-beta-event{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid var(--border-metallic);padding:6px 0;min-width:0;font-size:.8rem}
+.brand-app #screen .gb-beta-event>div:first-child{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}
+.brand-app #screen .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.brand-app #screen .gb-beta-event-tools button{min-height:44px;white-space:normal}
