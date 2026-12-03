@@ -1,10 +1,18 @@
 /* Semantic mobile sizing: ordinary action groups use parity, not caption length. */
 @media(max-width:767px){
- .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):has(>:is(button,a):not([hidden]):nth-child(odd of :is(button,a):not([hidden])):nth-last-child(1 of :is(button,a):not([hidden]))){grid-template-columns:minmax(0,1fr)}
+ .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):has(>:is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden]):nth-child(odd of :is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden])):nth-last-child(1 of :is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden]))){grid-template-columns:minmax(0,1fr)}
  .brand-app #dialog .gb-activity{grid-template-columns:minmax(0,1fr)}
  .brand-app #screen [data-a=joinSelected]{width:100%;margin-inline:0}
 }
-.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a):only-child{grid-column:1/-1}
+/* Utilities occupy their own aligned row, never a column of normal actions. */
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(.gb-trash,.cms-remove,.remove-league-day){grid-column:1/-1;justify-self:end;align-self:center;position:static;width:44px;min-width:44px;max-width:44px;height:44px;min-height:44px;flex:none;padding:0;margin:0}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden]):nth-child(1 of :is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden])):nth-last-child(1 of :is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden])){grid-column:1/-1}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>[hidden]{display:none!important}
+@media(max-width:767px){
+ .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):has(>:is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden])){width:100%;box-sizing:border-box}
+ .brand-app #screen :is(.card,.league-block,.competition-preparation)>button:not(.gb-trash,.cms-remove,.remove-league-day){width:100%;max-width:100%;margin:4px 0;box-sizing:border-box}
+ .brand-app #screen :is(.row,.readiness-row)>button:not(.gb-trash,.cms-remove,.remove-league-day){flex:1 1 100%;width:100%;max-width:100%;margin-inline:0;box-sizing:border-box}
+}
 .brand-app #dialog .share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .brand-app #dialog .gb-share-platforms{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0;margin:6px 0;border:0}
 .brand-app #dialog .gb-share-platforms a.share-link{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;padding:8px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:var(--text-main,#16452e);text-decoration:none}
