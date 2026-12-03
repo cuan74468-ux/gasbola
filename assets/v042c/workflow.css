@@ -5,3 +5,15 @@
 .gb-standings th:first-child{text-align:start}.gb-standings abbr{border:0;text-decoration:none}.gb-standings td:last-child{font-weight:700}
 .gb-squad-name{display:inline-flex;align-items:center;gap:.35em;vertical-align:middle}.gb-squad-badge{display:inline-grid;place-items:center;flex:0 0 1.6rem;width:1.6rem;height:1.6rem;border-radius:50%;overflow:hidden;background:var(--squad-color);font-size:.64rem;font-weight:700;color:white;text-shadow:0 1px 2px #111}
 .gb-squad-badge img{width:100%;height:100%;object-fit:cover}.gb-squad-controls{margin:.55rem 0}
+
+/* External result: bounded inputs with compact, responsive player rows. */
+.gb-external-result{width:100%;min-width:0;display:grid;gap:6px;padding:10px;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-surface)}
+.gb-external-result>strong{overflow-wrap:anywhere}
+.gb-external-result p{margin:0}
+.gb-external-result details{min-width:0}
+.gb-external-player,.gb-career-counting{min-width:0;margin:10px 0;padding:12px;border:1px solid var(--border-metallic);border-radius:8px}
+.gb-external-player legend,.gb-career-counting legend{font-weight:650;padding:0 5px}
+.gb-external-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gb-external-metrics label{min-width:0}
+.gb-external-metrics input{width:100%;min-width:0}
+@media(min-width:600px){.gb-external-player .gb-external-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}}
