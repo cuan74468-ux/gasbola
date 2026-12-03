@@ -11,7 +11,11 @@ async function checkAccountLoading(browser,url){
   await page.goto(url+'/app.html',{waitUntil:'domcontentloaded'});
   await page.locator('.gb-loading-account').waitFor();a.equal(await page.locator('#nav').isVisible(),false);a.equal(await page.locator('.site-footer').isVisible(),false);
   const loader=page.locator('.gb-loading-ball');a.equal(await loader.evaluate(el=>getComputedStyle(el).animationName),'gb-ball-bounce');
+  a.equal(await loader.locator('svg').getAttribute('viewBox'),'0 0 96 96');a.equal(await loader.locator('radialGradient').count(),2);
+  const stage=page.locator('.gb-loading-stage');a.equal(await stage.evaluate(el=>getComputedStyle(el,'::before').animationName),'gb-loader-orbit');
   await page.emulateMedia({reducedMotion:'reduce'});a.equal(await loader.evaluate(el=>getComputedStyle(el).animationName),'none');
+  a.equal(await loader.locator('svg').evaluate(el=>getComputedStyle(el).animationName),'none');a.equal(await stage.evaluate(el=>getComputedStyle(el,'::before').animationName),'none');a.equal(await stage.evaluate(el=>getComputedStyle(el,'::after').animationName),'none');
+  for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:800});const b=await loader.boundingBox(),s=await stage.boundingBox();a.ok(b&&s&&b.width===88&&b.x>=s.x&&b.x+b.width<=s.x+s.width&&b.y>=s.y&&b.y+b.height<=s.y+s.height)}
   for(const width of [320,390,768,1280]){await page.setViewportSize({width,height:800});a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))}
   await page.locator('#gbLoadingHelp').waitFor({state:'visible',timeout:10000});a.ok(await page.getByRole('button',{name:'Coba lagi',exact:true}).isVisible());a.equal(await page.getByRole('link',{name:'Masuk kembali',exact:true}).getAttribute('href'),'auth.html');
   release();await page.getByRole('heading',{name:'Halo, Owner'}).waitFor();a.equal(await page.locator('.gb-loading-account').count(),0);a.equal(await page.locator('body').evaluate(el=>el.classList.contains('gb-account-loading')),false);
