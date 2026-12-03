@@ -1,0 +1,36 @@
+/* Content studio: actual export preview, local tools, no external editor dependencies. */
+.brand-app #dialog .gb-content-studio,.brand-app #dialog .gb-media-studio{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:20px;align-items:start;min-width:0}
+.gb-studio-stage{position:sticky;top:105px;display:grid;justify-items:center;gap:6px;min-width:0;background:var(--bg-elevated);border:1px solid var(--border-metallic);border-radius:6px;padding:12px}
+.gb-studio-art{width:100%;max-width:540px;min-width:0}
+.brand-app #dialog .gb-studio-art .player-poster{display:block;width:100%;height:auto;max-height:none;max-width:100%;aspect-ratio:4/5;object-fit:contain;margin:0;box-shadow:0 6px 18px #0003;border-radius:2px;touch-action:none;cursor:grab;user-select:none}
+.gb-studio-art .player-poster:active,#mediaPreview:active{cursor:grabbing}
+.gb-studio-hint{font-size:.75rem;text-align:center;margin:0}
+.gb-studio-stage #posterStatus:empty{display:none}
+.gb-studio-tools{min-width:0;display:grid;gap:12px;padding:12px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:6px}
+.gb-studio-tools h3{margin:0}
+.gb-studio-tools .bulletin-editor{border:0;padding:0;margin:0;display:grid;gap:10px}
+.gb-studio-tools label,.gb-photo-controls label{display:block;margin:0;min-width:0}
+.gb-studio-tools :is(input,select,textarea){max-width:100%;width:100%;box-sizing:border-box;font-size:1rem}
+.gb-photo-sliders{display:grid;gap:10px}
+.gb-photo-sliders label{font-size:.83rem;font-weight:650}
+.gb-photo-sliders output{float:right;color:var(--text-muted);font-variant-numeric:tabular-nums}
+.brand-app #dialog .gb-photo-sliders input[type=range]{display:block;min-height:44px;width:100%;padding:0;margin:0;accent-color:var(--brand-emerald);background:transparent;border:0}
+.gb-photo-actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.gb-photo-actions button{min-width:0;min-height:44px;margin:0;white-space:normal;font-size:.78rem;padding:6px}
+.gb-photo-actions button[aria-pressed=true]{background:var(--brand-emerald);color:#fff}
+:root[data-theme=dark] .gb-photo-actions button[aria-pressed=true]{color:#07140e}
+.gb-studio-caption{resize:vertical;min-height:80px}
+.brand-app #dialog .gb-media-studio #mediaPreview{width:min(100%,360px);aspect-ratio:1;display:grid;place-items:center;overflow:hidden;touch-action:none;cursor:grab}
+.brand-app #dialog .gb-media-studio #mediaPreview img{width:100%;height:100%;object-fit:contain;pointer-events:none;border-radius:0}
+.gb-creator-hero{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) minmax(72px,120px);gap:12px;align-items:center;background:#202020;color:#f2f2f2;border-top:3px solid #10b981;border-radius:6px;padding:20px;isolation:isolate;position:relative;overflow:hidden}
+.gb-creator-hero::before{content:'';position:absolute;inset:0 0 0 auto;width:35%;background:#10b98118;clip-path:polygon(40% 0,100% 0,100% 100%,0 100%);z-index:-1;pointer-events:none}
+.gb-creator-hero small{font-size:.74rem;letter-spacing:.07em;color:#75e0a9}
+.gb-creator-hero h2{font-size:clamp(2rem,5vw,3.5rem);line-height:1.05;margin:8px 0;overflow-wrap:anywhere;color:#f2f2f2}
+.gb-creator-hero p{color:#c8c8c8;margin:0}
+.gb-creator-hero .avatar{width:100%;height:auto;aspect-ratio:1;background:transparent;border:0;margin:0}
+.gb-creator-hero .avatar img{object-fit:contain}
+.gb-creator-hero>.actions{grid-column:1/-1}
+.brand-app .football-hero.football-club .club-stage{grid-template-columns:minmax(0,1fr) minmax(74px,32%);align-items:center}
+.brand-app .football-hero.football-club .club-stage .avatar{width:100%;height:auto;aspect-ratio:1;max-height:200px;background:transparent;border:0}
+.brand-app .football-hero .player-stage .avatar img{object-fit:contain}
+@media(max-width:767px){.brand-app #dialog .gb-content-studio,.brand-app #dialog .gb-media-studio{grid-template-columns:minmax(0,1fr);gap:10px}.gb-studio-stage{position:static;padding:8px}.gb-studio-art{max-width:min(100%,340px)}.gb-studio-tools{padding:10px}.gb-photo-actions{grid-template-columns:minmax(0,1fr)}.gb-creator-hero{padding:14px}}
