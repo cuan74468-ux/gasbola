@@ -201,8 +201,8 @@ window.GBPlayerPoster = (() => {
   }
   function editor(root, {model, photo, remembered, save, active, filename, defaultSrc=''}) {
     root.classList.add('gb-content-studio');
-    root.innerHTML='<div class="gb-studio-stage"><div class="gb-studio-art"><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
-      '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor"><label class="photo-control">Pilih foto '+(model.kind==='club'?'klub':'pose pemain')+'<input type="file" accept="image/jpeg,image/png,image/webp"></label>'+
+    root.innerHTML='<div class="gb-studio-stage"><label class="gb-studio-upload">Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp"></label><div class="gb-studio-art"><div class="gb-studio-placeholder">Pratinjau poster 4:5</div><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
+      '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor">'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
       '<div class="gb-adjustments"></div><button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
       '<label class="gb-caption-label">Caption<textarea class="gb-studio-caption" rows="3" maxlength="600"></textarea></label><p class="bulletin-note">JPG 1080 × 1350 · pengaturan karya berlaku di sesi ini. Periksa izin foto sebelum membagikan.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div></div>';
@@ -218,16 +218,16 @@ window.GBPlayerPoster = (() => {
     function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:(model.demo?'[DEMO — DATA FIKTIF] ':'')+captionField.value,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
     function render(n){
       if(!current(n)||pending)return;const adjust=adjustments.value(),src=draw(model,picture,fit.value==='fill',adjust);
-      lastSrc=src;img.src=src;img.hidden=false;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';
+      lastSrc=src;img.src=src;img.hidden=false;root.querySelector('.gb-studio-placeholder').hidden=true;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';
       save(chosen||adjust||fit.value==='fill'?{src:chosen,fit:fit.value,adjust}:null);
       mountShare(n,src);
     }
     function schedule(){if(pending||!current(revision))return;link.hidden=true;shareOptions.replaceChildren();if(frame)return;const n=revision;frame=requestAnimationFrame(()=>{frame=0;try{render(n)}catch{if(current(n))status.textContent='Gambar belum bisa dibuat.'}})}
     async function redraw(file,reset=false) {
-      const n=++revision;if(frame){cancelAnimationFrame(frame);frame=0}pending=true;fit.disabled=remove.disabled=input.disabled=true;adjustments.enable(false);
+      const n=++revision;if(frame){cancelAnimationFrame(frame);frame=0}pending=true;fit.disabled=remove.disabled=true;input.disabled=false;drag.disabled=true;adjustments.enable(false);
       link.hidden=true;shareOptions.replaceChildren();status.textContent='Menyiapkan gambar…';
       try {
-        const next=file?await prepare(file):(reset?'':chosen),jpeg=next?'':await photo();let nextPicture=null;
+        const next=file?await prepare(file):(reset?'':chosen);let jpeg='';if(!next){try{jpeg=await photo()}catch{}}if(!current(n))return;let nextPicture=null;
         if(next)nextPicture=await decode(next);
         else if(defaultSrc&&(model.kind!=='club'||!jpeg)){try{nextPicture=await decode(defaultSrc)}catch{}}
         if(!nextPicture&&jpeg&&jpeg.length<=53336&&/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)){try{nextPicture=await decode('data:image/jpeg;base64,'+jpeg)}catch{}}
@@ -236,7 +236,7 @@ window.GBPlayerPoster = (() => {
         chosen=next;picture=nextPicture;pending=false;render(n);
       }catch(err){
         if(!current(n))return;pending=false;status.textContent=file?(err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.'):'Gambar belum bisa dibuat. Buka kembali buletin.';
-        if(lastSrc){link.hidden=false;mountShare(n,lastSrc)}
+        if(lastSrc){link.hidden=false;mountShare(n,lastSrc)}else{const message=status.textContent;try{render(n);status.textContent=message}catch{status.textContent=message}}
       }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture);drag.disabled=!picture}}
     }
     input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f)};

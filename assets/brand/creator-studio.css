@@ -42,3 +42,21 @@
 .gb-drag-mode[aria-pressed=true]{background:var(--brand-emerald);color:#fff}
 :root[data-theme=dark] .gb-drag-mode[aria-pressed=true]{color:#07140e}
 @media(max-width:767px){.gb-studio-stage{padding-inline:12px}}
+
+/* Portrait stage is an explicit box, not an intrinsic image size.
+   Avatar storage remains square; the square safe area sits inside a 4:5 stage. */
+.brand-app #dialog .gb-studio-stage{width:100%;box-sizing:border-box;justify-items:center;min-width:0}
+.brand-app #dialog .gb-studio-art{position:relative;width:min(100%,440px);aspect-ratio:4/5;overflow:hidden;background:#202020;border-radius:3px}
+.brand-app #dialog .gb-studio-art .player-poster{position:absolute;inset:0;width:100%;height:100%;max-height:none;max-width:none;aspect-ratio:auto;object-fit:contain;border-radius:0;box-shadow:none}
+.brand-app #dialog .gb-studio-art .player-poster[hidden]{display:none!important}
+.gb-studio-placeholder{position:absolute;inset:0;display:grid;place-content:center;text-align:center;padding:20px;color:#d3d3d3;font-size:.85rem}
+.brand-app #dialog .gb-media-frame{position:relative;display:grid;place-items:center;width:min(100%,400px);aspect-ratio:4/5;overflow:hidden;background:#242424;border-radius:3px;padding:12px;box-sizing:border-box}
+.brand-app #dialog .gb-media-studio #mediaPreview{width:100%;height:auto;aspect-ratio:1;max-width:none;max-height:none;min-height:0;margin:0;border-radius:0;box-sizing:border-box;background:#363636;color:#f2f2f2;border:1px dashed #b7b7b7}
+.brand-app #dialog .gb-media-studio #mediaPreview img{display:block;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
+.gb-media-frame small{position:absolute;bottom:8px;left:0;right:0;text-align:center;color:#e1e1e1;font-size:.72rem;pointer-events:none}
+.brand-app #dialog .gb-studio-upload{display:grid;gap:5px;width:min(100%,440px);box-sizing:border-box;font-size:.85rem;font-weight:700;margin:0}
+.brand-app #dialog .gb-studio-upload input{display:block;width:100%;max-width:100%;min-width:0;min-height:44px;box-sizing:border-box;font-size:.9rem;padding:6px}
+.brand-app #dialog .gb-studio-upload input::file-selector-button{font:inherit;font-weight:700;background:var(--brand-emerald);color:#fff;border:0;border-radius:4px;padding:8px 10px;margin-right:6px;cursor:pointer}
+:root[data-theme=dark] .brand-app #dialog .gb-studio-upload input::file-selector-button{color:#07140e}
+.brand-app #dialog .gb-photo-actions{grid-template-columns:repeat(3,minmax(0,1fr))}
+@media(max-width:767px){.brand-app #dialog .gb-studio-art,.brand-app #dialog .gb-media-frame{width:min(100%,340px)}.brand-app #dialog .gb-studio-stage{position:static}.brand-app #dialog .gb-photo-actions{grid-template-columns:minmax(0,1fr)}}
