@@ -1,0 +1,37 @@
+name: Prune merged Fase 0B branch (one time)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/prune-fase-0b.yml']
+permissions:
+  contents: write
+  pull-requests: read
+jobs:
+  prune:
+    if: github.repository == 'cuan74468-ux/gasbola'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify exact merged PR and delete only its branch
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          branch=fase-0b-check-syntax
+          ref=refs/heads/$branch
+          test "$(git rev-parse HEAD^1)" = "2a23d93e07904562f19426282457aa608628c7c3"
+          expected="$(git rev-parse HEAD^2)"
+          test "$(git ls-remote --heads origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/48")"
+          jq -e --arg head "$expected" --arg merge "$GITHUB_SHA" --arg branch "$branch" '.merged == true and .base.ref == "main" and .head.ref == $branch and .head.sha == $head and .merge_commit_sha == $merge' <<< "$pr" >/dev/null
+          git merge-base --is-ancestor "$expected" HEAD
+          test "$(gh api "repos/$GITHUB_REPOSITORY/pulls?state=open&head=cuan74468-ux:$branch" --jq length)" = 0
+          actual="$(git ls-remote --heads origin "$ref" | cut -f1)"
+          if [ -z "$actual" ]; then echo "Already absent"; exit 0; fi
+          test "$actual" = "$expected"
+          git push --force-with-lease="$ref:$expected" origin ":$ref"
+          test -z "$(git ls-remote --heads origin "$ref")"
+          echo "VERIFIED: merged branch removed"

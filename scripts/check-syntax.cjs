@@ -6,7 +6,7 @@ const { resolve } = require('node:path');
 
 const root = resolve(__dirname, '..');
 const files = execFileSync('git', [
-  'ls-files', '--cached', '--deduplicate', '-z', '--', '*.js', '*.gs',
+  'ls-files', '--cached', '--deduplicate', '-z', '--', '*.js', '*.gs', '*.cjs', '*.mjs',
 ], { cwd: root, encoding: 'utf8' }).split('\0').filter(Boolean);
 
 if (files.length === 0) {
