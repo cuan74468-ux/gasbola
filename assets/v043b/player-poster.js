@@ -22,7 +22,7 @@ window.GBPlayerPoster = (() => {
   // Photo geometry is shared by all templates and the saved square avatar crop.
   const clamp=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;
   const defaults=()=>({x:0,y:0,zoom:100,rotation:0,flip:false,brightness:100});
-  function normalize(value={}){return {x:clamp(value.x,-100,100,0),y:clamp(value.y,-100,100,0),zoom:clamp(value.zoom,100,250,100),rotation:[0,90,180,270].includes(value.rotation)?value.rotation:0,flip:value.flip===true,brightness:clamp(value.brightness,70,130,100)}}
+  function normalize(value={}){value=value||{};return {x:clamp(value.x,-100,100,0),y:clamp(value.y,-100,100,0),zoom:clamp(value.zoom,100,250,100),rotation:[0,90,180,270].includes(value.rotation)?value.rotation:0,flip:value.flip===true,brightness:clamp(value.brightness,70,130,100)}}
   function framed(g,image,ix,iy,iw,ih,fill,adjust,anchorX=0,anchorY=0){
     const a=normalize(adjust),sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height,swap=a.rotation%180!==0;
     const rw=swap?sh:sw,rh=swap?sw:sh,k=(fill?Math.max:Math.min)(iw/rw,ih/rh)*a.zoom/100,w=rw*k,h=rh*k;
@@ -45,7 +45,7 @@ window.GBPlayerPoster = (() => {
     }};
   }
   function square(image,adjust,fill=true){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');rect(g,'#fff',0,0,256,256);framed(g,image,0,0,256,256,fill,adjust);for(const q of [.88,.75,.6,.45,.3,.2]){const b=c.toDataURL('image/jpeg',q).split(',')[1];if(b&&b.length<=53332)return b}throw Error('Foto belum dapat dikompres. Pilih gambar lain.')}
-  async function prepare(file,limit=12*1024*1024) {
+  async function prepare(file,limit=12*1024*1024,background=ink) {
     if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > limit || !file.size)
       throw Error('Pilih JPG, PNG, atau WebP hingga '+Math.round(limit/1024/1024)+' MB.');
     const bytes = new Uint8Array(await file.slice(0,12).arrayBuffer());
@@ -60,7 +60,7 @@ window.GBPlayerPoster = (() => {
       const scale=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight));
       const c=document.createElement('canvas');
       c.width=Math.max(1,Math.round(im.naturalWidth*scale)); c.height=Math.max(1,Math.round(im.naturalHeight*scale));
-      const g=c.getContext('2d'); rect(g,ink,0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+      const g=c.getContext('2d'); rect(g,background,0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
       return c.toDataURL('image/jpeg',0.94);
     } finally { URL.revokeObjectURL(url); }
   }
@@ -201,7 +201,7 @@ window.GBPlayerPoster = (() => {
   }
   function editor(root, {model, photo, remembered, save, active, filename, defaultSrc=''}) {
     root.classList.add('gb-content-studio');
-    root.innerHTML='<div class="gb-studio-stage"><div class="gb-studio-art"><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><p class="gb-studio-hint">Geser foto atau gunakan kontrol posisi.</p></div>'+
+    root.innerHTML='<div class="gb-studio-stage"><div class="gb-studio-art"><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
       '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor"><label class="photo-control">Pilih foto '+(model.kind==='club'?'klub':'pose pemain')+'<input type="file" accept="image/jpeg,image/png,image/webp"></label>'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
       '<div class="gb-adjustments"></div><button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
@@ -214,7 +214,7 @@ window.GBPlayerPoster = (() => {
     captionField.value=baseCaption;fit.value=remembered?.fit || 'whole';
     function current(n){return n===revision && root.isConnected && active();}
     const adjustments=controls(root.querySelector('.gb-adjustments'),remembered?.adjust,()=>schedule());
-    adjustments.enable(false);adjustments.drag(img,()=>!!picture&&!pending&&root.isConnected&&active());
+    const drag=root.querySelector('.gb-drag-mode');drag.disabled=true;drag.onclick=()=>{const on=drag.getAttribute('aria-pressed')!=='true';drag.setAttribute('aria-pressed',String(on));img.classList.toggle('gb-drag-active',on)};adjustments.enable(false);adjustments.drag(img,()=>!!picture&&!pending&&drag.getAttribute('aria-pressed')==='true'&&root.isConnected&&active());
     function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:(model.demo?'[DEMO — DATA FIKTIF] ':'')+captionField.value,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
     function render(n){
       if(!current(n)||pending)return;const adjust=adjustments.value(),src=draw(model,picture,fit.value==='fill',adjust);
@@ -237,7 +237,7 @@ window.GBPlayerPoster = (() => {
       }catch(err){
         if(!current(n))return;pending=false;status.textContent=file?(err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.'):'Gambar belum bisa dibuat. Buka kembali buletin.';
         if(lastSrc){link.hidden=false;mountShare(n,lastSrc)}
-      }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture)}}
+      }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture);drag.disabled=!picture}}
     }
     input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f)};
     fit.onchange=schedule;remove.onclick=()=>redraw(null,true);captionField.oninput=()=>{if(lastSrc&&!pending&&!frame&&current(revision))mountShare(revision,lastSrc)};redraw();

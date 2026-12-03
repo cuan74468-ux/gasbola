@@ -34,3 +34,11 @@
 .brand-app .football-hero.football-club .club-stage .avatar{width:100%;height:auto;aspect-ratio:1;max-height:200px;background:transparent;border:0}
 .brand-app .football-hero .player-stage .avatar img{object-fit:contain}
 @media(max-width:767px){.brand-app #dialog .gb-content-studio,.brand-app #dialog .gb-media-studio{grid-template-columns:minmax(0,1fr);gap:10px}.gb-studio-stage{position:static;padding:8px}.gb-studio-art{max-width:min(100%,340px)}.gb-studio-tools{padding:10px}.gb-photo-actions{grid-template-columns:minmax(0,1fr)}.gb-creator-hero{padding:14px}}
+
+/* Touch scrolling is the default. Drag is explicit, and sliders always work. */
+.brand-app #dialog .gb-studio-art .player-poster,.brand-app #dialog .gb-media-studio #mediaPreview{touch-action:pan-y;cursor:default}
+.brand-app #dialog .gb-studio-art .player-poster.gb-drag-active,.brand-app #dialog .gb-media-studio #mediaPreview.gb-drag-active{touch-action:none;cursor:grab}
+.gb-drag-mode{min-height:44px;font-size:.82rem}
+.gb-drag-mode[aria-pressed=true]{background:var(--brand-emerald);color:#fff}
+:root[data-theme=dark] .gb-drag-mode[aria-pressed=true]{color:#07140e}
+@media(max-width:767px){.gb-studio-stage{padding-inline:12px}}
