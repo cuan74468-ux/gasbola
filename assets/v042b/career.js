@@ -19,8 +19,8 @@
         if(list(f.cleanSheets).includes(id))cleanSheets++;
         const stats=[1,0,0,0,0,Number(f.motm===id)];let h=0,a=0;
         for(const e of list(f.events)){
-          if(e.memberId===id){if(e.kind==='GOAL')stats[1]++;else if(e.kind==='SAVE')stats[3]++;else if(e.kind==='OWN_GOAL')stats[4]++;}
-          if(e.kind==='GOAL'&&e.assistId===id)stats[2]++;
+          if(e.memberId===id){if(e.kind==='GOAL'&&f.careerCounting?.goals!==false)stats[1]++;else if(e.kind==='SAVE')stats[3]++;else if(e.kind==='OWN_GOAL')stats[4]++;}
+          if(e.kind==='GOAL'&&e.assistId===id&&f.careerCounting?.assists!==false)stats[2]++;
           if(e.kind==='GOAL'||e.kind==='OWN_GOAL'){
             if(!f.home||!f.away||(e.teamId!==f.home&&e.teamId!==f.away))continue;
             if(e.kind==='GOAL'?e.teamId===f.home:e.teamId===f.away)h++;else a++;
@@ -33,6 +33,13 @@
         matches.push({date:f.date||'',time:f.time||'',club:list(state.clubs).find(x=>x.id===c.clubId)?.name||'',competition:c.name||'Pertandingan',home:home?.label||'Tim A',away:away?.label||'Tim B',score:h+' : '+a,form,stats});
       }
     }
+    for(const d of list(state.days)){
+      const id=ids.get(d.clubId),x=d.externalResult,m=list(x?.players).find(p=>p.id===id);if(!id||!m)continue;
+      const stats=[1,x.careerCounting?.goals===false?0:m.goals,x.careerCounting?.assists===false?0:m.assists,m.saves,m.ownGoals,Number(x.motm===id)];
+      stats.forEach((n,i)=>totals[i]+=n);if(x.cleanSheet===id)cleanSheets++;
+      const name=list(state.clubs).find(c=>c.id===d.clubId)?.name||'Klub';
+      matches.push({date:d.date,time:d.time,club:name,competition:'Lawan tim lain',home:name,away:d.external.opponent,score:x.scoreFor+' : '+x.scoreAgainst,form:x.scoreFor===x.scoreAgainst?'S':x.scoreFor>x.scoreAgainst?'M':'K',stats});
+    }
     matches.sort((a,b)=>(b.date+'T'+b.time).localeCompare(a.date+'T'+a.time));
     return {totals,matches,cleanSheets};
   }
@@ -42,7 +49,7 @@
     const comps=list(state.comps).filter(c=>c.clubId===clubId),fixtures=comps.flatMap(c=>list(c.fixtures));
     const counts={GK:0,DF:0,MF:0,FW:0};
     for(const m of roster)if(Object.prototype.hasOwnProperty.call(counts,m.position))counts[m.position]++;
-    return {roster:roster.length,counts,competitions:comps.length,finished:fixtures.filter(f=>f.status==='FINISHED').length,scheduled:fixtures.filter(f=>f.status==='SCHEDULED').length};
+    return {roster:roster.length,counts,competitions:comps.length,finished:fixtures.filter(f=>f.status==='FINISHED').length+list(state.days).filter(d=>d.clubId===clubId&&d.externalResult).length,scheduled:fixtures.filter(f=>f.status==='SCHEDULED').length};
   }
   // Observed match frequencies, not scouting ratings. Missing denominators remain unknown.
   function attributes(perf){
