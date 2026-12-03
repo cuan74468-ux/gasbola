@@ -149,12 +149,12 @@ function fixture() {
     await page.locator('#editionNews').getByText('Belum ada pertandingan selesai pada edisi ini.').waitFor();
     await image.waitFor();
     assert.ok((await image.getAttribute('alt')).includes('Main 0'));
-    const portraitBuffer=Buffer.from(photo,'base64');
+    const portraitBuffer=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=160;c.height=300;const g=c.getContext('2d');g.fillStyle='#d22';g.fillRect(0,0,160,300);g.fillStyle='#29e';g.fillRect(0,0,80,120);return c.toDataURL('image/jpeg').split(',')[1]}),'base64');
     await acceptPhoto.setInputFiles({name:'pose.jpg',mimeType:'image/jpeg',buffer:portraitBuffer});
     await button('Lepas foto pilihan').waitFor();
     const full=await image.getAttribute('src');
     await page.locator('#editionImage select').selectOption('fill');
-    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);
+    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);const beforeAdjust=await image.getAttribute('src');await page.getByRole('slider',{name:'Zoom foto'}).fill('160');await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,beforeAdjust);await page.getByRole('button',{name:'Putar 90°',exact:true}).click();await link.waitFor();await page.getByRole('button',{name:'Reset posisi',exact:true}).click();await link.waitFor();await page.locator('.gb-studio-caption').fill('Karya pemain contoh');assert.equal(await page.locator('.gb-studio-caption').inputValue(),'Karya pemain contoh');
     await acceptPhoto.setInputFiles({name:'rusak.jpg',mimeType:'image/jpeg',buffer:Buffer.from('rusak')});
     await page.getByText('Isi berkas tidak terbaca sebagai foto.').waitFor();
     assert.equal(await link.isVisible(),true);

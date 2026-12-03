@@ -19,9 +19,35 @@ window.GBPlayerPoster = (() => {
     await photo.decode();
     return photo;
   }
-  async function prepare(file) {
-    if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 12*1024*1024)
-      throw Error('Pilih JPG, PNG, atau WebP hingga 12 MB.');
+  // Photo geometry is shared by all templates and the saved square avatar crop.
+  const clamp=(v,min,max,fallback)=>Number.isFinite(Number(v))?Math.max(min,Math.min(max,Number(v))):fallback;
+  const defaults=()=>({x:0,y:0,zoom:100,rotation:0,flip:false,brightness:100});
+  function normalize(value={}){value=value||{};return {x:clamp(value.x,-100,100,0),y:clamp(value.y,-100,100,0),zoom:clamp(value.zoom,100,250,100),rotation:[0,90,180,270].includes(value.rotation)?value.rotation:0,flip:value.flip===true,brightness:clamp(value.brightness,70,130,100)}}
+  function framed(g,image,ix,iy,iw,ih,fill,adjust,anchorX=0,anchorY=0){
+    const a=normalize(adjust),sw=image.naturalWidth||image.width,sh=image.naturalHeight||image.height,swap=a.rotation%180!==0;
+    const rw=swap?sh:sw,rh=swap?sw:sh,k=(fill?Math.max:Math.min)(iw/rw,ih/rh)*a.zoom/100,w=rw*k,h=rh*k;
+    const x=ix+iw/2+Math.abs(iw-w)/2*(adjust?a.x/100:anchorX),y=iy+ih/2+Math.abs(ih-h)/2*(adjust?a.y/100:anchorY);
+    g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();g.translate(x,y);g.scale(a.flip?-1:1,1);g.rotate(a.rotation*Math.PI/180);g.filter='brightness('+a.brightness+'%)';g.drawImage(image,-sw*k/2,-sh*k/2,sw*k,sh*k);g.restore();
+  }
+  function controls(root,initial,change){
+    let a=normalize(initial||{}),edited=!!initial;root.classList.add('gb-photo-controls');
+    root.innerHTML='<div class="gb-photo-sliders"><label>Zoom <output></output><input type="range" data-adjust="zoom" min="100" max="250" step="1" aria-label="Zoom foto"></label><label>Posisi horizontal <output></output><input type="range" data-adjust="x" min="-100" max="100" step="1" aria-label="Posisi horizontal foto"></label><label>Posisi vertikal <output></output><input type="range" data-adjust="y" min="-100" max="100" step="1" aria-label="Posisi vertikal foto"></label><label>Kecerahan <output></output><input type="range" data-adjust="brightness" min="70" max="130" step="1" aria-label="Kecerahan foto"></label></div><div class="gb-photo-actions"><button type="button" data-photo-action="rotate">Putar 90°</button><button type="button" data-photo-action="flip" aria-pressed="false">Cermin</button><button type="button" data-photo-action="reset">Reset posisi</button></div>';
+    const sliders=[...root.querySelectorAll('[data-adjust]')],buttons=[...root.querySelectorAll('button')];
+    function sync(){for(const el of sliders){const k=el.dataset.adjust;el.value=a[k];el.parentElement.querySelector('output').textContent=a[k]+(k==='zoom'||k==='brightness'?'%':'')}buttons[1].setAttribute('aria-pressed',String(a.flip))}
+    function update(){edited=true;sync();change({...a})}
+    for(const el of sliders)el.oninput=()=>{a[el.dataset.adjust]=Number(el.value);update()};
+    buttons[0].onclick=()=>{a.rotation=(a.rotation+90)%360;update()};buttons[1].onclick=()=>{a.flip=!a.flip;update()};buttons[2].onclick=()=>{a=defaults();edited=false;sync();change(null)};
+    sync();
+    return {value:()=>edited?{...a}:null,reset(){a=defaults();edited=false;sync()},enable(on){for(const e of [...sliders,...buttons])e.disabled=!on},drag(surface,canDrag){
+      let start=null;surface.addEventListener('pointerdown',e=>{if(!canDrag()||e.button!==0)return;start={id:e.pointerId,x:e.clientX,y:e.clientY,a:{...a}};surface.setPointerCapture(e.pointerId)});
+      surface.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId||!canDrag())return;const b=surface.getBoundingClientRect();a.x=clamp(start.a.x+(e.clientX-start.x)/Math.max(1,b.width)*300,-100,100,0);a.y=clamp(start.a.y+(e.clientY-start.y)/Math.max(1,b.height)*300,-100,100,0);update()});
+      const end=e=>{if(start?.id===e.pointerId)start=null};surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',end);surface.addEventListener('lostpointercapture',end);
+    }};
+  }
+  function square(image,adjust,fill=true){const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');rect(g,'#fff',0,0,256,256);framed(g,image,0,0,256,256,fill,adjust);for(const q of [.88,.75,.6,.45,.3,.2]){const b=c.toDataURL('image/jpeg',q).split(',')[1];if(b&&b.length<=53332)return b}throw Error('Foto belum dapat dikompres. Pilih gambar lain.')}
+  async function prepare(file,limit=12*1024*1024,background=ink) {
+    if (!file || !['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > limit || !file.size)
+      throw Error('Pilih JPG, PNG, atau WebP hingga '+Math.round(limit/1024/1024)+' MB.');
     const bytes = new Uint8Array(await file.slice(0,12).arrayBuffer());
     const ascii = String.fromCharCode(...bytes);
     if (!(bytes[0]===255 && bytes[1]===216 && bytes[2]===255) &&
@@ -30,16 +56,17 @@ window.GBPlayerPoster = (() => {
     const url=URL.createObjectURL(file);
     try {
       const im = await decode(url);
+      if(!im.naturalWidth||!im.naturalHeight||im.naturalWidth*im.naturalHeight>40000000)throw Error('Resolusi foto terlalu besar.');
       const scale=Math.min(1,1800/Math.max(im.naturalWidth,im.naturalHeight));
       const c=document.createElement('canvas');
       c.width=Math.max(1,Math.round(im.naturalWidth*scale)); c.height=Math.max(1,Math.round(im.naturalHeight*scale));
-      const g=c.getContext('2d'); rect(g,ink,0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
+      const g=c.getContext('2d'); rect(g,background,0,0,c.width,c.height); g.drawImage(im,0,0,c.width,c.height);
       return c.toDataURL('image/jpeg',0.94);
     } finally { URL.revokeObjectURL(url); }
   }
   // Weekly issues are an editorial layout, not a recoloured career card.
   function exportCard(c,m){if(m.demo===true){const g=c.getContext('2d');g.save();g.fillStyle='#10271c';g.fillRect(0,0,c.width,50);g.fillStyle='#d9f76b';g.font='bold 26px system-ui';g.textAlign='center';g.textBaseline='middle';g.fillText('DEMO · DATA FIKTIF',c.width/2,25);g.restore()}return c.toDataURL('image/jpeg',.94)}
-  function drawIssue(m,image,fill){
+  function drawIssue(m,image,fill,adjust){
     const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d');
     const club=m.kind==='club',paper='#f4f6f1',dark='#152b20',accent='#d9f76b';
     rect(g,paper,0,0,W,H);rect(g,dark,0,0,W,124);
@@ -48,7 +75,7 @@ window.GBPlayerPoster = (() => {
     text(g,m.period||'',48,174,984,31,700,dark);
     const ix=club?48:565,iy=206,iw=club?984:467,ih=club?410:452;
     rect(g,'#dbe7d9',ix,iy,iw,ih);
-    if(image){g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();const k=(fill?Math.max:Math.min)(iw/image.naturalWidth,ih/image.naturalHeight);const w=image.naturalWidth*k,h=image.naturalHeight*k;g.drawImage(image,ix+(iw-w)/2,iy+(ih-h)/2,w,h);g.restore();}
+    if(image){framed(g,image,ix,iy,iw,ih,fill,adjust);}
     else {g.textAlign='center';text(g,m.name.trim().split(/\s+/).slice(0,2).map(x=>Array.from(x)[0]).join('').toUpperCase(),ix+iw/2,iy+ih*.62,iw-32,club?165:115,900,dark);g.textAlign='left';}
     let top;
     if(club){text(g,m.name.toUpperCase(),48,699,984,86,900,dark);text(g,[m.scope,m.city].filter(Boolean).join(' / '),50,750,980,32,650,dark);top=800;}
@@ -58,7 +85,7 @@ window.GBPlayerPoster = (() => {
     return exportCard(c,m);
   }
   // Performance card: original sports-game-inspired data graphic.
-  function drawAttributes(m,image,fill){
+  function drawAttributes(m,image,fill,adjust){
     const c=document.createElement('canvas');c.width=W;c.height=H;
     const g=c.getContext('2d'),accent='#d9f76b',dark='#10271c',muted='#b7cbbd',white='#f4f6f1';
     rect(g,dark,0,0,W,H);
@@ -69,7 +96,7 @@ window.GBPlayerPoster = (() => {
     text(g,'PLAYER ATTRIBUTES',490,70,542,36,850,accent);
     const ix=565,iy=98,iw=467,ih=417;
     g.save();g.beginPath();g.rect(ix,iy,iw,ih);g.clip();
-    if(image){const k=(fill?Math.max:Math.min)(iw/image.naturalWidth,ih/image.naturalHeight);const w=image.naturalWidth*k,h=image.naturalHeight*k;g.drawImage(image,ix+(iw-w)/2,iy+ih-h,w,h);}
+    if(image){framed(g,image,ix,iy,iw,ih,fill,adjust,0,1);}
     else{g.textAlign='center';text(g,m.name.trim().split(/\s+/).slice(0,2).map(s=>Array.from(s)[0]).join('').toUpperCase(),ix+iw/2,iy+ih*.64,iw-20,145,900,muted);g.textAlign='left';}
     g.restore();
     text(g,m.jersey?'#'+m.jersey:m.position,48,250,490,126,900,accent);
@@ -101,9 +128,9 @@ window.GBPlayerPoster = (() => {
     text(g,'Win: hanya laga dengan identitas tim diketahui. — = belum ada data.',48,1301,984,24,550,muted);
     return exportCard(c,m);
   }
-  function draw(m, image, fill) {
-    if(m.attributes)return drawAttributes(m,image,fill);
-    if(m.period)return drawIssue(m,image,fill);
+  function draw(m, image, fill, adjust) {
+    if(m.attributes)return drawAttributes(m,image,fill,adjust);
+    if(m.period)return drawIssue(m,image,fill,adjust);
     const c=document.createElement('canvas'); c.width=W; c.height=H;
     const g=c.getContext('2d'), club=m.kind==='club', edge=club?780:(m.period?805:940);
     rect(g,ink,0,0,W,H);
@@ -111,7 +138,7 @@ window.GBPlayerPoster = (() => {
     rect(g,'#222c29',0,0,W,edge);
     g.lineWidth=2; g.strokeStyle='#3f4e46';
     for(let i=-1000;i<W;i+=90){g.beginPath();g.moveTo(i,edge);g.lineTo(i+660,0);g.stroke();}
-    if(image) {
+    if(image&&adjust){framed(g,image,0,0,W,edge,fill,adjust)} else if(image) {
       const scale=(fill?Math.max:Math.min)(W/image.naturalWidth,edge/image.naturalHeight);
       const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
       const x=w<=W?W-w:(W-w)/2, y=(edge-h)/2;
@@ -173,49 +200,47 @@ window.GBPlayerPoster = (() => {
     return exportCard(c,m);
   }
   function editor(root, {model, photo, remembered, save, active, filename, defaultSrc=''}) {
-    root.innerHTML='<img class="player-poster" width="1080" height="1350" hidden alt=""><p id="posterStatus" role="status">Menyiapkan gambar…</p>'+
-      '<div class="bulletin-editor"><label class="photo-control">Pilih foto '+(model.kind==='club'?'klub':'pose pemain')+'<input type="file" accept="image/jpeg,image/png,image/webp"></label>'+
+    root.classList.add('gb-content-studio');
+    root.innerHTML='<div class="gb-studio-stage"><div class="gb-studio-art"><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
+      '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor"><label class="photo-control">Pilih foto '+(model.kind==='club'?'klub':'pose pemain')+'<input type="file" accept="image/jpeg,image/png,image/webp"></label>'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
-      '<button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
-      '<p class="bulletin-note">Foto pilihan hanya dipakai di tab ini. JPG 1080 × 1350.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div>';
-    const img=root.querySelector('img'), status=root.querySelector('[role=status]'), input=root.querySelector('input'),
-      fit=root.querySelector('select'), remove=root.querySelector('button'), link=root.querySelector('a');
+      '<div class="gb-adjustments"></div><button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
+      '<label class="gb-caption-label">Caption<textarea class="gb-studio-caption" rows="3" maxlength="600"></textarea></label><p class="bulletin-note">JPG 1080 × 1350 · pengaturan karya berlaku di sesi ini. Periksa izin foto sebelum membagikan.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div></div>';
+    const img=root.querySelector('img'), status=root.querySelector('[role=status]'), input=root.querySelector('input[type=file]'),
+      fit=root.querySelector('select'), remove=root.querySelector('.remove-pose'), link=root.querySelector('a'),captionField=root.querySelector('.gb-studio-caption');
     img.alt=description(model);link.download=filename;
-    let chosen=remembered?.src || '', revision=0;const shareOptions=root.querySelector('.poster-share-options'),caption=(model.demo?'[DEMO — DATA FIKTIF] ':'')+model.name+' · '+(model.kicker||'GASBOLA')+' · GASBOLA';
-    fit.value=remembered?.fit || 'whole';
+    let chosen=remembered?.src || '', picture=null, revision=0, pending=false, frame=0, lastSrc='';
+    const shareOptions=root.querySelector('.poster-share-options'),baseCaption=model.name+' · '+(model.kicker||'GASBOLA')+' · GASBOLA';
+    captionField.value=baseCaption;fit.value=remembered?.fit || 'whole';
     function current(n){return n===revision && root.isConnected && active();}
-    async function redraw(file, reset=false) {
-      const n=++revision;
-      if(file){fit.disabled=true;remove.disabled=true;}
+    const adjustments=controls(root.querySelector('.gb-adjustments'),remembered?.adjust,()=>schedule());
+    const drag=root.querySelector('.gb-drag-mode');drag.disabled=true;drag.onclick=()=>{const on=drag.getAttribute('aria-pressed')!=='true';drag.setAttribute('aria-pressed',String(on));img.classList.toggle('gb-drag-active',on)};adjustments.enable(false);adjustments.drag(img,()=>!!picture&&!pending&&drag.getAttribute('aria-pressed')==='true'&&root.isConnected&&active());
+    function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:(model.demo?'[DEMO — DATA FIKTIF] ':'')+captionField.value,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
+    function render(n){
+      if(!current(n)||pending)return;const adjust=adjustments.value(),src=draw(model,picture,fit.value==='fill',adjust);
+      lastSrc=src;img.src=src;img.hidden=false;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';
+      save(chosen||adjust||fit.value==='fill'?{src:chosen,fit:fit.value,adjust}:null);
+      mountShare(n,src);
+    }
+    function schedule(){if(pending||!current(revision))return;link.hidden=true;shareOptions.replaceChildren();if(frame)return;const n=revision;frame=requestAnimationFrame(()=>{frame=0;try{render(n)}catch{if(current(n))status.textContent='Gambar belum bisa dibuat.'}})}
+    async function redraw(file,reset=false) {
+      const n=++revision;if(frame){cancelAnimationFrame(frame);frame=0}pending=true;fit.disabled=remove.disabled=input.disabled=true;adjustments.enable(false);
       link.hidden=true;shareOptions.replaceChildren();status.textContent='Menyiapkan gambar…';
       try {
-        const next=file?await prepare(file):(reset?'':chosen);
-        const jpeg=next?'':await photo();
-        let picture=null;
-        if(next) picture=await decode(next);
-        else if(defaultSrc&&(model.kind!=='club'||!jpeg)){try{picture=await decode(defaultSrc)}catch{}}
-        if(!picture&&jpeg && jpeg.length<=53336 && /^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)) {
-          try { picture=await decode('data:image/jpeg;base64,'+jpeg); } catch { /* use initials */ }
-        }
+        const next=file?await prepare(file):(reset?'':chosen),jpeg=next?'':await photo();let nextPicture=null;
+        if(next)nextPicture=await decode(next);
+        else if(defaultSrc&&(model.kind!=='club'||!jpeg)){try{nextPicture=await decode(defaultSrc)}catch{}}
+        if(!nextPicture&&jpeg&&jpeg.length<=53336&&/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)){try{nextPicture=await decode('data:image/jpeg;base64,'+jpeg)}catch{}}
         if(!current(n))return;
-        const src=draw(model,picture,fit.value==='fill');
-        chosen=next;save(chosen?{src:chosen,fit:fit.value}:null);
-        if (typeof File==='function') {
-          try {
-            const binary=atob(src.slice(src.indexOf(',')+1));
-            const file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});
-            GBShare.mount(shareOptions,{text:caption,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)});
-          } catch { /* The download link is available on all devices. */ }
-        }
-        img.src=src;img.hidden=false;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';
-      } catch(err) {
-        if(!current(n))return;
-        status.textContent=file ? (err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.') : 'Gambar belum bisa dibuat. Buka kembali buletin.';
-        link.hidden=!link.hasAttribute('href');
-      } finally {if(current(n)){fit.disabled=false;remove.disabled=false;}}
+        if(file||reset){adjustments.reset();fit.value='whole'}
+        chosen=next;picture=nextPicture;pending=false;render(n);
+      }catch(err){
+        if(!current(n))return;pending=false;status.textContent=file?(err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.'):'Gambar belum bisa dibuat. Buka kembali buletin.';
+        if(lastSrc){link.hidden=false;mountShare(n,lastSrc)}
+      }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture);drag.disabled=!picture}}
     }
-    input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f);};
-    fit.onchange=()=>redraw();remove.onclick=()=>redraw(null,true);redraw();
+    input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f)};
+    fit.onchange=schedule;remove.onclick=()=>redraw(null,true);captionField.oninput=()=>{if(lastSrc&&!pending&&!frame&&current(revision))mountShare(revision,lastSrc)};redraw();
   }
-  return {editor,description};
+  return {editor,description,prepare,decode,square,controls,normalize};
 })();
