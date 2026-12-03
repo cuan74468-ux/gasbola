@@ -193,6 +193,11 @@ async function checkMatchdayResults(browser,url){
     a.equal(comp.sessionMotm[f.date],keeper.id);a.deepEqual(f.cleanSheets,[keeper.id]);
     a.ok(await page.locator('.row .gb-squad-badge img').count()>0);a.ok(await page.locator('.gb-fixture-score .gb-squad-badge img').count()>0);a.equal(await page.locator('.gb-fixture-score .score').first().isVisible(),true);
     if(process.env.GASBOLA_STANDINGS_SCREENSHOT){await panel.scrollIntoViewIfNeeded();await panel.locator('table').screenshot({path:process.env.GASBOLA_STANDINGS_SCREENSHOT})}
+    const shareButton=page.locator('[data-a=shareMatch]').first();
+    await shareButton.click();const platforms=page.locator('.gb-share-platforms');await platforms.waitFor();
+    a.equal(await platforms.locator('a').count(),9);a.equal(await platforms.locator('a svg').count(),9);a.equal(await platforms.getByRole('link',{name:'WhatsApp',exact:true}).count(),1);
+    a.ok(await platforms.locator('a').evaluateAll(links=>links.every(el=>getComputedStyle(el).backgroundColor==='rgba(0, 0, 0, 0)'&&getComputedStyle(el).borderTopWidth==='0px'&&el.getBoundingClientRect().width>=44)));
+    await page.locator('#dialog').getByRole('button',{name:'Tutup',exact:true}).click();
     actor=player;await page.reload();await page.getByRole('button',{name:/Riwayat/}).first().click();await panel.waitFor();
     a.equal(await page.getByText('Logo tim',{exact:true}).count(),0);
     a.equal(await page.getByRole('button',{name:'Ganti MOTM sesi'}).count(),0);
