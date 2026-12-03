@@ -1,0 +1,33 @@
+/* Semantic mobile sizing: ordinary action groups use parity, not caption length. */
+@media(max-width:767px){
+ .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):has(>:is(button,a):not([hidden]):nth-child(odd of :is(button,a):not([hidden])):nth-last-child(1 of :is(button,a):not([hidden]))){grid-template-columns:minmax(0,1fr)}
+ .brand-app #dialog .gb-activity{grid-template-columns:minmax(0,1fr)}
+ .brand-app #screen [data-a=joinSelected]{width:100%;margin-inline:0}
+}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a):only-child{grid-column:1/-1}
+.brand-app #dialog .share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app #dialog .gb-share-platforms{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0;margin:6px 0;border:0}
+.brand-app #dialog .gb-share-platforms a.share-link{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;padding:8px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:var(--text-main,#16452e);text-decoration:none}
+.brand-app #dialog .gb-share-platforms svg{width:26px;height:26px;flex:none}
+.brand-app #dialog .gb-share-platforms a:focus-visible{outline:2px solid #168651;outline-offset:1px;border-radius:4px}
+.brand-app #dialog .gb-share-platforms a[data-platform=WhatsApp]{color:#128344}
+.brand-app #dialog .gb-share-platforms a[data-platform=Telegram]{color:#1685ad}
+.brand-app #dialog .gb-share-platforms a[data-platform=Facebook],.brand-app #dialog .gb-share-platforms a[data-platform=LinkedIn]{color:#2365a8}
+.brand-app #dialog .gb-share-platforms a[data-platform=Instagram]{color:#bf3d71}
+:root[data-theme=dark] .brand-app #dialog .gb-share-platforms a.share-link{color:#d8e9df}
+.brand-app #dialog #shareText{min-height:100px;max-height:180px;resize:vertical}
+.brand-app :is(#dialog,#screen) select.gb-switch-source{position:absolute!important;opacity:0!important;width:1px!important;height:1px!important;min-height:1px!important;max-width:1px!important;padding:0!important;margin:0!important;pointer-events:none}
+.brand-app :is(#dialog,#screen) .gb-game-switch{width:100%;min-height:46px;display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;margin:0;padding:6px 10px;border:1px solid var(--border-metallic);border-radius:6px;background:var(--bg-surface);color:inherit}
+.gb-switch-track{position:relative;display:block;width:44px;height:24px;border-radius:24px;flex:none;background:#787d79}
+.gb-switch-track::after{content:'';position:absolute;width:18px;height:18px;left:3px;top:3px;border-radius:50%;background:#fff;transition:transform .15s ease}
+.gb-game-switch[aria-checked=true] .gb-switch-track{background:#08794d}
+.gb-game-switch[aria-checked=true] .gb-switch-track::after{transform:translateX(20px)}
+.gb-switch-value{font-size:.78rem;font-weight:700}
+.brand-app :is(#dialog,#screen) .gb-number-stepper{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:6px;align-items:stretch;min-width:0;width:100%}
+.brand-app :is(#dialog,#screen) .gb-number-stepper>input{min-width:0;text-align:center;margin:0;appearance:textfield}
+.gb-number-stepper input::-webkit-inner-spin-button,.gb-number-stepper input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.brand-app :is(#dialog,#screen) .gb-number-stepper>.gb-step{width:44px;min-width:44px;min-height:44px;padding:0;margin:0;font-size:1.3rem;font-weight:750}
+.brand-app :is(#dialog,#screen) .gb-duration-slider{width:100%;min-height:32px!important;margin:4px 0;accent-color:#08794d;padding:0}
+.brand-app :is(#dialog,#screen) :is(input[type=checkbox],input[type=radio]){accent-color:#08794d}
+.brand-app :is(#dialog,#screen) label.check{min-height:44px;align-items:center;gap:10px}
+@media(prefers-reduced-motion:reduce){.gb-switch-track::after{transition:none}}
