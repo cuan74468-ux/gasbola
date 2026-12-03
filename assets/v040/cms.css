@@ -1,1 +1,15 @@
 .dynamic-cms{background:#fff;border-top:4px solid #175b37;padding:14px;margin:12px 0;min-width:0;overflow-wrap:anywhere}.dynamic-cms form{display:grid;gap:10px;margin:10px 0}.dynamic-cms label{display:grid;gap:4px}.dynamic-cms input,.dynamic-cms textarea,.dynamic-cms select{width:100%;max-width:100%;box-sizing:border-box;padding:10px}.cms-preview{border-left:3px solid #d9f76b;padding:12px;background:#eff4ec;white-space:pre-wrap}.cms-preview img,.cms-asset-row img,.cms-published img{max-width:100%;height:auto;display:block}.cms-actions,.cms-asset-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0}.cms-asset-row{border-top:1px solid #dce5da;padding:10px 0}.cms-asset-row strong{flex:1 1 100%}.cms-published{border-left:4px solid #175b37;background:#fff;padding:14px;margin:12px 0;white-space:pre-wrap;overflow-wrap:anywhere}.cms-published h3{margin-top:0}.dynamic-cms button{min-height:44px}.cms-public-note{padding:20px;white-space:pre-wrap;background:#eef4e9}
+/* Editorial tools share the same theme and compact controls. */
+.dynamic-cms{background:var(--bg-surface);border-color:var(--brand-emerald);color:var(--text-chrome);border-radius:6px}
+.dynamic-cms .cms-preview{background:var(--bg-elevated);color:var(--text-chrome);border-color:#0e83bd;border-radius:5px}
+.dynamic-cms .cms-state{display:inline-flex;align-items:center;gap:6px;padding:5px 9px;border-radius:4px;font-size:.78rem;font-weight:750;background:var(--bg-elevated);color:var(--text-chrome)}
+.dynamic-cms .cms-state[data-state=draft]{background:#fff1ce;color:#805000}
+.dynamic-cms .cms-state[data-state=published]{background:#d6f7e5;color:#08603c}
+.dynamic-cms .cms-asset-row{border-color:var(--border-metallic);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.dynamic-cms .cms-asset-row>strong,.dynamic-cms .cms-asset-preview{grid-column:1/-1;overflow-wrap:anywhere}
+.dynamic-cms .cms-asset-row button{min-width:0;white-space:normal;font-size:.77rem;padding:6px}
+.dynamic-cms .cms-asset-row button:last-of-type{color:#a71d2a}
+:root[data-theme=dark] .dynamic-cms .cms-asset-row button:last-of-type{color:#ffb4b4}
+.dynamic-cms .cms-asset-preview img{max-height:220px;object-fit:contain}
+.dynamic-cms .cms-asset-count{font-size:.8rem}
+.dynamic-cms [hidden],.brand-admin #rows article[hidden],.cms-pager[hidden]{display:none!important}
