@@ -32,7 +32,7 @@ function apply(s,a,p,ctx){
  case 'offer.activate':{const o=find(b.offers,p.offerId);need(o.status==='DRAFT','INVALID_STATE');o.status='ACTIVE';event.offerId=o.id;break}
  case 'offer.archive':{const o=find(b.offers,p.offerId);need(o.status!=='ARCHIVED','INVALID_STATE');o.status='ARCHIVED';event.offerId=o.id;break}
  case 'order.create':{
-   const o=find(b.offers,p.offerId);need(o.status==='ACTIVE','INVALID_STATE');
+   const o=find(b.offers,p.offerId);need(o.status==='ACTIVE','INVALID_STATE');need(o.category!=='MEMBERSHIP','DUE_LINK_REQUIRED');
    const buyer=s.members.find(m=>m.id===p.memberId&&m.clubId===c.id&&m.status==='APPROVED');need(buyer,'FORBIDDEN');
    const q=int(p.quantity,1,10000);need(used(o.id)+q<=o.capacity,'CAPACITY');need(b.orders.length<1000,'CAPACITY');
    const amount=int(q*o.unitPrice,0,1000000000),orderId=id();
