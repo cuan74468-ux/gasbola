@@ -170,8 +170,17 @@ async function checkMatchdayResults(browser,url){
     await page.getByRole('button',{name:'Simpan gambar'}).click();
     await panel.locator('.gb-squad-badge img').first().waitFor();
     a.ok(jpeg.length>100);await page.reload();await panel.locator('img').first().waitFor();
-    for(const width of [360,390,768,1280]){
+    for(const width of [320,360,390,767,768,1280]){
       await page.setViewportSize({width,height:850});
+      const rowGeometry=await page.evaluate(()=>{
+        const rows=[...document.querySelectorAll('#screen .row')].filter(e=>e.querySelector(':scope > button[data-a=pitch]')&&e.getBoundingClientRect().width>0);
+        const measure=(row)=>{const info=row.querySelector(':scope > div:first-child'),button=row.querySelector(':scope > button'),a=info.getBoundingClientRect(),b=button.getBoundingClientRect(),c=row.getBoundingClientRect();const range=document.createRange();range.selectNodeContents(info.querySelector('strong'));return {textWidth:a.width,buttonWidth:b.width,rowWidth:c.width,nonoverlap:b.top>=a.bottom-1||b.left>=a.right-1,lines:range.getClientRects().length}};
+        const actual=rows.map(measure),sample=[];
+        for(const cls of ['row','readiness-row']){const row=document.createElement('div');row.className=cls;row.innerHTML='<div><strong>Cuan Hoki Green</strong><p>7 pemain</p></div><button type="button">Formasi</button>';document.querySelector('#screen').append(row);sample.push(measure(row));row.remove()}
+        return {actual,sample};
+      });
+      a.ok(rowGeometry.actual.length>=2,'Actual formation rows must be covered');
+      for(const g of [...rowGeometry.actual,...rowGeometry.sample]){a.ok(g.nonoverlap,'Content and action overlap');a.ok(g.textWidth>=Math.min(100,g.rowWidth*.4),'Collapsed label');a.ok(g.lines<=3,'Excessive wrapping');if(width<768){a.ok(Math.abs(g.textWidth-g.rowWidth)<3,'Content must fill its own mobile row');a.ok(Math.abs(g.buttonWidth-g.textWidth)<3,'Button must fill its own mobile row')}}
       const geometry=await page.locator('.gb-match-primary').evaluate(el=>[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height}}));
       a.equal(geometry.length,3);a.ok(geometry.every(x=>Math.abs(x.w-geometry[0].w)<1&&Math.abs(x.h-geometry[0].h)<1&&x.h>=44));a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
     }

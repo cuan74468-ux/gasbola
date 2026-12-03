@@ -11,7 +11,13 @@
 @media(max-width:767px){
  .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):has(>:is(button,a):not(.gb-trash,.cms-remove,.remove-league-day,[hidden])){width:100%;box-sizing:border-box}
  .brand-app #screen :is(.card,.league-block,.competition-preparation)>button:not(.gb-trash,.cms-remove,.remove-league-day){width:100%;max-width:100%;margin:4px 0;box-sizing:border-box}
- .brand-app #screen :is(.row,.readiness-row)>button:not(.gb-trash,.cms-remove,.remove-league-day){flex:1 1 100%;width:100%;max-width:100%;margin-inline:0;box-sizing:border-box}
+ /* A full-width action requires a full-width content track, not a flex sibling
+    that consumes the available width and leaves the label one character wide. */
+ .brand-app #screen :is(.row,.readiness-row):has(>div:first-child):has(>button:not(.gb-trash,.cms-remove,.remove-league-day,[hidden])){display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px;min-width:0}
+ .brand-app #screen :is(.row,.readiness-row):has(>div:first-child):has(>button:not(.gb-trash,.cms-remove,.remove-league-day,[hidden]))>div:first-child{grid-column:1/-1;width:100%;min-width:0;max-width:100%;box-sizing:border-box;overflow-wrap:break-word;word-break:normal}
+ .brand-app #screen :is(.row,.readiness-row)>button:not(.gb-trash,.cms-remove,.remove-league-day){width:100%;max-width:100%;min-width:0;margin-inline:0;box-sizing:border-box}
+ .brand-app #screen :is(.row,.readiness-row):has(>div:first-child):has(>button:not(.gb-trash,.cms-remove,.remove-league-day,[hidden]))>.actions{grid-column:1/-1;width:100%}
+ .brand-app #screen :is(.row,.readiness-row)>button:is(.gb-trash,.cms-remove,.remove-league-day){justify-self:end}
 }
 .brand-app #dialog .share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .brand-app #dialog .gb-share-platforms{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0;margin:6px 0;border:0}
