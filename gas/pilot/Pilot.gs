@@ -583,6 +583,30 @@ for(const r of s.sparring)check(clubs.has(r.hostClubId)&&(!r.challengerClubId||c
 return {ok:issues.size===0,issues:[...issues].sort(),revision:s.rev,counts:Object.fromEntries(keys.map(k=>[k,s[k].length]))}}
 const api={inspect};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrity=api})(globalThis);
 
+// Owner-only release smoke. This uses an isolated in-memory state, not a demo account or Sheet writes.
+function gbCreatorSmoke_(){
+ const s=GBPilot.empty(),owner={uid:'fixture-owner',name:'Fixture Owner'},admin={uid:'fixture-admin',name:'Fixture Admin',admin:true},outsider={uid:'fixture-outsider',name:'Fixture Outsider'};
+ let n=0;const next=()=>String(++n).padStart(16,'0'),day='2030-01-01',ctx={day,now:day+'T00:00:00Z',id:next,rand:()=>0},run=(a,action,p={})=>GBPilot.mutate(s,a,{action,requestId:next(),...p},ctx);
+ run(owner,'club.request',{name:'Creator fixture',city:'Fixture City',venue:'Fixture pitch',sport:'MINI_SOCCER'});
+ const clubId=s.clubs[0].id;run(admin,'club.review',{clubId,approve:true});
+ const draft={payment:'DANA',offers:[{category:'MEMBERSHIP',title:'Membership fixture',price:10000}]};
+ run(owner,'club.businessDraft',{clubId,draft});run(owner,'club.careerDefaults',{clubId,counting:{goals:false,assists:true}});
+ run(owner,'season.create',{clubId,name:'Future season',start:day,end:'2030-01-02',cap:14,registrationOpen:false,leaguePlan:{venue:'Fixture pitch',n:2,count:2,duration:12,days:[{date:day,time:'19:00'}]}});
+ const seasonId=s.seasons[0].id;
+ run(owner,'plan.configure',{clubId,seasonId,preparation:{playersPerTeam:7,teams:[{label:'Merah',color:'#ff0000'},{label:'Putih',color:'#eeeeee'}]}});
+ const points=Array.from({length:7},(_,i)=>({x:10+i*10,y:90-i*10}));
+ run(owner,'plan.formation',{clubId,seasonId,teamId:'T1',points});
+ let denied=false;try{run(outsider,'club.businessDraft',{clubId,draft})}catch(e){denied=e.message==='FORBIDDEN'}
+ const v=GBPilot.view(s,owner),report=GBIntegrity.inspect(s);
+ gbaNeed_(denied&&report.ok&&s.members.length===1&&s.seasons[0].entries.length===0&&!s.seasons[0].open&&s.comps.length===0&&s.cash.length===0&&v.features.creatorDrafts===true&&v.clubs[0].businessDraft?.payment==='DANA'&&v.seasons[0].draftFormations.T1.length===7,'CREATOR_SMOKE');
+ return {status:'PASS',members:s.members.length,draftOffers:v.clubs[0].businessDraft.offers.length,draftSlots:v.seasons[0].draftFormations.T1.length,officialMatches:0,realWrites:0};
+}
+function auditCreatorSetup(){
+ const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');
+ const smoke=gbCreatorSmoke_();const out={...smoke,version:'1.9.27',scope:'ISOLATED_MEMORY',demoRequired:false};
+ console.log(JSON.stringify(out));return out;
+}
+
 function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.27',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
