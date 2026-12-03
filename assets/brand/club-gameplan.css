@@ -117,14 +117,14 @@
 .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions){
  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:8px;align-items:stretch;min-width:0;
 }
-.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a){
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a):not(.gb-trash,.cms-remove,.remove-league-day){
  width:100%;min-width:0;max-width:100%;min-height:48px;height:100%;box-sizing:border-box;margin:0;padding:7px 8px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:.78rem;font-weight:650;border-radius:7px;
 }
 .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:not(button):not(a){grid-column:1/-1;min-width:0}
 .brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):empty{display:none}
 .brand-app #screen .row> .actions{flex:1 1 100%;width:100%}
 .brand-app #screen .row:has(>.actions)>div:first-child{flex:1 1 100%}
-.brand-app #screen :is(.card,.league-block,.competition-preparation)>button:not(.gb-trash){width:min(100%,calc((100% - 12px)/2));min-height:48px;white-space:normal;overflow-wrap:anywhere;vertical-align:top;margin:4px 4px 4px 0;padding:7px 8px;text-align:center;box-sizing:border-box}
+.brand-app #screen :is(.card,.league-block,.competition-preparation)>button:not(.gb-trash){width:100%;min-height:48px;white-space:normal;overflow-wrap:anywhere;vertical-align:top;margin:4px 0;padding:7px 8px;text-align:center;box-sizing:border-box}
 .brand-app #screen :is(.row,.readiness-row)>button:not(.gb-trash){flex:0 0 min(148px,100%);width:min(148px,100%);min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:center}
 .brand-app :is(#screen,#dialog) :is(.gb-trash,.gb-pagination>button,.remove-league-day){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;padding:0!important;justify-self:end;align-self:center}
 .brand-app #screen .gb-pagination>button{justify-self:center}
@@ -174,3 +174,5 @@
 .gb-lab-activity [hidden]{display:none!important}
 #gbLabEvents{display:grid;gap:4px}
 #gbLabEvents p{padding:6px 0;border-bottom:1px solid var(--border-metallic)}
+
+.brand-app #screen .gb-competition-panel>.gb-plan-trash{margin-block:4px;min-height:44px}
