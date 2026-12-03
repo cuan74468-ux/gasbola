@@ -521,7 +521,7 @@
 .brand-app #screen[data-page=home] .gb-dashboard-group p{font-size:.8rem;line-height:1.4;margin:0;color:var(--text-muted)}
 .brand-app #screen[data-page=home] .gb-dashboard-links{display:grid;grid-template-columns:minmax(0,1fr);gap:3px}
 .brand-app #screen[data-page=home] .gb-dashboard-links>button{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;width:100%;min-width:0;min-height:44px;margin:0;padding:9px 10px;border:0;border-radius:0;border-bottom:1px solid var(--border-metallic);background:transparent;color:var(--text-chrome);font-size:.84rem;white-space:normal;overflow-wrap:anywhere;box-shadow:none}
-.brand-app #screen[data-page=home] .gb-dashboard-links>button:not(.gb-integration-tile)::after{content:"›";font-size:1.3rem;line-height:1;flex:none}
+.brand-app #screen[data-page=home] .gb-dashboard-links>button:not(.gb-integration-tile)::after{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-top:2px solid currentColor;transform:rotate(45deg);flex:none;margin-right:3px}
 .brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child{border:0;border-radius:7px;background:var(--dash-accent);color:#fff;font-weight:700}
 .brand-app #screen[data-page=home] .gb-dashboard-links>button:not(:first-child):hover{background:var(--bg-elevated)}
 .brand-app #screen[data-page=home] .gb-dashboard-links>.gb-integration-tile{flex-wrap:wrap;align-items:center}
@@ -530,3 +530,21 @@
 .brand-app #screen[data-page=home]>.gb-command-agenda{padding:14px;border-left:3px solid #1769a4;background:var(--bg-surface)}
 @media(max-width:620px){.brand-app #screen[data-page=home]>.gb-dashboard-identity{align-items:stretch;flex-direction:column;padding:14px;gap:10px}.brand-app #screen[data-page=home] .gb-dashboard-person>.avatar{width:54px;height:54px}.brand-app #screen[data-page=home] .gb-dashboard-profile{align-self:flex-end}.brand-app #screen[data-page=home] .gb-command-groups{grid-template-columns:minmax(0,1fr)}.brand-app #screen[data-page=home] .gb-pilot-summary{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:621px) and (max-width:1099px){.brand-app #screen[data-page=home] .gb-command-groups{grid-template-columns:minmax(0,1fr)}}
+
+/* Shared workspace chrome: semantic route identity, no blanket action sizing. */
+.brand-app #screen:is([data-page=home],[data-page=team],[data-page=schedule],[data-page=profile],[data-page=creator],[data-page=members],[data-page=league],[data-page=creative],[data-page=business],[data-page=finance],[data-page=settings])>.workspace-context{border-bottom:1px solid var(--border-metallic);padding:9px 0 10px;gap:8px}
+.brand-app #screen>.workspace-context>span:first-child{display:flex;align-items:center;gap:8px;min-width:0;color:var(--text-chrome);overflow-wrap:anywhere}
+.brand-app #screen>.workspace-context>span:first-child::before{content:"";width:8px;height:8px;flex:none;border-radius:50%;background:var(--gb-section-accent,var(--brand-emerald))}
+.brand-app #screen>.workspace-context .workspace-role{color:var(--text-chrome);font-weight:650}
+.brand-app #screen[data-page=team],.brand-app #screen[data-page=creator]{--gb-section-accent:var(--gb-cyan)}
+.brand-app #screen[data-page=settings]{--gb-section-accent:var(--brand-emerald)}
+.brand-app #screen>.card>h2,.brand-app #screen>.football-section>h2{overflow-wrap:anywhere;line-height:1.2}
+.brand-app #screen .gb-creator-links button{border:0;border-bottom:1px solid var(--border-metallic);border-radius:0;background:transparent;min-height:54px}
+.brand-app #screen .gb-creator-links button:hover{background:var(--bg-elevated)}
+.brand-app #screen .gb-creator-links button:is([data-id=league]) svg{color:var(--gb-violet)}
+.brand-app #screen .gb-creator-links button:is([data-id=members]) svg{color:var(--gb-cyan)}
+.brand-app #screen .gb-creator-links button:is([data-id=creative]) svg{color:var(--gb-coral)}
+.brand-app #screen .gb-creator-links button:is([data-id=business]) svg{color:var(--gb-amber)}
+.brand-app #screen .gb-module-grid button[data-a=gotoSchedule] .gb-module-icon,.brand-app #screen .gb-module-grid button[data-a=guestBrowse] .gb-module-icon{color:var(--gb-blue)}
+.brand-app #screen .gb-module-grid button[data-a=tacticalBoard] .gb-module-icon{color:var(--gb-violet)}
+.brand-app #screen .gb-module-grid button[data-a=recruitment] .gb-module-icon{color:var(--gb-coral)}
