@@ -25,3 +25,7 @@ Baseline: `89c07ff97610d3395141e04f22ef7a4b6668cadb`. CI main dan Pages SUCCESS 
 Gate penghapusan: exact SHA remote, main tidak berubah, nol PR terbuka, ancestry terverifikasi, atomic push dengan lease setiap ref. Tidak menghapus main, Git history, PR, tag, release, aset aplikasi, tes, atau data privat. Workflow satu kali dipensiunkan setelah hasil cleanup terverifikasi. Restore bila diperlukan: buat branch baru dari SHA tercatat.
 
 Audit tree baseline: 455 entri termasuk direktori, bukan jumlah file. Folder versi lama tidak dianggap duplikat tak terpakai hanya dari nama. README dan indeks status diperbarui; perubahan runtime tidak dilakukan. Repo publik: jangan menaruh handoff privat, kredensial atau backup database di sini.
+
+## Hasil cleanup
+
+[Workflow SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47088600279), commit administratif `a9d0ab78c008addaed2712d567e79b65764ccf0e`. Readback API: hanya `main`; 17 branch terhapus. Workflow sementara dihapus dari tree aktif setelah verifikasi. Riwayat commit dan SHA pemulihan tetap tersimpan.

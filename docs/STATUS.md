@@ -6,7 +6,7 @@ Dokumen ini adalah titik masuk status pada tanggal audit. Catatan versi lama ada
 
 - Frontend LIVE PILOT: [PR #65](https://github.com/cuan74468-ux/gasbola/pull/65), commit `89c07ff97610d3395141e04f22ef7a4b6668cadb`. [CI PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47087666081), [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47087663128).
 - PR #62: MOTM sesi 3 per halaman; PR #64: dashboard/identity dan audit layout; PR #65: alur matchday dan pemisahan kesiapan bermain dari pembayaran. Baca diff masing-masing untuk detail.
-- Audit branch: 17 branch non-main, seluruhnya 0 commit ahead, 0 PR terbuka. [Daftar pemulihan dan gate cleanup](BRANCH-HYGIENE-20261203-FINAL.md). Penghapusan belum dinyatakan selesai sampai log workflow dan readback branch diverifikasi.
+- Audit branch: 17 branch non-main, seluruhnya 0 commit ahead, 0 PR terbuka. [Daftar pemulihan dan gate cleanup](BRANCH-HYGIENE-20261203-FINAL.md). [Cleanup SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47088600279); readback mengonfirmasi hanya `main`. Workflow satu kali dipensiunkan setelah verifikasi.
 - Backend kandidat dalam repo v1.9.29; versi runtime tidak diverifikasi ulang pada audit ini. Tidak ada perubahan GAS, database, billing, akses atau deployment backend.
 - UAT akun nyata, integrasi komersial dan audit keamanan penuh tetap belum disahkan. LIVE PILOT bukan GO LIVE komersial.
 
