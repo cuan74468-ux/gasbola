@@ -450,3 +450,30 @@
 /* New creators have a visible entrance before a club exists; never expose another club's finances. */
 .brand-app .gb-creator-start{padding:16px!important;background:var(--bg-elevated);border:1px solid var(--border-metallic);border-radius:9px}.brand-app #nav .gb-start-nav{color:#a8f4c7!important}
 @media(max-width:767px){.brand-app #nav.gb-has-start{grid-template-columns:repeat(5,minmax(0,1fr))!important}.brand-app #nav.gb-has-start button[data-tab]{min-width:0;padding-inline:1px}.brand-app #nav.gb-has-start .gb-nav-label{font-size:.65rem}}
+
+/* Owner Command Center: use real scoped data and existing role-gated actions. */
+.brand-app #screen>.gb-command-card,.brand-app #screen>.gb-command-workspace{grid-column:1/-1;min-width:0;margin:0 0 12px}
+.gb-command-card,.gb-command-group{border:1px solid var(--border-metallic);border-radius:12px;background:var(--bg-surface);padding:14px}
+.gb-command-card h2,.gb-command-workspace h2{font-size:1rem;margin:0 0 10px}
+.gb-command-card p,.gb-command-group p{margin:7px 0;font-size:.8rem;color:var(--text-muted);line-height:1.45}
+.gb-command-head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+.gb-command-head strong{font-size:.8rem;white-space:nowrap}
+.gb-command-setup progress{display:block;width:100%;height:9px;accent-color:var(--brand-emerald)}
+.gb-command-steps{display:grid;gap:5px;margin-top:10px}
+.brand-app .gb-command-steps button{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:8px;text-align:left;min-height:44px;padding:6px 8px;background:var(--bg-elevated);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:7px;white-space:normal;box-shadow:none;font-size:.78rem}
+.gb-command-steps button>span:first-child{color:var(--brand-emerald);font-weight:800}
+.gb-command-steps small{font-size:.68rem;color:var(--text-muted)}
+.brand-app .gb-command-money{background:#0b2418;color:#fff;border-color:#315c46}
+.brand-app .gb-command-money h2,.brand-app .gb-command-money strong{color:#fff}
+.brand-app .gb-command-money p,.brand-app .gb-command-money small{color:#d3eadc}
+.gb-command-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.gb-command-metrics small,.gb-command-metrics strong{display:block;overflow-wrap:anywhere}
+.gb-command-metrics strong{font-size:clamp(1rem,4.2vw,1.55rem);font-variant-numeric:tabular-nums;margin-top:5px}
+.gb-command-actions{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+.brand-app .gb-command-actions button{min-height:44px;white-space:normal;text-align:left;font-size:.78rem;min-width:0}
+.brand-app .gb-command-money button{background:#183d29;color:#fff;border:1px solid #83bd9b}
+.gb-command-groups{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.gb-command-group h3{font-size:.9rem;margin:0}
+.gb-command-group .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+.gb-command-discovery summary{cursor:pointer;font-size:.85rem;font-weight:650}
+@media(max-width:767px){.gb-command-groups{grid-template-columns:minmax(0,1fr)}.gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.gb-command-card,.gb-command-group{padding:12px}}

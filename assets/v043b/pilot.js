@@ -302,6 +302,30 @@ function nextClubTask() {
   return footballSection('Aktivitas berikutnya', empty(matchAdmin ? 'Belum ada agenda mendatang. Buat kegiatan pertama melalui ruang pengurus.' :
     'Belum ada agenda mendatang. Pengurus klub akan menyiapkan jadwal.') + (matchAdmin ? btn('Siapkan agenda','gotoSchedule','',true) : ''));
 }
+
+function ownerCommandCenter(){
+ const c=club(),priv=privateSetupActive(),days=scoped('days').filter(d=>!d.archivedAt&&d.status!=='CANCELLED'),seasons=scoped('seasons').filter(q=>!q.archivedAt&&!q.cancelledAt),draft=c.businessDraft||{payment:'UNDECIDED',offers:[]},next=days.filter(d=>d.date>=today()).sort(chronological)[0];
+ const steps=[
+  ['Identitas dasar',!!(c.name&&c.city&&c.venue&&c.sport),'creator'],
+  ['Aturan & kapasitas',!!c.settings,'settings'],
+  ['Rencana agenda / season',days.length>0||seasons.length>0,'league'],
+  ['Skuad & formasi rencana',[...days,...seasons].some(q=>q.preparation&&Object.keys(q.draftFormations||{}).length>0),'league'],
+  ['Rencana bisnis',draft.payment!=='UNDECIDED'&&draft.offers.length>0,'business']
+ ];
+ const done=steps.filter(x=>x[1]).length;
+ const ledger=scoped('cash'),balance=ledger.reduce((n,x)=>n+(x.type==='IN'?x.amount:-x.amount),0),period=selectedCycle(),dues=period?scoped('dues').filter(d=>d.cycleId===period.id&&d.amount>0):[],paid=dues.filter(d=>d.paid).length;
+ const route=(label,id)=>routeAllowed(id)?btn(label,'creatorRoute',id):'';
+ const group=(title,desc,actions)=>'<section class="gb-command-group"><h3>'+E(title)+'</h3><p>'+E(desc)+'</p><div class="gb-command-actions">'+actions+'</div></section>';
+ const upcoming=next?'<section class="gb-command-card gb-command-agenda"><h2>Agenda terdekat</h2><strong>'+E(next.venue)+'</strong><p>'+E(next.date+' · '+next.time+' WIB')+'</p>'+(!priv?empty((state.attendance.filter(a=>a.clubId===cid&&a.dayId===next.id&&a.status==='PRESENT').length+dayGuests(next.id).length)+'/'+(next.capacity??100)+' konfirmasi hadir')+(next.playerFee!=null?empty('Biaya pemain '+money(next.playerFee)+' · Kiper '+money(next.goalkeeperFee??next.playerFee)):''):'<p>Rencana privat · belum membuka pendaftaran.</p>')+'<div class="gb-command-actions">'+(priv?btn('Lihat rencana agenda','gotoSchedule','',true):btn('Buka agenda','matchdayFocus',next.id,true)+btn('Bagikan jadwal','shareAgenda',next.id))+'</div></section>':'<section class="gb-command-card gb-command-agenda"><h2>Agenda terdekat</h2><p>Belum ada agenda mendatang. Siapkan jadwal pertama Anda.</p>'+btn('Rencanakan agenda','chooseScheduleMode','',true')+'</section>';
+ return '<section class="gb-command-card gb-command-setup"><div class="gb-command-head"><h2>Kesiapan rencana klub</h2><strong>'+done+'/5 · '+Math.round(done/5*100)+'%</strong></div><progress aria-label="Kesiapan rencana klub" value="'+done+'" max="5"></progress><p>Progres persiapan berdasarkan konfigurasi tersimpan, bukan status verifikasi atau aktivasi QRIS.</p><div class="gb-command-steps">'+steps.map(([label,ok,id])=>'<button type="button" data-a="creatorRoute" data-id="'+id+'"><span aria-hidden="true">'+(ok?'✓':'○')+'</span><span>'+E(label)+'</span><small>'+(ok?'Siap':'Lengkapi')+'</small></button>').join('')+'</div></section>'+
+ '<section class="gb-command-card gb-command-money"><h2>Keuangan & bisnis</h2><div class="gb-command-metrics"><div><small>Saldo kas tercatat</small><strong>'+E(money(balance))+'</strong></div><div><small>Iuran belum lunas</small><strong>'+E(money(dues.filter(d=>!d.paid).reduce((n,d)=>n+d.amount,0)))+'</strong></div></div><p>'+(period?paid+'/'+dues.length+' tagihan berbayar lunas pada periode terakhir.':'Belum ada periode iuran.')+'</p><p>'+draft.offers.length+' rencana penawaran · Pembayaran online belum aktif.</p><div class="gb-command-actions">'+route(priv?'Atur rencana bisnis':'Kelola bisnis & sponsor','business')+route('Kas & iuran','finance')+'</div></section>'+
+ '<section class="gb-command-workspace"><h2>Workspace utama</h2><div class="gb-command-groups">'+
+ group('1. Setup & operasional','Identitas, anggota, agenda dan kompetisi.',(priv?route('Lengkapi profil klub','creator'):btn('Buka ruang pengurus','cmsOpen','',true))+route('Anggota & pengurus','members')+route('Liga & klasemen','league')+btn('Jadwal & mabar','gotoSchedule'))+
+ group('2. Studio kreasi & taktik','Materi promosi, formasi dan konten klub.',route('Studio kreatif','creative')+btn('Papan taktik','tacticalBoard'))+
+ group('3. Mesin cuan klub','Siapkan penawaran dan harga. Transaksi online belum tersedia.',route('Bisnis & monetisasi','business')+route('Pengaturan klub','settings'))+
+ '</div></section>'+upcoming+
+ '<details class="gb-command-card gb-command-discovery"><summary>Jelajahi komunitas</summary><div class="gb-command-actions">'+btn('Cari tim','directory')+btn('Kode undangan','joinCode')+(feature('openMabar')?btn('Cari jadwal main','guestBrowse'):'')+(feature('sparring')&&!priv?btn('Cari lawan','sparring'):'')+'</div></details>';
+}
 function home(){
  const pending=state.reviewClubs.length+state.requests.filter(r=>r.status==='PENDING').length;
  const module=(title,action,desc,icon,primary=false)=>'<button type="button" class="gb-module'+(primary?' gb-module-primary':'')+'" data-a="'+action+'" data-id="" aria-label="'+E(title)+'"><span class="gb-module-icon" aria-hidden="true">'+icon+'</span><span class="gb-module-copy"><strong>'+E(title)+'</strong><small>'+E(desc)+'</small></span></button>';
@@ -318,6 +342,7 @@ function home(){
  const statusTitle=current?(privateSetupActive()?'Klub dalam persiapan':'Klub aktif'):waiting?'Pengajuan sedang diperiksa':'Belum memiliki klub aktif';
  const statusDetail=current?current.name+' · '+(privateSetupActive()?'Menunggu verifikasi':roles[mine().role]||mine().role):waiting?waiting+' pengajuan menunggu persetujuan. Buka Tim untuk memeriksa status.':'Mulai dengan membuat tim, mencari klub atau menggunakan kode undangan.';
  const context='<section class="gb-home-status" aria-label="Status aktivitas"><div class="gb-home-status-icon" aria-hidden="true">'+teamIcon+'</div><div class="gb-home-status-copy"><h2>'+E(statusTitle)+'</h2><p>'+E(statusDetail)+'</p></div>'+(waiting&&!current?btn('Lihat status','gotoTeam','',true):'')+'</section>';
+ if(current&&can('OWNER')&&feature('creatorDrafts'))return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+ownerCommandCenter()+(adminWorkspaceLink()?card('Ruang kerja platform',adminWorkspaceLink()):'');
  return '<h1>Halo, '+E(state.profile.name)+'</h1>'+clubSwitcher()+context+creatorShortcuts()+
  '<section class="gb-workspace-launcher" aria-label="Modul GASBOLA"><div class="gb-section-head"><h2>Akses cepat</h2></div><div class="gb-module-grid">'+
  (clubAdminAllowed()?module('Buka ruang pengurus','cmsOpen','Operasional klub',gridIcon,true):'')+
