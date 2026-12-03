@@ -5,6 +5,7 @@ Mulai dari [Status terkini pada audit](STATUS.md). Dokumen lama dipertahankan un
 ## Status dan panduan utama
 
 - [STATUS](STATUS.md)
+- [Audit branch 3 Desember — sesi akhir](BRANCH-HYGIENE-20261203-FINAL.md)
 - [CLIENT REQUIREMENTS 20261201](CLIENT-REQUIREMENTS-20261201.md)
 - [MATCHDAY RESULTS 20261203](MATCHDAY-RESULTS-20261203.md)
 - [CREATOR FOUNDATION 20261203](CREATOR-FOUNDATION-20261203.md)

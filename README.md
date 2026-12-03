@@ -1,6 +1,6 @@
 # GASBOLA
 
-Platform pengelolaan klub dan komunitas sepak bola, futsal, dan mini soccer oleh **Linggau AI Studio**.
+Platform pengelolaan klub, kreator konten dan komunitas sepak bola, futsal, dan mini soccer oleh **Linggau AI Studio**.
 
 [Website](https://cuan74468-ux.github.io/gasbola/) · [Masuk](https://cuan74468-ux.github.io/gasbola/auth.html) · [Dokumentasi](docs/README.md) · [Status rilis](docs/STATUS.md)
 

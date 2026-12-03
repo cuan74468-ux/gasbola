@@ -2,7 +2,15 @@
 
 Dokumen ini adalah titik masuk status pada tanggal audit. Catatan versi lama adalah arsip keputusan, bukan perintah deployment yang masih berlaku.
 
-## Rilis terakhir yang terverifikasi saat audit
+## Baseline terbaru — 3 Desember 2026, sesi akhir
+
+- Frontend LIVE PILOT: [PR #65](https://github.com/cuan74468-ux/gasbola/pull/65), commit `89c07ff97610d3395141e04f22ef7a4b6668cadb`. [CI PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47087666081), [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47087663128).
+- PR #62: MOTM sesi 3 per halaman; PR #64: dashboard/identity dan audit layout; PR #65: alur matchday dan pemisahan kesiapan bermain dari pembayaran. Baca diff masing-masing untuk detail.
+- Audit branch: 17 branch non-main, seluruhnya 0 commit ahead, 0 PR terbuka. [Daftar pemulihan dan gate cleanup](BRANCH-HYGIENE-20261203-FINAL.md). Penghapusan belum dinyatakan selesai sampai log workflow dan readback branch diverifikasi.
+- Backend kandidat dalam repo v1.9.29; versi runtime tidak diverifikasi ulang pada audit ini. Tidak ada perubahan GAS, database, billing, akses atau deployment backend.
+- UAT akun nyata, integrasi komersial dan audit keamanan penuh tetap belum disahkan. LIVE PILOT bukan GO LIVE komersial.
+
+## Riwayat audit sebelumnya (arsip)
 
 - LIVE PILOT frontend: PR [#46](https://github.com/cuan74468-ux/gasbola/pull/46), commit `66f5a8ceb07a68f2047e8c7e4858f784b19a4f90`, aset `pilot.js?rev=matchcontrols1` dan `club-gameplan.css?v=4`.
 - CI rilis: [139 unit PASS, browser suite PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47033233494). [Pages rilis](https://github.com/cuan74468-ux/gasbola/actions/runs/47033231971).
