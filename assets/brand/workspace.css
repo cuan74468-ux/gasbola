@@ -477,3 +477,24 @@
 .gb-command-group .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr)}
 .gb-command-discovery summary{cursor:pointer;font-size:.85rem;font-weight:650}
 @media(max-width:767px){.gb-command-groups{grid-template-columns:minmax(0,1fr)}.gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}.gb-command-card,.gb-command-group{padding:12px}}
+
+/* A common capability entrance on every authorized screen, independent of club data. */
+.brand-app #screen>.gb-owner-access{grid-column:1/-1;margin:0 0 8px}
+.brand-app #screen .gb-owner-access-button{display:flex;width:100%;min-height:44px;align-items:center;gap:10px;margin:0;padding:8px 12px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-chrome);border-radius:6px;text-align:left}
+.gb-owner-access-button svg,.gb-owner-module-grid svg{width:22px;height:22px;flex:none;color:var(--brand-emerald)}
+.gb-owner-access-button span:last-child{margin-inline-start:auto}
+.gb-owner-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app #dialog .gb-owner-module-grid button{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;min-width:0;margin:0;white-space:normal}
+.gb-owner-lab-entry{margin-top:14px;padding-top:12px;border-top:1px solid var(--border-metallic)}
+.gb-match-lab{max-width:640px;margin:auto;display:grid;gap:12px}
+.gb-lab-label{font-size:.8rem;font-weight:700;color:var(--text-muted)}
+.gb-lab-score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:#202020;color:#eee;padding:12px;border-radius:6px}
+.gb-lab-score label{color:#eee;margin:0;min-width:0}
+.gb-lab-score input{width:100%;min-width:0;box-sizing:border-box}
+.gb-lab-side{text-align:center;min-width:0}
+.gb-lab-side output,.gb-lab-clock{display:block;font-size:clamp(2rem,8vw,4rem);font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
+.gb-lab-side output{color:#75e0a9}
+.gb-lab-side>div,.gb-lab-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.brand-app #dialog .gb-lab-side button,.brand-app #dialog .gb-lab-actions button{min-width:0;margin:0;min-height:44px;white-space:normal}
+.gb-lab-clock{background:var(--bg-elevated);padding:8px}
+@media(max-width:767px){.gb-owner-module-grid:has(>button:nth-child(odd):last-child){grid-template-columns:minmax(0,1fr)}}
