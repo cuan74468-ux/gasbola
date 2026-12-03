@@ -591,8 +591,8 @@ const api={inspect};if(typeof module==='object'&&module.exports)module.exports=a
 function gbCreatorSmoke_(){
  const s=GBPilot.empty(),owner={uid:'fixture-owner',name:'Fixture Owner'},admin={uid:'fixture-admin',name:'Fixture Admin',admin:true},outsider={uid:'fixture-outsider',name:'Fixture Outsider'};
  let n=0;const next=()=>String(++n).padStart(16,'0'),day='2030-01-01',ctx={day,now:day+'T00:00:00Z',id:next,rand:()=>0},run=(a,action,p={})=>GBPilot.mutate(s,a,{action,requestId:next(),...p},ctx);
- run(owner,'club.request',{name:'Creator fixture',city:'Fixture City',venue:'Fixture pitch',sport:'MINI_SOCCER'});
- const clubId=s.clubs[0].id;run(admin,'club.review',{clubId,approve:true});
+ run(owner,'club.request',{name:'Creator fixture',city:'Fixture City',venue:'Fixture pitch',sport:'MINI_SOCCER',privateSetup:true});
+ const clubId=s.clubs[0].id;
  const draft={payment:'DANA',offers:[{category:'MEMBERSHIP',title:'Membership fixture',price:10000}]};
  run(owner,'club.businessDraft',{clubId,draft});run(owner,'club.careerDefaults',{clubId,counting:{goals:false,assists:true}});
  run(owner,'season.create',{clubId,name:'Future season',start:day,end:'2030-01-02',cap:14,registrationOpen:false,leaguePlan:{venue:'Fixture pitch',n:2,count:2,duration:12,days:[{date:day,time:'19:00'}]}});
@@ -602,6 +602,9 @@ function gbCreatorSmoke_(){
  run(owner,'plan.formation',{clubId,seasonId,teamId:'T1',points});
  let denied=false;try{run(outsider,'club.businessDraft',{clubId,draft})}catch(e){denied=e.message==='FORBIDDEN'}
  const v=GBPilot.view(s,owner),report=GBIntegrity.inspect(s);
+ gbaNeed_(s.clubs[0].status==='PENDING'&&!v.directory.some(c=>c.id===clubId)&&!v.clubs[0].inviteCode&&!GBPilot.view(s,outsider).clubs.some(c=>c.id===clubId),'CREATOR_PRIVATE');
+ let blocked=false;try{run(owner,'season.reopen',{clubId,seasonId})}catch(e){blocked=e.message==='FORBIDDEN'}gbaNeed_(blocked,'CREATOR_PRIVATE');
+ run(admin,'club.review',{clubId,approve:true});gbaNeed_(s.clubs[0].status==='APPROVED'&&s.clubs[0].businessDraft.payment==='DANA'&&s.seasons[0].draftFormations.T1.length===7&&GBIntegrity.inspect(s).ok,'CREATOR_APPROVAL');
  gbaNeed_(denied&&report.ok&&s.members.length===1&&s.seasons[0].entries.length===0&&!s.seasons[0].open&&s.comps.length===0&&s.cash.length===0&&v.features.creatorDrafts===true&&v.clubs[0].businessDraft?.payment==='DANA'&&v.seasons[0].draftFormations.T1.length===7,'CREATOR_SMOKE');
  return {status:'PASS',members:s.members.length,draftOffers:v.clubs[0].businessDraft.offers.length,draftSlots:v.seasons[0].draftFormations.T1.length,officialMatches:0,realWrites:0};
 }
