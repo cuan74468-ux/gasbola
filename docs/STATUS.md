@@ -10,6 +10,13 @@ Dokumen ini adalah titik masuk status pada tanggal audit. Catatan versi lama ada
 - Cleanup PR [#47](https://github.com/cuan74468-ux/gasbola/pull/47), baseline audit `d01308e7d8b27f40fccd88b0db1139da7dd1d44a`: [CI PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47034290762), [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47034289135), [22 branch pekerjaan + 1 branch sementara dihapus](https://github.com/cuan74468-ux/gasbola/actions/runs/47034290788). Readback hanya main, PR terbuka 0.
 - Rollback frontend: gunakan commit rilis atau revert perubahan yang bermasalah melalui PR; jangan downgrade GAS tanpa audit kompatibilitas data.
 
+## Fase 0B — Pemeriksaan sintaks terpusat
+
+- PR [#48](https://github.com/cuan74468-ux/gasbola/pull/48) merged pada `f9230cfd754cefc81bf67b2f3323ffad0e83b196`. Pemeriksaan 197 file terlacak (.js/.gs/.cjs; .mjs didukung), 140 unit test dan 30 browser suite [PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47039317306) pada kandidat `47e052552e441d911bf652686e46660702426c45`.
+- Seluruh target sintaks lama dan perintah tes fungsional dipertahankan; 74 langkah sintaks diganti satu skrip. Tes regresi checker memverifikasi keempat format, path berspasi, file tidak terlacak, dan kegagalan pada sintaks invalid.
+- [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47039741100). [Cleanup SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47039742761), branch `fase-0b-check-syntax` telah dihapus, readback hanya main dan 0 PR terbuka. Workflow cleanup sementara dipensiunkan dalam commit administratif setelah verifikasi.
+- Workflow PR menjadi gate merge setelah seluruh tes pada SHA tersebut lulus. Workflow push duplikat masih memasang Chromium ketika merge dilakukan; [CI pascamerge](https://github.com/cuan74468-ux/gasbola/actions/runs/47039742940) diperiksa terpisah. Tidak ada perubahan runtime aplikasi, GAS atau database.
+
 ## Lingkup pilot
 
 Target 1 lapangan, 10–20 tim, akses gratis; target tim bukan perubahan batas jumlah klub backend. Persiapan klub sebelum rekrutmen, data demo terpisah, pembukuan mengikuti role. QRIS, referral DANA Bisnis, ticketing online, dan AI belum terhubung. Tidak ada klaim pembayaran otomatis. UAT akun nyata belum tercatat sebagai lulus. GO LIVE komersial belum disetujui.
