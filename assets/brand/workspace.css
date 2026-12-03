@@ -432,3 +432,17 @@
 @media(hover:hover) {
  .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle:hover {background:#383838;color:#a8f4c7}
 }
+
+/* Creator routes are a real role-scoped workspace, with a compact mobile bar. */
+.brand-app #nav .gb-creator-caption{margin-top:10px;padding-top:9px;border-top:1px solid #383838}
+.brand-app #nav .gb-business-nav svg{color:inherit}
+.brand-app #nav .gb-business-nav:not([aria-current=page]){color:#a8f4c7!important}
+.brand-app #screen>.gb-creator-shortcuts{grid-column:1/-1;padding:15px 0;border-bottom:1px solid var(--border-metallic);margin:4px 0 12px}
+.gb-creator-shortcuts h2{margin:0 0 4px}.gb-creator-shortcuts p{margin:0 0 12px;color:var(--text-muted)}
+.gb-creator-links{display:grid;grid-template-columns:repeat(auto-fit,minmax(132px,1fr));gap:8px}
+.brand-app .gb-creator-links button{display:flex;align-items:center;justify-content:flex-start;gap:9px;min-width:0;min-height:54px;padding:10px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-chrome);text-align:left;white-space:normal;box-shadow:none;border-radius:8px;font-size:.8rem}
+.gb-creator-links svg{flex:none;width:21px;height:21px;color:var(--brand-emerald)}
+.brand-app .gb-creator-links button:hover{border-color:var(--brand-emerald)}
+.brand-app #screen[data-page=business]>.money-grid{grid-template-columns:repeat(auto-fit,minmax(120px,1fr))}
+@media(min-width:768px){.brand-app .app:has(> #nav:not([hidden])) > #nav .gb-creator-caption{display:block}.brand-app .app[data-sidebar=compact] #nav .gb-creator-caption{display:none!important}.brand-app .app:has(> #nav:not([hidden])) > #nav button[data-creator-nav]{min-height:42px;padding-block:8px}.brand-app #nav:has(.gb-creator-caption) .gb-nav-spacer{flex-basis:6px}}
+@media(max-width:767px){.brand-app #nav .gb-desktop-creator-nav,.brand-app #nav .gb-creator-caption{display:none!important}.brand-app #nav.gb-has-business{grid-template-columns:repeat(5,minmax(0,1fr))!important}.brand-app #nav.gb-has-business button[data-tab]{min-width:0;padding-inline:1px}.brand-app #nav.gb-has-business .gb-nav-label{font-size:.65rem}.gb-creator-links{grid-template-columns:repeat(2,minmax(0,1fr))}}
