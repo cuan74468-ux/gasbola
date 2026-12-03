@@ -1,0 +1,113 @@
+/* Original GASBOLA football-management visual language. Authenticated app only. */
+.brand-app{--gb-game-edge:var(--brand-emerald);--gb-game-gold:#efd47a}
+.brand-app #screen>h1{font-family:"Barlow Condensed","Arial Narrow",system-ui,sans-serif;font-size:clamp(1.8rem,3vw,2.55rem);font-weight:800;letter-spacing:.005em;line-height:1.05;text-transform:none}
+.brand-app #screen>.workspace-context{padding:9px 12px;border:1px solid var(--border-metallic);background:var(--bg-surface);border-left:3px solid var(--gb-game-edge);border-radius:4px;gap:8px}
+.brand-app #screen .workspace-role{border-radius:4px}
+.brand-app #nav button[data-tab][aria-current=page]{box-shadow:inset 3px 0 #a8f4c7}
+@media(max-width:767px){.brand-app #nav button[data-tab][aria-current=page]{box-shadow:inset 0 3px #a8f4c7}}
+.brand-app #screen>.gb-command-intro{background:#142d22;color:#f2fff7;border:1px solid #3c7254;border-left:4px solid #68d29a;padding:16px;border-radius:6px}
+.gb-club-stage{display:grid;grid-template-columns:68px minmax(0,1fr);gap:14px;align-items:center}
+.gb-club-crest{width:68px;height:68px;display:grid;place-items:center;background:#233f31;border:1px solid #739983;border-radius:6px;overflow:hidden;font:800 1.6rem "Barlow Condensed",sans-serif}
+.gb-club-crest .avatar{width:100%;height:100%;margin:0;border:0;border-radius:0;background:transparent;color:#f2fff7}
+.gb-club-crest img{display:block;width:100%;height:100%;object-fit:contain}
+.gb-stage-label{font-size:.66rem;letter-spacing:.11em;font-weight:750;color:#a8e6bf}
+.brand-app #screen .gb-command-intro h2{font-size:clamp(1.6rem,3vw,2.15rem);line-height:1;overflow-wrap:anywhere;color:#fff;margin:3px 0;text-transform:none}
+.brand-app #screen .gb-command-intro p{color:#d6e9dc}
+.gb-stage-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;margin:14px 0 10px;border:1px solid #41674e;background:#41674e;border-radius:4px;overflow:hidden}
+.gb-stage-stats>div{padding:9px 7px;text-align:center;background:#1b3b2a;min-width:0}
+.gb-stage-stats strong{display:block;font:800 1.75rem/1 "Barlow Condensed",sans-serif;color:#fff;font-variant-numeric:tabular-nums}
+.gb-stage-stats small{display:block;margin-top:4px;color:#cce5d4;font-size:.72rem;overflow-wrap:anywhere}
+.brand-app #screen>.gb-command-card:not(.gb-command-intro),.brand-app #screen .gb-command-group{border-radius:6px}
+.brand-app #screen .gb-command-group{border-top:3px solid var(--gb-game-edge)}
+.brand-app #screen .gb-command-group h3{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:1.24rem}
+.brand-app #screen .gb-command-actions button,.brand-app #screen .gb-command-steps button{border-radius:5px}
+.brand-app #screen .gb-command-money{border-left:4px solid var(--gb-game-gold)}
+/* Shared panels across all member and owner routes. */
+.brand-app #screen>:is(.card,.football-section,.football-issue,.cms-published),.brand-app #screen .cms-workspace{border-radius:6px}
+.brand-app #screen>:is(.card,.football-section,.football-issue,.cms-published)>h2{font-size:1.22rem;letter-spacing:0}
+.brand-app #screen :is(.cms-group,.owner-setup,.competition-preparation,.league-block){border-radius:6px}
+.brand-app #screen :is(.schedule-tabs,.subtabs) button{border-radius:4px}
+.brand-app #screen :is(.schedule-tabs,.subtabs) button[aria-pressed=true]{box-shadow:inset 0 -3px var(--gb-game-gold)}
+.brand-app #screen .row,.brand-app #screen .row>div{min-width:0}
+.brand-app #screen .row .actions button,.brand-app #screen .readiness-row button{min-height:44px;white-space:normal}
+.brand-app #screen :is(.money-grid,.career-grid,.cms-metrics,.matchday-metrics) strong{font-variant-numeric:tabular-nums}
+.brand-app #screen .football-hero{border-radius:6px;border-top:3px solid var(--gb-game-edge)}
+/* Scoreboard and standings: same persisted team crest across competition views. */
+.brand-app .gb-fixture-score{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:7px;padding:12px 9px;background:#142d22;color:#f2fff7;border:1px solid #41674e;border-radius:6px;width:100%;box-sizing:border-box;min-width:0}
+.brand-app .gb-fixture-score .gb-squad-name{display:flex;flex-direction:column;align-items:center;text-align:center;white-space:normal;overflow-wrap:anywhere;min-width:0;gap:5px;font-size:.8rem}
+.brand-app .gb-fixture-score .gb-squad-badge{width:38px;height:38px;flex:none;margin:0;max-width:100%;color:#fff}
+.brand-app .gb-fixture-score .score{padding:4px 8px;font:800 clamp(1.5rem,4vw,2.2rem)/1 "Barlow Condensed",sans-serif;white-space:nowrap;background:#0b1b12;border:1px solid #739983;border-radius:4px;color:#fff;font-variant-numeric:tabular-nums}
+.brand-app .gb-fixture-date{font-weight:700;letter-spacing:.025em}
+.brand-app .gb-standings{border:1px solid var(--border-metallic);border-radius:5px;overflow-x:auto;max-width:100%}
+.brand-app .gb-standings thead th{background:#183b29;color:#fff;font-size:.74rem}
+.brand-app .gb-standings tbody tr:nth-child(even){background:var(--bg-elevated)}
+.brand-app .gb-standings tbody th{min-width:100px}
+.brand-app .gb-standings tbody td:last-child{color:var(--brand-lime);font-weight:850}
+.brand-app .gb-standings :is(th,td){padding:9px 6px}
+.brand-app .gb-standings .gb-squad-name{white-space:nowrap}
+.brand-app .prep-fixture{border:1px solid var(--border-metallic);border-radius:5px;margin-block:6px;background:var(--bg-surface)}
+/* Shared configuration and game-plan surfaces. No validation changes. */
+.brand-app dialog{border-radius:8px;border-top:3px solid var(--gb-game-edge)}
+.brand-app dialog>header h2{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:1.45rem;line-height:1.15;text-transform:none}
+.brand-app dialog #body{min-width:0}
+.brand-app dialog #form :is(input:not([type=checkbox]):not([type=radio]):not([type=color]),select,textarea){max-width:100%;min-height:44px;border-radius:4px;box-sizing:border-box}
+.brand-app dialog #form input[type=color]{width:100%;min-height:44px}
+.brand-app dialog #form>button[type=submit]{min-height:48px;border-radius:5px;font-weight:750}
+.brand-app .gb-config-section,.brand-app dialog .gb-business-draft{min-width:0;max-width:100%;padding:12px;margin:12px 0;border:1px solid var(--border-metallic);border-left:3px solid var(--gb-game-edge);border-radius:5px;background:var(--bg-surface)}
+.brand-app .gb-config-section legend,.brand-app dialog .gb-business-draft legend{font-weight:800;font-size:.9rem;padding-inline:6px}
+.brand-app .gb-config-section label{min-width:0}
+.brand-app .gb-config-squad{border:1px solid var(--border-metallic);border-radius:5px;padding:10px;margin:8px 0;align-items:end}
+.brand-app .gb-form-heading{border-radius:5px;border-left:4px solid #68d29a}
+.brand-app .gb-mode-grid button{border-radius:4px;min-height:54px}
+.brand-app :is(.pitch,.tactic-field,.gb-draft-pitch){border:2px solid #70aa82;border-radius:5px;box-shadow:0 0 0 3px #133922;background-color:#135735;box-sizing:border-box}
+.brand-app .gb-draft-pitch button[data-slot]{border-color:#e5f5e7;background:#183326;color:#fff}
+.brand-app .gb-draft-pitch button[data-slot][aria-pressed=true]{background:#efd47a;color:#13241a;outline:2px solid #fff}
+.brand-app .clock{background:#142d22;color:#fff;border:1px solid #4f7e60;border-radius:5px}
+@media(min-width:1100px){.brand-app .gb-club-stage{grid-template-columns:84px minmax(0,1fr)}.gb-club-crest{width:84px;height:84px}.brand-app .gb-config-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.brand-app .gb-config-section label:has(textarea){grid-column:1/-1}}
+@media(max-width:380px){.gb-club-stage{grid-template-columns:54px minmax(0,1fr);gap:10px}.gb-club-crest{width:54px;height:54px}.gb-stage-stats small{font-size:.66rem}.brand-app .gb-fixture-score{gap:4px;padding:10px 5px}.brand-app .gb-fixture-score .score{padding:4px 5px}}
+@media(prefers-reduced-motion:reduce){.brand-app #screen *, .brand-app dialog *{scroll-behavior:auto;transition:none}}
+
+/* Pilot Local: reference composition, two compact summary cards, three zones. */
+.brand-app #screen>.gb-pilot-context,.brand-app #screen>.gb-pilot-summary{grid-column:1/-1;min-width:0}
+.brand-app .gb-pilot-context{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:0 0 10px;padding:8px 10px;border-left:3px solid var(--brand-emerald);border-radius:4px;background:var(--bg-elevated);color:var(--text-chrome);font-size:.75rem;line-height:1.4}
+.gb-pilot-context strong{font-size:.7rem;letter-spacing:.04em;color:var(--brand-lime)}
+.brand-app .gb-pilot-context button{min-height:44px;white-space:normal}
+.brand-app #screen>.gb-command-intro{padding:10px 12px;margin-bottom:10px}
+.gb-command-intro .gb-club-stage{grid-template-columns:44px minmax(0,1fr);gap:9px}
+.gb-command-intro .gb-club-crest{width:44px;height:44px}
+.brand-app #screen .gb-command-intro h2{font-size:1.25rem}
+.gb-command-intro .gb-stage-stats{margin:7px 0 0}
+.gb-command-intro .gb-stage-stats>div{padding:5px}
+.gb-command-intro .gb-stage-stats strong{font-size:1.2rem}
+.gb-pilot-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin-bottom:12px}
+.brand-app .gb-pilot-summary>.gb-command-card{padding:10px;min-width:0;margin:0;background:var(--bg-surface);border:1px solid var(--border-metallic);color:var(--text-chrome)}
+.brand-app .gb-pilot-summary h2{font-size:1.03rem;color:var(--text-chrome);line-height:1.15;margin:0 0 8px}
+.brand-app .gb-pilot-summary p,.brand-app .gb-pilot-summary small{color:var(--text-muted)}
+.gb-pilot-summary .gb-command-head{align-items:start;gap:3px}
+.gb-pilot-summary .gb-command-head strong{font-size:.7rem}
+.brand-app .gb-pilot-summary .gb-command-steps button{display:grid;grid-template-columns:10px minmax(0,1fr);font-size:.72rem;padding:5px;gap:4px;min-height:44px}
+.gb-pilot-summary .gb-command-steps small{grid-column:2;font-size:.63rem}
+.brand-app .gb-pilot-summary .gb-command-setup>button{width:100%;white-space:normal;min-height:44px;font-size:.72rem}
+.gb-pilot-summary .gb-command-metrics{grid-template-columns:minmax(0,1fr);gap:6px}
+.gb-pilot-summary .gb-command-metrics>div{border-radius:5px;padding:8px;min-width:0}
+.brand-app .gb-pilot-summary .gb-cash-confirmed{background:#dcefe3;color:#155f39}
+.brand-app .gb-pilot-summary .gb-cash-confirmed :is(small,strong){color:#155f39}
+.brand-app .gb-pilot-summary .gb-cash-pending{background:#fff0c7;color:#73530c}
+.brand-app .gb-pilot-summary .gb-cash-pending :is(small,strong){color:#73530c}
+.gb-pilot-summary .gb-command-metrics strong{font-size:clamp(.9rem,3.5vw,1.4rem);line-height:1.25}
+.brand-app .gb-pilot-summary .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.brand-app .gb-pilot-summary .gb-command-actions button{background:var(--bg-elevated);color:var(--text-chrome);border:1px solid var(--border-metallic);font-size:.72rem;padding:7px;white-space:normal;min-width:0}
+.brand-app .gb-integration-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:44px;white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;margin:2px 0;padding:8px}
+.brand-app .gb-integration-badge{display:inline-block;font-size:.63rem;line-height:1.25;padding:3px 5px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-muted);border-radius:4px;white-space:normal}
+.brand-app .gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.brand-app .gb-command-group .gb-command-agenda{margin:10px 0 0;padding:10px;background:var(--bg-elevated)}
+.brand-app .gb-command-group .gb-command-agenda .gb-command-actions{grid-template-columns:minmax(0,1fr)}
+.brand-app .gb-agenda-wa{display:flex;align-items:center;justify-content:center;min-height:44px;white-space:normal;text-align:center}
+.brand-app .gb-integration-panel .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+.brand-app .gb-integration-panel h3{font-size:1.2rem}
+@media(min-width:1000px){.brand-app .gb-pilot-summary>.gb-command-card{padding:16px}.gb-pilot-summary .gb-command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-app .gb-pilot-summary .gb-command-steps button{grid-template-columns:14px minmax(0,1fr) auto;font-size:.82rem}.gb-pilot-summary .gb-command-steps small{grid-column:auto}.brand-app .gb-command-group .gb-command-actions{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:339px){.gb-pilot-summary{grid-template-columns:minmax(0,1fr)}}
+
+/* Starter and owner share the same dashboard and rail; no synthetic club data. */
+.brand-app .gb-command-intro>button{margin-top:10px;min-height:44px;white-space:normal}
+.brand-app .gb-command-intro>button.primary{background:#08794d;color:#fff;border-color:#65b98b}
