@@ -3,19 +3,24 @@ body.brand-app.gb-account-loading{background:#171917;color:#f2f6f2}
 body.brand-app.gb-account-loading .app{display:block!important;max-width:none;width:100%;min-height:100vh;min-height:100dvh;margin:0;padding:0;background:#171917}
 body.brand-app.gb-account-loading .app>:is(header,#nav,#gbSidebarToggle,.site-footer){display:none!important}
 body.brand-app.gb-account-loading .app>#screen{width:100%;max-width:none;margin:0;padding:0;display:block!important}
-.gb-loading-account{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center;background:#171917;color:#f2f6f2}
+.gb-loading-account{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;background:#171917;color:#f2f6f2}
 .gb-loading-logo{width:min(196px,70vw);height:auto;object-fit:contain}
-.gb-loading-stage{width:110px;height:138px;position:relative}
-.gb-loading-ball{position:absolute;left:23px;bottom:15px;width:64px;height:64px;transform-origin:center bottom;animation:gb-ball-bounce .85s infinite}
-.gb-loading-ball svg{display:block;animation:gb-ball-spin 2.55s linear infinite}
-.gb-loading-shadow{position:absolute;left:23px;bottom:7px;width:64px;height:11px;border-radius:50%;background:#79ba9250;animation:gb-ball-shadow .85s infinite}
-@keyframes gb-ball-bounce{0%,100%{transform:translateY(0) scale(1.07,.93);animation-timing-function:ease-out}50%{transform:translateY(-60px) scale(1,1);animation-timing-function:ease-in}}
+/* Compact cinematic football: CSS motion only, no extra requests or delay. */
+.gb-loading-stage{width:160px;height:148px;position:relative;isolation:isolate}
+.gb-loading-stage::before,.gb-loading-stage::after{content:"";position:absolute;pointer-events:none}
+.gb-loading-stage::before{inset:5px 8px 12px;border:1px solid #8cd5b026;border-top-color:#9ee5bf90;border-bottom-color:transparent;border-radius:50%;transform:rotate(-25deg);animation:gb-loader-orbit 2.2s linear infinite}
+.gb-loading-stage::after{inset:18px 22px 25px;border:1px dashed #a4e9c246;border-right-color:transparent;border-left-color:transparent;border-radius:50%;animation:gb-loader-orbit 3.5s linear infinite reverse}
+.gb-loading-ball{position:absolute;z-index:2;left:36px;bottom:19px;width:88px;height:88px;transform-origin:center bottom;animation:gb-ball-bounce 1.25s infinite}
+.gb-loading-ball svg{display:block;width:100%;height:100%;animation:gb-ball-spin 3.75s linear infinite;filter:drop-shadow(0 4px 8px #07150d75)}
+.gb-loading-shadow{position:absolute;z-index:1;left:43px;bottom:9px;width:74px;height:10px;border-radius:50%;background:#9adbb94a;animation:gb-ball-shadow 1.25s infinite}
+@keyframes gb-ball-bounce{0%,100%{transform:translateY(0) scale(1.035,.965);animation-timing-function:cubic-bezier(.16,.65,.35,1)}50%{transform:translateY(-30px) scale(1,1);animation-timing-function:cubic-bezier(.55,0,.8,.45)}}
 @keyframes gb-ball-spin{to{transform:rotate(360deg)}}
-@keyframes gb-ball-shadow{0%,100%{transform:scaleX(1);opacity:.8}50%{transform:scaleX(.55);opacity:.3}}
+@keyframes gb-ball-shadow{0%,100%{transform:scaleX(1);opacity:.8}50%{transform:scaleX(.62);opacity:.3}}
+@keyframes gb-loader-orbit{to{transform:rotate(335deg)}}
 .gb-loading-account h1{font-size:clamp(1.65rem,4vw,2.4rem);margin:0 0 8px;line-height:1.1;text-transform:none;color:#f3f8f4}
 .gb-loading-account p{margin:0;color:#bacbc0;font-size:.9rem;line-height:1.5;max-width:360px}
 .gb-loading-help{width:min(100%,360px);min-width:0;display:grid;gap:10px}
 .gb-loading-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .gb-loading-actions>:is(button,a){display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;margin:0;padding:8px;box-sizing:border-box;font-size:.83rem;font-weight:700;border:1px solid #466354;border-radius:6px;background:#29372e;color:#f2f8f3;text-decoration:none;white-space:normal}
 .gb-loading-actions>button{background:#08794d;border-color:#08794d}
-@media(prefers-reduced-motion:reduce){.gb-loading-ball,.gb-loading-ball svg,.gb-loading-shadow{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.gb-loading-ball,.gb-loading-ball svg,.gb-loading-shadow,.gb-loading-stage::before,.gb-loading-stage::after{animation:none!important}}
