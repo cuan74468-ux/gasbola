@@ -126,3 +126,38 @@ test('draft squad logo lifecycle prunes only removed slots atomically and preser
   assert.ok(I.inspect(s).issues.includes('SQUAD_LOGO_REFERENCE'));
   assert.equal(env.gbSquadMediaAudit_(s,[[key('S',season,'T8'),jpeg,'','']]),false);
 });
+
+test('external final result counts actual participants only, keeps internal standings independent, and requires owner correction',()=>{
+ const {s,comp,f,run,actors}=fixture(),date='2026-12-03',C=require('../assets/v042b/career');
+ run(owner,'day.create',{date,time:'17:00',venue:'Pitch',capacity:8,external:{opponent:'Away club',playersPerTeam:7}});
+ const d=s.days[0],o=s.members.find(m=>m.uid===owner.uid),m=s.members.find(m=>m.uid===member.uid);
+ for(const actor of [owner,member])run(actor,'day.rsvp',{dayId:d.id,status:'PRESENT'});
+ const players=[{id:o.id,goals:1,assists:0,saves:3,ownGoals:0},{id:m.id,goals:1,assists:1,saves:0,ownGoals:0}];
+ const p={dayId:d.id,scoreFor:2,scoreAgainst:0,players,motm:m.id,cleanSheet:o.id,careerCounting:{goals:false,assists:true}};
+ assert.throws(()=>run(member,'external.result',p),/FORBIDDEN/);
+ assert.throws(()=>run(owner,'external.result',{...p,players:[{...players[0],id:'outsider'}]}),/INVALID_INPUT/);
+ assert.throws(()=>run(owner,'external.result',{...p,scoreFor:1}),/INVALID_INPUT/);
+ assert.throws(()=>run(owner,'external.result',{...p,scoreAgainst:1}),/INVALID_INPUT/);
+ assert.throws(()=>run(owner,'external.result',{...p,players:[{...players[0],assists:2},players[1]]}),/INVALID_INPUT/);
+ assert.throws(()=>run(owner,'external.result',{...p,careerCounting:{goals:'false',assists:true}}),/INVALID_INPUT/);
+ assert.equal(d.externalResult,undefined);
+ const env={};vm.runInNewContext(fs.readFileSync('gas/pilot/Pilot.gs','utf8'),env);const copy=structuredClone(s);
+ env.GBPilot.mutate(copy,owner,{...p,clubId:d.clubId,action:'external.result',requestId:'test-result-000001'},{now:'2026-12-03T10:00:00Z',day:date,id:()=> 'unused',rand:()=>0});
+ run(owner,'external.result',p);assert.equal(JSON.stringify(copy.days[0].externalResult),JSON.stringify(d.externalResult));assert.ok(env.GBIntegrity.inspect(copy).ok);
+ assert.equal(d.status,'CLOSED');assert.equal(d.openGuest,false);assert.equal(s.comps.length,1);assert.equal(F.standings(comp)[0].main,0);
+ assert.equal(P.view(s,owner).stats.goals,0);assert.equal(P.view(s,member).stats.assists,1);assert.equal(P.view(s,owner).stats.cleanSheets,1);
+ assert.deepEqual(C.performance(P.view(s,owner)).totals,[1,0,0,3,0,0]);assert.equal(C.performance(P.view(s,owner)).cleanSheets,1);
+ assert.deepEqual(C.performance(P.view(s,member)).totals,[1,0,1,0,0,1]);
+ assert.equal(C.performance(P.view(s,owner)).matches[0].score,'2 : 0');assert.equal(C.clubSummary(P.view(s,owner),d.clubId).finished,1);
+ for(const action of ['day.reopen','day.cancel','day.archive'])assert.throws(()=>run(owner,action,{dayId:d.id,reason:'Try erase'}),/INVALID_STATE/);
+ assert.throws(()=>run(member,'day.rsvp',{dayId:d.id,status:'ABSENT'}),/INVALID_STATE/);
+ assert.throws(()=>run(owner,'external.result',p),/INVALID_INPUT/);
+ run(owner,'external.result',{...p,scoreAgainst:1,cleanSheet:'',reason:'Verify result',careerCounting:{goals:true,assists:true}});
+ assert.equal(P.view(s,owner).stats.goals,1);assert.equal(C.performance(P.view(s,owner)).cleanSheets,0);assert.equal(s.audit.at(-1).previousResult.scoreAgainst,0);assert.equal(s.audit.at(-1).reason,'Verify result');
+ assert.ok(I.inspect(s).ok);const broken=structuredClone(s);broken.days[0].externalResult.players[0].goals=99;assert.ok(I.inspect(broken).issues.includes('EXTERNAL_RESULT_STATS'));
+ // Internal match career flags suppress career counts only; score and standings stay official.
+ const scorer=actors[0];run(owner,'match.event',{compId:comp.id,fixtureId:f.id,event:{kind:'GOAL',memberId:scorer.id}});
+ run(owner,'match.finish',{compId:comp.id,fixtureId:f.id,played:actors.map(x=>x.id),careerCounting:{goals:false,assists:false}});
+ assert.equal(F.stats([comp],scorer.id).goals,1);assert.equal(F.stats([comp],scorer.id,true).goals,0);assert.equal(F.standings(comp)[0].gf,1);
+ assert.ok(I.inspect(s).ok);
+});
