@@ -548,3 +548,9 @@
 .brand-app #screen .gb-module-grid button[data-a=gotoSchedule] .gb-module-icon,.brand-app #screen .gb-module-grid button[data-a=guestBrowse] .gb-module-icon{color:var(--gb-blue)}
 .brand-app #screen .gb-module-grid button[data-a=tacticalBoard] .gb-module-icon{color:var(--gb-violet)}
 .brand-app #screen .gb-module-grid button[data-a=recruitment] .gb-module-icon{color:var(--gb-coral)}
+
+/* Matchday-first P0: scoped agenda entry and direct results links. */
+.brand-app #screen[data-page=home]>.gb-command-agenda{border-inline-start:4px solid var(--gb-blue);padding:14px 16px;margin-block:0 12px}
+.brand-app #screen[data-page=schedule] .gb-matchday-result-links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;min-width:0}
+.brand-app #screen[data-page=schedule] .gb-matchday-result-links>button{min-height:44px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-chrome);white-space:normal;overflow-wrap:anywhere}
+.brand-app #screen[data-page=schedule] [data-gb-results]{scroll-margin-top:88px}
