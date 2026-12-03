@@ -1,0 +1,25 @@
+# Status GASBOLA — 3 Desember 2026
+
+Dokumen ini adalah titik masuk status pada tanggal audit. Catatan versi lama adalah arsip keputusan, bukan perintah deployment yang masih berlaku.
+
+## Rilis terakhir yang terverifikasi saat audit
+
+- LIVE PILOT frontend: PR [#46](https://github.com/cuan74468-ux/gasbola/pull/46), commit `66f5a8ceb07a68f2047e8c7e4858f784b19a4f90`, aset `pilot.js?rev=matchcontrols1` dan `club-gameplan.css?v=4`.
+- CI rilis: [139 unit PASS, browser suite PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47033233494). [Pages rilis](https://github.com/cuan74468-ux/gasbola/actions/runs/47033231971).
+- Backend terakhir dikonfirmasi oleh Owner: v1.9.28. Tidak ada deployment GAS baru dalam pembersihan repository.
+- Cleanup PR [#47](https://github.com/cuan74468-ux/gasbola/pull/47), baseline audit `d01308e7d8b27f40fccd88b0db1139da7dd1d44a`: [CI PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47034290762), [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47034289135), [22 branch pekerjaan + 1 branch sementara dihapus](https://github.com/cuan74468-ux/gasbola/actions/runs/47034290788). Readback hanya main, PR terbuka 0.
+- Rollback frontend: gunakan commit rilis atau revert perubahan yang bermasalah melalui PR; jangan downgrade GAS tanpa audit kompatibilitas data.
+
+## Lingkup pilot
+
+Target 1 lapangan, 10–20 tim, akses gratis; target tim bukan perubahan batas jumlah klub backend. Persiapan klub sebelum rekrutmen, data demo terpisah, pembukuan mengikuti role. QRIS, referral DANA Bisnis, ticketing online, dan AI belum terhubung. Tidak ada klaim pembayaran otomatis. UAT akun nyata belum tercatat sebagai lulus. GO LIVE komersial belum disetujui.
+
+## Audit repository
+
+Baseline 378 file, 8.814.255 byte isi blob (bukan ukuran clone/history); 68 dokumen, 83 file tests, 22 kelompok blob identik. Referensi lokal langsung dari halaman entry/workspace yang diperiksa lengkap. Alias demo/legacy mengarah ke auth; manifest ganda identik dan dipertahankan karena kompatibilitas. Aset versi lama dipakai lintas runtime dan CI; jangan hapus berdasarkan nama atau kesamaan blob saja. Git menyimpan konten identik sebagai blob yang sama.
+
+Repo publik. Pemeriksaan pola terbatas terhadap konfigurasi auth dan dua paket GAS utama tidak menemukan private key, token GitHub atau Google API key dalam bentuk literal yang diuji; bukan pemindaian seluruh history, secrets atau pentest. Endpoint publik bukan rahasia; kontrol akses harus server-side. Tidak ada ruleset yang dikembalikan API saat audit; pertimbangkan perlindungan main dan pemeriksaan wajib sebelum perubahan produk berikutnya, tanpa mengubah pengaturan akses secara sepihak.
+
+Pemeliharaan ini: README dan indeks dokumen, .gitignore, serta pensiun workflow penghapusan sekali pakai. Tidak mengubah kode aplikasi, tes, backend, database, tag, release atau kebijakan role. Daftar pemulihan branch tetap tercatat dalam riwayat PR #47 dan dokumentasi privat.
+
+Lihat [indeks dokumentasi](README.md).
