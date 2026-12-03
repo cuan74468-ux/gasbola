@@ -548,3 +548,19 @@
 .brand-app #screen .gb-module-grid button[data-a=gotoSchedule] .gb-module-icon,.brand-app #screen .gb-module-grid button[data-a=guestBrowse] .gb-module-icon{color:var(--gb-blue)}
 .brand-app #screen .gb-module-grid button[data-a=tacticalBoard] .gb-module-icon{color:var(--gb-violet)}
 .brand-app #screen .gb-module-grid button[data-a=recruitment] .gb-module-icon{color:var(--gb-coral)}
+
+/* Matchday-first P0: scoped agenda entry and direct results links. */
+.brand-app #screen[data-page=home]>.gb-command-agenda{border-inline-start:4px solid var(--gb-blue);padding:14px 16px;margin-block:0 12px}
+.brand-app #screen[data-page=schedule] .gb-matchday-result-links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;min-width:0}
+.brand-app #screen[data-page=schedule] .gb-matchday-result-links>button{min-height:44px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-chrome);white-space:normal;overflow-wrap:anywhere}
+.brand-app #screen[data-page=schedule] [data-gb-results]{scroll-margin-top:88px}
+
+/* Match card: real fixture number and team-scoped activity timeline. */
+.brand-app #screen .gb-match-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
+.brand-app #screen .gb-match-card-head strong{font-size:.78rem;letter-spacing:.06em;color:var(--text-chrome)}
+.brand-app #screen .gb-match-card-head span{font-size:.73rem;color:var(--text-muted);overflow-wrap:anywhere}
+.brand-app #screen .gb-match-event-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+.brand-app #screen .gb-match-team-events{min-width:0;border-top:1px solid var(--border-metallic);padding-top:8px}
+.brand-app #screen .gb-match-team-events h4{display:flex;align-items:center;gap:6px;font-size:.84rem;margin:0 0 5px}
+.brand-app #screen .gb-match-team-events p{font-size:.76rem;margin:4px 0}
+@media(min-width:1100px){.brand-app #screen .gb-match-event-groups{grid-template-columns:repeat(2,minmax(0,1fr))}}
