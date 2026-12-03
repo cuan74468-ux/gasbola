@@ -10,11 +10,13 @@
     const allowed=own(state,clubId), scope=new Set(allowed.map(m=>m.clubId));
     const memberships=memberId?list(state.members).filter(m=>m.id===memberId&&m.status==='APPROVED'&&scope.has(m.clubId)):allowed;
     const ids=new Map(memberships.map(m=>[m.clubId,m.id])), totals=[0,0,0,0,0,0], matches=[];
+    let cleanSheets=0;
     for(const c of list(state.comps)){
       const id=ids.get(c.clubId);if(!id)continue;
       const teams=new Map(list(c.teams).map(t=>[t.id,t]));
       for(const f of list(c.fixtures)){
         if(f.status!=='FINISHED'||!list(f.played).includes(id))continue;
+        if(list(f.cleanSheets).includes(id))cleanSheets++;
         const stats=[1,0,0,0,0,Number(f.motm===id)];let h=0,a=0;
         for(const e of list(f.events)){
           if(e.memberId===id){if(e.kind==='GOAL')stats[1]++;else if(e.kind==='SAVE')stats[3]++;else if(e.kind==='OWN_GOAL')stats[4]++;}
@@ -32,7 +34,7 @@
       }
     }
     matches.sort((a,b)=>(b.date+'T'+b.time).localeCompare(a.date+'T'+a.time));
-    return {totals,matches};
+    return {totals,matches,cleanSheets};
   }
   function clubSummary(state,clubId){
     if(!own(state,clubId).length)return null;
