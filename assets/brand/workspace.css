@@ -579,3 +579,11 @@
 .brand-app #screen[data-page=business] .gb-business-program>button:hover{background:var(--bg-elevated)}
 @media(min-width:660px){.brand-app #screen[data-page=business] .gb-business-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(min-width:1180px){.brand-app #screen[data-page=business] .gb-business-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Matchday activation stays in the same plan; simulations are secondary. */
+.brand-app #screen .gb-plan-entry{padding:12px;margin:10px 0;border:1px solid var(--border-metallic);border-inline-start:4px solid var(--gb-blue);border-radius:8px;background:var(--bg-elevated);min-width:0}
+.brand-app #screen .gb-plan-entry h4{margin:0 0 6px;font-size:1rem;line-height:1.2}
+.brand-app #screen .gb-plan-entry p{margin:5px 0;overflow-wrap:anywhere}
+.brand-app #screen .gb-optional-rehearsal{margin:8px 0;padding:6px 0}
+.brand-app #screen .gb-optional-rehearsal summary{font-size:.8rem;color:var(--text-muted);cursor:pointer;min-height:44px;align-content:center}
+.brand-app #screen [data-gb-results],.brand-app #screen .card:has(>[data-gb-results]){scroll-margin-top:88px}
