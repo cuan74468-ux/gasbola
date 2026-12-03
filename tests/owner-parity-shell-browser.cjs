@@ -139,6 +139,16 @@ async function checkMatchdayResults(browser,url){
     await page.getByRole('button',{name:'Simpan gambar'}).click();
     await panel.locator('.gb-squad-badge img').first().waitFor();
     a.ok(jpeg.length>100);await page.reload();await panel.locator('img').first().waitFor();
+    for(const width of [360,390,768,1280]){
+      await page.setViewportSize({width,height:850});
+      const geometry=await page.locator('.gb-match-primary').evaluate(el=>[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return {w:r.width,h:r.height}}));
+      a.equal(geometry.length,3);a.ok(geometry.every(x=>Math.abs(x.w-geometry[0].w)<1&&Math.abs(x.h-geometry[0].h)<1&&x.h>=44));a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+    }
+    await page.setViewportSize({width:360,height:850});await page.locator('.gb-match-primary [data-a=eventTeam]').first().click();
+    const dialog=page.locator('dialog');await dialog.getByRole('heading',{name:/Catat Skor/}).waitFor();
+    const sizes=await dialog.locator('.gb-modal-actions').evaluate(el=>[...el.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.width,r.height]}));a.equal(sizes.length,2);a.ok(Math.abs(sizes[0][0]-sizes[1][0])<1&&Math.abs(sizes[0][1]-sizes[1][1])<1);
+    await dialog.locator('[name=kind][value=SAVE]').check();a.equal(await dialog.locator('#assistField').isVisible(),false);a.equal(await dialog.getByRole('button',{name:'Simpan Save',exact:true}).count(),1);
+    await dialog.getByRole('button',{name:'Batal',exact:true}).click();a.equal(f.events.length,1);
     await page.getByRole('button',{name:'Selesaikan',exact:true}).click();
     for(const box of await page.locator('[name=played]').all())await box.check();
     await page.locator('[name=motm]').selectOption(opponent.id);
