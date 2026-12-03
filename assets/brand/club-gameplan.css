@@ -66,3 +66,44 @@
 @media(min-width:1100px){.brand-app .gb-club-stage{grid-template-columns:84px minmax(0,1fr)}.gb-club-crest{width:84px;height:84px}.brand-app .gb-config-section{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 14px}.brand-app .gb-config-section label:has(textarea){grid-column:1/-1}}
 @media(max-width:380px){.gb-club-stage{grid-template-columns:54px minmax(0,1fr);gap:10px}.gb-club-crest{width:54px;height:54px}.gb-stage-stats small{font-size:.66rem}.brand-app .gb-fixture-score{gap:4px;padding:10px 5px}.brand-app .gb-fixture-score .score{padding:4px 5px}}
 @media(prefers-reduced-motion:reduce){.brand-app #screen *, .brand-app dialog *{scroll-behavior:auto;transition:none}}
+
+/* Pilot Local: reference composition, two compact summary cards, three zones. */
+.brand-app #screen>.gb-pilot-context,.brand-app #screen>.gb-pilot-summary{grid-column:1/-1;min-width:0}
+.brand-app .gb-pilot-context{display:flex;align-items:center;flex-wrap:wrap;gap:6px 9px;margin:0 0 10px;padding:8px 10px;border-left:3px solid var(--brand-emerald);border-radius:4px;background:var(--bg-elevated);color:var(--text-chrome);font-size:.75rem;line-height:1.4}
+.gb-pilot-context strong{font-size:.7rem;letter-spacing:.04em;color:var(--brand-lime)}
+.brand-app .gb-pilot-context button{min-height:44px;white-space:normal}
+.brand-app #screen>.gb-command-intro{padding:10px 12px;margin-bottom:10px}
+.gb-command-intro .gb-club-stage{grid-template-columns:44px minmax(0,1fr);gap:9px}
+.gb-command-intro .gb-club-crest{width:44px;height:44px}
+.brand-app #screen .gb-command-intro h2{font-size:1.25rem}
+.gb-command-intro .gb-stage-stats{margin:7px 0 0}
+.gb-command-intro .gb-stage-stats>div{padding:5px}
+.gb-command-intro .gb-stage-stats strong{font-size:1.2rem}
+.gb-pilot-summary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin-bottom:12px}
+.brand-app .gb-pilot-summary>.gb-command-card{padding:10px;min-width:0;margin:0;background:var(--bg-surface);border:1px solid var(--border-metallic);color:var(--text-chrome)}
+.brand-app .gb-pilot-summary h2{font-size:1.03rem;color:var(--text-chrome);line-height:1.15;margin:0 0 8px}
+.brand-app .gb-pilot-summary p,.brand-app .gb-pilot-summary small{color:var(--text-muted)}
+.gb-pilot-summary .gb-command-head{align-items:start;gap:3px}
+.gb-pilot-summary .gb-command-head strong{font-size:.7rem}
+.brand-app .gb-pilot-summary .gb-command-steps button{display:grid;grid-template-columns:10px minmax(0,1fr);font-size:.72rem;padding:5px;gap:4px;min-height:44px}
+.gb-pilot-summary .gb-command-steps small{grid-column:2;font-size:.63rem}
+.brand-app .gb-pilot-summary .gb-command-setup>button{width:100%;white-space:normal;min-height:44px;font-size:.72rem}
+.gb-pilot-summary .gb-command-metrics{grid-template-columns:minmax(0,1fr);gap:6px}
+.gb-pilot-summary .gb-command-metrics>div{border-radius:5px;padding:8px;min-width:0}
+.brand-app .gb-pilot-summary .gb-cash-confirmed{background:#dcefe3;color:#155f39}
+.brand-app .gb-pilot-summary .gb-cash-confirmed :is(small,strong){color:#155f39}
+.brand-app .gb-pilot-summary .gb-cash-pending{background:#fff0c7;color:#73530c}
+.brand-app .gb-pilot-summary .gb-cash-pending :is(small,strong){color:#73530c}
+.gb-pilot-summary .gb-command-metrics strong{font-size:clamp(.9rem,3.5vw,1.4rem);line-height:1.25}
+.brand-app .gb-pilot-summary .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr);gap:6px}
+.brand-app .gb-pilot-summary .gb-command-actions button{background:var(--bg-elevated);color:var(--text-chrome);border:1px solid var(--border-metallic);font-size:.72rem;padding:7px;white-space:normal;min-width:0}
+.brand-app .gb-integration-tile{display:flex;flex-direction:column;align-items:flex-start;gap:4px;min-width:0;min-height:44px;white-space:normal;text-align:left;max-width:100%;overflow-wrap:anywhere;margin:2px 0;padding:8px}
+.brand-app .gb-integration-badge{display:inline-block;font-size:.63rem;line-height:1.25;padding:3px 5px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-muted);border-radius:4px;white-space:normal}
+.brand-app .gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+.brand-app .gb-command-group .gb-command-agenda{margin:10px 0 0;padding:10px;background:var(--bg-elevated)}
+.brand-app .gb-command-group .gb-command-agenda .gb-command-actions{grid-template-columns:minmax(0,1fr)}
+.brand-app .gb-agenda-wa{display:flex;align-items:center;justify-content:center;min-height:44px;white-space:normal;text-align:center}
+.brand-app .gb-integration-panel .gb-command-actions{display:grid;grid-template-columns:minmax(0,1fr)}
+.brand-app .gb-integration-panel h3{font-size:1.2rem}
+@media(min-width:1000px){.brand-app .gb-pilot-summary>.gb-command-card{padding:16px}.gb-pilot-summary .gb-command-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.brand-app .gb-pilot-summary .gb-command-steps button{grid-template-columns:14px minmax(0,1fr) auto;font-size:.82rem}.gb-pilot-summary .gb-command-steps small{grid-column:auto}.brand-app .gb-command-group .gb-command-actions{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:339px){.gb-pilot-summary{grid-template-columns:minmax(0,1fr)}}
