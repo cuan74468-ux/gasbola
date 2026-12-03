@@ -680,13 +680,13 @@ function tables(c){
 }
 function sessionAwards(c){
   if(!feature('sessionMotm'))return '';
-  return [...new Set(c.fixtures.map(f=>f.date))].sort().map(date=>{
-    const fs=c.fixtures.filter(f=>f.date===date);
-    if(!fs.every(f=>f.status==='FINISHED'))return '';
-    const id=c.sessionMotm?.[date],players=fs.flatMap(f=>GBCompetition.participants(c,f));
+  const rows=[...new Set(c.fixtures.map(f=>f.date))].sort().reverse().filter(date=>c.fixtures.filter(f=>f.date===date).every(f=>f.status==='FINISHED')).map(date=>{
+    const fs=c.fixtures.filter(f=>f.date===date),id=c.sessionMotm?.[date],players=fs.flatMap(f=>GBCompetition.participants(c,f));
     const winner=players.find(p=>p.id===id);
-    return row('MOTM sesi · '+date,winner?.name||'Belum dipilih',can('OWNER','MATCH_ADMIN')?btn(winner?'Ganti MOTM sesi':'Pilih MOTM sesi','sessionAward',c.id+'|'+date):'');
-  }).join('');
+    const label=new Intl.DateTimeFormat('id-ID',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date+'T00:00:00Z'));
+    return '<div class="gb-award-row"><div><strong><time datetime="'+E(date)+'">'+E(label)+'</time></strong><p>'+E(winner?.name||'Belum dipilih')+'</p></div>'+(can('OWNER','MATCH_ADMIN')?btn(winner?'Ganti MOTM sesi':'Pilih MOTM sesi','sessionAward',c.id+'|'+date):'')+'</div>';
+  });
+  return rows.length?'<section class="gb-session-awards" aria-label="MOTM sesi"><h3>MOTM sesi <small>'+rows.length+' sesi</small></h3>'+pageList(rows,3)+'</section>':'';
 }
 function chooseSessionAward(value){
   const [id,date]=value.split('|'),c=find('comps',id),fixtures=c?.fixtures.filter(f=>f.date===date);
