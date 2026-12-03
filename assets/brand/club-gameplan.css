@@ -111,3 +111,45 @@
 /* Starter and owner share the same dashboard and rail; no synthetic club data. */
 .brand-app .gb-command-intro>button{margin-top:10px;min-height:44px;white-space:normal}
 .brand-app .gb-command-intro>button.primary{background:#08794d;color:#fff;border-color:#65b98b}
+
+/* Precision action system. Equal tracks and tap targets, not label-dependent widths.
+   Utility, pagination, pitch markers and sidebar retain their own geometry. */
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions){
+ display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(48px,auto);gap:8px;align-items:stretch;min-width:0;
+}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:is(button,a){
+ width:100%;min-width:0;max-width:100%;min-height:48px;height:100%;box-sizing:border-box;margin:0;padding:7px 8px;display:flex;align-items:center;justify-content:center;text-align:center;white-space:normal;overflow-wrap:anywhere;line-height:1.25;font-size:.78rem;font-weight:650;border-radius:7px;
+}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions)>:not(button):not(a){grid-column:1/-1;min-width:0}
+.brand-app :is(#screen,#dialog) :is(.actions,.gb-command-actions,.share-actions):empty{display:none}
+.brand-app #screen .row> .actions{flex:1 1 100%;width:100%}
+.brand-app #screen .row:has(>.actions)>div:first-child{flex:1 1 100%}
+.brand-app #screen :is(.card,.league-block,.competition-preparation)>button:not(.gb-trash){width:min(100%,calc((100% - 12px)/2));min-height:48px;white-space:normal;overflow-wrap:anywhere;vertical-align:top;margin:4px 4px 4px 0;padding:7px 8px;text-align:center;box-sizing:border-box}
+.brand-app #screen :is(.row,.readiness-row)>button:not(.gb-trash){flex:0 0 min(148px,100%);width:min(148px,100%);min-height:48px;white-space:normal;overflow-wrap:anywhere;text-align:center}
+.brand-app :is(#screen,#dialog) :is(.gb-trash,.gb-pagination>button,.remove-league-day){width:44px!important;min-width:44px!important;max-width:44px!important;height:44px!important;min-height:44px!important;flex:0 0 44px!important;padding:0!important;justify-self:end;align-self:center}
+.brand-app #screen .gb-pagination>button{justify-self:center}
+.brand-app #screen .gb-pilot-summary .gb-command-actions,.brand-app #screen .gb-command-agenda .gb-command-actions{grid-template-columns:minmax(0,1fr)}
+.brand-app #screen .gb-match-card{display:block;min-width:0;padding:12px;margin:10px 0;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-surface)}
+.brand-app #screen .gb-match-card:last-child{border:1px solid var(--border-metallic)}
+.brand-app #screen .gb-match-card .gb-fixture-date{margin:0 0 8px}
+.brand-app #screen .gb-match-primary{grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(52px,auto)}
+.brand-app #screen .gb-match-primary>button{font-size:.75rem;padding:6px 4px}
+.brand-app #screen .gb-match-secondary{grid-template-columns:repeat(2,minmax(0,1fr))}
+.brand-app #screen .gb-match-list-heading{margin:16px 0 8px;font-size:1rem}
+.brand-app #screen .gb-standings table{min-width:0;width:100%}
+.brand-app #screen .gb-standings :is(th,td){font-size:.73rem;padding:7px 4px}
+.brand-app #screen .gb-standings tbody th{min-width:88px;max-width:150px;text-align:left}
+.brand-app #screen .gb-standings .gb-squad-name{white-space:normal;overflow-wrap:anywhere}
+.brand-app #screen .gb-standings .gb-squad-badge{flex-shrink:0}
+.brand-app #dialog .gb-modal-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch;margin-top:12px}
+.brand-app #dialog .gb-modal-actions>button{width:100%;height:100%;min-height:48px;margin:0;padding:8px;white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.25;box-sizing:border-box;border-radius:7px}
+.brand-app #dialog .gb-activity{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;min-width:0;padding:8px;margin:10px 0;border:1px solid var(--border-metallic);border-radius:6px}
+.brand-app #dialog .gb-activity>label{position:relative;display:flex;align-items:stretch;min-width:0;margin:0;padding:0}
+.brand-app #dialog .gb-activity>label>input{position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0;cursor:pointer}
+.brand-app #dialog .gb-activity>label>span{display:flex;align-items:center;justify-content:center;text-align:center;min-height:44px;width:100%;padding:5px;box-sizing:border-box;font-size:.73rem;border:1px solid var(--border-metallic);border-radius:6px;overflow-wrap:anywhere}
+.brand-app #dialog .gb-activity>label>input:checked+span{background:#0f7a47;color:#fff;border-color:#0f7a47;font-weight:700}
+.brand-app #dialog .gb-activity>label>input:focus-visible+span{outline:2px solid #0f7a47;outline-offset:2px}
+.brand-app #dialog .gb-event-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app #dialog .gb-event-meta>label{min-width:0}
+@media(min-width:1000px){.brand-app #screen .actions:not(.gb-match-primary):not(.gb-match-secondary){grid-template-columns:repeat(3,minmax(0,1fr))}.brand-app #screen .gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:390px){.brand-app #screen .gb-standings :is(th,td){font-size:.65rem;padding:6px 3px}.brand-app #screen .gb-standings tbody th{min-width:72px}.brand-app #screen .gb-match-card{padding:8px}.brand-app #dialog .gb-event-meta{grid-template-columns:minmax(0,1fr)}}
