@@ -13,7 +13,7 @@ Authority: private GASBOLA masterplan 3 December 2026. Club Creator setup before
 
 ## Release gate
 1. Exact candidate CI PASS (unit and mobile single-owner scenario), main CI/Pages verified.
-2. Owner confirms backup matches live revision before replacing existing Code.gs with cumulative v1.9.27. Run auditPilotRelease and auditDemoCuanHoki (still required until dedicated retirement release). Preserve original deployment ID and all Script Properties.
+2. Owner confirms backup matches live revision before replacing existing Code.gs with cumulative v1.9.27. Run auditPilotRelease against live data, auditCreatorSetup (isolated in-memory single-owner fixture, no database writes or demo account), and auditDemoCuanHoki while demo access is enabled. The new smoke replaces demo as the primary functional acceptance scenario; it does not authorize deleting protected demo data. Preserve original deployment ID and all Script Properties.
 3. Deployment separately approved. UAT with Diki/Tweight FC before member invitation: all configuration surfaces, reload persistence, one-owner workflow, player restrictions; then invite actual participants.
 4. Before referral activation: official founder referral code/link and account-specific terms, allowed promotion, eligibility, commission reconciliation; no API or payout assumed. DANA-first onboarding and merchant-specific QRIS, invoice, payment evidence, verified ledger, dedupe, private Affiliate Center remain follow-on work. No paid integration without cost/KYC approval.
 5. Cuan Hoki retirement, public creator portfolio, full merchant settlement and live external timeline remain planned. Retain existing protected demo data until controlled migration.
