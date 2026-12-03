@@ -25,11 +25,11 @@ $('dialog').addEventListener('close',()=>{const d=$('dialog');if(d.open)return;c
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dialog').open&&$('dialog').classList.contains('gb-config-page')){e.preventDefault();closeConfig()}});
 function configSummary(form){
  const aside=document.createElement('aside');aside.className='gb-config-rail';
- const kicker=document.createElement('span');kicker.className='gb-config-eyebrow';kicker.textContent='GAME PLAN / CLUB CONTROL';
+ const kicker=document.createElement('span');kicker.className='gb-config-eyebrow';kicker.textContent='GAME PLAN';
  const heading=document.createElement('h3');heading.textContent=club()?.name||'Ruang pemain';
  const mark=document.createElement('div');mark.className='gb-config-fieldmark';mark.setAttribute('aria-hidden','true');mark.innerHTML='<svg viewBox="0 0 140 80"><g fill="none" stroke="#b4dbc5" stroke-width="1.2"><rect x="3" y="3" width="134" height="74" rx="2"/><path d="M70 3v74"/><circle cx="70" cy="40" r="12"/><path d="M3 23h23v34H3M137 23h-23v34h23"/></g><g fill="#e1f5e7"><circle cx="13" cy="40" r="3"/><circle cx="39" cy="18" r="3"/><circle cx="39" cy="40" r="3"/><circle cx="39" cy="62" r="3"/><circle cx="61" cy="40" r="3"/></g><g fill="#e2b75f"><circle cx="127" cy="40" r="3"/><circle cx="101" cy="18" r="3"/><circle cx="101" cy="40" r="3"/><circle cx="101" cy="62" r="3"/><circle cx="79" cy="40" r="3"/></g></svg>';
  const summary=document.createElement('dl');summary.className='gb-config-live';
- const hint=document.createElement('p');hint.textContent='Perubahan diterapkan hanya setelah Anda menyimpan.';
+ const hint=document.createElement('p');hint.textContent='Simpan untuk menerapkan.';
  aside.append(kicker,heading,mark,summary,hint);form.before(aside);
  const fields={defaultPlayersPerTeam:'Format utama',playersPerTeam:'Pemain / tim',capacity:'Kuota hadir',cap:'Kuota',agendaTeams:'Jumlah tim',teams:'Jumlah tim',agendaDuration:'Durasi (menit)',duration:'Durasi (menit)',date:'Tanggal',time:'Jam',start:'Mulai',end:'Berakhir',memberCap:'Kapasitas anggota',seasonCap:'Kuota season',fee:'Iuran (Rp)'};
  function update(){summary.replaceChildren();let count=0;for(const [key,label] of Object.entries(fields)){const el=form.elements.namedItem(key);if(!(el instanceof HTMLElement)||el.disabled||el.closest('[hidden]')||!el.value||count>=7)continue;const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent=label;dd.textContent=key==='playersPerTeam'||key==='defaultPlayersPerTeam'?el.value+'v'+el.value:el.value;summary.append(dt,dd);count++}if(!count){const dt=document.createElement('dt'),dd=document.createElement('dd');dt.textContent='Status';dd.textContent=privateSetupActive()?'Persiapan privat':'Konfigurasi';summary.append(dt,dd)}}
@@ -405,15 +405,15 @@ function integrationTile(key){if(!integrationAllowed(key))return '';const x=pilo
 function integrationPanel(key){
  if(!integrationAllowed(key))throw Error('FORBIDDEN');
  const x=pilotIntegrations[key],payment=x.scope==='business';
- openPanel('Menunggu Integrasi','<section class="gb-integration-panel"><h3>'+E(x.label)+'</h3><p>Fitur ini belum terhubung dalam fase Pilot Lokal GASBOLA. '+(payment?'Belum ada aktivasi QRIS, pembayaran otomatis atau tiket online. Dana klub tetap diterima langsung oleh merchant melalui metode yang dikelola klub.':'Bantuan AI belum aktif. Anda tetap bisa menyusun konten secara manual menggunakan data dan aset sendiri.')+'</p><p>Tidak ada transaksi atau hasil AI yang dibuat dari tombol ini.</p><div class="gb-command-actions">'+btn(x.manual,x.action,x.id||'',true)+btn('Lihat Jadwal Pilot','gotoSchedule')+btn('Tutup','closeIntegration')+'</div></section>');
+ openPanel('Menunggu Integrasi','<section class="gb-integration-panel"><h3>'+E(x.label)+'</h3><p>Belum tersedia. '+(payment?'Belum ada aktivasi QRIS, pembayaran otomatis atau tiket online. Dana klub tetap diterima langsung oleh merchant melalui metode yang dikelola klub.':'Bantuan AI belum aktif. Anda tetap bisa menyusun konten secara manual menggunakan data dan aset sendiri.')+'</p><p>Tidak ada transaksi atau hasil AI yang dibuat dari tombol ini.</p><div class="gb-command-actions">'+btn(x.manual,x.action,x.id||'',true)+btn('Lihat jadwal','gotoSchedule')+btn('Tutup','closeIntegration')+'</div></section>');
  // Header already has a close control; expose one unambiguous accessible name.
  $('close').setAttribute('aria-label','Tutup dialog');
  $('dialog').addEventListener('close',()=>{$('close').setAttribute('aria-label','Tutup')},{once:true});
 }
 function pilotContext(){
  if(!feature('creatorDrafts'))return '';
- if(state.demo===true)return '<aside class="demo-strip gb-pilot-context" role="status"><strong>RUANG DEMO / SIMULASI</strong><span>Data fiktif, terpisah dari klub asli.</span>'+btn('Masuk ke akun asli','pilotExitDemo')+'</aside>';
- return '<aside class="gb-pilot-context" aria-label="Pilot Lokal"><strong>PILOT LOKAL</strong><span>Target 1 lapangan · 10–20 tim · Akses gratis</span></aside>';
+ if(state.demo===true)return '<aside class="demo-strip gb-pilot-context" role="status"><strong>MODE DEMO</strong><span>Data simulasi, bukan klub asli.</span>'+btn('Masuk ke akun asli','pilotExitDemo')+'</aside>';
+ return '<aside class="gb-pilot-context" aria-label="Status layanan"><span>Gratis selama uji coba</span></aside>';
 }
 function agendaShareLink(d){
  if(!d||d.clubId!==cid||privateSetupActive()||d.archivedAt||d.status==='CANCELLED')return '';
@@ -434,7 +434,7 @@ function starterModule(t){
   settings:['Pengaturan klub','Siapkan identitas, lapangan, kapasitas, aturan, biaya dan kebijakan klub.']
  };
  const [title,desc]=modules[t];
- return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub terlebih dahulu. Tidak ada data atau transaksi klub yang dibuat sebelum Anda menyimpan.')+starterClubAction('Buat klub saya',true,t))+
+ return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub untuk memulai.')+starterClubAction('Buat klub saya',true,t))+
  (t==='creative'?card('Mulai sekarang',btn('Profil pemain','gotoProfile')+btn('Papan taktik','tacticalBoard')+integrationTile('ai-player')+integrationTile('ai-poster')):'')+
  (t==='business'?card('Peluang usaha',businessCategories.map(([,label])=>row(label,'Rencana penawaran')).join('')+integrationTile('qris')+integrationTile('ticketing')):'')+
  (t==='finance'?card('Saldo kas tercatat','<h2>Rp0</h2>'+empty('Belum ada klub dan transaksi.')+empty('Tagihan belum lunas: Rp0')):'')+
@@ -444,7 +444,7 @@ function starterCommandCenter(){
  const route=(label,id)=>btn(label,'creatorRoute',id);
  const group=(title,desc,actions)=>'<section class="gb-command-group"><h3>'+E(title)+'</h3><p>'+E(desc)+'</p><div class="gb-command-actions">'+actions+'</div></section>';
  const steps=[['Identitas & lapangan','settings'],['Skuad & formasi','league'],['Jadwal & season','league'],['Rencana pembayaran','business']];
- return '<section class="gb-command-card gb-command-intro"><div class="gb-club-stage"><div class="gb-club-crest" aria-hidden="true">GB</div><div><small class="gb-stage-label">MARKAS KLUB</small><h2>Klub Anda</h2><p>Belum memiliki klub. Mulai dengan identitas klub Anda.</p></div></div>'+starterClubAction(pendingOwned()?'Lanjutkan persiapan klub':'Buat klub saya')+'</section>'+
+ return '<section class="gb-command-card gb-command-intro"><div class="gb-club-stage"><div class="gb-club-crest" aria-hidden="true">GB</div><div><small class="gb-stage-label">MARKAS KLUB</small><h2>Klub Anda</h2><p>Belum ada klub.</p></div></div>'+starterClubAction(pendingOwned()?'Lanjutkan persiapan klub':'Buat klub saya')+'</section>'+
  '<div class="gb-pilot-summary"><section class="gb-command-card gb-command-setup"><div class="gb-command-head"><h2>Persiapan klub</h2><strong>0/4</strong></div><progress aria-label="Persiapan klub" value="0" max="4"></progress><div class="gb-command-steps">'+steps.map(([label,id])=>'<button type="button" data-a="creatorRoute" data-id="'+id+'"><span aria-hidden="true">○</span><span>'+E(label)+'</span><small>Lengkapi</small></button>').join('')+'</div><p>Siapkan klub, tanpa menunggu anggota.</p></section>'+
  '<section class="gb-command-card gb-command-money"><h2>Keuangan & bisnis</h2><div class="gb-command-metrics"><div class="gb-cash-confirmed"><small>Saldo kas tercatat</small><strong>Rp0</strong></div><div class="gb-cash-pending"><small>Tagihan belum lunas</small><strong>Rp0</strong></div></div><p>Belum ada klub atau transaksi. Pembayaran online belum aktif.</p><div class="gb-command-actions">'+route('Rencanakan bisnis','business')+integrationTile('qris')+'</div></section></div>'+
  '<section class="gb-command-workspace"><h2>Kembangkan klub Anda</h2><p>Semua ruang kerja dapat dijelajahi. Simpan identitas klub untuk mulai mengelolanya.</p><div class="gb-command-groups">'+

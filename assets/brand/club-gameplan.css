@@ -153,3 +153,8 @@
 .brand-app #dialog .gb-event-meta>label{min-width:0}
 @media(min-width:1000px){.brand-app #screen .actions:not(.gb-match-primary):not(.gb-match-secondary){grid-template-columns:repeat(3,minmax(0,1fr))}.brand-app #screen .gb-command-group .gb-command-actions{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:390px){.brand-app #screen .gb-standings :is(th,td){font-size:.65rem;padding:6px 3px}.brand-app #screen .gb-standings tbody th{min-width:72px}.brand-app #screen .gb-match-card{padding:8px}.brand-app #dialog .gb-event-meta{grid-template-columns:minmax(0,1fr)}}
+
+.brand-app #screen>.workspace-context{border-top:0;border-right:0;border-bottom:0;background:transparent;padding-block:6px}
+.brand-app #screen .gb-command-group{border-top-width:2px}
+.brand-app #screen .gb-command-group h3{letter-spacing:.015em}
+.brand-app #screen .gb-stage-stats strong,.brand-app #screen .cash-total{font-variant-numeric:tabular-nums}

@@ -70,9 +70,9 @@
 .brand-public .public>header #gbThemeToggle:hover{background:#20392b;border-color:#6d9c80}.brand-public .public>header :focus-visible{outline-color:#80e0ae}
 .brand-public :is(.hero-actions,.closing) a.google-cta{background:#fff;color:#173126;border:1px solid #adbcaf;box-shadow:0 8px 20px -14px #10271c66;gap:10px;font-size:.9rem;min-height:48px;padding:12px 24px;white-space:nowrap}
 .brand-public :is(.hero-actions,.closing) a.google-cta:hover{background:#edf6ef;color:#173126;border-color:#08794d}.google-mark{flex:none;width:20px;height:20px}
-.brand-public .public>footer.public-footer{display:flex;flex-direction:column;align-items:center;text-align:center;max-width:none;width:100%;background:var(--gb-chrome);border-top:1px solid var(--gb-chrome-line);color:#f1f5f9;padding:32px 16px calc(28px + env(safe-area-inset-bottom,0px));gap:6px}
-.brand-public .public-footer .footer-brand{justify-content:center;max-width:none;margin:0 auto}.brand-public .public-footer .footer-brand img{width:clamp(190px,58vw,260px);height:auto;max-width:100%;background:transparent;padding:0;border-radius:0}
-.brand-public .public-footer p{color:#c5d5ca;margin:3px 0}.brand-public .public-footer>a:not(.footer-brand){color:#90dfb2}
+.brand-public .public>footer.public-footer{max-width:none;width:100%;background:var(--gb-chrome);color:var(--gb-chrome-text)}
+
+.brand-public .public-footer>a:not(.footer-brand){color:#90dfb2}
 .brand-public .faq{max-width:760px;margin:32px auto}.brand-public .faq summary{padding:8px 30px 8px 0;list-style:none;position:relative;min-height:44px;display:flex;align-items:center}.brand-public .faq summary::-webkit-details-marker{display:none}.brand-public .faq summary::after{content:"+";position:absolute;right:4px;top:50%;transform:translateY(-50%);font-size:1.2rem;color:var(--landing-accent)}.brand-public .faq details[open] summary::after{content:"−"}.brand-public .faq details{padding:4px 0}.brand-public .faq details p{margin:0 25px 13px 0}
 @media(max-width:760px){.brand-public .public>header{padding:7px 10px;min-height:64px}.brand-public .public>header .brand img{width:clamp(160px,54vw,208px)}.brand-public .hero-actions{display:flex;justify-content:center}.brand-public .hero-actions a.google-cta{width:auto;flex:none}.brand-public .closing a.google-cta{width:100%;max-width:100%}.brand-public .hero .hero-image{object-position:10% center}}
 /* Logo and orbit share the same vertical center, set from measured crest geometry. */

@@ -49,3 +49,9 @@ body.brand-app.gb-setup-mode .app>#notice{z-index:30}
 @media(max-width:767px){.gb-setup-shell{gap:12px;padding:10px}.gb-setup-header{padding:8px;gap:6px;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) minmax(0,.8fr)}.gb-setup-header button{padding:7px 8px;font-size:.76rem}.gb-setup-tag,.gb-setup-brand small{font-size:.55rem;letter-spacing:0}.gb-setup-intro{display:block}.gb-setup-status{display:inline-block;margin-top:8px;font-size:.62rem}.gb-setup-layout{display:flex;flex-direction:column;gap:12px}.gb-setup-preview,.gb-setup-config{width:100%;position:static}.gb-setup-preview-head{padding:9px 12px}.gb-setup-pitch{min-height:145px;padding:12px}.gb-setup-crest{width:65px;height:70px}.gb-setup-pitch h2{font-size:1.1rem}.gb-setup-kits{padding:8px;gap:8px}.gb-setup-kit{padding:6px}.gb-setup-kit svg{width:58px}.gb-setup-preview-foot{padding:8px 12px;font-size:.75rem}.gb-setup-section{padding:10px}.gb-setup-fields{grid-template-columns:minmax(0,1fr)}.gb-setup-footer{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}.gb-setup-save-actions{max-width:none}}
 
 .gb-setup-format-field{grid-column:1/-1;min-width:0;padding:12px;border:1px solid var(--border-metallic,#a9b6aa);border-radius:6px}.gb-setup-format-field p{font-size:.8rem;line-height:1.5;margin:6px 0 0}
+
+.gb-setup-header,.gb-setup-preview{background:var(--gb-chrome);border-color:var(--gb-chrome-line)}
+.gb-setup-header button,.gb-setup-kit{background:#282828;border-color:#393939}
+.gb-setup-section{border-inline-start:3px solid var(--brand-emerald)}
+.gb-setup-index span{border-radius:4px}
+.gb-setup-footer{box-shadow:none}

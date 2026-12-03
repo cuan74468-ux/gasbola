@@ -37,3 +37,34 @@
 
 /* Restrained interactive polish; no movement required for use. */
 .gb-pagination{display:flex;align-items:center;justify-content:center;gap:12px;margin:12px 0 4px}.gb-pagination button{min-width:44px;min-height:44px;font-size:1.35rem;padding:4px 10px}.gb-pagination button:disabled{opacity:.45;cursor:default}.gb-page-status{font-size:.8rem;color:var(--text-muted);font-variant-numeric:tabular-nums}.gb-page-item[hidden]{display:none!important}.brand-app .gb-trash{display:inline-grid;place-items:center;width:44px;min-width:44px;height:44px;padding:0;flex:none;background:transparent;border:1px solid var(--border-metallic);color:#a91d2d;border-radius:10px}.brand-app .row:has(> .actions > .gb-trash),.brand-app .league-block:has(> .actions > .gb-trash),.brand-app .card:has(> .actions > .gb-trash){position:relative;padding-right:54px}.brand-app :is(.row,.league-block,.card)> .actions > .gb-trash{position:absolute;right:6px;top:6px}.gb-plan-trash{display:flex;justify-content:flex-end}.brand-app .gb-danger{background:#a91d2d;color:#fff;border-color:#a91d2d}.brand-app .gb-delete-cancel{width:100%;margin-top:8px}.brand-app .gb-trash:hover{background:#a91d2d;color:#fff}:root[data-theme=dark] .brand-app .gb-trash{color:#ffb4b4}:root[data-theme=dark] .brand-app .gb-trash:hover{color:#fff}.brand-app button,.brand-admin button,.brand-public button{transition:background-color .16s ease,border-color .16s ease,color .16s ease,box-shadow .16s ease}@media(hover:hover) and (prefers-reduced-motion:no-preference){.brand-app .card,.brand-admin .card{transition:border-color .18s ease,box-shadow .18s ease}.brand-app .card:hover,.brand-admin .card:hover{border-color:var(--brand-emerald);box-shadow:0 5px 18px #0000000c}}@media(prefers-reduced-motion:reduce){.brand-app button,.brand-admin button,.brand-public button{transition:none}}
+
+/* Compact visual system: shared chrome, sport accents, no changes to action geometry. */
+.site-footer{flex-direction:row;flex-wrap:wrap;justify-content:center;align-items:center;gap:4px 12px;padding:6px 14px calc(6px + env(safe-area-inset-bottom,0px));font-size:.7rem;line-height:1.35;min-height:36px}
+.site-footer .footer-brand{margin:0;max-width:none}
+.site-footer .footer-brand img{width:84px;max-width:84px;height:auto}
+.site-footer p{margin:0;font-size:inherit}
+.site-footer>a:not(.footer-brand){display:inline-flex;align-items:center;min-height:44px;padding:0 4px}.site-footer .footer-brand{min-height:44px;align-items:center}
+.brand-app .site-footer{margin-top:12px}
+.brand-app .app:has(> #nav:not([hidden])) > .site-footer{padding:6px 14px;min-height:36px;gap:4px 12px}
+.brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand img{width:84px;max-width:84px}
+.brand-public .site-footer{max-width:none}
+.brand-public .hero-copy>p,.brand-public .closing p{max-width:52ch;overflow-wrap:anywhere}
+.brand-public .ring-heading .kicker,.brand-public .closing .kicker{letter-spacing:.11em}
+.brand-public .availability{padding-block:10px}
+.brand-public .availability p{margin:2px 0 0;font-size:.78rem}
+.brand-public .faq summary{font-weight:650}
+.brand-public .faq details[open]{border-inline-start:3px solid var(--brand-emerald)}
+.brand-auth .login-card,.brand-policy main{overflow-wrap:anywhere}
+.brand-auth .login-card h1,.brand-policy main h1{letter-spacing:-.035em;line-height:1.15}
+.brand-app #screen>h1,.brand-admin main h1{letter-spacing:-.035em;line-height:1.15}
+.brand-app #screen>h1::before,.brand-admin main>h1::before,.brand-policy main>h1::before{content:"";display:inline-block;width:6px;height:.72em;background:var(--brand-emerald);margin-inline-end:8px;transform:skewX(-12deg);vertical-align:baseline}
+.brand-app .gb-form-heading{border-inline-start:4px solid var(--brand-lime)}
+.brand-app .gb-pilot-context:not(.demo-strip){padding:6px 10px;font-size:.75rem;line-height:1.35}
+@media(max-width:360px){.site-footer{column-gap:7px;padding-inline:8px}.site-footer .footer-brand img{width:72px;max-width:72px}}
+
+/* CMS publications retain full text and safe textContent rendering. */
+.brand-public .cms-public-note{border:1px solid var(--border-metallic);border-inline-start:3px solid var(--brand-emerald);border-radius:8px;padding:14px;margin-block:12px;background:var(--bg-surface);overflow-wrap:anywhere}
+.brand-public .cms-public-note h2{font-size:1.15rem;margin:0 0 6px}
+.brand-public .cms-public-note p{margin:0;line-height:1.5}
+.brand-public .cms-public-note img{display:block;max-width:100%;height:auto;margin-top:10px}
+.brand-auth .login-security{border-inline-start:3px solid var(--brand-emerald);text-align:left}
