@@ -39,7 +39,7 @@
  }
  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n};
  const mod=(x,n)=>((x%n)+n)%n,wrap=x=>mod(x+180,360)-180;
- function showDetail(i){if(!items.length||logical===i)return;logical=i;const item=items[i];detail.replaceChildren(make('h3',item.name),make('p',item.example?'Klub contoh · ilustrasi, bukan anggota terdaftar.':'Klub disetujui platform · izin publikasi aktif.'))}
+ function showDetail(i){if(!items.length||logical===i)return;logical=i;const item=items[i];detail.replaceChildren(make('h3',item.name),make('p',item.example?'Klub contoh · ilustrasi':'Klub terverifikasi · publikasi diizinkan'))}
  function size(){const w=stage.clientWidth;if(!w)return;const cw=Math.max(108,Math.min(204,w*.25));radius=Math.max(360,w*.81);depth=radius*.42;stage.style.setProperty('--card-w',cw+'px');stage.style.setProperty('--card-h',cw+'px');stage.style.setProperty('--ring-p',radius+'px');const crest=stage.querySelector('.ring-character');if(crest&&crest.offsetHeight)stage.style.setProperty('--orbit-y',(crest.offsetTop+crest.offsetHeight/2)+'px');draw()}
  function draw(){if(!cards.length)return;const nearest=mod(Math.round(-angle/step),cards.length);selected=mod(nearest,items.length);
   for(let i=0;i<cards.length;i++){const c=cards[i],theta=wrap(angle+i*step),a=Math.abs(theta);const hidden=a>83;
@@ -65,7 +65,7 @@
  function turn(dir){const base=target===null?angle:target;moveTo((Math.round(base/step)-dir)*step)}
  
  function render(real,available){const nextItems=real.concat(examples.slice(0,Math.max(0,5-real.length))),sig=JSON.stringify(nextItems);
-  status.textContent=available?'Klub berizin tampil otomatis. Pilih logo untuk melihat identitas dan status klub. Slot contoh hanya pelengkap.':'Galeri contoh · daftar klub belum tersedia.';
+  status.textContent=available?'Pilih logo klub. Contoh diberi label.':'Galeri contoh · klub belum tersedia.';
   if(sig===signature)return;signature=sig;const previous=items[selected]?.example&&real.length&&!items.some(x=>!x.example)?null:items[selected]?.name;focused=false;drag=null;const position=nextItems.findIndex(x=>x.name===previous);items=nextItems;const copies=Math.max(2,Math.ceil(15/items.length));step=360/(copies*items.length);angle=-(position<0?0:position)*step;velocity=0;target=null;logical=-1;orbit.replaceChildren();
   cards=Array.from({length:copies*items.length},(_,i)=>{const item=items[i%items.length],b=make('button',undefined,'ring-logo');b.type='button';b.dataset.primary=String(i<items.length);b.dataset.example=String(item.example);b.style.setProperty('--gb-logo-phase',String(i%6));b.setAttribute('aria-controls','clubDetail');b.setAttribute('aria-label',item.name+(item.example?', klub contoh':', klub disetujui'));const img=make('img');img.alt='';img.width=128;img.height=128;img.draggable=false;img.src=item.logo?.startsWith('data:image/jpeg;base64,')?fallbackLogo:(item.logo||fallbackLogo);img.onerror=()=>{img.onerror=null;img.src=fallbackLogo};b.append(img);floatingLogo(item.logo).then(src=>{if(img.isConnected&&src!==img.src)img.src=src});b.onclick=e=>{if(suppressClick||e.detail!==0)return;selectPhysical(i)};b.addEventListener('focus',()=>{if(b.matches(':focus-visible')){focused=true;selectPhysical(i)}});orbit.append(b);return b});
   stage.classList.add('ready');size();sync();

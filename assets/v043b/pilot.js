@@ -412,8 +412,8 @@ function integrationPanel(key){
 }
 function pilotContext(){
  if(!feature('creatorDrafts'))return '';
- if(state.demo===true)return '<aside class="demo-strip gb-pilot-context" role="status"><strong>RUANG DEMO / SIMULASI</strong><span>Data fiktif, terpisah dari klub asli.</span>'+btn('Masuk ke akun asli','pilotExitDemo')+'</aside>';
- return '<aside class="gb-pilot-context" aria-label="Pilot Lokal"><strong>PILOT LOKAL</strong><span>Target 1 lapangan · 10–20 tim · Akses gratis</span></aside>';
+ if(state.demo===true)return '<aside class="demo-strip gb-pilot-context" role="status"><strong>MODE DEMO</strong><span>Data simulasi, bukan klub asli.</span>'+btn('Masuk ke akun asli','pilotExitDemo')+'</aside>';
+ return '<aside class="gb-pilot-context" aria-label="Status layanan"><span>Gratis selama uji coba</span></aside>';
 }
 function agendaShareLink(d){
  if(!d||d.clubId!==cid||privateSetupActive()||d.archivedAt||d.status==='CANCELLED')return '';
@@ -434,7 +434,7 @@ function starterModule(t){
   settings:['Pengaturan klub','Siapkan identitas, lapangan, kapasitas, aturan, biaya dan kebijakan klub.']
  };
  const [title,desc]=modules[t];
- return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub terlebih dahulu. Tidak ada data atau transaksi klub yang dibuat sebelum Anda menyimpan.')+starterClubAction('Buat klub saya',true,t))+
+ return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub untuk memulai.')+starterClubAction('Buat klub saya',true,t))+
  (t==='creative'?card('Mulai sekarang',btn('Profil pemain','gotoProfile')+btn('Papan taktik','tacticalBoard')+integrationTile('ai-player')+integrationTile('ai-poster')):'')+
  (t==='business'?card('Peluang usaha',businessCategories.map(([,label])=>row(label,'Rencana penawaran')).join('')+integrationTile('qris')+integrationTile('ticketing')):'')+
  (t==='finance'?card('Saldo kas tercatat','<h2>Rp0</h2>'+empty('Belum ada klub dan transaksi.')+empty('Tagihan belum lunas: Rp0')):'')+
