@@ -409,6 +409,8 @@ for(const demo of [false,true]){const s=P.empty();run(s,owner,'club.request',{na
  a.equal(await opportunities.locator('button').count(),4);a.match(await pride.innerText(),/peluang usaha/);a.match(await opportunities.innerText(),/Pembayaran online belum aktif/);
  for(const theme of ['light','dark'])for(const width of [320,390,768,1280]){
   await p.setViewportSize({width,height:850});await p.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+  const profileLabel=pride.getByRole('button',{name:'Lihat profil saya'}).locator('span');
+  a.equal(await profileLabel.evaluate(el=>getComputedStyle(el).color),'rgb(18, 51, 35)');
   const styles=await pride.locator('.gb-pride-actions>button').evaluateAll(es=>es.map(e=>{const s=getComputedStyle(e),r=e.getBoundingClientRect(),rgb=x=>x.match(/[\d.]+/g).slice(0,3).map(Number),lum=x=>rgb(x).map(v=>v/255).map(v=>v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4)).reduce((n,v,i)=>n+v*[.2126,.7152,.0722][i],0),a=lum(s.color),b=lum(s.backgroundColor);return {contrast:(Math.max(a,b)+.05)/(Math.min(a,b)+.05),width:r.width,height:r.height}}));
   a.ok(styles.every(x=>x.contrast>=4.5&&x.height>=44&&x.width>0),JSON.stringify({theme,width,styles}));a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
  }
