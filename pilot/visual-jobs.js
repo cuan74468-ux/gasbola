@@ -18,7 +18,7 @@ function inspect(s){try{
  if(j.status==='OUTPUT_READY'){const out=(s.privateMediaIntents||[]).find(x=>x.id===j.outputVersionId);need(out&&out.status==='READY'&&out.clubId===j.clubId&&out.account===j.account&&out.assetId===j.id&&out.expectedVersion===null&&out.requestId===j.id&&out.mime.startsWith(j.capability==='VIDEO'?'video/':'image/')&&!outputs.has(out.id),'VISUAL_JOB_INTEGRITY');outputs.add(out.id)}else need(j.outputVersionId===null,'VISUAL_JOB_INTEGRITY');
  ids.add(j.id);reqs.add(j.account+'|'+j.requestId)
  }return true}catch{return false}}
-function view(j){return {id:j.id,task:j.task,connector:j.connector,model:j.model,aspect:j.aspect,duration:j.duration,estimatedCredits:j.credits,status:j.status,expiresAt:j.expiresAt,outputVersionId:j.outputVersionId,executionEnabled:false,reviewRequired:true}}
+function view(j,now=Date.now()){return {id:j.id,task:j.task,connector:j.connector,model:j.model,aspect:j.aspect,duration:j.duration,estimatedCredits:j.credits,status:j.status,expired:j.status==='PREPARED'&&now>=Date.parse(j.expiresAt),expiresAt:j.expiresAt,outputVersionId:j.outputVersionId,executionEnabled:false,reviewRequired:true}}
 function prepare(s,a,q,props,cfg,ctx){
  need(exact(q,['brief','requestId'])&&id(q.requestId)&&Number.isSafeInteger(ctx?.now)&&typeof ctx.id==='function'&&typeof ctx.digest==='function','INVALID_INPUT');
  need(D.allowed(s,a,q.brief?.clubId,cfg),'FORBIDDEN');need(inspect(s),'VISUAL_JOB_INTEGRITY');
@@ -26,10 +26,10 @@ function prepare(s,a,q,props,cfg,ctx){
  const policy=R.readPolicy(props),p=policy.entries.find(e=>e.task===v.task);need(p&&connectors[v.capability]?.includes(p.connector),'CONNECTOR_NOT_READY');
  const request=W.buildRequest(s,a,q.brief,props,cfg,ctx);need(request.connector===p.connector&&request.policyRev===policy.rev,'STALE');
  const inputDigest=ctx.digest(JSON.stringify({clubId:v.clubId,account:a.uid,task:v.task,skillVersion:v.skillVersion,input:v.input,aspect:v.aspect,duration:v.duration,connector:request.connector,model:request.model,policyRev:policy.rev,credits:p.credits}));
- const all=rows(s),old=all.find(j=>j.account===a.uid&&j.requestId===q.requestId);if(old){need(old.inputDigest===inputDigest,'REQUEST_CONFLICT');return {...view(old),replayed:true}}
- need(all.length<MAX&&all.filter(j=>j.clubId===v.clubId&&['PREPARED','SUBMISSION_UNKNOWN','ACCEPTED'].includes(j.status)).length<3,'VISUAL_JOB_CAPACITY');
+ const all=rows(s),old=all.find(j=>j.account===a.uid&&j.requestId===q.requestId);if(old){need(old.inputDigest===inputDigest,'REQUEST_CONFLICT');return {...view(old,ctx.now),replayed:true}}
+ need(all.length<MAX&&all.filter(j=>j.clubId===v.clubId&&(['SUBMISSION_UNKNOWN','ACCEPTED'].includes(j.status)||j.status==='PREPARED'&&ctx.now<Date.parse(j.expiresAt))).length<3,'VISUAL_JOB_CAPACITY');
  const at=new Date(ctx.now).toISOString(),j={id:ctx.id(),account:a.uid,clubId:v.clubId,requestId:q.requestId,task:v.task,skillVersion:v.skillVersion,capability:v.capability,connector:request.connector,model:request.model,policyRev:policy.rev,credits:p.credits,inputDigest,createdAt:at,expiresAt:new Date(ctx.now+300000).toISOString(),aspect:v.aspect,duration:v.duration,protocol:request.protocol,status:'PREPARED',providerJobId:null,outputVersionId:null,updatedAt:at};
- const next=[...copy(all),j];need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return {...view(j),replayed:false}
+ const next=[...copy(all),j];need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return {...view(j,ctx.now),replayed:false}
 }
 function cancel(s,a,club,jobId,cfg,ctx){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');const j=rows(s).find(x=>x.id===jobId&&x.clubId===club&&x.account===a.uid);need(j,'NOT_FOUND');if(j.status==='CANCELLED')return {...view(j),replayed:true};need(j.status==='PREPARED','INVALID_STATE');const next=copy(rows(s)),v=next.find(x=>x.id===jobId);v.status='CANCELLED';v.updatedAt=new Date(ctx.now).toISOString();need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return {...view(v),replayed:false}}
 // Internal simulation only: deliberately require a synthetic authority; no GAS runtime route calls this.
@@ -42,6 +42,6 @@ function simulate(s,jobId,command,evidence,auth,ctx){
  j.updatedAt=new Date(ctx.now).toISOString();need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return view(j)
 }
 function list(s,a,club,cfg){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(j=>j.clubId===club&&j.account===a.uid).map(view)}
-function summary(s){need(inspect(s),'VISUAL_JOB_INTEGRITY');const counts={PREPARED:0,SUBMISSION_UNKNOWN:0,ACCEPTED:0,OUTPUT_READY:0,CANCELLED:0};for(const j of rows(s))counts[j.status]++;return {counts,capacity:MAX,executionEnabled:false,creditReservationEnabled:false}}
+function summary(s,now=Date.now()){need(inspect(s),'VISUAL_JOB_INTEGRITY');const counts={PREPARED:0,SUBMISSION_UNKNOWN:0,ACCEPTED:0,OUTPUT_READY:0,CANCELLED:0};for(const j of rows(s))counts[j.status]++;return {counts,expired:rows(s).filter(j=>j.status==='PREPARED'&&now>=Date.parse(j.expiresAt)).length,capacity:MAX,executionEnabled:false,creditReservationEnabled:false}}
 const api=Object.freeze({inspect,prepare,cancel,list,summary,simulate});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBVisualJobs=api;
 })(globalThis);

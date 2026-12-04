@@ -344,3 +344,15 @@ test('visual job preparation binds configured policy and private output, no exec
  const P=require('../pilot/visual-jobs'),sim=f.read(),auth={trusted:true,synthetic:true,role:'VISUAL_TEST_WORKER',jobId:v.id,account:'O',clubId:f.clubId};a.throws(()=>P.simulate(sim,v.id,'SUBMIT',null,{...auth,synthetic:false},ctx),/FORBIDDEN/);a.equal(P.simulate(sim,v.id,'SUBMIT',null,auth,ctx).status,'SUBMISSION_UNKNOWN');a.throws(()=>P.simulate(sim,v.id,'SUBMIT',null,auth,ctx),/INVALID_STATE/);a.equal(P.simulate(sim,v.id,'ACCEPT',{providerJobId:'synthetic-id'},auth,ctx).status,'ACCEPTED');a.throws(()=>P.simulate(sim,v.id,'OUTPUT',{outputVersionId:'missing-output-00001'},auth,ctx),/VISUAL_JOB_INTEGRITY/);
  a.equal(P.inspect(sim),true);a.equal(f.env.GBVisualJobs.inspect(sim),true);a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.visualJobs.counts.PREPARED,1);
 });
+
+test('visual preview routes are gated, owner-scoped, atomic, repeatable and free of dispatch',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true',GB_INT_FLUX_IMAGE_MODEL:'flux-2-pro',GB_INT_FLUX_IMAGE_KEY:'synthetic-key'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'identity.logo',connector:'FLUX_IMAGE',credits:9,maxTokens:0}}});
+ const call=(token,action,payload)=>f.env.gbVisualJobsDispatch_(f.c,{token,action,payload}),q={requestId:'visual-request-00001',brief:{clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'1:1'}}};
+ a.throws(()=>call(tokens.o,'visual.prepare',q),/ACTION_DENIED/);f.props.GB_VISUAL_JOBS_ENABLED='true';a.equal(f.dispatch(tokens.o).aiPreparation.visualJobClubIds[0],f.clubId);
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>call(t,'visual.prepare',q),/FORBIDDEN/);
+ const before=JSON.stringify(f.data);f.fail(true);a.throws(()=>call(tokens.o,'visual.prepare',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ const v=call(tokens.o,'visual.prepare',q);a.equal(v.estimatedCredits,9);a.equal(v.executionEnabled,false);a.equal(call(tokens.o,'visual.prepare',q).replayed,true);a.equal(f.writes,1);
+ a.equal(call(tokens.o,'visual.jobs',{clubId:f.clubId}).jobs.length,1);a.throws(()=>call(tokens.x,'visual.jobs',{clubId:f.clubId}),/FORBIDDEN/);
+ a.equal(call(tokens.o,'visual.cancel',{clubId:f.clubId,jobId:v.id}).status,'CANCELLED');a.equal(call(tokens.o,'visual.cancel',{clubId:f.clubId,jobId:v.id}).replayed,true);a.equal(f.writes,2);a.equal(f.read().aiCreditAccounts,undefined);a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);a.ok(!JSON.stringify(f.dispatch(tokens.admin,'admin.view').integrationAdmin).includes('synthetic-key'));
+});
