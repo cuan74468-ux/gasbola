@@ -1009,7 +1009,7 @@ function attendancePanel(id){
    line.toggleAttribute('data-attendance-pending',!!intent);
    line.querySelector('[data-attendance-status]').textContent=intent?'Menyimpan…':label[st]||label.NONE;
   }
-  msg.textContent=saving?'Menyimpan '+pending.size+' perubahan…':failure||'';
+  msg.textContent=uncertain?(failure||'Memeriksa status penyimpanan…'):saving&&pending.size?'Menyimpan '+pending.size+' perubahan…':failure||'';
   root.toggleAttribute('data-attendance-saving',saving);
  }
  async function drain(){
@@ -1031,9 +1031,9 @@ function attendancePanel(id){
    }
    failure='Tersimpan';
   }catch(e){
-   const remaining=pending.size;pending.clear();
-   failure='Periksa kembali '+remaining+' pilihan. '+error(e);
-   if(sameScope())try{accept(await api('pilot.view'),true)}catch{uncertain=true;failure='Status penyimpanan belum pasti. Tutup dan segarkan aplikasi sebelum mencoba lagi.'}
+   const remaining=pending.size;pending.clear();uncertain=true;
+   failure='Periksa kembali '+remaining+' pilihan. '+error(e);sync();
+   if(sameScope())try{accept(await api('pilot.view'),true);uncertain=false}catch{failure='Status penyimpanan belum pasti. Tutup dan segarkan aplikasi sebelum mencoba lagi.'}
    if(!root.isConnected||!dialog.open)notice(failure);
   }finally{
    saving=false;busy=false;
