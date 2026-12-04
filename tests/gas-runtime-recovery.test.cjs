@@ -356,3 +356,18 @@ test('visual preview routes are gated, owner-scoped, atomic, repeatable and free
  a.equal(call(tokens.o,'visual.jobs',{clubId:f.clubId}).jobs.length,1);a.throws(()=>call(tokens.x,'visual.jobs',{clubId:f.clubId}),/FORBIDDEN/);
  a.equal(call(tokens.o,'visual.cancel',{clubId:f.clubId,jobId:v.id}).status,'CANCELLED');a.equal(call(tokens.o,'visual.cancel',{clubId:f.clubId,jobId:v.id}).replayed,true);a.equal(f.writes,2);a.equal(f.read().aiCreditAccounts,undefined);a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);a.ok(!JSON.stringify(f.dispatch(tokens.admin,'admin.view').integrationAdmin).includes('synthetic-key'));
 });
+
+test('visual reservation uses existing account credit balance, revalidates quote and cancels atomically without dispatch',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true',GB_VISUAL_JOBS_ENABLED:'true',GB_AI_CREDIT_PILOT_ENABLED:'true',GB_INT_FLUX_IMAGE_MODEL:'flux-2-pro',GB_INT_FLUX_IMAGE_KEY:'synthetic-key'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'identity.logo',connector:'FLUX_IMAGE',credits:9,maxTokens:0}}});
+ const brief={clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'1:1'}},v=f.env.gbVisualJobsDispatch_(f.c,{token:tokens.o,action:'visual.prepare',payload:{brief,requestId:'visual-request-00001'}}),q={clubId:f.clubId,jobId:v.id,requestId:'reserve-visual-00001',brief,consent:true},reserve=(token=tokens.o,payload=q)=>f.env.gbVisualCreditReserve_(f.c,{token,payload});
+ a.throws(()=>reserve(),/ACTION_DENIED/);f.props.GB_VISUAL_CREDIT_PILOT_ENABLED='true';a.throws(()=>reserve(tokens.x),/FORBIDDEN/);a.throws(()=>reserve(),/INSUFFICIENT_CREDITS/);
+ const C=f.env.GBAICreditStore,s=f.read(),reference='synthetic-visual-grant-01';C.grant(s,'O',{id:'grant-visual-00001',requestId:'grant-request-visual-01',at:new Date().toISOString(),type:'GRANT',payload:{amount:20,reference}},{trusted:true,role:'CREDIT_ADMIN',account:'O',verifiedReference:reference});f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ a.throws(()=>reserve(tokens.o,{...q,brief:{...brief,input:{...brief.input,concept:'Berubah'}}}),/REQUEST_CONFLICT/);
+ const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>reserve(),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ const hold=reserve();a.equal(hold.balance.available,11);a.equal(hold.balance.reserved,9);a.equal(reserve().replayed,true);a.equal(f.writes,writes+1);a.equal(f.read().aiCreditAccounts.length,1);
+ const state=f.read(),ctx={now:Date.now(),id:()=>crypto.randomUUID(),digest},auth={trusted:true,role:'JOB_WORKER',account:'O',jobId:v.id};a.throws(()=>C.claim(state,'O',v.id,auth,{getProperty:k=>f.props[k]??null},{enabled:true,clubs:[f.clubId]},ctx),/INVALID_STATE/);
+ a.throws(()=>C.cancelReserved(state,{uid:'O'},{clubId:f.clubId,jobId:v.id,requestId:'cancel-text-00000001'},{enabled:true,clubs:[f.clubId]},ctx),/INVALID_STATE/);
+ const cancel=()=>f.env.gbVisualJobsDispatch_(f.c,{token:tokens.o,action:'visual.cancel',payload:{clubId:f.clubId,jobId:v.id}});const after=JSON.stringify(f.data);f.fail(true);a.throws(cancel,/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),after);f.fail(false);
+ const result=cancel();a.equal(result.status,'CANCELLED');a.equal(result.balance.available,20);a.equal(result.balance.reserved,0);a.equal(cancel().replayed,true);a.equal(reserve().status,'RELEASED');a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);a.equal(f.read().aiDispatchAdmissions,undefined);
+});
