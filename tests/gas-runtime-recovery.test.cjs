@@ -313,3 +313,22 @@ test('internal Drive upload persists UNKNOWN before external write and recovers 
  a.throws(()=>f.env.gbPrivateMediaRecover_(f.c,{...p,token:tokens.x},first.id),/FORBIDDEN/);f.fail(true);a.throws(()=>f.env.gbPrivateMediaRecover_(f.c,p,first.id),/INJECTED_BATCH_FAILURE/);a.equal(f.read().privateMediaIntents[0].status,'UNKNOWN');f.fail(false);
  a.equal(f.env.gbPrivateMediaRecover_(f.c,p,first.id).status,'READY');a.equal(f.env.gbPrivateMediaRecover_(f.c,p,first.id).replayed,true);a.equal(creates,1);a.equal(run().status,'READY');a.equal(f.read().cash.length,0);
 });
+
+test('reference rights declaration and independent admin review never authorize external transfer',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_PRIVATE_LIBRARY_ENABLED:'true',GB_VISUAL_PLAN_ENABLED:'true',GB_INT_GEMINI_IMAGE_MODEL:'gemini-3.1-flash-image'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'identity.photo',connector:'GEMINI_IMAGE',credits:9,maxTokens:0}}});
+ const jpeg=Buffer.from([255,216,255,192,0,11,8,1,0,1,0,1,1,17,0,255,218,0,4,0,0,42,255,217]).toString('base64'),assetId='asset-000000000001';
+ const saved=f.env.gbPrivateLibraryDispatch_(f.c,{action:'library.saveImage',token:tokens.o,payload:{clubId:f.clubId,assetId,expectedVersion:null,requestId:'asset-request-000001',label:'Foto privat',jpeg}});
+ const call=(token,action,payload)=>f.env.gbReferenceRightsDispatch_(f.c,{token,action,payload}),q={clubId:f.clubId,assetId,versionId:saved.versionId,task:'identity.photo',requestId:'rights-request-000001',rightsBasis:'SUBJECT_PERMISSION',attestation:true};
+ a.throws(()=>call(tokens.o,'reference.request',q),/ACTION_DENIED/);f.props.GB_REFERENCE_RIGHTS_ENABLED='true';
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>call(t,'reference.request',q),/FORBIDDEN/);
+ a.throws(()=>call(tokens.o,'reference.request',{...q,attestation:false}),/INVALID_INPUT/);
+ const before=JSON.stringify(f.data);f.fail(true);a.throws(()=>call(tokens.o,'reference.request',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ const rec=call(tokens.o,'reference.request',q);a.equal(rec.status,'REQUESTED');a.equal(rec.externalTransferEnabled,false);a.equal(call(tokens.o,'reference.request',q).replayed,true);
+ const review={clubId:f.clubId,id:rec.id,requestId:'review-request-000001',decision:'REVIEWED',evidenceDigest:digest('synthetic-review-proof')};a.throws(()=>call(tokens.o,'reference.review',review),/FORBIDDEN/);
+ const result=call(tokens.admin,'reference.review',review);a.equal(result.status,'REVIEWED');a.equal(result.externalTransferEnabled,false);a.equal(call(tokens.admin,'reference.review',review).replayed,true);
+ const brief={clubId:f.clubId,task:'identity.photo',input:{style:'Studio',background:'Netral'},references:[{assetId,versionId:saved.versionId}],options:{aspect:'1:1'}};a.equal(f.env.gbVisualPlanDispatch_(f.c,{token:tokens.o,payload:brief}).blockers[0],'REFERENCE_PERMISSION_REQUIRED');
+ const listing=call(tokens.o,'reference.list',{clubId:f.clubId});a.equal(listing.records.length,1);a.ok(!JSON.stringify(listing).includes(review.evidenceDigest));a.ok(!JSON.stringify(f.dispatch(tokens.admin,'admin.view').integrationAdmin).includes(review.evidenceDigest));
+ const revoke={clubId:f.clubId,id:rec.id,requestId:'revoke-request-000001'};a.equal(call(tokens.o,'reference.revoke',revoke).status,'REVOKED');a.equal(call(tokens.o,'reference.revoke',revoke).replayed,true);
+ a.throws(()=>call(tokens.x,'reference.list',{clubId:f.clubId}),/FORBIDDEN/);a.equal(f.read().cash.length,0);
+});

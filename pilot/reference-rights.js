@@ -1,0 +1,41 @@
+/* Reference rights review journal. Owner declarations are not verified consent.
+ * Manual review is recorded, but external transfer remains blocked until independent proof and provider-specific execution are implemented.
+ */
+(function(root){'use strict';
+const D=typeof module==='object'&&module.exports?require('./document-store'):root.GBDocumentStore;
+const L=typeof module==='object'&&module.exports?require('./private-library'):root.GBPrivateLibrary;
+const S=typeof module==='object'&&module.exports?require('./ai-skills'):root.GBAISkills;
+const R=typeof module==='object'&&module.exports?require('./integration-registry'):root.GBIntegrationRegistry;
+const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)},exact=(o,k)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(k=>Object.hasOwn(o,k)),id=x=>typeof x==='string'&&/^[A-Za-z0-9-]{16,100}$/.test(x),uid=x=>typeof x==='string'&&x.length>0&&x.length<=100,hash=x=>typeof x==='string'&&/^(?:[a-f0-9]{64}|[A-Za-z0-9_-]{43})$/.test(x),iso=x=>typeof x==='string'&&Number.isFinite(Date.parse(x))&&new Date(x).toISOString()===x,copy=x=>JSON.parse(JSON.stringify(x));
+const rows=s=>s.referenceRights===undefined?[]:s.referenceRights,connectors={IMAGE:['GEMINI_IMAGE','FLUX_IMAGE','SEEDREAM_IMAGE'],VIDEO:['GEMINI_OMNI_VIDEO','SEEDANCE_VIDEO']};
+function asset(s,club,assetId,versionId){const a=(s.privateImages||[]).find(x=>x.clubId===club&&x.id===assetId),v=a?.versions.find(x=>x.id===versionId);need(v,'NOT_FOUND');return {a,v}}
+function lifecycle(s,assetId){return (s.privateImageLifecycle||[]).filter(e=>e.assetId===assetId).at(-1)?.id||null}
+function scope(r){return [r.clubId,r.assetId,r.versionId,r.task,r.connector,r.policyRev,r.lifecycle].join('|')}
+function inspect(s){try{const all=rows(s);need(L.inspect(s)&&Array.isArray(all)&&all.length<=48&&JSON.stringify(all).length<=48000,'REFERENCE_INTEGRITY');const ids=new Set(),receipts=new Set(),active=new Set();for(const r of all){
+ need(exact(r,['id','clubId','assetId','versionId','assetDigest','lifecycle','task','skillVersion','connector','policyRev','model','owner','requestId','declaredAt','expiresAt','rightsBasis','events'])&&id(r.id)&&!ids.has(r.id)&&uid(r.owner)&&id(r.requestId)&&!receipts.has(r.owner+'|'+r.requestId)&&hash(r.assetDigest)&&(r.lifecycle===null||id(r.lifecycle))&&Number.isSafeInteger(r.policyRev)&&r.policyRev>=1&&typeof r.model==='string'&&/^[A-Za-z0-9._-]{1,100}$/.test(r.model)&&iso(r.declaredAt)&&iso(r.expiresAt)&&Date.parse(r.expiresAt)>Date.parse(r.declaredAt)&&Date.parse(r.expiresAt)-Date.parse(r.declaredAt)<=30*86400000&&['OWNED_WORK','SUBJECT_PERMISSION','LICENSED_WORK'].includes(r.rightsBasis)&&Array.isArray(r.events)&&r.events.length<=2,'REFERENCE_INTEGRITY');
+ const {v}=asset(s,r.clubId,r.assetId,r.versionId),skill=S.get(r.task);need(v.digest===r.assetDigest&&skill.version===r.skillVersion&&connectors[skill.capability]?.includes(r.connector)&&(!r.lifecycle||(s.privateImageLifecycle||[]).some(e=>e.assetId===r.assetId&&e.id===r.lifecycle&&e.status==='ACTIVE')),'REFERENCE_INTEGRITY');ids.add(r.id);receipts.add(r.owner+'|'+r.requestId);
+ let prior='REQUESTED',at=r.declaredAt;for(const e of r.events){need(exact(e,['id','actor','requestId','at','status','evidenceDigest'])&&id(e.id)&&!ids.has(e.id)&&uid(e.actor)&&id(e.requestId)&&!receipts.has(e.actor+'|'+e.requestId)&&iso(e.at)&&e.at>=at,'REFERENCE_INTEGRITY');
+ if(e.status==='REVOKED')need(['REQUESTED','REVIEWED','REJECTED'].includes(prior)&&e.actor===r.owner&&e.evidenceDigest===null,'REFERENCE_INTEGRITY');else need(prior==='REQUESTED'&&['REVIEWED','REJECTED'].includes(e.status)&&e.actor!==r.owner&&hash(e.evidenceDigest)&&e.at<r.expiresAt,'REFERENCE_INTEGRITY');
+ prior=e.status;at=e.at;ids.add(e.id);receipts.add(e.actor+'|'+e.requestId)}
+ if(prior==='REQUESTED'||prior==='REVIEWED'){need(!active.has(scope(r)),'REFERENCE_INTEGRITY');active.add(scope(r))}
+ }return true}catch{return false}}
+function status(r,now){const v=r.events.at(-1)?.status||'REQUESTED';return ['REQUESTED','REVIEWED'].includes(v)&&now>=Date.parse(r.expiresAt)?'EXPIRED':v}
+function view(r,now){return {id:r.id,assetId:r.assetId,versionId:r.versionId,task:r.task,connector:r.connector,model:r.model,status:status(r,now),declaredAt:r.declaredAt,expiresAt:r.expiresAt,rightsBasis:r.rightsBasis,externalTransferEnabled:false}}
+function request(s,a,q,props,cfg,ctx){
+ need(exact(q,['clubId','assetId','versionId','task','requestId','rightsBasis','attestation'])&&id(q.assetId)&&id(q.versionId)&&id(q.requestId)&&q.attestation===true&&['OWNED_WORK','SUBJECT_PERMISSION','LICENSED_WORK'].includes(q.rightsBasis)&&Number.isSafeInteger(ctx?.now)&&typeof ctx.id==='function','INVALID_INPUT');
+ need(D.allowed(s,a,q.clubId,cfg),'FORBIDDEN');need(inspect(s),'REFERENCE_INTEGRITY');const {a:record,v}=asset(s,q.clubId,q.assetId,q.versionId);need(!L.archived(s,record.id),'INVALID_STATE');L.get(s,a,{clubId:q.clubId,kind:'IMAGE',assetId:q.assetId,versionId:q.versionId},cfg,ctx);
+ const skill=S.get(q.task),policy=R.readPolicy(props),selected=policy.entries.find(e=>e.task===q.task);need(selected&&connectors[skill.capability]?.includes(selected.connector),'CONNECTOR_NOT_READY');const model=props.getProperty('GB_INT_'+selected.connector+'_MODEL');need(typeof model==='string'&&/^[A-Za-z0-9._-]{1,100}$/.test(model),'CONNECTOR_NOT_READY');
+ const all=rows(s),old=all.find(r=>r.owner===a.uid&&r.requestId===q.requestId);if(old){need(['clubId','assetId','versionId','task','rightsBasis'].every(k=>old[k]===q[k]),'REQUEST_CONFLICT');return {...view(old,ctx.now),replayed:true}}
+ const r={id:ctx.id(),clubId:q.clubId,assetId:q.assetId,versionId:q.versionId,assetDigest:v.digest,lifecycle:lifecycle(s,q.assetId),task:q.task,skillVersion:skill.version,connector:selected.connector,policyRev:policy.rev,model,owner:a.uid,requestId:q.requestId,declaredAt:new Date(ctx.now).toISOString(),expiresAt:new Date(ctx.now+30*86400000).toISOString(),rightsBasis:q.rightsBasis,events:[]};
+ need(!all.some(x=>scope(x)===scope(r)&&['REQUESTED','REVIEWED'].includes(x.events.at(-1)?.status||'REQUESTED')),'INVALID_STATE');const next=[...copy(all),r];need(inspect({...s,referenceRights:next}),'REFERENCE_CAPACITY');s.referenceRights=next;return {...view(r,ctx.now),replayed:false}
+}
+function transition(s,a,q,cfg,ctx,review=false){need(inspect(s)&&Number.isSafeInteger(ctx?.now)&&typeof ctx.id==='function','REFERENCE_INTEGRITY');need(exact(q,review?['clubId','id','requestId','decision','evidenceDigest']:['clubId','id','requestId'])&&id(q.id)&&id(q.requestId),'INVALID_INPUT');const all=rows(s),r=all.find(x=>x.id===q.id&&x.clubId===q.clubId);need(r,'NOT_FOUND');
+ if(review)need(a.admin===true&&a.uid!==r.owner&&['REVIEWED','REJECTED'].includes(q.decision)&&hash(q.evidenceDigest),'FORBIDDEN');else need(D.allowed(s,a,q.clubId,cfg)&&a.uid===r.owner,'FORBIDDEN');
+ const decision=review?q.decision:'REVOKED',evidenceDigest=review?q.evidenceDigest:null,prior=r.events.find(e=>e.actor===a.uid&&e.requestId===q.requestId);if(prior){need(prior.status===decision&&prior.evidenceDigest===evidenceDigest,'REQUEST_CONFLICT');return {...view(r,ctx.now),replayed:true}}
+ const current=r.events.at(-1)?.status||'REQUESTED';need(review?current==='REQUESTED'&&ctx.now<Date.parse(r.expiresAt)&&!L.archived(s,r.assetId)&&lifecycle(s,r.assetId)===r.lifecycle:current!=='REVOKED','INVALID_STATE');
+ const next=copy(all),v=next.find(x=>x.id===r.id);v.events.push({id:ctx.id(),actor:a.uid,requestId:q.requestId,at:new Date(ctx.now).toISOString(),status:decision,evidenceDigest});need(inspect({...s,referenceRights:next}),'REFERENCE_INTEGRITY');s.referenceRights=next;return {...view(v,ctx.now),replayed:false}
+}
+function list(s,a,club,cfg,now){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(r=>r.clubId===club&&r.owner===a.uid).map(r=>view(r,now))}
+function summary(s,now){need(inspect(s),'REFERENCE_INTEGRITY');const counts={REQUESTED:0,REVIEWED:0,REJECTED:0,REVOKED:0,EXPIRED:0};for(const r of rows(s))counts[status(r,now)]++;return {counts,externalTransferEnabled:false}}
+const api=Object.freeze({inspect,request,transition,list,summary});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBReferenceRights=api;
+})(globalThis);
