@@ -270,32 +270,25 @@
 .brand-app #dialog .gb-attendance-row:has(input:disabled){cursor:default}
 .brand-app #dialog .gb-attendance-row:focus-within{outline:2px solid var(--gb-motion-accent,#087d50);outline-offset:-2px}
 
-/* Club roster: real position groups, compact player cards, progressive detail. */
-.brand-app #screen .gb-squad-composition{display:grid;gap:12px;min-width:0}
-.brand-app #screen .gb-squad-total{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:5px 10px}
-.brand-app #screen .gb-squad-total strong{font-size:1.15rem}
-.brand-app #screen .gb-squad-total small,.brand-app #screen .gb-squad-note{font-size:.75rem;color:var(--text-muted);line-height:1.4;margin:0}
-.brand-app #screen .gb-squad-position-tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
-.brand-app #screen .gb-squad-position-tabs>button{display:grid;justify-items:center;align-content:center;gap:3px;width:100%;min-width:0;min-height:66px;padding:7px 2px!important;white-space:normal;border-radius:9px}
-.brand-app #screen .gb-squad-position-tabs>button>strong{font-size:1.35rem;line-height:1.1;font-variant-numeric:tabular-nums}
-.brand-app #screen .gb-squad-position-tabs>button>small{font-size:.68rem;overflow-wrap:anywhere;line-height:1.2}
-.brand-app #screen .gb-squad-position-tabs>button[aria-pressed=true]{border-color:var(--gb-motion-accent,#087d50);background:color-mix(in srgb,var(--gb-motion-accent,#087d50) 14%,var(--bg-surface));box-shadow:inset 0 -3px var(--gb-motion-accent,#087d50)}
-.brand-app #screen .gb-squad-position-tabs>button:last-child:nth-child(5){grid-column:1/-1}
-.brand-app #screen [data-squad-group][hidden]{display:none!important}
-.brand-app #screen [data-squad-group]{display:grid;gap:9px;min-width:0}
-.brand-app #screen [data-squad-group] h3{margin:0;font-size:.9rem;color:var(--text-muted)}
-.brand-app #screen [data-squad-group] .gb-page-items{display:grid;gap:9px}
-.brand-app #screen .gb-squad-player{display:grid;gap:10px;min-width:0;border:1px solid var(--border-metallic);background:var(--bg-surface);border-radius:12px;padding:11px}
-.brand-app #screen .gb-squad-player-head{display:grid;grid-template-columns:64px minmax(0,1fr);align-items:center;gap:12px}
-.brand-app #screen .gb-squad-player-head>.avatar{display:grid;place-items:center;width:64px!important;height:64px!important;min-width:64px;border-radius:10px;overflow:hidden}
-.brand-app #screen .gb-squad-player-head>.avatar img{height:100%;width:100%;object-fit:cover}
-.brand-app #screen .gb-squad-placeholder{background:var(--gb-motion-track);color:var(--gb-motion-ink);font-weight:750;font-size:1.25rem}
-.brand-app #screen .gb-squad-player-identity{display:grid;gap:3px;min-width:0}
-.brand-app #screen .gb-squad-player-identity strong{font-size:1rem;overflow-wrap:anywhere}
-.brand-app #screen .gb-squad-player-identity small{font-size:.74rem;color:var(--text-muted);overflow-wrap:anywhere}
-.brand-app #screen .gb-squad-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
-.brand-app #screen .gb-squad-metrics>div{display:grid;gap:3px;text-align:center;padding:7px 2px;border-radius:8px;background:var(--bg-elevated);min-width:0}
-.brand-app #screen .gb-squad-metrics strong{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:1.3rem;color:var(--gb-motion-ink);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.brand-app #screen .gb-squad-metrics small{font-size:.68rem;color:var(--text-muted)}
-.brand-app #screen .gb-squad-attributes summary{padding:9px 0;font-size:.82rem;cursor:pointer;font-weight:650;min-height:40px}
-.brand-app #screen .gb-squad-player>button{width:100%;min-height:44px}
+
+/* Photo-first squad: the portrait is the only action; no inline profile or stat cards. */
+.brand-app #screen .gb-squad-photo-first{display:grid;gap:14px;min-width:0}
+.brand-app #screen .gb-squad-line{display:grid;gap:7px;min-width:0}
+.brand-app #screen .gb-squad-line h3{display:flex;align-items:center;gap:8px;margin:0;font-size:.84rem;font-weight:750}
+.brand-app #screen .gb-squad-line h3 small{font-variant-numeric:tabular-nums;color:var(--gb-motion-ink);font-size:.77rem}
+.brand-app #screen .gb-squad-photo-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;align-items:start}
+.brand-app #screen .gb-squad-photo-card{display:grid!important;gap:4px!important;min-width:0;width:100%;padding:0!important;margin:0!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:8px;white-space:normal;text-align:center}
+.brand-app #screen .gb-squad-photo{display:block;position:relative;aspect-ratio:1;overflow:hidden;border-radius:8px;background:var(--gb-motion-track);border:1px solid var(--border-metallic)}
+.brand-app #screen .gb-squad-photo>.avatar{display:grid!important;place-items:center;width:100%!important;height:100%!important;min-width:0!important;max-width:none!important;border:0!important;border-radius:0!important;background:transparent!important;color:var(--gb-motion-ink);font-weight:750;font-size:1.3rem}
+.brand-app #screen .gb-squad-photo>.avatar img{width:100%;height:100%;object-fit:cover}
+.brand-app #screen .gb-squad-number{position:absolute;left:3px;top:3px;padding:2px 4px;border-radius:4px;background:#101e19d9;color:#fff;font-size:.65rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.brand-app #screen .gb-squad-name{font-size:.7rem;font-weight:650;line-height:1.2;min-width:0;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.brand-app #screen .gb-squad-photo-card:focus-visible{outline:2px solid var(--gb-motion-accent,#087d50);outline-offset:2px}
+.brand-app #screen .gb-squad-photo-card:active .gb-squad-photo{box-shadow:inset 0 0 0 2px var(--gb-motion-accent,#087d50)}
+.brand-app #screen .gb-squad-note,.brand-app #dialog .gb-squad-note{font-size:.75rem;color:var(--text-muted);margin:0;line-height:1.4}
+.brand-app #dialog .demo-skill-list{display:grid;gap:8px;margin:10px 0}
+.brand-app #dialog .demo-skill-list>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center;padding:8px;border:1px solid var(--border-metallic);border-radius:8px}
+.brand-app #dialog .demo-skill-list progress{grid-column:1/-1;width:100%;height:8px;appearance:none;border:0;border-radius:9px;overflow:hidden;background:var(--gb-motion-track)}
+.brand-app #dialog .demo-skill-list strong{font-variant-numeric:tabular-nums;color:var(--gb-motion-ink)}
+.brand-app #dialog .demo-skill-list [data-no-data]{grid-column:1/-1;color:var(--text-muted)}
+@media(min-width:768px){.brand-app #screen .gb-squad-photo-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}}
