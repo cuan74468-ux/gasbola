@@ -124,6 +124,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - season_league_plan.sql (7a715121) PASS, 11 suite sebelumnya PASS ulang; synthetic rollback, 0 WARN/5 INFO, CI de81d35f run 47355183773 SUCCESS. L3.
 - Berikutnya shared formation draft save/clear/reconciliation agenda+season, actual team assignment, competition generation/fixture scheduling & matchday/statistics. Belum fixture generation, core create+plan atomik, cross-club specific plan test, concurrency, Auth/onboarding, frontend/import/UAT/cutover. Jangan ulang 19 migrasi. PR91 draft, main/legacy tetap.
  
+### Checkpoint terbaru — tactical formation drafts (4 Desember 2026 WIB)
+- 20 migrasi, 22 tabel semua RLS; 20261204144008 gasbola_formation_draft_transactions (ce9f91bd) tersimpan. public.manage_club_formation_draft SAVE/CLEAR agenda atau season, owner/match admin, exclusive club lock, parent revision/receipt, exact point count and integer 5–95, slot valid. Clear explicit with reason, prior draft retained in private receipt, allows plan reconciliation. Existing read RLS, cross-club denial tested. No official player assignment yet.
+- formation_draft_transactions.sql (1d304058) PASS, 12 suite sebelumnya PASS ulang, data sintetis rollback, 0 WARN/5 INFO, CI e2e29c05 run 47355952069 SUCCESS. L3.
+- Berikutnya competition generation from eligible roster/guest/season entries, actual team assignment, fixture participants and schedule collision validation under same exclusive club lock, matchday/statistics. UI/template editor, audit restore, pending club setup, concurrency, Auth/onboarding, import/UAT/cutover masih open. Jangan ulang 20 migrasi. PR91 draft, main/legacy tetap.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
