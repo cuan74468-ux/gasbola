@@ -1,0 +1,46 @@
+'use strict';
+// Exact GAS source evaluated with synthetic Sheets, clock and session fixtures.
+// No real credentials, users, records, Apps Script deployment or Google calls.
+const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),crypto=require('node:crypto'),P=require('../pilot/domain');
+const clone=x=>JSON.parse(JSON.stringify(x)),digest=x=>crypto.createHash('sha256').update(x).digest('hex');
+const rows=s=>[['chunk','json'],...Array.from({length:20},(_,i)=>[i+1,JSON.stringify(s).slice(i*30000,(i+1)*30000)])];
+const AH=['user_id','google_subject','email','display_name','status','created_at','last_login_at'],SH=['session_hash','user_id','status','created_at_ms','expires_at_ms','revoked_at_ms'];
+const tokens={o:'O'.repeat(43),x:'X'.repeat(43),d:'D'.repeat(43),admin:'A'.repeat(43)};
+function fixture(){
+ const real=P.empty(),demo=P.empty();demo.profiles.push({uid:'D',name:'Demo'});let seq=0,writes=0,fail=false;const id=()=>String(++seq).padStart(20,'0');
+ const ctx={id,day:'2026-12-04',now:'2026-12-04T02:00:00Z',rand:()=>0},admin={uid:'A',name:'Admin',admin:true},owner={uid:'O',name:'Owner'},other={uid:'X',name:'Other'};
+ const run=(actor,action,p={})=>P.mutate(real,actor,{action,requestId:'fixture-'+id(),...p},ctx);
+ for(const actor of [owner,other]){run(actor,'club.request',{name:actor.name+' FC',city:'City',venue:'Pitch',sport:'FUTSAL'});run(admin,'club.review',{clubId:real.clubs.at(-1).id,approve:true})}
+ const clubId=real.clubs[0].id,otherId=real.clubs[1].id;
+ const now=Date.now(),accounts=[AH,...[['O','Owner'],['X','Other'],['D','Demo'],['A','Admin']].map(([uid,name])=>[uid,'subject-'+uid,uid.toLowerCase()+'@example.test',name,'ACTIVE','',''])],sessions=[SH,...Object.entries(tokens).map(([k,t])=>[digest(t),k==='admin'?'A':k.toUpperCase(),'ACTIVE',now,now+600000,0])];
+ const data={pilot_state_v1:rows(real),pilot_demo_state_v1:rows(demo),pilot_demo_access_v1:[['user_id','enabled','label'],['D',true,'CUAN HOKI — PRIVATE DEMO']],pilot_demo_media_v1:[['key','a','b','at']],auth_accounts:accounts,auth_sessions:sessions};
+ const names=Object.keys(data),sheet=name=>data[name]?{getSheetId:()=>names.indexOf(name)+1,getLastRow:()=>data[name].length,getRange:(r,c,n,w)=>({getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>data[name][r+i-1]?.[c+j-1]??''))})}:null;
+ const props={GB_PILOT_ENABLED:'true',GB_ROSTER_ADD_ENABLED:'true',GB_ROSTER_CLUB_ALLOWLIST:clubId};
+ const ss={getSheetByName:sheet},env={console,CacheService:{getScriptCache:()=>({})},Utilities:{formatDate:()=>ctx.day,getUuid:id}};
+ vm.createContext(env);vm.runInContext(fs.readFileSync('gas/pilot/Pilot.gs','utf8'),env);
+ Object.assign(env,{gbaProps_:()=>({getProperty:k=>props[k]??null}),gbaDb_:()=>ss,gbaHash_:digest,gbaLock_:f=>f(),gbaRate_:()=>{},gbaBatch_:(_db,requests)=>{
+  const pending=clone(data);
+  for(const q of requests){const u=q.updateCells;a.ok(u,'only expected updateCells');const name=names[u.start.sheetId-1];a.ok(name);for(let i=0;i<u.rows.length;i++){const r=u.start.rowIndex+i;pending[name][r]??=[];for(let j=0;j<u.rows[i].values.length;j++){const v=u.rows[i].values[j].userEnteredValue;pending[name][r][u.start.columnIndex+j]=v.numberValue??v.stringValue??''}}}
+  if(fail)throw Error('INJECTED_BATCH_FAILURE');
+  for(const name of names)data[name]=pending[name];writes++;
+ }});
+ const c={db:'ISOLATED',owner:'a@example.test',secondaryAdmin:''},dispatch=(token,action='pilot.view',payload)=>env.gbpDispatch_(c,{token,action,payload,actor:{uid:'A',admin:true}});
+ const read=(name='pilot_state_v1')=>clone(env.gbpRead_(sheet(name)));
+ const req=(action,club,values={})=>({action,clubId:club,rev:read().rev,requestId:'request-'+id(),...values});
+ return {env,data,ss,c,read,dispatch,req,clubId,otherId,props,get writes(){return writes},fail:v=>{fail=v}};
+}
+test('actual GAS snapshot reader/writer restores all chunks and rejects malformed header, sequence and capacity',()=>{
+ const f=fixture(),s=f.read();s.clubs[0].note='X'.repeat(40000);f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);a.deepEqual(f.read(),s);a.ok(f.data.pilot_state_v1[2][1].length>0);
+ const before=JSON.stringify(f.data);f.fail(true);const next=clone(s);next.rev++;a.throws(()=>f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),next),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),next);a.deepEqual(f.read(),next);
+ f.data.pilot_state_v1[3][0]=99;a.throws(()=>f.read(),/PILOT_SCHEMA/);f.data.pilot_state_v1[3][0]=3;f.data.pilot_state_v1[0][0]='wrong';a.throws(()=>f.read(),/PILOT_NOT_READY/);f.data.pilot_state_v1[0][0]='chunk';next.clubs[0].note='X'.repeat(600001);a.throws(()=>f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),next),/PILOT_CAPACITY/);
+});
+test('actual GAS dispatcher ignores forged actor and denies expired, revoked, disabled and duplicate sessions',()=>{
+ const f=fixture();const v=f.dispatch(tokens.o);a.equal(v.profile.uid,'O');a.equal(v.platformAccess,false);a.throws(()=>f.dispatch(tokens.o,'admin.view'),/FORBIDDEN/);a.throws(()=>f.dispatch('bad'),/SESSION_INVALID/);
+ const r=f.data.auth_sessions[1],expiry=r[4];r[4]=Date.now()-1;a.throws(()=>f.dispatch(tokens.o),/SESSION_EXPIRED/);r[4]=expiry;r[2]='REVOKED';a.throws(()=>f.dispatch(tokens.o),/SESSION_EXPIRED/);r[2]='ACTIVE';f.data.auth_accounts[1][4]='DISABLED';a.throws(()=>f.dispatch(tokens.o),/FORBIDDEN/);f.data.auth_accounts[1][4]='ACTIVE';f.data.auth_sessions.push([...r]);a.throws(()=>f.dispatch(tokens.o),/SESSION_EXPIRED/);a.equal(f.writes,0);
+});
+test('actual GAS dispatcher routes demo separately and confines roster writes to authenticated allowlisted club',()=>{
+ const f=fixture(),before=JSON.stringify(f.data),demoBefore=JSON.stringify(f.read('pilot_demo_state_v1')),o=f.dispatch(tokens.o),x=f.dispatch(tokens.x),d=f.dispatch(tokens.d);
+ a.equal(o.features.persistentClubRosterCreate,true);a.equal(x.features.persistentClubRosterCreate,false);a.equal(d.demo,true);a.equal(d.clubs.length,0);a.throws(()=>f.dispatch(tokens.d,'admin.view'),/FORBIDDEN/);
+ const add=f.req('roster.add',f.clubId,{name:'Adi'});a.throws(()=>f.dispatch(tokens.x,'pilot.mutate',add),/FORBIDDEN/);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',f.req('roster.add',f.otherId,{name:'Other player'})),/ACTION_DENIED/);a.equal(JSON.stringify(f.data),before);
+ f.dispatch(tokens.o,'pilot.mutate',add);a.equal(f.writes,1);a.equal(f.read().members.filter(m=>m.playerOnly).length,1);a.equal(f.dispatch(tokens.x).members.some(m=>m.playerOnly),false);a.equal(JSON.stringify(f.read('pilot_demo_state_v1')),demoBefore);f.dispatch(tokens.o,'pilot.mutate',add);a.equal(f.writes,1);
+});

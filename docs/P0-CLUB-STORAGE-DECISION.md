@@ -37,3 +37,6 @@ PR73 remains separate validated foundation candidate. Finish official match work
 
 ## Generation publication reference protocol (4 Dec 2026)
 Added storage-generation.cjs and isolated memory fault tests. A generation is staged immutably, checksum-validated after readback, then the trusted pointer is published with compare-and-swap. A failed write leaves the prior committed generation readable; stale writer, conflicting generation, namespace mismatch and corruption fail closed. Exact retry after publication is idempotent. This is an interface-level proof, not a GAS/Sheets CAS implementation; the adapter must enforce atomicity, auth, bounds, durable pointer and locking, and test real recovery separately. No automated rollback to stale data after corruption. No live data or schema change.
+
+## Existing GAS adapter recovery and authorization fixture
+Added tests/gas-runtime-recovery.test.cjs. Executes exact bundled GAS source in Node VM using synthetic in-memory Sheets/session rows, real role/domain/namespace checks and simulated batch failure. Tests recovery across chunk boundaries, stale/invalid session, forged actor, demo routing and roster allowlist. Does not call Google services or prove deployed OAuth/Sheets atomicity. No real records included.
