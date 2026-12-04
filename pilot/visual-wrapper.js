@@ -17,7 +17,7 @@ function resolve(s,a,q,cfg,ctx){
  if(q.task==='identity.logo')need(input.name===club.name,'STALE');
  const seen=new Set(),refs=q.references.map(r=>{need(exact(r,['assetId','versionId'])&&id(r.assetId)&&id(r.versionId)&&!seen.has(r.assetId+'|'+r.versionId),'INVALID_INPUT');seen.add(r.assetId+'|'+r.versionId);
   const asset=L.get(s,a,{clubId:q.clubId,kind:'IMAGE',assetId:r.assetId,versionId:r.versionId},cfg,ctx);
-  return {assetId:asset.id,versionId:asset.versionId,label:asset.label,mime:asset.mime}
+  need(!L.archived(s,asset.id),'INVALID_STATE');return {assetId:asset.id,versionId:asset.versionId,label:asset.label,mime:asset.mime}
  });
  const requiresReview=refs.length>0||skill.referenceRequired;
  // Possession of a private asset does not establish consent to send it to an external provider.

@@ -244,3 +244,23 @@ test('new preparation availability is owner scoped and old studio cannot bypass 
 });
 
 test('visual skill manifest is server-derived and limited to allowlisted owners',()=>{const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true'});const o=f.dispatch(tokens.o).aiPreparation; a.equal(o.visualSkills.length,7);a.equal(o.visualSkills.filter(t=>t.capability==='VIDEO').length,1);a.ok(o.visualSkills.every(t=>!Object.hasOwn(t,'instruction')&&!Object.hasOwn(t,'system')));a.equal(f.dispatch(tokens.x).aiPreparation.visualSkills.length,0);f.props.GB_VISUAL_PLAN_ENABLED='false';a.equal(f.dispatch(tokens.o).aiPreparation.visualSkills.length,0)});
+
+test('private image archive and recovery are version-checked, scoped, atomic and deny new visual references',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_PRIVATE_LIBRARY_ENABLED:'true',GB_VISUAL_PLAN_ENABLED:'true'});
+ const call=(token,action,payload)=>f.env.gbPrivateLibraryDispatch_(f.c,{token,action,payload});
+ const jpeg=Buffer.from([255,216,255,192,0,11,8,1,0,1,0,1,1,17,0,255,218,0,4,0,0,42,255,217]).toString('base64'),assetId='asset-000000000001';
+ const base={clubId:f.clubId,assetId,expectedVersion:null,requestId:'asset-request-000001',label:'Foto referensi',jpeg};
+ const saved=call(tokens.o,'library.saveImage',base),q={clubId:f.clubId,assetId,expectedVersion:saved.versionId,expectedEvent:null,requestId:'archive-request-0001',status:'ARCHIVED'};
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>call(t,'library.status',q),/FORBIDDEN/);
+ const before=JSON.stringify(f.data);f.fail(true);a.throws(()=>call(tokens.o,'library.status',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ const result=call(tokens.o,'library.status',q),writes=f.writes;a.equal(result.status,'ARCHIVED');a.equal(call(tokens.o,'library.status',q).replayed,true);a.equal(f.writes,writes);
+ const list=()=>call(tokens.o,'library.list',{clubId:f.clubId}).assets.find(x=>x.id===assetId);
+ a.equal(list().status,'ARCHIVED');a.equal(call(tokens.o,'library.get',{clubId:f.clubId,kind:'IMAGE',assetId,versionId:saved.versionId}).jpeg,jpeg);
+ a.throws(()=>call(tokens.o,'library.saveImage',{...base,expectedVersion:saved.versionId,requestId:'asset-request-000002'}),/INVALID_STATE/);
+ const brief={clubId:f.clubId,task:'identity.photo',input:{style:'Studio',background:'Netral'},references:[{assetId,versionId:saved.versionId}],options:{aspect:'1:1'}};
+ a.throws(()=>f.env.gbVisualPlanDispatch_(f.c,{token:tokens.o,payload:brief}),/INVALID_STATE/);
+ a.throws(()=>call(tokens.o,'library.status',{...q,status:'ACTIVE',requestId:'restore-request-0001'}),/STALE/);
+ const restore=call(tokens.o,'library.status',{...q,status:'ACTIVE',expectedEvent:result.eventId,requestId:'restore-request-0001'});a.equal(restore.status,'ACTIVE');a.equal(list().status,'ACTIVE');a.equal(list().versions.length,1);
+ a.equal(f.env.gbVisualPlanDispatch_(f.c,{token:tokens.o,payload:brief}).blockers[0],'REFERENCE_PERMISSION_REQUIRED');a.equal(f.read().privateImageLifecycle.length,2);
+ const bad=f.read();bad.privateImageLifecycle[1].expectedEvent=null;a.equal(f.env.GBPrivateLibrary.inspect(bad),false);a.ok(!JSON.stringify(f.dispatch(tokens.x)).includes(assetId));a.equal(f.read().cash.length,0);
+});
