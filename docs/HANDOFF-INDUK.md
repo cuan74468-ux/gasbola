@@ -104,6 +104,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - membership_application_identity.sql (de68bb2d) PASS, 7 suite sebelumnya PASS ulang, rollback data sintetis, 0 WARN/5 INFO, CI 47345deb run 47352261456 SUCCESS. L3.
 - Berikutnya active member retire/reactivate dan rekonsiliasi partisipasi, invite code, profile/auth, role review, onboarding, manual-to-account linking, season/competition/matchday. Concurrency independen, frontend, import/UAT/cutover belum selesai. Jangan ulang 14 migrasi. PR91 draft, main/legacy tetap.
  
+### Checkpoint terbaru — active member lifecycle (4 Desember 2026 WIB)
+- 15 migrasi, 22 tabel semua RLS. 20261204142422 gasbola_active_member_lifecycle (cadb13f2) tersimpan. Helper retirement privat bersama manual/registered, RETIRE/REACTIVATE owner-only, protect owner/self, revoke elevated role to MEMBER, preserve stable player identity and past history, future RSVP/queue/season reconciliation, guest/capacity/jersey guards, reactivation tidak menghidupkan peran/RSVP lama.
+- active_member_lifecycle.sql (15dcd759) PASS; 8 suite sebelumnya PASS ulang; rollback data sintetis, 0 WARN/5 INFO, CI c3623cc run 47353209999 masih in progress saat diperiksa. L3.
+- Berikutnya season create/edit/admission/enroll/withdraw & add+season atomik, competition/matchday/draft. Pending role request cancellation (saat modul role dibuat), fixture retirement test, invite/profile/Auth/onboarding, discovery, account linking, concurrency, frontend/import/UAT/cutover masih open. Jangan ulang 15 migrasi. PR91 draft, main/legacy tetap.
+ 
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
