@@ -44,7 +44,20 @@ function reserve(s,a,req,props,docCfg,ctx){
  const r=append(s,a.uid,{id:ctx.id(),requestId:req.requestId,at:new Date(ctx.now).toISOString(),type:'RESERVE',payload:p},{trusted:true,role:'USER',account:a.uid,clubId:req.clubId,quote:q,consent:true,now:ctx.now});
  return {jobId:p.jobId,status:r.state.jobs[p.jobId].status,balance:balances(r.state),replayed:r.replayed,executionEnabled:false}
 }
+// Cancel only before dispatch. Same lock as future START claim is mandatory.
+function cancelReserved(s,a,req,docCfg,ctx){
+ need(exact(req,['clubId','jobId','requestId'])&&reqId(req.jobId)&&reqId(req.requestId)&&a&&id(a.uid)&&ctx&&Number.isSafeInteger(ctx.now)&&ctx.now>=0&&typeof ctx.id==='function','INVALID_INPUT');
+ need(D.allowed(s,a,req.clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');
+ const v=C.replay(journal(s,a.uid),a.uid),j=Object.hasOwn(v.jobs,req.jobId)?v.jobs[req.jobId]:null;
+ need(j&&j.clubId===req.clubId,'FORBIDDEN');
+ const evidenceRef='cancel:'+req.jobId;need(id(evidenceRef),'INVALID_INPUT');
+ const prior=Object.hasOwn(v.receipts,req.requestId)?v.receipts[req.requestId]:null;
+ if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===req.jobId&&prior.payload.evidenceRef===evidenceRef,'REQUEST_CONFLICT');return {jobId:req.jobId,status:j.status,balance:balances(v),replayed:true,executionEnabled:false}}
+ need(j.status==='RESERVED','INVALID_STATE');
+ const result=append(s,a.uid,{id:ctx.id(),requestId:req.requestId,at:new Date(ctx.now).toISOString(),type:'RELEASE',payload:{jobId:req.jobId,evidenceRef}},{trusted:true,role:'JOB_WORKER',account:a.uid,jobId:req.jobId,verifiedReference:evidenceRef});
+ return {jobId:req.jobId,status:result.state.jobs[req.jobId].status,balance:balances(result.state),replayed:result.replayed,executionEnabled:false}
+}
 // Only an authenticated approved owner may read own account balance; no other club job metadata.
 function view(s,a,clubId,docCfg){need(D.allowed(s,a,clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');const v=C.replay(journal(s,a.uid),a.uid);return {balance:balances(v),jobs:Object.values(v.jobs).filter(j=>j.clubId===clubId).map(j=>({jobId:j.jobId,task:j.task,amount:j.amount,status:j.status})),executionEnabled:false}}
-const api=Object.freeze({inspect,grant,reserve,view});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
+const api=Object.freeze({inspect,grant,reserve,cancelReserved,view});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
 })(globalThis);

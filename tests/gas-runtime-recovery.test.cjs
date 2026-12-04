@@ -103,8 +103,14 @@ test('internal AI credit adapter uses persistent reservation, strict consent, sc
  const bad=clone(persisted);bad.aiCreditAccounts[0].journal.events[1].payload.amount=1;a.equal(C.inspect(bad),false);
  for(const view of [f.dispatch(tokens.o),f.dispatch(tokens.x),f.dispatch(tokens.admin,'admin.view'),f.dispatch(tokens.d)]){a.equal(Object.hasOwn(view,'aiCreditAccounts'),false);a.equal(JSON.stringify(view).includes('synthetic-funding-01'),false)}
  a.equal(persisted.cash.length,0);a.equal(persisted.dues.length,0);
+ const cancelReq={clubId:f.clubId,jobId:v.jobId,requestId:'cancel-request-00001'},cancel=(token,p=cancelReq)=>f.env.gbAICreditCancel_(f.c,{token,payload:p});
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>cancel(t),/FORBIDDEN/);
+ const beforeCancel=JSON.stringify(f.data),cancelWrites=f.writes;f.fail(true);a.throws(()=>cancel(tokens.o),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),beforeCancel);
+ f.fail(false);const cancelled=cancel(tokens.o);a.equal(cancelled.status,'RELEASED');a.equal(cancelled.balance.available,10);a.equal(cancelled.balance.reserved,0);a.equal(cancelled.balance.captured,0);a.equal(f.writes,cancelWrites+1);
+ a.equal(cancel(tokens.o).replayed,true);a.equal(f.writes,cancelWrites+1);a.throws(()=>cancel(tokens.o,{...cancelReq,requestId:'cancel-request-00002'}),/INVALID_STATE/);
+ a.equal(reserve(tokens.o,p).status,'RELEASED');a.throws(()=>reserve(tokens.o,{...p,requestId:'credit-request-00003'}),/REQUEST_CONFLICT/);
  f.props.GB_AI_CREDIT_PILOT_ENABLED='false';a.throws(()=>reserve(tokens.o,p),/ACTION_DENIED/);
 });
 test('exact GAS contains credit storage contract, reservation is not a public route',()=>{
- const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/ai-credit-store.js','utf8').trim()));a.ok(!src.includes("case 'ai.reserve':"));a.ok(!src.includes("case 'ai.grant':"));
+ const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/ai-credit-store.js','utf8').trim()));a.ok(!src.includes("case 'ai.reserve':"));a.ok(!src.includes("case 'ai.grant':"));a.ok(!src.includes("case 'ai.cancel':"));
 });
