@@ -50,3 +50,7 @@
  .brand-app .gb-count-visual{display:none!important}
 }
 @media(max-width:359px){.brand-app #screen .football-section .football-stats{gap:5px!important}.brand-app #screen .demo-skill-list>div{padding:8px 10px}}
+
+.brand-app #screen .gb-fixture-score[data-gb-score-changed][data-gb-motion-visible] .score{animation:gb-score-change .65s cubic-bezier(.15,.78,.3,1) both}
+@keyframes gb-score-change{0%{transform:scale(.94);filter:brightness(1)}35%{transform:scale(1.06);filter:brightness(1.25)}100%{transform:scale(1);filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.brand-app #screen .gb-fixture-score[data-gb-score-changed][data-gb-motion-visible] .score{animation:none!important;transform:none!important;filter:none!important}}
