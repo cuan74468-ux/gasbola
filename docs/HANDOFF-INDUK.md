@@ -139,6 +139,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - matchday_clock_events.sql (b14e4cb6) PASS, 14 prior suites PASS ulang, synthetic rollback, 0 WARN/5 INFO, CI 5a081f7a run 47357668544 in progress saat diperiksa. L3.
 - Next finish/reopen validated played, MOTM/clean sheet/career flags, fixture substitution/undo, session MOTM, standings/statistics and external results. Concurrent clock tests, cross-device/Realtime, legacy ledger import reconciliation, Auth/frontend/UAT/cutover masih open. Jangan ulang 24 migrasi. PR91 draft, main/legacy tetap.
 
+### Checkpoint terbaru — official match finalization (4 Desember 2026 WIB)
+- 25 migrasi, 22 tabel semua RLS; 20261204145234 gasbola_match_finalization (80fe3df7) tersimpan. public.finalize_club_match FINISH/REOPEN; actual played both teams, event/assist/MOTM validation, GK clean sheet per team, explicit career flags, derived score, stop clock, finalized timestamp, owner-only reopen reason and prior private snapshot; event ledger retained, awards reset. No direct writes.
+- match_finalization.sql (3df9b48a) PASS, 15 prior suites PASS ulang, synthetic rollback, 0 WARN/5 INFO. Initial test ambiguity fixed. CI 98910c71 run 47358355499 in progress saat diperiksa. L3.
+- Next standings and player career projection from FINISHED fixtures, substitution/undo, session MOTM invalidation on reopen, external results. Club career defaults RPC/import, archived guard specific test, concurrency, Auth/frontend/import/UAT/cutover masih open. Jangan ulang 25 migrasi. PR91 draft, main/legacy tetap.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
