@@ -12,7 +12,7 @@
  }
  function validate(s,uid,inspect){
   const valid=x=>x===uid||typeof x==='string'&&/^DEMO-CUAN-PLAYER-\d{2}$/.test(x);
-  if(!s.profiles.some(p=>p.uid===uid)||s.profiles.some(p=>p.uid!==uid)||s.members.some(m=>!valid(m.uid))||s.clubs.some(c=>c.requestedBy!==uid)||s.guests.some(g=>!valid(g.uid))||!inspect(s).ok)throw Error('DEMO_INTEGRITY');
+  if(!s.profiles.some(p=>p.uid===uid)||s.profiles.some(p=>p.uid!==uid)||s.members.some(m=>m.playerOnly!==true&&!valid(m.uid))||s.clubs.some(c=>c.requestedBy!==uid)||s.guests.some(g=>!valid(g.uid))||!inspect(s).ok)throw Error('DEMO_INTEGRITY');
   return s;
  }
  const api={select,validate};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBDemo=api;
