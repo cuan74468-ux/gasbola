@@ -1,3 +1,7 @@
+# Status GASBOLA — 4 Desember 2026 (checkpoint workspace)
+- GAS health screenshot owner confirms 1.9.35, enabled/signupOpen/pilotEnabled true; deployment v20 retained as previous rollback. Four editor audits passed (real revision42, demo13, capacity OK, isolated creator). PR89 merged `08b7fcc788ac8d69a97fb9f3af5df39d7a8b1b20`, main CI 47325887706 PASS. Active Pages asset revision not independently verified; screenshot old dashboard copy. No commercial activation claimed.
+- Workspace patch: prioritize actual operational outcomes at dashboard, live data-driven next-step/status on 4 opportunity buttons, contextual catalogue create/edit/publish (Merchandise/Akademi/Venue) uses existing transaction runtime; no second catalog. Explicit indication when club allowance missing, version marker on business page, cache-bust pilot.js. Backend unchanged; no GAS recopy required for this patch. Full CI and Pages deployment required. Payment proof, manual settlement, paid AI execution remain incomplete. No new DB, no backup copy, no paid calls.
+
 # Status GASBOLA — 4 Desember 2026
 Arah produk aktif: [BUILD · MANAGE · GROW](PRODUCT-MASTERPLAN.md). Status runtime tidak sama dengan roadmap.
 - Frontend baseline PR84 [CI SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47294745475), [Pages SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47295980819), main `fa0130a3b11d8648c226207f3a9067492b8dde7b`, [main CI SUCCESS](https://github.com/cuan74468-ux/gasbola/actions/runs/47295981971).
