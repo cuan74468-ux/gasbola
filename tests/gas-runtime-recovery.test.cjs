@@ -332,3 +332,15 @@ test('reference rights declaration and independent admin review never authorize 
  const revoke={clubId:f.clubId,id:rec.id,requestId:'revoke-request-000001'};a.equal(call(tokens.o,'reference.revoke',revoke).status,'REVOKED');a.equal(call(tokens.o,'reference.revoke',revoke).replayed,true);
  a.throws(()=>call(tokens.x,'reference.list',{clubId:f.clubId}),/FORBIDDEN/);a.equal(f.read().cash.length,0);
 });
+
+test('visual job preparation binds configured policy and private output, no execution or credit mutation',()=>{
+ const f=fixture(),J=f.env.GBVisualJobs,cfg={enabled:true,clubs:[f.clubId]},props={getProperty:k=>f.props[k]??null},ctx={now:Date.now(),id:()=>crypto.randomUUID(),digest};
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_INT_FLUX_IMAGE_MODEL:'flux-2-pro',GB_INT_FLUX_IMAGE_KEY:'synthetic-key'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'identity.logo',connector:'FLUX_IMAGE',credits:9,maxTokens:0}}});
+ const s=f.read(),q={requestId:'visual-request-00001',brief:{clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'1:1'}}},actor={uid:'O'};
+ a.throws(()=>J.prepare(s,{uid:'X'},q,props,cfg,ctx),/FORBIDDEN/);const v=J.prepare(s,actor,q,props,cfg,ctx);a.equal(v.status,'PREPARED');a.equal(v.estimatedCredits,9);a.equal(v.executionEnabled,false);a.ok(!JSON.stringify(s.visualJobs).includes('synthetic-key'));a.ok(!JSON.stringify(s.visualJobs).includes('Siluet bola'));a.equal(J.prepare(s,actor,q,props,cfg,ctx).replayed,true);
+ a.throws(()=>J.prepare(s,actor,{...q,brief:{...q.brief,input:{...q.brief.input,concept:'Berubah'}}},props,cfg,ctx),/REQUEST_CONFLICT/);
+ f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);const state=f.read();a.equal(J.list(state,actor,f.clubId,cfg).length,1);a.equal(J.cancel(state,actor,f.clubId,v.id,cfg,ctx).status,'CANCELLED');a.equal(J.cancel(state,actor,f.clubId,v.id,cfg,ctx).replayed,true);a.equal(J.simulate,undefined);a.equal(f.read().cash.length,0);a.equal(f.read().aiCreditAccounts,undefined);
+ const P=require('../pilot/visual-jobs'),sim=f.read(),auth={trusted:true,synthetic:true,role:'VISUAL_TEST_WORKER',jobId:v.id,account:'O',clubId:f.clubId};a.throws(()=>P.simulate(sim,v.id,'SUBMIT',null,{...auth,synthetic:false},ctx),/FORBIDDEN/);a.equal(P.simulate(sim,v.id,'SUBMIT',null,auth,ctx).status,'SUBMISSION_UNKNOWN');a.throws(()=>P.simulate(sim,v.id,'SUBMIT',null,auth,ctx),/INVALID_STATE/);a.equal(P.simulate(sim,v.id,'ACCEPT',{providerJobId:'synthetic-id'},auth,ctx).status,'ACCEPTED');a.throws(()=>P.simulate(sim,v.id,'OUTPUT',{outputVersionId:'missing-output-00001'},auth,ctx),/VISUAL_JOB_INTEGRITY/);
+ a.equal(P.inspect(sim),true);a.equal(f.env.GBVisualJobs.inspect(sim),true);a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.visualJobs.counts.PREPARED,1);
+});
