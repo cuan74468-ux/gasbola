@@ -970,7 +970,7 @@ function attendancePanel(id){
   const mid=input.dataset.attendanceMember,checked=input.checked,old=statusFor(mid);
   if(saving||busy||leaving||cid!==scope||!attendanceEditable(find('days',id))||!approved().some(m=>m.id===mid)){sync();return}
   if((checked&&old==='PRESENT')||(!checked&&['ABSENT','NONE'].includes(old))){sync();return}
-  saving=true;sync();const msg=root.querySelector('[data-attendance-message]');msg.textContent='Menyimpan…';
+  saving=true;for(const box of root.querySelectorAll('[data-attendance-member]'))box.disabled=true;input.indeterminate=false;const msg=root.querySelector('[data-attendance-message]');msg.textContent='Menyimpan…';
   let ok=false;try{ok=await mutate('day.adminRsvp',{clubId:scope,dayId:id,memberId:mid,status:checked?'PRESENT':'ABSENT',reason:'Kehadiran diubah melalui checklist pengurus'})}finally{saving=false;if(root.isConnected&&cid===scope){sync();msg.textContent=ok?'Tersimpan':'Belum tersimpan. Periksa status dan coba lagi.';if(!input.disabled)input.focus({preventScroll:true})}}
  });
  sync();
