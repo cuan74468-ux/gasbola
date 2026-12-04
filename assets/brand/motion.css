@@ -44,7 +44,10 @@
 @keyframes gb-score-sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
 @keyframes gb-clock-glow{0%,100%{box-shadow:0 0 8px #32e58c25}50%{box-shadow:0 0 18px #32e58c55}}
 @media(prefers-reduced-motion:reduce){
- .brand-app progress::-webkit-progress-value,.brand-app progress::-moz-progress-bar,.brand-app #screen .gb-fixture-score[data-gb-motion-visible]::before,.brand-app #screen .gb-fixture-score[data-gb-motion-visible] .score,.brand-app #screen .matchday-capacity[data-gb-motion-visible]>div,.brand-app #dialog #matchClock,.brand-app .gb-count-visual{animation:none!important;transform:none!important}
+ /* Keep vendor-specific pseudo-elements in separate rules: an unsupported selector invalidates a whole selector list. */
+ .brand-app progress::-webkit-progress-value{animation:none!important;transform:none!important}
+ .brand-app progress::-moz-progress-bar{animation:none!important;transform:none!important}
+ .brand-app #screen .gb-fixture-score[data-gb-motion-visible]::before,.brand-app #screen .gb-fixture-score[data-gb-motion-visible] .score,.brand-app #screen .matchday-capacity[data-gb-motion-visible]>div,.brand-app #dialog #matchClock,.brand-app .gb-count-visual{animation:none!important;transform:none!important}
  .brand-app :is(#screen,#dialog) button:not(:disabled):active{transform:none!important}
  .brand-app [data-gb-counting]{color:var(--gb-count-ink)!important}
  .brand-app .gb-count-visual{display:none!important}
