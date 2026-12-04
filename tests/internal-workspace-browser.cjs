@@ -30,13 +30,19 @@ async function checkStudioDraft(browser,url,state,club){
    if(request.action==='pilot.mutate')written.push(request.payload);
    return route.fulfill({json:{ok:true,data}});
   });
-  await page.goto(url+'/app.html#creative');
+  const imageDir=process.env.GB_TEST_STUDIO_IMAGES;
+  if(imageDir)fs.mkdirSync(imageDir,{recursive:true});
+  await page.goto(url+'/app.html');
+  await page.getByRole('button',{name:'Kelola klub saya',exact:true}).waitFor();
+  if(imageDir)await page.screenshot({path:path.join(imageDir,'01-dashboard-klub.png'),animations:'disabled'});
+  await page.getByRole('button',{name:/Konten & promosi/}).click();
   await page.getByRole('button',{name:'Tulis pengumuman dengan AI'}).click();
   await page.getByLabel('Catatan untuk pengumuman').fill('Latihan Sabtu sore.');
   await page.getByRole('button',{name:'Buat draf teks'}).click();a.equal(sent.length,0);
   await page.getByRole('checkbox',{name:/Gemini/}).check();
   await page.getByRole('button',{name:'Buat draf teks'}).click();
   await page.getByLabel('Tinjau dan edit draf').fill('Bawa kaus putih.');
+  if(imageDir)await page.screenshot({path:path.join(imageDir,'02-studio-tinjau-draf.png'),animations:'disabled'});
   await page.getByRole('button',{name:'Buka di editor konten klub'}).click();
   await page.getByLabel('Bagian konten').selectOption('announcement');
   const body=page.getByLabel('Isi',{exact:true});await body.fill('Catatan pengurus.');
@@ -44,6 +50,7 @@ async function checkStudioDraft(browser,url,state,club){
   a.equal(await body.inputValue(),'Catatan pengurus.\n\nBawa kaus putih.');
   a.equal(sent.length,1);a.equal(written.length,0);
   await page.getByLabel('Judul',{exact:true}).fill('Latihan pekan ini');
+  if(imageDir)await page.screenshot({path:path.join(imageDir,'03-cms-sebelum-simpan.png'),animations:'disabled'});
   await Promise.all([page.waitForResponse(r=>r.url().startsWith('https://script.google.com') && r.request().postDataJSON()?.payload?.action==='club.cms.save'),page.getByRole('button',{name:'Simpan draft'}).click()]);
   a.deepEqual(written.map(x=>x.action),['club.cms.save']);a.equal(written[0].slot,'announcement');
   console.log('STUDIO TEXT / CONSENT / CLUB CMS MANUAL SAVE PASS');
