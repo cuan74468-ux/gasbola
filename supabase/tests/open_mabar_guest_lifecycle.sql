@@ -103,5 +103,10 @@ reset role;
 do $$ begin
  if (select count(*) from gasbola_private.attendance_requests)<>12 then raise exception 'second receipt mismatch'; end if;
 end $$;
-select 'PASS: Open Mabar full guest lifecycle including remove and offer closure' as result;
+do $$ begin
+ if (select count(*) from gasbola_private.guest_status_history)<>8 then raise exception 'guest audit count mismatch'; end if;
+ if (select count(*) from gasbola_private.guest_status_history where previous_status is null and action='APPLY' and new_status='PENDING')<>2 then raise exception 'initial application audit missing'; end if;
+ if (select count(*) from gasbola_private.guest_status_history where action='REMOVE' and previous_status='APPROVED' and new_status='CANCELLED')<>1 then raise exception 'remove audit missing'; end if;
+end $$;
+select 'PASS: Open Mabar full guest lifecycle including private audit history' as result;
 rollback;
