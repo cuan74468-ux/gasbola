@@ -16,7 +16,7 @@ function fixture(){
  const data={pilot_state_v1:rows(real),pilot_demo_state_v1:rows(demo),pilot_demo_access_v1:[['user_id','enabled','label'],['D',true,'CUAN HOKI — PRIVATE DEMO']],pilot_demo_media_v1:[['key','a','b','at']],auth_accounts:accounts,auth_sessions:sessions};
  const names=Object.keys(data),sheet=name=>data[name]?{getSheetId:()=>names.indexOf(name)+1,getLastRow:()=>data[name].length,getRange:(r,c,n,w)=>({getValues:()=>Array.from({length:n},(_,i)=>Array.from({length:w},(_,j)=>data[name][r+i-1]?.[c+j-1]??''))})}:null;
  const props={GB_PILOT_ENABLED:'true',GB_ROSTER_ADD_ENABLED:'true',GB_ROSTER_CLUB_ALLOWLIST:clubId};
- const ss={getSheetByName:sheet},env={console,CacheService:{getScriptCache:()=>({})},Utilities:{formatDate:()=>ctx.day,getUuid:id}};
+ const ss={getSheetByName:sheet},env={console,CacheService:{getScriptCache:()=>({})},Utilities:{formatDate:()=>ctx.day,getUuid:id,base64Decode:x=>Array.from(Buffer.from(x,'base64')),base64Encode:x=>Buffer.from(x).toString('base64')}};
  vm.createContext(env);vm.runInContext(fs.readFileSync('gas/pilot/Pilot.gs','utf8'),env);
  Object.assign(env,{gbaProps_:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>{props[k]=v}}),gbaDb_:()=>ss,gbaHash_:digest,gbaLock_:f=>f(),gbaRate_:()=>{},gbaBatch_:(_db,requests)=>{
   const pending=clone(data);
@@ -120,9 +120,35 @@ test('internal AI credit adapter uses persistent reservation, strict consent, sc
  const beforeFinish=JSON.stringify(f.data);f.fail(true);a.throws(()=>worker('FINISH',evidence,raw),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),beforeFinish);f.fail(false);
  const done=worker('FINISH',evidence,raw);a.equal(done.status,'SUCCEEDED');a.equal(worker('FINISH',evidence,raw).replayed,true);
  const final=f.read();a.equal(final.aiJobOutputs.length,1);a.equal(final.aiJobOutputs[0].draft.sections.summary,'PRIVATE_AI_OUTPUT_SENTINEL_4fda1d');a.equal(C.inspect(final),true);const balance=C.view(final,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance;a.equal(balance.available,3);a.equal(balance.reserved,0);a.equal(balance.captured,7);
+ f.props.GB_PRIVATE_LIBRARY_ENABLED='true';const library=(token,action,payload)=>f.env.gbPrivateLibraryDispatch_(f.c,{token,action,payload});
+ const inventory=library(tokens.o,'library.list',{clubId:f.clubId});a.equal(inventory.assets.filter(x=>x.kind==='AI_DRAFT').length,1);a.equal(inventory.assets.filter(x=>x.kind==='DOCUMENT').length,1);
+ const draft=library(tokens.o,'library.get',{clubId:f.clubId,kind:'AI_DRAFT',assetId:done.outputId,versionId:'1'});a.equal(draft.draft.sections.summary,'PRIVATE_AI_OUTPUT_SENTINEL_4fda1d');a.ok(!Object.hasOwn(draft,'evidenceRef'));a.throws(()=>library(tokens.x,'library.get',{clubId:f.clubId,kind:'AI_DRAFT',assetId:done.outputId,versionId:'1'}),/FORBIDDEN/);
  const missing=clone(final);delete missing.aiJobOutputs;a.equal(C.inspect(missing),false);a.equal(JSON.stringify(f.dispatch(tokens.x)).includes('PRIVATE_AI_OUTPUT_SENTINEL_4fda1d'),false);a.equal(JSON.stringify(f.dispatch(tokens.admin,'admin.view')).includes('PRIVATE_AI_OUTPUT_SENTINEL_4fda1d'),false);
  f.props.GB_AI_CREDIT_PILOT_ENABLED='false';a.throws(()=>reserve(tokens.o,p),/ACTION_DENIED/);
 });
 test('exact GAS contains credit storage contract, reservation is not a public route',()=>{
  const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/ai-credit-store.js','utf8').trim()));a.ok(!src.includes("case 'ai.reserve':"));a.ok(!src.includes("case 'ai.grant':"));a.ok(!src.includes("case 'ai.cancel':"));
 });
+
+test('private library image versions: authenticated scope, strict bytes, atomic retry and immutable history',()=>{
+ const f=fixture(),dispatch=(token,action,payload)=>f.env.gbPrivateLibraryDispatch_(f.c,{token,action,payload,actor:{uid:'A',admin:true}});
+ const list=token=>dispatch(token,'library.list',{clubId:f.clubId});
+ a.throws(()=>list(tokens.o),/ACTION_DENIED/);Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_PRIVATE_LIBRARY_ENABLED:'true'});
+ // Bounded synthetic JPEG header/scan fixture, same structural validator as existing media.
+ const jpeg=Buffer.from([255,216,255,192,0,11,8,1,0,1,0,1,1,17,0,255,218,0,4,0,0,42,255,217]).toString('base64');
+ const q={clubId:f.clubId,assetId:'asset-000000000001',expectedVersion:null,requestId:'asset-request-000001',label:'Logo klub',jpeg};
+ for(const token of [tokens.x,tokens.d,tokens.admin])a.throws(()=>dispatch(token,'library.saveImage',q),/FORBIDDEN/);
+ a.throws(()=>dispatch(tokens.o,'library.saveImage',{...q,jpeg:Buffer.alloc(24).toString('base64')}),/MEDIA_FORMAT/);
+ const before=JSON.stringify(f.data);f.fail(true);a.throws(()=>dispatch(tokens.o,'library.saveImage',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ const v=dispatch(tokens.o,'library.saveImage',q);a.equal(dispatch(tokens.o,'library.saveImage',q).replayed,true);a.equal(f.writes,1);
+ const get=(token,versionId)=>dispatch(token,'library.get',{clubId:f.clubId,kind:'IMAGE',assetId:q.assetId,versionId});
+ a.equal(get(tokens.o,v.versionId).jpeg,jpeg);a.throws(()=>get(tokens.x,v.versionId),/FORBIDDEN/);a.ok(!JSON.stringify(list(tokens.o)).includes(jpeg));
+ const jpeg2=Buffer.from([255,216,255,192,0,11,8,1,0,1,0,1,1,17,0,255,218,0,4,0,0,43,255,217]).toString('base64');
+ const v2=dispatch(tokens.o,'library.saveImage',{...q,jpeg:jpeg2,expectedVersion:v.versionId,requestId:'asset-request-000002'});
+ a.equal(get(tokens.o,v.versionId).jpeg,jpeg);a.equal(get(tokens.o,v2.versionId).jpeg,jpeg2);a.equal(list(tokens.o).assets[0].versions.length,2);
+ a.throws(()=>dispatch(tokens.o,'library.saveImage',{...q,requestId:'asset-request-000003'}),/STALE/);a.throws(()=>dispatch(tokens.o,'library.saveImage',{...q,jpeg:jpeg2}),/REQUEST_CONFLICT/);
+ for(const view of [f.dispatch(tokens.o),f.dispatch(tokens.x),f.dispatch(tokens.admin,'admin.view'),f.dispatch(tokens.d)])a.ok(!JSON.stringify(view).includes(jpeg));
+ const bad=f.read();bad.privateImages[0].versions[0].jpeg=jpeg2; a.throws(()=>f.env.GBPrivateLibrary.get(bad,{uid:'O'},{clubId:f.clubId,kind:'IMAGE',assetId:q.assetId,versionId:v.versionId},{enabled:true,clubs:[f.clubId]},{decode:x=>Array.from(Buffer.from(x,'base64')),encode:x=>Buffer.from(x).toString('base64'),digest}),/ASSET_INTEGRITY/);
+ a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
+});
+test('exact GAS embeds private library contract',()=>{a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/private-library.js','utf8').trim()))});
