@@ -1,6 +1,7 @@
 /* GASBOLA integration contract. Preparation is not activation; no network I/O here. */
 (function(root){'use strict';
 const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)};
+const S=typeof module==='object'&&module.exports?require('./ai-skills'):root.GBAISkills;
 const freeze=x=>Object.freeze(x);
 const services=freeze([
  ['GEMINI_TEXT','Gemini','TEXT','GB_INT_GEMINI_TEXT','ADAPTER'],
@@ -14,13 +15,7 @@ const services=freeze([
  ['ASSET_STORAGE','Private asset storage','STORAGE','GB_INT_ASSET_STORAGE','PLANNED'],
  ['PUBLISHING','Publishing provider','PUBLISHING','GB_INT_PUBLISHING','PLANNED']
 ].map(([id,name,capability,prefix,implementation])=>freeze({id,name,capability,prefix,implementation})));
-const tasks=freeze([
- ['club.announcement','TEXT','Pengumuman klub'],['sponsor.proposal','TEXT','Draf proposal sponsor'],
- ['sponsor.contract','TEXT','Draf perjanjian untuk review manusia'],['recruitment.caption','TEXT','Caption rekrutmen'],
- ['media.caption','TEXT','Caption publikasi'],['report.narrative','TEXT','Narasi laporan faktual'],
- ['identity.photo','IMAGE','Foto profil'],['identity.logo','IMAGE','Logo klub'],['media.poster','IMAGE','Poster'],
- ['media.video','VIDEO','Video promosi']
-].map(([id,capability,label])=>freeze({id,capability,label})));
+const tasks=freeze(S.manifest().map(t=>freeze({id:t.id,capability:t.capability,label:t.label,workflow:t.workflow,version:t.version,output:t.output,referenceRequired:t.referenceRequired,reviewRequired:true})));
 function get(id){const s=services.find(x=>x.id===id);need(s,'UNKNOWN_CONNECTOR');return s}
 function task(id){const t=tasks.find(x=>x.id===id);need(t,'UNKNOWN_TASK');return t}
 const modelValid=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(x);
@@ -59,22 +54,14 @@ function adminView(props){
  const c=config(props,s.id);return {id:s.id,name:s.name,capability:s.capability,implementation:s.implementation,propertyPrefix:s.prefix,hasCredential:bounded(c.key,512),model:c.model&&(s.capability==='TEXT')&&modelValid(c.model)?c.model:'',configReady:s.implementation==='ADAPTER'&&c.configured,live:false};
  }),tasks:tasks.map(t=>{const policy=p.entries.find(x=>x.task===t.id);return {...t,enabled:false,priceConfigured:!!policy,policy:policy||null}})};
 }
-const instructions=freeze({
- 'club.announcement':'Tulis pengumuman klub yang jelas.',
- 'sponsor.proposal':'Susun draf proposal sponsor dari fakta dan manfaat yang diberikan. Tandai informasi yang belum disepakati.',
- 'sponsor.contract':'Susun draf perjanjian untuk diperiksa pihak terkait dan penasihat hukum. Jangan menyatakan sudah disepakati.',
- 'recruitment.caption':'Susun caption rekrutmen dari ketentuan yang diberikan.',
- 'media.caption':'Susun caption publikasi klub.',
- 'report.narrative':'Susun narasi laporan dari angka yang diberikan; jangan menghitung atau menambah fakta yang tidak tersedia.'
-});
 function buildTextRequest(props,connectorId,taskId,brief,maxTokens){
  const c=config(props,connectorId),t=task(taskId);need(c.service.implementation==='ADAPTER'&&c.service.capability==='TEXT'&&t.capability==='TEXT'&&c.configured,'CONNECTOR_NOT_READY');
- need(bounded(brief,4000)&&Number.isSafeInteger(maxTokens)&&maxTokens>=64&&maxTokens<=2048);
- const system='Bahasa Indonesia. '+instructions[taskId]+' Hanya gunakan fakta input; jangan mengarang statistik, sponsor, persetujuan atau pembayaran. Output draf teks untuk review manusia.';
+ need(Number.isSafeInteger(maxTokens)&&maxTokens>=64&&maxTokens<=2048);
+ const locked=S.compile(taskId,brief),system=locked.system,user=locked.user;
  let url,headers,body;
- if(connectorId==='GEMINI_TEXT'){url='https://generativelanguage.googleapis.com/v1beta/models/'+c.model+':generateContent';headers={'x-goog-api-key':c.key};body={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:brief}]}],generationConfig:{maxOutputTokens:maxTokens}}}
- else if(connectorId==='DEEPSEEK_TEXT'){url='https://api.deepseek.com/chat/completions';headers={Authorization:'Bearer '+c.key};body={model:c.model,messages:[{role:'system',content:system},{role:'user',content:brief}],max_tokens:maxTokens,stream:false}}
- else if(connectorId==='CLAUDE_TEXT'){url='https://api.anthropic.com/v1/messages';headers={Authorization:'Bearer '+c.key,'anthropic-version':c.apiVersion};if(c.workspace)headers['anthropic-workspace-id']=c.workspace;body={model:c.model,system,messages:[{role:'user',content:brief}],max_tokens:maxTokens}}
+ if(connectorId==='GEMINI_TEXT'){url='https://generativelanguage.googleapis.com/v1beta/models/'+c.model+':generateContent';headers={'x-goog-api-key':c.key};body={systemInstruction:{parts:[{text:system}]},contents:[{role:'user',parts:[{text:user}]}],generationConfig:{maxOutputTokens:maxTokens}}}
+ else if(connectorId==='DEEPSEEK_TEXT'){url='https://api.deepseek.com/chat/completions';headers={Authorization:'Bearer '+c.key};body={model:c.model,messages:[{role:'system',content:system},{role:'user',content:user}],max_tokens:maxTokens,stream:false}}
+ else if(connectorId==='CLAUDE_TEXT'){url='https://api.anthropic.com/v1/messages';headers={Authorization:'Bearer '+c.key,'anthropic-version':c.apiVersion};if(c.workspace)headers['anthropic-workspace-id']=c.workspace;body={model:c.model,system,messages:[{role:'user',content:user}],max_tokens:maxTokens}}
  else throw Error('UNKNOWN_CONNECTOR');
  // Server-only descriptor: never return or log it. Execution adapter is not connected.
  return {url,options:{method:'post',contentType:'application/json',headers,payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true}};
@@ -87,5 +74,6 @@ function parseText(id,status,data){
  else throw Error('UNKNOWN_CONNECTOR');
  need(bounded(result,12000),'PROVIDER_INCOMPLETE');return result.trim()
 }
-const api=freeze({services,tasks,adminView,buildTextRequest,parseText,preparePolicy,POLICY_KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
+function parseSkillResult(connectorId,taskId,status,data){return S.validateText(taskId,parseText(connectorId,status,data))}
+const api=freeze({services,tasks,adminView,buildTextRequest,parseText,parseSkillResult,preparePolicy,POLICY_KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
 })(globalThis);
