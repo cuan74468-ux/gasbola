@@ -51,25 +51,31 @@ function drops(scope){
 /* 4. Grid aksi: peran tiap tombol */
 function actions(scope){
  for(const box of scope.querySelectorAll('#screen .actions')){
-  const items=[...box.children].filter(x=>x.matches('button,a')&&!x.hidden&&!x.matches('.gb-trash,.cms-remove,.remove-league-day'));
-  for(const b of box.children){if(b.hasAttribute('data-gb-role'))b.removeAttribute('data-gb-role');if(b.hasAttribute('data-gb-span'))b.removeAttribute('data-gb-span');if(b.hasAttribute('data-gb-ico'))b.removeAttribute('data-gb-ico')}
+  const visible=[...box.children].filter(x=>!x.hidden);
+  const items=visible.filter(x=>x.matches('button,a')&&!x.matches('.gb-trash,.cms-remove,.remove-league-day'));
+  for(const b of box.children){for(const k of ['data-gb-role','data-gb-span','data-gb-ico','data-gb-full','data-gb-narrow-full'])if(b.hasAttribute(k))b.removeAttribute(k)}
+  box.removeAttribute('data-gb-balanced');
   const goals=box.classList.contains('gb-match-primary');
   const known=items.filter(x=>ICONS.has(x.dataset.a)).length;
-  if(box.closest('form,.share-actions,.gb-command-actions')||!goals&&known<2){box.removeAttribute('data-gb-actions');continue}
+  if(box.closest('form,.share-actions,.gb-command-actions,.gb-match-toolbar,.gb-match-event-tools')||!goals&&known<2){
+   box.removeAttribute('data-gb-actions');
+   if(!box.closest('form,.share-actions,.gb-command-actions,.gb-match-card')&&box.parentElement?.classList.contains('row')&&items.length>=2&&items.length<=4&&items.length===visible.length)box.dataset.gbBalanced='1';
+   continue
+  }
   box.dataset.gbActions='1';
-  let tiles=[];
-  for(const b of items){
+  let run=[];
+  const flush=()=>{const n=run.length,r=n%3;if(r===1)run[n-1].dataset.gbSpan='6';else if(r===2){run[n-1].dataset.gbSpan='3';run[n-2].dataset.gbSpan='3'}if(n%2)run[n-1].dataset.gbNarrowFull='1';run=[]};
+  for(const b of visible){
+   if(!items.includes(b)){flush();b.dataset.gbFull='1';continue}
    const a=b.dataset.a||'';let role='tile';if(ICONS.has(a))b.dataset.gbIco='1';
    if(goals){role='goal'}
    else if(a==='present'||a==='absent'){role='rsvp';b.setAttribute('aria-pressed',String(b.classList.contains('primary')))}
    else if(QUIET.test(a)||DANGER.test(a)){role='quiet';if(DANGER.test(a))b.classList.add('danger')}
    else if(b.classList.contains('primary')&&items.indexOf(b)===0&&items.length>2&&/^(matchdayFocus|chooseScheduleMode|finish)$/.test(a))role='lead';
-   b.dataset.gbRole=role;b.removeAttribute('data-gb-span');if(role==='tile')tiles.push(b);
+   b.dataset.gbRole=role;
+   if(role==='tile')run.push(b);else flush();
   }
-  const n=tiles.length,r=n%3;
-  if(r===1&&n>1)tiles[n-1].dataset.gbSpan='6';
-  else if(r===2){tiles[n-1].dataset.gbSpan='3';tiles[n-2].dataset.gbSpan='3'}
-  else if(n===1)tiles[0].dataset.gbSpan='6';
+  flush();
  }
 }
 
