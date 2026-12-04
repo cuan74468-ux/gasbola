@@ -72,5 +72,28 @@ do $$ begin
  if (select count(*) from public.season_entries where season_id='82000000-0000-4000-8000-000000000001' and status='ACTIVE')<>3 then raise exception 'entry count wrong'; end if;
  if has_function_privilege('anon','public.save_club_season(uuid,uuid,uuid,bigint,text,date,date,integer,boolean,date,date,integer,text)','EXECUTE') or has_function_privilege('anon','public.manage_club_season_entry(uuid,uuid,uuid,uuid,text,bigint,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: season create/edit, enrollment, withdrawal/rejoin, quota and competition lock' as result;
+-- Atomic roster+season enrollment and reserved keeper slots.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; s uuid:='82000000-0000-4000-8000-000000000002'; d date:=(now() at time zone 'Asia/Jakarta')::date; p uuid:='92000000-0000-4000-8000-000000000001'; req uuid:=gen_random_uuid(); r jsonb; begin
+ perform public.save_club_season(c,s,gen_random_uuid(),-1,'Future registration',d,d+7,3,true,d+1,d+3,1);
+ begin perform public.manage_club_season_entry(c,s,'42000000-0000-4000-8000-000000000001',gen_random_uuid(),'JOIN',0); raise exception 'early join accepted'; exception when object_not_in_prerequisite_state then if sqlerrm<>'SEASON_WINDOW' then raise; end if; end;
+ r:=public.add_manual_player_to_club_season(c,s,p,req,0,'Synthetic GK','GK','Admin registration');
+ if r#>>'{entry,status}' is distinct from 'ACTIVE' or r#>>'{player,player_id}' is distinct from p::text then raise exception 'atomic add failed'; end if;
+ if public.add_manual_player_to_club_season(c,s,p,req,0,'Synthetic GK','GK','Admin registration') is distinct from r then raise exception 'atomic replay failed'; end if;
+ begin perform public.add_manual_player_to_club_season(c,s,'92000000-0000-4000-8000-000000000002',gen_random_uuid(),1,'Second GK','GK','Quota test'); raise exception 'GK over quota'; exception when object_not_in_prerequisite_state then if sqlerrm<>'SEASON_POSITION_FULL' then raise; end if; end;
+ if exists(select 1 from public.club_players where id='92000000-0000-4000-8000-000000000002') then raise exception 'orphan roster after quota failure'; end if;
+ r:=public.add_manual_player_to_club_season(c,s,'92000000-0000-4000-8000-000000000003',gen_random_uuid(),1,'Synthetic FW','FW','Admin registration');
+ if r#>>'{player,player_number}' is distinct from '2' or r#>>'{entry,revision}' is distinct from '2' then raise exception 'failed request consumed number or revision'; end if;
+end $$;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000002',true);
+do $$ begin
+ begin perform public.add_manual_player_to_club_season('22000000-0000-4000-8000-000000000001','82000000-0000-4000-8000-000000000002',gen_random_uuid(),gen_random_uuid(),2,'Unauthorized','FW','Denied'); raise exception 'member add accepted'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+ if has_function_privilege('anon','public.add_manual_player_to_club_season(uuid,uuid,uuid,uuid,bigint,text,text,text)','EXECUTE') then raise exception 'anon grant'; end if;
+ if (select count(*) from public.season_entries where season_id='82000000-0000-4000-8000-000000000002' and status='ACTIVE')<>2 then raise exception 'atomic entry count'; end if;
+end $$;
+select 'PASS: season core, enrollment, reserved GK, registration window and atomic manual add' as result;
 rollback;
