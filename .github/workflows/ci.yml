@@ -16,6 +16,7 @@ jobs:
       - run: node --test tests/*.test.cjs
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install chromium --with-deps
+      - run: node tests/supabase-preview-browser.cjs
       - run: node tests/browser-smoke.cjs
       - run: node tests/v3-browser.cjs
       - run: node tests/pilot-browser.cjs
