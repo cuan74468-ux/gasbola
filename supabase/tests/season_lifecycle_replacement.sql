@@ -81,5 +81,17 @@ do $$ begin
  if not exists(select 1 from public.match_fixtures where id='85000000-0000-4000-8000-000000000001' and home_score=2 and away_score=1) then raise exception 'score lost'; end if;
  if has_function_privilege('anon','public.set_club_season_state(uuid,uuid,uuid,bigint,text,text)','EXECUTE') or has_function_privilege('anon','public.manage_club_season_absence(uuid,uuid,uuid,uuid,bigint,text,uuid,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: season lifecycle, absence, replacement rollback, completed archive and historical results' as result;
+-- Separate replacement after absence, with closed registration and cross-club denial.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; s uuid:='82000000-0000-4000-8000-000000000002'; d date:=(now() at time zone 'Asia/Jakarta')::date; fw uuid:='42000000-0000-4000-8000-000000000002'; sub uuid:='42000000-0000-4000-8000-000000000003'; r jsonb; begin
+ perform public.save_club_season(c,s,gen_random_uuid(),-1,'Second season',d,d+7,2,false);
+ perform public.manage_club_season_entry(c,s,fw,gen_random_uuid(),'ADD',0,'Admin registration');
+ perform public.manage_club_season_absence(c,s,fw,gen_random_uuid(),1,'ABSENCE',null,'Unavailable');
+ begin perform public.manage_club_season_absence(c,s,fw,gen_random_uuid(),2,'REPLACE','42000000-0000-4000-8000-000000000004','Cross-club substitute'); raise exception 'cross-club replacement accepted'; exception when insufficient_privilege then null; end;
+ r:=public.manage_club_season_absence(c,s,fw,gen_random_uuid(),2,'REPLACE',sub,'Replacement approved');
+ if r->>'status' is distinct from 'REPLACED' or r->>'revision' is distinct from '3' then raise exception 'separate replacement failed'; end if;
+end $$;
+reset role;
+select 'PASS: season lifecycle, absence, both replacement paths, rollback and completed archive' as result;
 rollback;
