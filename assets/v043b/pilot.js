@@ -993,23 +993,24 @@ function attendancePanel(id){
  const label={PRESENT:'Hadir',WAITING:'Antrean · belum hadir',ABSENT:'Tidak hadir',NONE:'Belum konfirmasi'};
  const statusFor=(m)=>state.attendance.find(x=>x.dayId===id&&x.memberId===m)?.status||'NONE';
  openPanel('Daftar hadir','<section id="gbAttendanceChecklist" class="gb-attendance-checklist"><div class="gb-attendance-summary"><strong data-attendance-count aria-live="polite"></strong><small>'+E(d.date+' · '+d.venue)+'</small></div><p class="gb-attendance-hint">'+(editable?'Centang jika hadir. Hilangkan centang jika tidak hadir. Tersimpan otomatis.':'Daftar hadir hanya dapat dilihat.')+'</p>'+(rosterCanAdd(d)?btn('Tambah pemain klub','rosterAdd',id,true):'')+'<div class="gb-attendance-rows">'+(players.length?pageList(players.map(m=>'<label class="gb-attendance-row row"><input type="checkbox" data-attendance-member="'+E(m.id)+'" aria-label="Hadir: '+E(m.name)+'"'+(!editable?' disabled':'')+'><span class="gb-attendance-person"><strong>'+E(m.name)+'</strong><small>'+E((m.jersey?'#'+m.jersey+' · ':'')+m.position)+'</small></span><small class="gb-attendance-status" data-attendance-status></small></label>')):empty('Belum ada pemain.'))+'</div><p data-attendance-message role="status" class="gb-attendance-message"></p></section>'+(guests.length?card('Tamu disetujui',pageList(guests.map(g=>row(g.name,g.position)))):''));
- const root=$('gbAttendanceChecklist'),dialog=$('dialog'),pending=new Map(),identity=state.profile?.uid,demo=state.demo;let saving=false,uncertain=false,failure='';
+ const root=$('gbAttendanceChecklist'),dialog=$('dialog'),pending=new Map(),identity=state.profile?.uid,demo=state.demo,role=mine()?.role;let saving=false,uncertain=false,failure='';
  const msg=root.querySelector('[data-attendance-message]');
- const sameScope=()=>!leaving&&state?.profile?.uid===identity&&state.demo===demo&&cid===scope;
- const allowed=()=>sameScope()&&!uncertain&&attendanceEditable(find('days',id));
+ const sameScope=()=>!leaving&&!!state&&state.profile?.uid===identity&&state.demo===demo&&cid===scope&&mine()?.role===role;
+ const allowed=()=>sameScope()&&root.isConnected&&dialog.open&&!uncertain&&attendanceEditable(find('days',id));
  const activePlayer=mid=>approved().some(m=>m.id===mid);
  function sync(){
   if(!root.isConnected||!sameScope())return;
   const current=find('days',id),a=state.attendance.filter(x=>x.dayId===id&&x.clubId===scope),count=a.filter(x=>x.status==='PRESENT').length+dayGuests(id).length,waiting=a.filter(x=>x.status==='WAITING').length;
-  root.querySelector('[data-attendance-count]').textContent=count+'/'+(current?.capacity??100)+' hadir'+(waiting?' · '+waiting+' antrean':'');
+  const countEl=root.querySelector('[data-attendance-count]'),countText=count+'/'+(current?.capacity??100)+' hadir'+(waiting?' · '+waiting+' antrean':'');if(countEl.textContent!==countText)countEl.textContent=countText;
   for(const input of root.querySelectorAll('[data-attendance-member]')){
    const mid=input.dataset.attendanceMember,st=statusFor(mid),intent=pending.get(mid),line=input.closest('label');
-   input.checked=intent?intent.checked:st==='PRESENT'||st==='WAITING';input.indeterminate=!intent&&st==='WAITING';input.disabled=!allowed()||!activePlayer(mid);
-   line.dataset.status=intent?(intent.checked?'PRESENT':'ABSENT'):st;
+   const checked=intent?intent.checked:st==='PRESENT'||st==='WAITING',mixed=!intent&&st==='WAITING',disabled=!allowed()||!activePlayer(mid),visual=intent?(intent.checked?'PRESENT':'ABSENT'):st,status=intent?'Menyimpan…':label[st]||label.NONE;
+   if(input.checked!==checked)input.checked=checked;if(input.indeterminate!==mixed)input.indeterminate=mixed;if(input.disabled!==disabled)input.disabled=disabled;
+   if(line.dataset.status!==visual)line.dataset.status=visual;
    line.toggleAttribute('data-attendance-pending',!!intent);
-   line.querySelector('[data-attendance-status]').textContent=intent?'Menyimpan…':label[st]||label.NONE;
+   const el=line.querySelector('[data-attendance-status]');if(el.textContent!==status)el.textContent=status;
   }
-  msg.textContent=uncertain?(failure||'Memeriksa status penyimpanan…'):saving&&pending.size?'Menyimpan '+pending.size+' perubahan…':failure||'';
+  const message=uncertain?(failure||'Memeriksa status penyimpanan…'):saving&&pending.size?'Menyimpan '+pending.size+' perubahan…':failure||'';if(msg.textContent!==message)msg.textContent=message;
   root.toggleAttribute('data-attendance-saving',saving);
  }
  async function drain(){
@@ -1027,6 +1028,7 @@ function attendancePanel(id){
      accept(v,true);
     }
     if(pending.get(mid)===intent)pending.delete(mid);
+    if(!sameScope())throw Error('FORBIDDEN');
     sync();
    }
    failure='Tersimpan';
