@@ -445,4 +445,7 @@ test('official void records removed event in audit, rejects stale revision and p
  const saved=JSON.stringify(f.data);f.fail(true);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),saved);f.fail(false);
  f.dispatch(tokens.o,'pilot.mutate',q);const next=f.read();a.deepEqual(next.comps[0].fixtures[0].events,[events[1]]);a.deepEqual(next.audit.at(-1).previousEvent,events[0]);a.equal(next.audit.at(-1).fixtureId,first.id);
  const writes=f.writes;f.dispatch(tokens.o,'pilot.mutate',q);a.equal(f.writes,writes);a.deepEqual(next.comps[0].fixtures[1],before.comps[0].fixtures[1]);
+ call('match.void',{compId:z.id,fixtureId:first.id,eventId:events[1].id});
+ const empty=f.read().comps[0].fixtures[0];a.equal(empty.events.length,0);a.ok(empty.lastCorrection);
+ a.throws(()=>call('competition.removeFixture',{compId:z.id,fixtureId:first.id,reason:'Hapus histori'}),/SCHEDULE_LOCKED/);
 });
