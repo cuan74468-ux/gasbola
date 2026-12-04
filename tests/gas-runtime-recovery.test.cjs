@@ -417,3 +417,18 @@ test('FLUX media output validates job binding, response digest, JPEG structure a
  for(const bad of [[...bytes,0],bytes.slice(0,-2),[255,216,...Array(40).fill(0),255,217]])a.throws(()=>O.jpeg(bad),/OUTPUT_INVALID/);
  a.equal(f.writes,0);a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/visual-output.js','utf8').trim()));
 });
+
+test('official fixture removal is scoped, audited, atomic and preserves other fixtures and played history',()=>{
+ const f=fixture(),call=(action,p={})=>f.dispatch(tokens.o,'pilot.mutate',f.req(action,f.clubId,p));
+ call('roster.add',{name:'Pemain Dua'});const m=f.read().members.filter(x=>x.clubId===f.clubId);
+ call('season.create',{name:'Liga Bebas',start:'2026-12-04',end:'2026-12-18',cap:8});const seasonId=f.read().seasons[0].id;
+ for(const x of m)call('season.add',{seasonId,memberId:x.id,reason:'Peserta uji'});
+ call('competition.create',{seasonId,name:'Liga Bebas',venue:'Pitch',kind:'LEAGUE',n:2,count:2,duration:15,days:[{date:'2026-12-18',time:'19:00'}]});const z=f.read().comps[0],first=z.fixtures[0],second=z.fixtures[1];
+ const q=f.req('competition.removeFixture',f.clubId,{compId:z.id,fixtureId:second.id,reason:'Atur jadwal'});
+ a.throws(()=>f.dispatch(tokens.x,'pilot.mutate',q),/FORBIDDEN/);const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ f.dispatch(tokens.o,'pilot.mutate',q);a.equal(f.writes,writes+1);a.deepEqual(f.read().comps[0].fixtures,[first]);a.equal(f.read().audit.at(-1).removedFixture.id,second.id);f.dispatch(tokens.o,'pilot.mutate',q);a.equal(f.writes,writes+1);
+ a.throws(()=>call('competition.removeFixture',{compId:z.id,fixtureId:first.id,reason:'Hapus terakhir'}),/SCHEDULE_LOCKED/);
+ call('competition.addFixture',{compId:z.id,home:first.home,away:first.away,date:'2026-12-18',time:'20:00'});const current=f.read().comps[0],player=current.teams.find(t=>t.id===first.home).players[0];
+ call('match.event',{compId:z.id,fixtureId:first.id,event:{kind:'GOAL',memberId:player.id,assistId:'',minute:null,note:''}});
+ a.throws(()=>call('competition.removeFixture',{compId:z.id,fixtureId:first.id,reason:'Ada skor'}),/SCHEDULE_LOCKED/);a.equal(f.read().comps[0].fixtures[0].events.length,1);
+});
