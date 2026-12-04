@@ -76,3 +76,35 @@ test('actual GAS quote route: no foreign access, atomic failure/retry, no projec
  a.ok(!JSON.stringify(f.read().aiQuoteReceipts).includes('private@example.test'));a.ok(!JSON.stringify(f.read().aiQuoteReceipts).includes('synthetic-key'));a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
  f.props.GB_AI_QUOTE_ENABLED='false';a.throws(()=>quote(tokens.o),/ACTION_DENIED/);a.equal(f.writes,writes+1);
 });
+
+test('internal AI credit adapter uses persistent reservation, strict consent, scope and failed-batch recovery',()=>{
+ const f=fixture(),q={clubId:f.clubId,documentId:'document-00000000001',documentRev:1,requestId:'quote-request-0000001'};
+ const reserve=(token,p)=>f.env.gbAICreditReserve_(f.c,{token,payload:p,actor:{uid:'A',admin:true}});
+ a.throws(()=>reserve(tokens.o,{}),/ACTION_DENIED/);
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_AI_QUOTE_ENABLED:'true',GB_AI_CREDIT_PILOT_ENABLED:'true',GB_INT_GEMINI_TEXT_KEY:'synthetic-key',GB_INT_GEMINI_TEXT_MODEL:'test-model'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'sponsor.proposal',connector:'GEMINI_TEXT',credits:7,maxTokens:512}}});
+ f.env.gbDocumentDispatch_(f.c,{action:'document.save',token:tokens.o,payload:{clubId:f.clubId,id:q.documentId,requestId:'document-request-0001',expectedRev:0,data:{title:'Proposal',partner:'Mitra uji',purpose:'Latihan',benefits:'Logo',deliverables:'Laporan',duration:'3 bulan',value:50000}}});
+ const quote=f.env.gbAIQuoteDispatch_(f.c,{token:tokens.o,payload:q}).quote,p={clubId:f.clubId,quoteId:quote.id,requestId:'credit-request-00001',consent:true};
+ a.throws(()=>reserve(tokens.o,p),/INSUFFICIENT_CREDITS/);
+ for(const token of [tokens.x,tokens.d,tokens.admin])a.throws(()=>reserve(token,p),/FORBIDDEN/);
+ a.throws(()=>reserve(tokens.o,{...p,consent:false}),/INVALID_INPUT/);a.throws(()=>reserve(tokens.o,{...p,amount:1}),/INVALID_INPUT/);
+ // Synthetic funding fixture only. No live grant entrypoint exists.
+ const s=f.read(),grant={id:'grant-event-01',requestId:'grant-request-01',at:'2026-12-04T02:00:00Z',type:'GRANT',payload:{amount:10,reference:'synthetic-funding-01'}},auth={trusted:true,account:'O',role:'CREDIT_ADMIN',verifiedReference:'synthetic-funding-01'};
+ const C=f.env.GBAICreditStore;
+ a.equal(C.grant(s,'O',grant,auth).balance.available,10);a.equal(C.grant(s,'O',grant,auth).replayed,true);
+ a.throws(()=>C.grant(s,'X',{...grant,id:'grant-event-02'},{...auth,account:'X'}),/LEDGER_INTEGRITY/);
+ a.throws(()=>C.grant(s,'O',{...grant,id:'grant-event-03',payload:{...grant.payload,amount:99}},auth),/REQUEST_CONFLICT/);
+ f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>reserve(tokens.o,p),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);
+ f.fail(false);const v=reserve(tokens.o,p);a.equal(v.status,'RESERVED');a.equal(v.balance.available,3);a.equal(v.balance.reserved,7);a.equal(v.executionEnabled,false);a.equal(f.writes,writes+1);
+ const retry=reserve(tokens.o,p);a.equal(retry.jobId,v.jobId);a.equal(retry.replayed,true);a.equal(f.writes,writes+1);
+ a.throws(()=>reserve(tokens.o,{...p,requestId:'credit-request-00002'}),/REQUEST_CONFLICT/);
+ const persisted=f.read();a.equal(C.inspect(persisted),true);a.equal(C.view(persisted,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance.reserved,7);
+ const bad=clone(persisted);bad.aiCreditAccounts[0].journal.events[1].payload.amount=1;a.equal(C.inspect(bad),false);
+ for(const view of [f.dispatch(tokens.o),f.dispatch(tokens.x),f.dispatch(tokens.admin,'admin.view'),f.dispatch(tokens.d)]){a.equal(Object.hasOwn(view,'aiCreditAccounts'),false);a.equal(JSON.stringify(view).includes('synthetic-funding-01'),false)}
+ a.equal(persisted.cash.length,0);a.equal(persisted.dues.length,0);
+ f.props.GB_AI_CREDIT_PILOT_ENABLED='false';a.throws(()=>reserve(tokens.o,p),/ACTION_DENIED/);
+});
+test('exact GAS contains credit storage contract, reservation is not a public route',()=>{
+ const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/ai-credit-store.js','utf8').trim()));a.ok(!src.includes("case 'ai.reserve':"));a.ok(!src.includes("case 'ai.grant':"));
+});

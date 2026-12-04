@@ -1,0 +1,50 @@
+/* Bounded persistent AI credit journal, separate from club cash. No public grant or worker route. */
+(function(root){'use strict';
+const C=typeof module==='object'&&module.exports?require('./credit-journal'):root.GBCreditJournal;
+const Q=typeof module==='object'&&module.exports?require('./ai-quote-store'):root.GBAIQuoteStore;
+const D=typeof module==='object'&&module.exports?require('./document-store'):root.GBDocumentStore;
+const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)},copy=x=>JSON.parse(JSON.stringify(x)),id=x=>typeof x==='string'&&/^[A-Za-z0-9._:-]{1,100}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),reqId=x=>typeof x==='string'&&/^[A-Za-z0-9-]{16,100}$/.test(x),rows=s=>s.aiCreditAccounts===undefined?[]:s.aiCreditAccounts;
+const shapes={GRANT:['amount','reference'],RESERVE:['jobId','quoteId','task','clubId','connector','amount','inputDigest'],START:['jobId'],UNKNOWN:['jobId'],CAPTURE:['jobId','outputRef','evidenceRef'],RELEASE:['jobId','evidenceRef']};
+function exact(o,k){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x))}
+function inspect(s){try{
+ const all=rows(s);need(Q.inspect(s)&&Array.isArray(all)&&all.length<=40&&JSON.stringify(all).length<=120000,'LEDGER_INTEGRITY');
+ const accounts=new Set(),references=new Set(),jobs=new Set(),events=new Set(),usedQuotes=new Set(),quotes=new Map((s.aiQuoteReceipts||[]).map(x=>[x.quote.id,x.quote]));let count=0;
+ for(const row of all){
+  need(exact(row,['account','journal'])&&id(row.account)&&!accounts.has(row.account)&&exact(row.journal,['events'])&&Array.isArray(row.journal.events)&&row.journal.events.length>=1&&row.journal.events.length<=150,'LEDGER_INTEGRITY');accounts.add(row.account);count+=row.journal.events.length;need(count<=400,'LEDGER_CAPACITY');
+  for(const e of row.journal.events){
+   need(exact(e,['account','id','requestId','at','type','payload'])&&Object.hasOwn(shapes,e.type)&&exact(e.payload,shapes[e.type])&&!events.has(e.id),'LEDGER_INTEGRITY');events.add(e.id);
+   const p=e.payload;
+   if(e.type==='GRANT'){need(!references.has(p.reference),'LEDGER_INTEGRITY');references.add(p.reference)}
+   if(e.type==='RESERVE'){
+    const q=quotes.get(p.quoteId);need(q&&q.account===row.account&&q.clubId===p.clubId&&q.task===p.task&&q.connector===p.connector&&q.amount===p.amount&&q.inputDigest===p.inputDigest&&!jobs.has(p.jobId)&&!usedQuotes.has(p.quoteId),'LEDGER_INTEGRITY');
+    jobs.add(p.jobId);usedQuotes.add(p.quoteId);
+   }
+  }
+  C.replay(row.journal,row.account);
+ }return true}catch{return false}}
+function journal(s,account){return rows(s).find(r=>r.account===account)?.journal||C.blank()}
+function balances(v){return {available:v.available,reserved:v.reserved,captured:v.captured}}
+function append(s,account,event,authority){
+ need(inspect(s),'LEDGER_INTEGRITY');const r=C.append(journal(s,account),account,event,authority);
+ if(!r.replayed){const next=copy(rows(s)),i=next.findIndex(x=>x.account===account),record={account,journal:r.journal};if(i<0)next.push(record);else next[i]=record;
+  need(inspect({...s,aiCreditAccounts:next}),'LEDGER_INTEGRITY');s.aiCreditAccounts=next}
+ return {state:r.state,replayed:r.replayed}
+}
+// Internal trusted grant only. The future grant adapter must independently verify a globally unique reference.
+function grant(s,account,event,authority){need(event?.type==='GRANT','ACTION_DENIED');const r=append(s,account,event,authority);return {balance:balances(r.state),replayed:r.replayed}}
+function reserve(s,a,req,props,docCfg,ctx){
+ need(exact(req,['clubId','quoteId','requestId','consent'])&&reqId(req.quoteId)&&reqId(req.requestId)&&req.consent===true&&a&&id(a.uid)&&ctx&&Number.isSafeInteger(ctx.now)&&ctx.now>=0&&typeof ctx.digest==='function'&&typeof ctx.id==='function','INVALID_INPUT');
+ need(D.allowed(s,a,req.clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');
+ const v=C.replay(journal(s,a.uid),a.uid),prior=Object.hasOwn(v.receipts,req.requestId)?v.receipts[req.requestId]:null;
+ // An already committed request is a receipt, not a fresh quote or new reservation.
+ if(prior){need(prior.type==='RESERVE'&&prior.payload.clubId===req.clubId&&prior.payload.quoteId===req.quoteId,'REQUEST_CONFLICT');return {jobId:prior.payload.jobId,status:v.jobs[prior.payload.jobId].status,balance:balances(v),replayed:true,executionEnabled:false}}
+ const q=Q.resolve(s,a,req.clubId,req.quoteId,props,docCfg,ctx).quote;
+ need(!Object.hasOwn(v.quotes,q.id),'REQUEST_CONFLICT');need(v.available>=q.amount,'INSUFFICIENT_CREDITS');
+ const p={jobId:ctx.id(),quoteId:q.id,task:q.task,clubId:q.clubId,connector:q.connector,amount:q.amount,inputDigest:q.inputDigest};
+ const r=append(s,a.uid,{id:ctx.id(),requestId:req.requestId,at:new Date(ctx.now).toISOString(),type:'RESERVE',payload:p},{trusted:true,role:'USER',account:a.uid,clubId:req.clubId,quote:q,consent:true,now:ctx.now});
+ return {jobId:p.jobId,status:r.state.jobs[p.jobId].status,balance:balances(r.state),replayed:r.replayed,executionEnabled:false}
+}
+// Only an authenticated approved owner may read own account balance; no other club job metadata.
+function view(s,a,clubId,docCfg){need(D.allowed(s,a,clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');const v=C.replay(journal(s,a.uid),a.uid);return {balance:balances(v),jobs:Object.values(v.jobs).filter(j=>j.clubId===clubId).map(j=>({jobId:j.jobId,task:j.task,amount:j.amount,status:j.status})),executionEnabled:false}}
+const api=Object.freeze({inspect,grant,reserve,view});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
+})(globalThis);

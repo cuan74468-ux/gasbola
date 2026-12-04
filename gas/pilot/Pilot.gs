@@ -427,8 +427,8 @@ function gbpAllowed_(email,c){return GBAuthCore.stagingOwnerAllowed(email,c.owne
 function gbpSignupOpen_(){return gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&gbaProps_().getProperty('GB_PILOT_SIGNUP_CLOSED')!=='true'}
 function gbpAdmission_(identity,c,accounts,existing){gbaNeed_(gbpAllowed_(identity.email,c),'TEST_USER_DENIED');if(existing){gbaNeed_(existing.r[4]==='ACTIVE','ACCOUNT_DISABLED');return}if(GBAuthCore.stagingOwnerAllowed(identity.email,c.owner))return;gbaNeed_(gbpSignupOpen_(),'SIGNUP_CLOSED');gbaNeed_(accounts.length<GBP_ACCOUNT_CAP,'SIGNUP_FULL')}
 function setupPilot(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db);let sh=ss.getSheetByName(GBP_TAB);if(!sh){sh=ss.insertSheet(GBP_TAB);sh.getRange(1,1,1,2).setValues([['chunk','json']]);sh.setFrozenRows(1);SpreadsheetApp.flush();gbpWrite_(c,sh,GBPilot.empty())}else gbpRead_(sh);if(gbaProps_().getProperty('GB_PILOT_ENABLED')===null)gbaProps_().setProperty('GB_PILOT_ENABLED','false');console.log('GASBOLA_PILOT_SCHEMA_READY');return {status:'READY'}})}
-function gbpRead_(sh){gbaNeed_(sh&&JSON.stringify(sh.getRange(1,1,1,2).getValues()[0])==='["chunk","json"]','PILOT_NOT_READY');const rows=sh.getRange(2,1,GBP_CHUNKS,2).getValues();gbaNeed_(rows.every((r,i)=>r[0]===i+1),'PILOT_SCHEMA');const raw=rows.map(r=>String(r[1]||'')).join(''),s=JSON.parse(raw);if(s.sparring===undefined)s.sparring=[];if(s.guests===undefined)s.guests=[];gbaNeed_(Number.isInteger(s.rev)&&Object.keys(GBPilot.empty()).every(k=>k==='rev'||Array.isArray(s[k])),'PILOT_SCHEMA');gbaNeed_(GBAIQuoteStore.inspect(s),'QUOTE_INTEGRITY');return s}
-function gbpWrite_(c,sh,s,extra=[]){const raw=JSON.stringify(s);gbaNeed_(raw.length<=GBP_CHUNKS*GBP_SIZE,'PILOT_CAPACITY');const rows=Array.from({length:GBP_CHUNKS},(_,i)=>({values:[gbaCell_(i+1),gbaCell_(raw.slice(i*GBP_SIZE,(i+1)*GBP_SIZE))]}));gbaBatch_(c.db,[{updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:1,columnIndex:0},rows,fields:'userEnteredValue'}},...extra])}
+function gbpRead_(sh){gbaNeed_(sh&&JSON.stringify(sh.getRange(1,1,1,2).getValues()[0])==='["chunk","json"]','PILOT_NOT_READY');const rows=sh.getRange(2,1,GBP_CHUNKS,2).getValues();gbaNeed_(rows.every((r,i)=>r[0]===i+1),'PILOT_SCHEMA');const raw=rows.map(r=>String(r[1]||'')).join(''),s=JSON.parse(raw);if(s.sparring===undefined)s.sparring=[];if(s.guests===undefined)s.guests=[];gbaNeed_(Number.isInteger(s.rev)&&Object.keys(GBPilot.empty()).every(k=>k==='rev'||Array.isArray(s[k])),'PILOT_SCHEMA');gbaNeed_(GBAIQuoteStore.inspect(s),'QUOTE_INTEGRITY');gbaNeed_(GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');return s}
+function gbpWrite_(c,sh,s,extra=[]){gbaNeed_(GBAIQuoteStore.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');const raw=JSON.stringify(s);gbaNeed_(raw.length<=GBP_CHUNKS*GBP_SIZE,'PILOT_CAPACITY');const rows=Array.from({length:GBP_CHUNKS},(_,i)=>({values:[gbaCell_(i+1),gbaCell_(raw.slice(i*GBP_SIZE,(i+1)*GBP_SIZE))]}));gbaBatch_(c.db,[{updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:1,columnIndex:0},rows,fields:'userEnteredValue'}},...extra])}
 function gbpActor_(c,p,ss){gbaNeed_(GBAuthCore.challengeValid(p.token),'SESSION_INVALID');const h=gbaHash_(p.token),rows=gbaRows_(gbaSheet_(ss,'auth_sessions'),6).filter(r=>r[0]===h);gbaNeed_(rows.length===1&&GBAuthCore.activeSession({status:rows[0][2],expiresAt:rows[0][4]},Date.now()),'SESSION_EXPIRED');const a=gbaRows_(gbaSheet_(ss,'auth_accounts'),7).filter(r=>r[0]===rows[0][1]&&r[4]==='ACTIVE');gbaNeed_(a.length===1&&gbpAllowed_(a[0][2],c),'FORBIDDEN');return {uid:a[0][0],name:a[0][3],admin:GBPlatform.allowed(a[0][2],c.owner,c.secondaryAdmin)}}
 /* Isolate one explicitly configured authenticated demo account. No public account ID. */
 (function(root){'use strict';
@@ -716,7 +716,7 @@ function auditInfrastructureCapacity(){
   const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
  })
 }
-function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!GBBusinessRuntime.inspect(s))issues.push('BUSINESS_INTEGRITY');if(!GBDocumentStore.inspect(s))issues.push('DOCUMENT_INTEGRITY');if(!GBAIQuoteStore.inspect(s))issues.push('QUOTE_INTEGRITY');if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
+function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!GBBusinessRuntime.inspect(s))issues.push('BUSINESS_INTEGRITY');if(!GBDocumentStore.inspect(s))issues.push('DOCUMENT_INTEGRITY');if(!GBAIQuoteStore.inspect(s))issues.push('QUOTE_INTEGRITY');if(!GBAICreditStore.inspect(s))issues.push('LEDGER_INTEGRITY');if((s.aiCreditAccounts||[]).some(r=>!accountIds.has(r.account)))issues.push('CREDIT_ACCOUNT_REFERENCE');if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
 (function(root){'use strict';const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -1352,6 +1352,70 @@ function gbAIQuoteDispatch_(c,p){
   gbaNeed_(!dc.demo,'FORBIDDEN');gbaRate_(CacheService.getScriptCache(),'aiquote:'+actor.uid,12);
   const result=GBAIQuoteStore.issue(s,actor,p.payload, gbaProps_(),gbDocumentConfig_(),{now:Date.now(),quoteId:Utilities.getUuid(),digest:gbaHash_});
   if(!result.replayed){s.rev++;gbaNeed_(JSON.stringify(s).length<=Math.floor(GBP_CHUNKS*GBP_SIZE*.7),'QUOTE_CAPACITY');gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBAIQuoteStore.inspect(s),'QUOTE_INTEGRITY');gbpWrite_(c,dc.sh,s)}
+  return result;
+ });
+}
+
+/* Bounded persistent AI credit journal, separate from club cash. No public grant or worker route. */
+(function(root){'use strict';
+const C=typeof module==='object'&&module.exports?require('./credit-journal'):root.GBCreditJournal;
+const Q=typeof module==='object'&&module.exports?require('./ai-quote-store'):root.GBAIQuoteStore;
+const D=typeof module==='object'&&module.exports?require('./document-store'):root.GBDocumentStore;
+const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)},copy=x=>JSON.parse(JSON.stringify(x)),id=x=>typeof x==='string'&&/^[A-Za-z0-9._:-]{1,100}$/.test(x)&&!['__proto__','constructor','prototype'].includes(x),reqId=x=>typeof x==='string'&&/^[A-Za-z0-9-]{16,100}$/.test(x),rows=s=>s.aiCreditAccounts===undefined?[]:s.aiCreditAccounts;
+const shapes={GRANT:['amount','reference'],RESERVE:['jobId','quoteId','task','clubId','connector','amount','inputDigest'],START:['jobId'],UNKNOWN:['jobId'],CAPTURE:['jobId','outputRef','evidenceRef'],RELEASE:['jobId','evidenceRef']};
+function exact(o,k){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x))}
+function inspect(s){try{
+ const all=rows(s);need(Q.inspect(s)&&Array.isArray(all)&&all.length<=40&&JSON.stringify(all).length<=120000,'LEDGER_INTEGRITY');
+ const accounts=new Set(),references=new Set(),jobs=new Set(),events=new Set(),usedQuotes=new Set(),quotes=new Map((s.aiQuoteReceipts||[]).map(x=>[x.quote.id,x.quote]));let count=0;
+ for(const row of all){
+  need(exact(row,['account','journal'])&&id(row.account)&&!accounts.has(row.account)&&exact(row.journal,['events'])&&Array.isArray(row.journal.events)&&row.journal.events.length>=1&&row.journal.events.length<=150,'LEDGER_INTEGRITY');accounts.add(row.account);count+=row.journal.events.length;need(count<=400,'LEDGER_CAPACITY');
+  for(const e of row.journal.events){
+   need(exact(e,['account','id','requestId','at','type','payload'])&&Object.hasOwn(shapes,e.type)&&exact(e.payload,shapes[e.type])&&!events.has(e.id),'LEDGER_INTEGRITY');events.add(e.id);
+   const p=e.payload;
+   if(e.type==='GRANT'){need(!references.has(p.reference),'LEDGER_INTEGRITY');references.add(p.reference)}
+   if(e.type==='RESERVE'){
+    const q=quotes.get(p.quoteId);need(q&&q.account===row.account&&q.clubId===p.clubId&&q.task===p.task&&q.connector===p.connector&&q.amount===p.amount&&q.inputDigest===p.inputDigest&&!jobs.has(p.jobId)&&!usedQuotes.has(p.quoteId),'LEDGER_INTEGRITY');
+    jobs.add(p.jobId);usedQuotes.add(p.quoteId);
+   }
+  }
+  C.replay(row.journal,row.account);
+ }return true}catch{return false}}
+function journal(s,account){return rows(s).find(r=>r.account===account)?.journal||C.blank()}
+function balances(v){return {available:v.available,reserved:v.reserved,captured:v.captured}}
+function append(s,account,event,authority){
+ need(inspect(s),'LEDGER_INTEGRITY');const r=C.append(journal(s,account),account,event,authority);
+ if(!r.replayed){const next=copy(rows(s)),i=next.findIndex(x=>x.account===account),record={account,journal:r.journal};if(i<0)next.push(record);else next[i]=record;
+  need(inspect({...s,aiCreditAccounts:next}),'LEDGER_INTEGRITY');s.aiCreditAccounts=next}
+ return {state:r.state,replayed:r.replayed}
+}
+// Internal trusted grant only. The future grant adapter must independently verify a globally unique reference.
+function grant(s,account,event,authority){need(event?.type==='GRANT','ACTION_DENIED');const r=append(s,account,event,authority);return {balance:balances(r.state),replayed:r.replayed}}
+function reserve(s,a,req,props,docCfg,ctx){
+ need(exact(req,['clubId','quoteId','requestId','consent'])&&reqId(req.quoteId)&&reqId(req.requestId)&&req.consent===true&&a&&id(a.uid)&&ctx&&Number.isSafeInteger(ctx.now)&&ctx.now>=0&&typeof ctx.digest==='function'&&typeof ctx.id==='function','INVALID_INPUT');
+ need(D.allowed(s,a,req.clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');
+ const v=C.replay(journal(s,a.uid),a.uid),prior=Object.hasOwn(v.receipts,req.requestId)?v.receipts[req.requestId]:null;
+ // An already committed request is a receipt, not a fresh quote or new reservation.
+ if(prior){need(prior.type==='RESERVE'&&prior.payload.clubId===req.clubId&&prior.payload.quoteId===req.quoteId,'REQUEST_CONFLICT');return {jobId:prior.payload.jobId,status:v.jobs[prior.payload.jobId].status,balance:balances(v),replayed:true,executionEnabled:false}}
+ const q=Q.resolve(s,a,req.clubId,req.quoteId,props,docCfg,ctx).quote;
+ need(!Object.hasOwn(v.quotes,q.id),'REQUEST_CONFLICT');need(v.available>=q.amount,'INSUFFICIENT_CREDITS');
+ const p={jobId:ctx.id(),quoteId:q.id,task:q.task,clubId:q.clubId,connector:q.connector,amount:q.amount,inputDigest:q.inputDigest};
+ const r=append(s,a.uid,{id:ctx.id(),requestId:req.requestId,at:new Date(ctx.now).toISOString(),type:'RESERVE',payload:p},{trusted:true,role:'USER',account:a.uid,clubId:req.clubId,quote:q,consent:true,now:ctx.now});
+ return {jobId:p.jobId,status:r.state.jobs[p.jobId].status,balance:balances(r.state),replayed:r.replayed,executionEnabled:false}
+}
+// Only an authenticated approved owner may read own account balance; no other club job metadata.
+function view(s,a,clubId,docCfg){need(D.allowed(s,a,clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');const v=C.replay(journal(s,a.uid),a.uid);return {balance:balances(v),jobs:Object.values(v.jobs).filter(j=>j.clubId===clubId).map(j=>({jobId:j.jobId,task:j.task,amount:j.amount,status:j.status})),executionEnabled:false}}
+const api=Object.freeze({inspect,grant,reserve,view});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
+})(globalThis);
+
+
+/* Internal reservation transaction adapter. Deliberately absent from doPost; no live grant/worker. */
+function gbAICreditReserve_(c,p){
+ gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&gbaProps_().getProperty('GB_AI_QUOTE_ENABLED')==='true'&&gbaProps_().getProperty('GB_AI_CREDIT_PILOT_ENABLED')==='true','ACTION_DENIED');
+ return gbaLock_(()=>{
+  const ss=gbaDb_(c.db),actor=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,actor,gbpRead_(ss.getSheetByName(GBP_TAB))),s=dc.state;
+  gbaNeed_(!dc.demo,'FORBIDDEN');gbaRate_(CacheService.getScriptCache(),'aicredit:'+actor.uid,12);
+  const result=GBAICreditStore.reserve(s,actor,p.payload,gbaProps_(),gbDocumentConfig_(),{now:Date.now(),id:()=>Utilities.getUuid(),digest:gbaHash_});
+  if(!result.replayed){s.rev++;gbaNeed_(JSON.stringify(s).length<=Math.floor(GBP_CHUNKS*GBP_SIZE*.7),'LEDGER_CAPACITY');gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');gbpWrite_(c,dc.sh,s)}
   return result;
  });
 }
