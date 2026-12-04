@@ -39,6 +39,9 @@ do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; a uuid:='52000000-
  begin perform public.record_club_external_match(c,a,gen_random_uuid(),0,2,0,data||jsonb_build_array(data->0)); raise exception 'duplicate accepted'; exception when invalid_parameter_value then null; end;
  r:=public.record_club_external_match(c,a,req,0,3,0,data,fw,gk,false,true);
  if r->>'revision' is distinct from '1' or jsonb_array_length(r->'players')<>3 then raise exception 'record failed'; end if;
+ if not exists(select 1 from public.club_player_statistics(c,null,gk) where played=1 and wins=1 and goals=0 and assists=1 and saves=3 and clean_sheets=1) or not exists(select 1 from public.club_player_statistics(c,null,fw) where played=1 and goals=0 and motm=1) then raise exception 'external career flags or awards failed'; end if;
+ if exists(select 1 from public.club_player_statistics(c) where identity_id=guest) then raise exception 'guest counted as roster career'; end if;
+
  if public.record_club_external_match(c,a,req,0,3,0,data,fw,gk,false,true) is distinct from r then raise exception 'replay failed'; end if;
  begin perform public.record_club_external_match(c,a,gen_random_uuid(),1,2,0,data,fw,gk,true,true,'Correct'); raise exception 'nonowner correction'; exception when insufficient_privilege then null; end;
 end $$;
@@ -48,6 +51,8 @@ do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; a uuid:='52000000-
  begin perform public.record_club_external_match(c,a,gen_random_uuid(),1,2,0,data); raise exception 'reasonless correction'; exception when invalid_parameter_value then if sqlerrm<>'REASON_REQUIRED' then raise; end if; end;
  r:=public.record_club_external_match(c,a,gen_random_uuid(),1,2,1,data,null,null,true,false,'Correct score');
  if r->>'revision' is distinct from '2' or r#>>'{previous,result,score_for}' is distinct from '3' or jsonb_array_length(r#>'{previous,players}')<>3 then raise exception 'correction audit failed'; end if;
+ if not exists(select 1 from public.club_player_statistics(c,null,'42000000-0000-4000-8000-000000000001') where played=1 and assists=0 and saves=3 and clean_sheets=0) or not exists(select 1 from public.club_player_statistics(c,null,'42000000-0000-4000-8000-000000000002') where played=1 and goals=1 and motm=0) then raise exception 'corrected career totals wrong'; end if;
+
 end $$;
 select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000003',true);
 do $$ begin
@@ -60,5 +65,22 @@ do $$ begin
  if not exists(select 1 from gasbola_private.guest_status_history where guest_id='62000000-0000-4000-8000-000000000002' and new_status='REJECTED') then raise exception 'pending audit missing'; end if;
  if has_table_privilege('authenticated','public.external_match_players','INSERT') or has_function_privilege('anon','public.record_club_external_match(uuid,uuid,uuid,bigint,integer,integer,jsonb,uuid,uuid,boolean,boolean,text)','EXECUTE') then raise exception 'grant leak'; end if;
 end $$;
-select 'PASS: external match results, guest eligibility, validation, correction and audit' as result;
+-- Mixed internal/external career totals must count each official match once.
+update public.club_agendas set kind='INTERNAL_MATCH',capacity=10,goalkeeper_capacity=null,starts_at=(((now() at time zone 'Asia/Jakarta')::date+1)+time '18:00') at time zone 'Asia/Jakarta' where id='52000000-0000-4000-8000-000000000004';
+insert into public.agenda_attendance(club_id,agenda_id,player_id,status,position)
+select club_id,'52000000-0000-4000-8000-000000000004',id,'PRESENT',position from public.club_players where club_id='22000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; a uuid:='52000000-0000-4000-8000-000000000004'; z uuid:='83000000-0000-4000-8000-000000000001'; f uuid; h uuid; v_played uuid[]; fw uuid:='42000000-0000-4000-8000-000000000002'; begin
+ perform public.save_club_agenda_plan(c,a,0,gen_random_uuid(),2,20,1,'FRIENDLY',1);
+ perform public.generate_club_competition(c,null,a,z,gen_random_uuid(),1);
+ select id into f from public.match_fixtures where competition_id=z;
+ select id into h from public.competition_participants where competition_id=z and player_id=fw;
+ select array_agg(participant_id) into v_played from public.fixture_participants where fixture_id=f;
+ perform public.manage_club_matchday(c,z,f,gen_random_uuid(),0,'ADD',gen_random_uuid(),'GOAL',h);
+ perform public.finalize_club_match(c,z,f,gen_random_uuid(),1,'FINISH',v_played,null,'{}',true,true);
+ if not exists(select 1 from public.club_player_statistics(c,null,fw) where played=2 and goals=2 and wins=2) or not exists(select 1 from public.club_player_statistics(c,z,fw) where played=1 and goals=1 and wins=1) then raise exception 'mixed career or competition scope incorrect'; end if;
+end $$;
+reset role;
+select 'PASS: external match results, correction, mixed career and competition isolation' as result;
 rollback;
