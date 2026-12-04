@@ -1367,7 +1367,7 @@ const shapes={GRANT:['amount','reference'],RESERVE:['jobId','quoteId','task','cl
 function exact(o,k){return !!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x))}
 function inspect(s){try{
  const all=rows(s);need(Q.inspect(s)&&Array.isArray(all)&&all.length<=40&&JSON.stringify(all).length<=120000,'LEDGER_INTEGRITY');
- const outputs=s.aiJobOutputs===undefined?[]:s.aiJobOutputs;need(Array.isArray(outputs)&&outputs.length<=20&&JSON.stringify(outputs).length<=260000,'LEDGER_INTEGRITY');const outputMap=new Map(),captured=new Set();let pending=0,future=0;
+ const outputs=s.aiJobOutputs===undefined?[]:s.aiJobOutputs;need(Array.isArray(outputs)&&outputs.length<=20&&JSON.stringify(outputs).length<=280100,'LEDGER_INTEGRITY');const outputMap=new Map(),captured=new Set();let pending=0,future=0;
  for(const o of outputs){need(exact(o,['id','account','jobId','clubId','task','evidenceRef','draft'])&&id(o.id)&&id(o.account)&&id(o.jobId)&&id(o.clubId)&&id(o.evidenceRef)&&!outputMap.has(o.id)&&JSON.stringify(o).length<=14000,'LEDGER_INTEGRITY');const normalized=S.validateText(o.task,JSON.stringify(o.draft?.sections));need(JSON.stringify(normalized)===JSON.stringify(o.draft),'LEDGER_INTEGRITY');outputMap.set(o.id,o)}
  const accounts=new Set(),references=new Set(),jobs=new Set(),events=new Set(),usedQuotes=new Set(),quotes=new Map((s.aiQuoteReceipts||[]).map(x=>[x.quote.id,x.quote]));let count=0;
  for(const row of all){
@@ -1477,7 +1477,7 @@ function gbAICreditCancel_(c,p){
   const ss=gbaDb_(c.db),actor=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,actor,gbpRead_(ss.getSheetByName(GBP_TAB))),s=dc.state;
   gbaNeed_(!dc.demo,'FORBIDDEN');gbaRate_(CacheService.getScriptCache(),'aicredit:'+actor.uid,12);
   const result=GBAICreditStore.cancelReserved(s,actor,p.payload,gbDocumentConfig_(),{now:Date.now(),id:()=>Utilities.getUuid()});
-  if(!result.replayed){s.rev++;gbaNeed_(JSON.stringify(s).length<=Math.floor(GBP_CHUNKS*GBP_SIZE*.7),'LEDGER_CAPACITY');gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');gbpWrite_(c,dc.sh,s)}
+  if(!result.replayed){s.rev++;gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');gbpWrite_(c,dc.sh,s)}
   return result;
  });
 }
