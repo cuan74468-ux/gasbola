@@ -284,3 +284,17 @@ test('external private media metadata admission, verified bytes, durable recover
  const bad=clone(final);bad.privateMediaIntents[0].status='PENDING';a.throws(()=>f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),bad),/MEDIA_STORAGE_INTEGRITY/);
 });
 test('exact GAS embeds external private media contract, no public media admission or read route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/private-media-store.js','utf8').trim()));a.ok(!src.includes("case 'storage.begin':")&&!src.includes("case 'storage.read':"))});
+
+test('private Drive adapter rejects shared or moved objects and checks ancestor ACL and exact recovery',()=>{
+ const A=require('../pilot/drive-private-adapter'),root='root-00000000000001',folder='folder-000000000001',ownerId='owner-0000000000001',file='file-00000000000001',key='gb-media-v1-version-0000000001',bytes=[255,216,...Array(22).fill(1),255,217];
+ const base={trashed:false,ownedByMe:true,owners:[{permissionId:ownerId}]},data={[root]:{...base,id:root,mimeType:'application/vnd.google-apps.folder'},[folder]:{...base,id:folder,mimeType:'application/vnd.google-apps.folder',parents:[root]}},permissions={},find=()=>({files:Object.values(data).filter(f=>f.appProperties?.gbMediaKey===key).map(f=>({id:f.id}))});let creates=0;
+ const g={rootId:()=>root,get:id=>clone(data[id]),permissions:id=>({permissions:permissions[id]||[{id:ownerId,type:'user',role:'owner'}]}),find,read:()=>[...bytes],create:meta=>{creates++;data[file]={...base,...meta,id:file,size:String(bytes.length)}}};
+ const adapter=A.create(g,{folderId:folder,ownerPermissionId:ownerId}),q={objectKey:key,storageRef:null,mime:'image/jpeg',expectedBytes:bytes.length};a.equal(adapter.checkFolder(),true);
+ permissions[root]=[{id:ownerId,type:'user',role:'owner'},{id:'anyone',type:'anyone',role:'reader'}];a.throws(()=>adapter.createOnce(q,bytes),/STORAGE_UNVERIFIED/);a.equal(creates,0);delete permissions[root];
+ const result=adapter.createOnce(q,bytes);a.equal(result.storageRef,file);a.deepEqual(result.bytes,bytes);a.equal(creates,1);a.throws(()=>adapter.createOnce(q,bytes),/STORAGE_ALREADY_EXISTS/);a.equal(creates,1);
+ a.equal(adapter.readPrivate({...q,storageRef:file}).privacyVerified,true);permissions[file]=[{id:ownerId,type:'user',role:'owner'},{id:'shared',type:'group',role:'reader'}];a.throws(()=>adapter.readPrivate(q),/STORAGE_UNVERIFIED/);delete permissions[file];
+ data[file].parents=[root];a.throws(()=>adapter.readPrivate(q),/STORAGE_UNVERIFIED/);data[file].parents=[folder];data[file].driveId='shared';a.throws(()=>adapter.readPrivate(q),/STORAGE_UNVERIFIED/);delete data[file].driveId;
+ const ambiguous=A.create({...g,find:()=>({files:[{id:file},{id:root}]})},{folderId:folder,ownerPermissionId:ownerId});a.throws(()=>ambiguous.readPrivate(q),/STORAGE_UNVERIFIED/);
+ const paged=A.create({...g,permissions:id=>({...g.permissions(id),nextPageToken:'more'})},{folderId:folder,ownerPermissionId:ownerId});a.throws(()=>paged.checkFolder(),/STORAGE_UNVERIFIED/);
+ const f=fixture();a.throws(()=>f.env.gbPrivateDriveAdapter_({getProperty:()=>null}),/ACTION_DENIED/);a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/drive-private-adapter.js','utf8').trim()));
+});

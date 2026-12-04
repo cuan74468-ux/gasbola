@@ -43,5 +43,5 @@ function markUnknown(s,versionId,authority){const x=worker(s,versionId,authority
 function list(s,a,club,cfg){authorize(s,a,club,cfg);return rows(s).filter(x=>x.clubId===club).map(project)}
 function read(s,a,club,versionId,cfg,adapter,ctx){authorize(s,a,club,cfg);const x=rows(s).find(v=>v.clubId===club&&v.id===versionId&&v.status==='READY');need(x,'NOT_FOUND');const v=verifyBytes(x,adapter,ctx);return {metadata:project(x),bytes:v.bytes}}
 function summary(s){need(inspect(s),'MEDIA_STORAGE_INTEGRITY');const all=rows(s);return {records:all.length,maxRecords:MAX_RECORDS,reservedBytes:all.reduce((n,x)=>n+x.bytes,0),maxBytes:TOTAL_BYTES,pending:all.filter(x=>x.status==='PENDING').length,unknown:all.filter(x=>x.status==='UNKNOWN').length,ready:all.filter(x=>x.status==='READY').length,adapterActivated:false}}
-const api=Object.freeze({inspect,begin,verify,markUnknown,list,read,summary,MAX_BYTES});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBPrivateMediaStore=api;
+const api=Object.freeze({inspect,begin,verify,markUnknown,list,read,summary,MAX_BYTES,validSignature:signature});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBPrivateMediaStore=api;
 })(globalThis);

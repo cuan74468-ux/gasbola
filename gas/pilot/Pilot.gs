@@ -1794,5 +1794,67 @@ function markUnknown(s,versionId,authority){const x=worker(s,versionId,authority
 function list(s,a,club,cfg){authorize(s,a,club,cfg);return rows(s).filter(x=>x.clubId===club).map(project)}
 function read(s,a,club,versionId,cfg,adapter,ctx){authorize(s,a,club,cfg);const x=rows(s).find(v=>v.clubId===club&&v.id===versionId&&v.status==='READY');need(x,'NOT_FOUND');const v=verifyBytes(x,adapter,ctx);return {metadata:project(x),bytes:v.bytes}}
 function summary(s){need(inspect(s),'MEDIA_STORAGE_INTEGRITY');const all=rows(s);return {records:all.length,maxRecords:MAX_RECORDS,reservedBytes:all.reduce((n,x)=>n+x.bytes,0),maxBytes:TOTAL_BYTES,pending:all.filter(x=>x.status==='PENDING').length,unknown:all.filter(x=>x.status==='UNKNOWN').length,ready:all.filter(x=>x.status==='READY').length,adapterActivated:false}}
-const api=Object.freeze({inspect,begin,verify,markUnknown,list,read,summary,MAX_BYTES});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBPrivateMediaStore=api;
+const api=Object.freeze({inspect,begin,verify,markUnknown,list,read,summary,MAX_BYTES,validSignature:signature});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBPrivateMediaStore=api;
 })(globalThis);
+
+/* Private My Drive adapter. Fixed folder, owner-only ACL, no sharing or automatic retry.
+ * Advanced Drive v3 metadata + DriveApp blob read; injected gateway for deterministic tests.
+ */
+(function(root){'use strict';
+const need=(v,c='STORAGE_UNVERIFIED')=>{if(!v)throw Error(c)},id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{16,160}$/.test(x),key=x=>typeof x==='string'&&/^gb-media-v1-[A-Za-z0-9-]{16,100}$/.test(x),mime=x=>['image/jpeg','image/png','image/webp','video/mp4'].includes(x),size=x=>Number.isSafeInteger(x)&&x>=20&&x<=8*1024*1024;
+const FOLDER='application/vnd.google-apps.folder';
+function create(g,cfg){
+ need(g&&['get','permissions','find','read','create'].every(k=>typeof g[k]==='function')&&id(cfg?.folderId)&&id(cfg?.ownerPermissionId));
+ function acl(file){const p=g.permissions(file.id);need(p&&Array.isArray(p.permissions)&&!p.nextPageToken&&p.permissions.length===1);const a=p.permissions[0];need(a.id===cfg.ownerPermissionId&&a.type==='user'&&a.role==='owner'&&a.deleted!==true&&a.pendingOwner!==true&&!a.expirationTime);}
+ function owned(f){need(f&&id(f.id)&&f.trashed===false&&f.ownedByMe===true&&!f.driveId&&Array.isArray(f.owners)&&f.owners.length===1&&f.owners[0].permissionId===cfg.ownerPermissionId);acl(f);return f}
+ function folder(){let f=owned(g.get(cfg.folderId)),depth=0;need(f.id===cfg.folderId&&f.mimeType===FOLDER);const seen=new Set();while(true){need(++depth<=16&&!seen.has(f.id));seen.add(f.id);need(f.mimeType===FOLDER);if(!f.parents||f.parents.length===0){need(f.id===g.rootId());break}need(Array.isArray(f.parents)&&f.parents.length===1&&id(f.parents[0]));const parent=f.parents[0];f=owned(g.get(parent));need(f.id===parent)}return true}
+ function matches(objectKey){need(key(objectKey));const found=g.find(cfg.folderId,objectKey);need(found&&Array.isArray(found.files)&&!found.nextPageToken&&found.incompleteSearch!==true&&found.files.length<=1);return found.files}
+ function check(f,q){need(f.name===q.objectKey&&f.appProperties?.gbMediaKey===q.objectKey&&f.mimeType===q.mime&&String(f.size)===String(q.expectedBytes)&&Array.isArray(f.parents)&&f.parents.length===1&&f.parents[0]===cfg.folderId);return f}
+ function readPrivate(q){need(q&&key(q.objectKey)&&mime(q.mime)&&size(q.expectedBytes)&&(q.storageRef===null||id(q.storageRef)));folder();const list=matches(q.objectKey);need(list.length===1&&id(list[0].id)&&(!q.storageRef||q.storageRef===list[0].id));const f=check(owned(g.get(list[0].id)),q);need(f.id===list[0].id);const bytes=g.read(f.id);need(Array.isArray(bytes)&&bytes.length===q.expectedBytes);folder();check(owned(g.get(f.id)),q);return {objectKey:q.objectKey,storageRef:f.id,mime:q.mime,bytes,privacyVerified:true}}
+ function createOnce(q,bytes){need(q&&key(q.objectKey)&&mime(q.mime)&&size(q.expectedBytes)&&Array.isArray(bytes)&&bytes.length===q.expectedBytes&&q.storageRef===null);folder();need(matches(q.objectKey).length===0,'STORAGE_ALREADY_EXISTS');g.create({name:q.objectKey,mimeType:q.mime,parents:[cfg.folderId],appProperties:{gbMediaKey:q.objectKey}},bytes);return readPrivate(q)}
+ return Object.freeze({provider:'DRIVE_PRIVATE',readPrivate,createOnce,checkFolder:folder})
+}
+const api=Object.freeze({create});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBDrivePrivateAdapter=api;
+})(globalThis);
+
+/* Dormant internal adapter; no route, trigger, permission mutation, or real activation.
+ * Requires Advanced Drive v3 and explicit server properties. Folder must already exist.
+ */
+function gbPrivateDriveAdapter_(props){
+ gbaNeed_(props.getProperty('GB_PRIVATE_MEDIA_DRIVE_ENABLED')==='true'&&typeof Drive!=='undefined'&&typeof DriveApp!=='undefined','ACTION_DENIED');
+ const fields='id,name,mimeType,size,parents,trashed,ownedByMe,owners(permissionId),driveId,appProperties';
+ const gateway={
+  rootId:()=>Drive.Files.get('root',{fields:'id'}).id,
+  get:id=>Drive.Files.get(id,{fields,supportsAllDrives:true}),
+  permissions:id=>Drive.Permissions.list(id,{fields:'nextPageToken,permissions(id,type,role,deleted,pendingOwner,expirationTime)',pageSize:100,supportsAllDrives:true}),
+  find:(folder,key)=>Drive.Files.list({q:"'"+folder+"' in parents and trashed = false and appProperties has { key='gbMediaKey' and value='"+key+"' }",fields:'nextPageToken,incompleteSearch,files(id)',pageSize:2,spaces:'drive',corpora:'user'}),
+  read:id=>DriveApp.getFileById(id).getBlob().getBytes(),
+  create:(meta,bytes)=>Drive.Files.create(meta,Utilities.newBlob(bytes.map(b=>b>127?b-256:b),meta.mimeType,meta.name),{fields:'id',supportsAllDrives:false})
+ };
+ return GBDrivePrivateAdapter.create(gateway,{folderId:props.getProperty('GB_PRIVATE_MEDIA_FOLDER_ID'),ownerPermissionId:props.getProperty('GB_PRIVATE_MEDIA_OWNER_PERMISSION_ID')})
+}
+function gbPrivateMediaContext_(){return {provider:'DRIVE_PRIVATE',now:Date.now(),id:()=>Utilities.getUuid(),sha256Bytes:b=>Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256,b.map(x=>x>127?x-256:x)).map(x=>(x&255).toString(16).padStart(2,'0')).join('')}}
+/* Authenticated internal upload: UNKNOWN committed before create; never retry create after uncertain result. */
+function gbPrivateMediaUpload_(c,p,bytes){
+ const prepare=gbaLock_(()=>{
+  const props=gbaProps_();gbaNeed_(props.getProperty('GB_PILOT_ENABLED')==='true'&&props.getProperty('GB_PRIVATE_MEDIA_DRIVE_ENABLED')==='true','ACTION_DENIED');
+  const ss=gbaDb_(c.db),actor=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,actor,gbpRead_(ss.getSheetByName(GBP_TAB))),s=dc.state,ctx=gbPrivateMediaContext_(),q=p.payload;
+  gbaNeed_(!dc.demo&&q&&GBDocumentStore.allowed(s,actor,q.clubId,gbDocumentConfig_()),'FORBIDDEN');gbaNeed_(Array.isArray(bytes)&&bytes.length>=20&&bytes.length<=GBPrivateMediaStore.MAX_BYTES&&bytes.length===q.bytes&&bytes.every(b=>Number.isInteger(b)&&b>=-128&&b<=255)&&ctx.sha256Bytes(bytes)===q.digest&&GBPrivateMediaStore.validSignature(bytes,q.mime),'INVALID_INPUT');
+  const adapter=gbPrivateDriveAdapter_(props);const v=GBPrivateMediaStore.begin(s,actor,q,gbDocumentConfig_(),ctx),auth={trusted:true,role:'MEDIA_WORKER',versionId:v.id,clubId:q.clubId,provider:'DRIVE_PRIVATE'};
+  if(v.replayed)return {id:v.id,status:v.status,replayed:true};
+  GBPrivateMediaStore.markUnknown(s,v.id,auth);s.rev++;gbpWrite_(c,dc.sh,s);return {id:v.id,auth,adapter,objectKey:'gb-media-v1-'+v.id,mime:q.mime,expectedBytes:q.bytes}
+ });
+ if(prepare.replayed)return prepare;
+ try{prepare.adapter.createOnce({objectKey:prepare.objectKey,storageRef:null,mime:prepare.mime,expectedBytes:prepare.expectedBytes},bytes);return gbPrivateMediaRecover_(c,p,prepare.id)}catch{return {id:prepare.id,status:'UNKNOWN',reconciliationRequired:true}}
+}
+/* Recovery reads only: no create, deletion, sharing, or retry of external writes. */
+function gbPrivateMediaRecover_(c,p,versionId){
+ return gbaLock_(()=>{
+  const props=gbaProps_();gbaNeed_(props.getProperty('GB_PILOT_ENABLED')==='true'&&props.getProperty('GB_PRIVATE_MEDIA_DRIVE_ENABLED')==='true','ACTION_DENIED');
+  const ss=gbaDb_(c.db),actor=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,actor,gbpRead_(ss.getSheetByName(GBP_TAB))),s=dc.state;
+  gbaNeed_(!dc.demo&&p.payload&&GBDocumentStore.allowed(s,actor,p.payload.clubId,gbDocumentConfig_()),'FORBIDDEN');
+  const x=(s.privateMediaIntents||[]).find(v=>v.id===versionId&&v.clubId===p.payload.clubId&&v.provider==='DRIVE_PRIVATE');gbaNeed_(x,'NOT_FOUND');
+  const auth={trusted:true,role:'MEDIA_WORKER',versionId,clubId:x.clubId,provider:x.provider},v=GBPrivateMediaStore.verify(s,versionId,auth,gbPrivateDriveAdapter_(props),gbPrivateMediaContext_());
+  if(!v.replayed){s.rev++;gbpWrite_(c,dc.sh,s)}return v
+ });
+}
