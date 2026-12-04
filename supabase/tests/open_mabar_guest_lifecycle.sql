@@ -77,5 +77,31 @@ do $$ begin
  if (select count(*) from gasbola_private.attendance_requests)<>6 then raise exception 'receipt mismatch'; end if;
  if has_function_privilege('anon','public.manage_club_agenda_guest(uuid,uuid,uuid,text,bigint,uuid,text,boolean,integer,text,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: Open Mabar configuration, apply/reject/reapply/approve/withdraw, capacity and queue' as result;
+-- Second agenda exercises closure, approved removal, and ownership isolation.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ begin
+ perform public.manage_club_agenda_guest('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000004',gen_random_uuid(),'CONFIGURE',0,p_open=>true,p_cap=>2,p_caption=>'Second offer',p_cost=>'Gratis');
+end $$;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000003',true);
+do $$ begin
+ perform public.manage_club_agenda_guest('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000004',gen_random_uuid(),'APPLY',-1,p_position=>'FW');
+end $$;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; a uuid:='52000000-0000-4000-8000-000000000004'; g uuid; r jsonb; begin
+ select id into g from public.agenda_guests where agenda_id=a;
+ perform public.manage_club_agenda_guest(c,a,gen_random_uuid(),'CONFIGURE',2,p_open=>false);
+ begin perform public.manage_club_agenda_guest(c,a,gen_random_uuid(),'APPROVE',0,p_guest=>g); raise exception 'closed offer approved'; exception when object_not_in_prerequisite_state then if sqlerrm<>'INVALID_STATE' then raise; end if; end;
+ perform public.manage_club_agenda_guest(c,a,gen_random_uuid(),'CONFIGURE',3,p_open=>true,p_cap=>2,p_caption=>'Reopened',p_cost=>'Gratis');
+ perform public.manage_club_agenda_guest(c,a,gen_random_uuid(),'APPROVE',0,p_guest=>g);
+ begin perform public.manage_club_agenda_guest(c,a,gen_random_uuid(),'WITHDRAW',1,p_guest=>g); raise exception 'other guest withdrawn'; exception when insufficient_privilege then null; end;
+ r:=public.manage_club_agenda_guest(c,a,gen_random_uuid(),'REMOVE',1,p_guest=>g);
+ if r->>'guest_status' is distinct from 'CANCELLED' then raise exception 'remove failed'; end if;
+ begin perform public.manage_club_agenda_guest('22000000-0000-4000-8000-000000000002','52000000-0000-4000-8000-000000000002',gen_random_uuid(),'CONFIGURE',0,p_open=>true,p_cap=>1,p_caption=>'',p_cost=>'Gratis'); raise exception 'cross-club configure accepted'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+ if (select count(*) from gasbola_private.attendance_requests)<>12 then raise exception 'second receipt mismatch'; end if;
+end $$;
+select 'PASS: Open Mabar full guest lifecycle including remove and offer closure' as result;
 rollback;
