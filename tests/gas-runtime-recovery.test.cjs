@@ -60,3 +60,19 @@ test('actual GAS configuration and documents: session auth, default deny, persis
  const q2={...q,expectedRev:1,requestId:'request-00000000003',data:{title:'Revisi proposal',value:75000}};a.equal(save(q2).rev,2);a.equal(list(tokens.o).documents[0].versions.length,2);a.equal(list(tokens.o).documents[0].versions[0].data.title,'Proposal klub');a.equal(f.writes,2);
  a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
 });
+
+test('actual GAS quote route: no foreign access, atomic failure/retry, no projection leak or charge',()=>{
+ const f=fixture(),q={clubId:f.clubId,documentId:'document-00000000001',documentRev:1,requestId:'quote-request-0000001'},quote=(token,p=q)=>f.env.gbAIQuoteDispatch_(f.c,{action:'ai.quote',token,payload:p,actor:{uid:'A',admin:true}});
+ a.throws(()=>quote(tokens.o),/ACTION_DENIED/);
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_AI_QUOTE_ENABLED:'true',GB_INT_GEMINI_TEXT_KEY:'synthetic-key',GB_INT_GEMINI_TEXT_MODEL:'test-model'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'sponsor.proposal',connector:'GEMINI_TEXT',credits:7,maxTokens:512}}});
+ f.env.gbDocumentDispatch_(f.c,{action:'document.save',token:tokens.o,payload:{clubId:f.clubId,id:q.documentId,requestId:'document-request-0001',expectedRev:0,data:{title:'Proposal',partner:'Mitra uji',purpose:'Latihan',benefits:'Logo',deliverables:'Laporan',duration:'3 bulan',value:50000,contact:'private@example.test'}}});
+ const before=JSON.stringify(f.data),writes=f.writes;
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>quote(t),/FORBIDDEN/);
+ a.throws(()=>quote(tokens.o,{...q,amount:1}),/INVALID_INPUT/);
+ f.fail(true);a.throws(()=>quote(tokens.o),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);
+ f.fail(false);const result=quote(tokens.o);a.equal(result.executionEnabled,false);a.equal(result.quote.amount,7);a.equal(f.writes,writes+1);a.equal(f.read().aiQuoteReceipts.length,1);a.equal(quote(tokens.o).quote.id,result.quote.id);a.equal(f.writes,writes+1);
+ for(const v of [f.dispatch(tokens.o),f.dispatch(tokens.x),f.dispatch(tokens.admin,'admin.view'),f.dispatch(tokens.d)]){a.equal(Object.hasOwn(v,'aiQuoteReceipts'),false);a.equal(JSON.stringify(v).includes(result.quote.inputDigest),false)}
+ a.ok(!JSON.stringify(f.read().aiQuoteReceipts).includes('private@example.test'));a.ok(!JSON.stringify(f.read().aiQuoteReceipts).includes('synthetic-key'));a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
+ f.props.GB_AI_QUOTE_ENABLED='false';a.throws(()=>quote(tokens.o),/ACTION_DENIED/);a.equal(f.writes,writes+1);
+});
