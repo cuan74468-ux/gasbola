@@ -23,7 +23,8 @@
 .brand-app #screen .football-section .football-stats small{font-size:.73rem;line-height:1.25;display:block;overflow-wrap:anywhere}
 .brand-app [data-gb-motion-number]{font-variant-numeric:tabular-nums;position:relative}
 .brand-app .gb-count-visual{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;color:var(--gb-count-ink);font:inherit;line-height:inherit;white-space:nowrap}
-.brand-app .gb-count-visual::before{counter-reset:gbvalue var(--gb-count);content:counter(gbvalue) attr(data-suffix)}
+.brand-app .gb-count-visual{counter-reset:gbvalue var(--gb-count)}
+.brand-app .gb-count-visual::before{content:counter(gbvalue) attr(data-suffix)}
 .brand-app [data-gb-counting]{color:transparent!important}
 .brand-app [data-gb-counting]>.gb-count-visual{animation:gb-digit-in .3s ease-out both}
 .brand-app #screen .demo-skill-list strong>.gb-count-visual{justify-content:flex-end}
