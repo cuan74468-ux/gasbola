@@ -71,5 +71,22 @@ reset role;
 do $$ begin
  if has_function_privilege('anon','public.edit_club_fixture_schedule(uuid,uuid,uuid,bigint,text,uuid,timestamptz,uuid,uuid,uuid,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: fixture schedule swap/reschedule, custom add/remove, history, collision, awards and tenant access' as result;
+-- Official agenda cannot add/remove fixtures or move a fixture outside its agenda day.
+update public.club_agendas set kind='INTERNAL_MATCH',capacity=10,goalkeeper_capacity=null,starts_at=(((now() at time zone 'Asia/Jakarta')::date+4)+time '18:00') at time zone 'Asia/Jakarta' where id='52000000-0000-4000-8000-000000000004';
+insert into public.agenda_attendance(club_id,agenda_id,player_id,status,position) select club_id,'52000000-0000-4000-8000-000000000004',id,'PRESENT',position from public.club_players where club_id='22000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001'; a uuid:='52000000-0000-4000-8000-000000000004'; z uuid:='83000000-0000-4000-8000-000000000002'; f uuid; h uuid; aw uuid; t timestamptz; rev bigint; begin
+ perform public.save_club_agenda_plan(c,a,0,gen_random_uuid(),2,20,1,'FRIENDLY',1);
+ perform public.generate_club_competition(c,null,a,z,gen_random_uuid(),1);
+ select id,home_team_id,away_team_id,starts_at into f,h,aw,t from public.match_fixtures where competition_id=z;
+ select revision into rev from public.club_competitions where id=z;
+ begin perform public.edit_club_fixture_schedule(c,z,gen_random_uuid(),rev,'ADD',gen_random_uuid(),t+interval '20 minutes',p_home=>h,p_away=>aw,p_reason=>'Official add'); raise exception 'official add accepted'; exception when object_not_in_prerequisite_state then if sqlerrm<>'SCHEDULE_LOCKED' then raise; end if; end;
+ begin perform public.edit_club_fixture_schedule(c,z,gen_random_uuid(),rev,'REMOVE',f,p_reason=>'Official remove'); raise exception 'official remove accepted'; exception when object_not_in_prerequisite_state then if sqlerrm<>'SCHEDULE_LOCKED' then raise; end if; end;
+ begin perform public.edit_club_fixture_schedule(c,z,gen_random_uuid(),rev,'RESCHEDULE',f,t+interval '1 day',p_reason=>'Wrong day'); raise exception 'outside agenda accepted'; exception when invalid_parameter_value then if sqlerrm<>'INVALID_SLOT' then raise; end if; end;
+ perform public.edit_club_fixture_schedule(c,z,gen_random_uuid(),rev,'RESCHEDULE',f,t+interval '20 minutes',p_reason=>'Same day');
+ if not exists(select 1 from public.match_fixtures where id=f and starts_at=t+interval '20 minutes') then raise exception 'official reschedule failed'; end if;
+end $$;
+reset role;
+select 'PASS: fixture schedule editor, custom add/remove, official format protection, collision, awards and access' as result;
 rollback;
