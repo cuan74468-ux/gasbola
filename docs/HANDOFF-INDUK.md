@@ -194,7 +194,7 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 ### Checkpoint terbaru — Supabase frontend integration slice (5 Desember 2026 WIB)
 - No new migration: 38 migrations, 30 tables all RLS, 28 SQL suites last PASS. Prior CI 5cdba32b run 47448014210 SUCCESS.
 - Temporary branch-only supabase-preview.html and assets/supabase/* with disabled exact origin config, PKCE/getUser, isolated sessionStorage, RPC allowlist, same-session retry IDs, stale-session protection, profile/onboarding/invite/claim/approved club agenda and roster/admin queue. Legacy app unchanged. No secret or key committed, no deployment. Not full workspace.
-- Added node and mock browser tests, CI run 47448826160 IN_PROGRESS at check. Isolated committed adapter mock test PASS with URL shim; actual CI and real Google OAuth unverified. SDK 2.120.0 npm confirmed, exact CDN file/integrity pending. L3.
+- Added Node and mock browser tests. CI run 47448826160 job 145445076141 syntax, unit and new mock browser steps SUCCESS; full CI IN_PROGRESS. Isolated committed adapter mock test PASS with URL shim; real Google OAuth unverified. SDK 2.120.0 npm confirmed, exact CDN file/integrity pending. L3.
 - Next inspect existing Google provider in correct Supabase dashboard, confirm exact staging origin and callback allowlist, verify SDK integrity, activate staging config only, real owner/member/admin UAT then integrate into existing shell and remove temporary harness. No duplicate app/database/hosting, no production or actual admin activation without explicit authorization.
 
 ## 5. Audit risiko dan gap yang wajib ditutup
