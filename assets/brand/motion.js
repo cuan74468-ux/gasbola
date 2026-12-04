@@ -1,7 +1,7 @@
 /* Motion is presentation only: no network calls, fabricated metrics or changes to canonical text. */
 (function(){'use strict';
  const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong';
- const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map();
+ const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map(),observed=new Set();
  let observer;
  function clear(el){
   const active=running.get(el);if(!active)return;
@@ -27,13 +27,14 @@
  function scan(){
   for(const el of document.querySelectorAll(selector)){
    if(seen.has(el))continue;
-   if(observer)observer.observe(el);else reveal(el);
+   if(observer){if(!observed.has(el)){observed.add(el);observer.observe(el)}}else reveal(el);
   }
   for(const el of running.keys())if(!el.isConnected)clear(el);
+  for(const el of observed)if(!el.isConnected){observer.unobserve(el);observed.delete(el)}
  }
  function start(){
   if(!document.body.classList.contains('brand-app'))return;
-  if('IntersectionObserver'in window)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);reveal(e.target)}},{threshold:.12});
+  if('IntersectionObserver'in window)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);observed.delete(e.target);reveal(e.target)}},{threshold:.12});
   let queued=false;
   const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan()})};
   const screen=document.getElementById('screen');if(screen)new MutationObserver(schedule).observe(screen,{subtree:true,childList:true});
