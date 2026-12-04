@@ -112,7 +112,7 @@ function doGet(e){if(e?.parameter?.view==='public_club_ring'){try{return gbaJson
 function doPost(e){let route='invalid';try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=56000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');gbaNeed_(raw.length<=10000||p.action==='media.put'||p.action==='pilot.mutate'&&p.payload?.action==='squad.logo'||['pilot.mutate','admin.mutate'].includes(p.action)&&['club.cms.asset.add','platform.cms.asset.add'].includes(p.payload?.action),'INVALID_REQUEST');const c=gbaConfig_(true);let data;route=['integration.configure','studio.draft','auth.begin','auth.exchange','session.me','session.logout','pilot.view','pilot.mutate','admin.view','admin.mutate','cms.asset.get','media.get','media.put','media.remove'].includes(p.action)?p.action:'unknown';
  switch(p.action){case 'integration.configure':data=gbIntegrationConfigure_(c,p);break;case 'studio.draft':data=gbStudioDraft_(c,p);break;case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;case 'pilot.view':case 'pilot.mutate':case 'admin.view':case 'admin.mutate':data=gbpDispatch_(c,p);break;case 'cms.asset.get':data=gbCmsRead_(c,p);break;case 'media.get':case 'media.put':case 'media.remove':data=gbmDispatch_(c,p);break;default:throw Error('ACTION_DENIED')}
  return gbaJson_({ok:true,data})
- }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','AUTH_CAPACITY_REVIEW','TEST_USER_DENIED','SIGNUP_CLOSED','SIGNUP_FULL','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];const known=allowed.concat(['POLICY_INTEGRITY','REQUEST_CONFLICT','CONNECTOR_NOT_READY','UNKNOWN_CONNECTOR','UNKNOWN_TASK','STUDIO_UNAVAILABLE','STUDIO_CHANGED','STUDIO_PROVIDER_ERROR','STUDIO_LIMIT','STUDIO_ALREADY_SENT','PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','USERNAME_TAKEN','RSVP_FULL','SCHEDULE_LOCKED','MEMBER_IN_MATCH','LEDGER_REVIEW','RSVP_LOCKED','GUEST_ACTIVE','GUEST_MEMBER','MEDIA_SIZE','MEDIA_FORMAT','MEDIA_DIMENSIONS','MEDIA_SCHEMA','MEDIA_CAPACITY','FORMAT_INVALID','PILOT_INTEGRITY','DEMO_ACCOUNT_CONFLICT','DEMO_INTEGRITY','PROTECTED_ACCOUNT','CLUB_OWNER','JOIN_CLOSED','INVITE_REQUIRED','CMS_INTEGRITY','CMS_CAPACITY','ASSET_IN_USE','LEAGUE_PLAN_INVALID','LEAGUE_NOT_READY','PREPARATION_STALE','SEASON_WINDOW','SEASON_POSITION_FULL','Periode atau kuota tidak valid','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m);if(!known)console.error('GASBOLA_API_UNEXPECTED route='+route);return gbaJson_({ok:false,error:known?m:'AUTH_ERROR'})}}
+ }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','AUTH_CAPACITY_REVIEW','TEST_USER_DENIED','SIGNUP_CLOSED','SIGNUP_FULL','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];const known=allowed.concat(['POLICY_INTEGRITY','REQUEST_CONFLICT','CONNECTOR_NOT_READY','UNKNOWN_CONNECTOR','UNKNOWN_TASK','BUSINESS_INTEGRITY','BUSINESS_CAPACITY','CAPACITY','STUDIO_UNAVAILABLE','STUDIO_CHANGED','STUDIO_PROVIDER_ERROR','STUDIO_LIMIT','STUDIO_ALREADY_SENT','PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','USERNAME_TAKEN','RSVP_FULL','SCHEDULE_LOCKED','MEMBER_IN_MATCH','LEDGER_REVIEW','RSVP_LOCKED','GUEST_ACTIVE','GUEST_MEMBER','MEDIA_SIZE','MEDIA_FORMAT','MEDIA_DIMENSIONS','MEDIA_SCHEMA','MEDIA_CAPACITY','FORMAT_INVALID','PILOT_INTEGRITY','DEMO_ACCOUNT_CONFLICT','DEMO_INTEGRITY','PROTECTED_ACCOUNT','CLUB_OWNER','JOIN_CLOSED','INVITE_REQUIRED','CMS_INTEGRITY','CMS_CAPACITY','ASSET_IN_USE','LEAGUE_PLAN_INVALID','LEAGUE_NOT_READY','PREPARATION_STALE','SEASON_WINDOW','SEASON_POSITION_FULL','Periode atau kuota tidak valid','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m);if(!known)console.error('GASBOLA_API_UNEXPECTED route='+route);return gbaJson_({ok:false,error:known?m:'AUTH_ERROR'})}}
 
 /* V4 competition candidate. Pure domain; actor authorization and atomic storage are mandatory at server boundary. */
 (function(root){'use strict';
@@ -494,7 +494,7 @@ function gbCmsRead_(c,p){return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(
 function gbCmsPublic_(p){gbaNeed_(p.view==='cms'||p.view==='cms_asset','INVALID_REQUEST');if(p.view==='cms_asset')gbaNeed_(typeof p.id==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(p.id),'INVALID_REQUEST');return gbaPublicRead_(p.view==='cms'?'public-cms-docs':'public-cms-assets',p.view==='cms'?60:120,()=>{const c=gbaConfig_(false);const ss=gbaDb_(c.db),state=gbpRead_(ss.getSheetByName(GBP_TAB)),dc={demo:false,state};gbaNeed_(GBCms.inspect(state),'CMS_INTEGRITY');return p.view==='cms'?{docs:GBCms.publicView(state)}:gbCmsAsset_(ss,dc,{},p.id,true)})}
 // Roster writes require global enable plus an exact approved club allowlist. No wildcard.
 function gbpRosterAllowed_(clubId){const p=gbaProps_();return p.getProperty('GB_ROSTER_ADD_ENABLED')==='true'&&typeof clubId==='string'&&clubId.length>0&&String(p.getProperty('GB_ROSTER_CLUB_ALLOWLIST')||'').split(',').map(x=>x.trim()).filter(Boolean).includes(clubId)}
-function gbpDispatch_(c,p){gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true','PILOT_DISABLED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,a,gbpRead_(ss.getSheetByName(GBP_TAB))),sh=dc.sh,s=dc.state;gbaRate_(CacheService.getScriptCache(),'pilot:'+a.uid,60);const adminMode=p.action==='admin.view'||p.action==='admin.mutate';gbaNeed_(!dc.demo||!adminMode,'FORBIDDEN');const account=dc.demo?{...a,admin:false}:a,actor=GBPlatform.workspaceActor(account,adminMode);const response=()=>{const v=adminMode?GBPlatform.project(s,actor,gbaRows_(gbaSheet_(ss,'auth_accounts'),7),gbpGovernanceConfig_(ss,c)):{...GBPlatform.playerView(s,account,GBPilot),...(dc.demo?{demo:true}: {})};return {...v,studioAi:adminMode?null:gbStudioView_(dc,account),...(adminMode?{studioAdmin:gbStudioAdmin_(gbaProps_()),integrationAdmin:GBIntegrationRegistry.adminView(gbaProps_())}:{}),features:{...v.features,dynamicCms:true,squadLogos:true,publicClubRing:!dc.demo,persistentClubRosterCreate:!adminMode&&(v.myMemberships||[]).some(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)),persistentClubRosterClubIds:adminMode?[]:(v.myMemberships||[]).filter(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)).map(m=>m.clubId),persistentClubRosterLifecycle:true},content:GBCms.project(s,actor,adminMode)}};if(p.action==='pilot.view'||p.action==='admin.view')return response();const req=p.payload;gbaNeed_((p.action==='pilot.mutate'||p.action==='admin.mutate')&&req&&typeof req.requestId==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(req.requestId),'INVALID_REQUEST');GBPlatform.workspaceAction(actor,adminMode,req.action);const digest=gbaHash_(JSON.stringify(req));const old=s.receipts.find(r=>r.uid===a.uid&&r.id===req.requestId);if(old){gbaNeed_(old.digest===digest,'INVALID_REQUEST');return response()}gbaNeed_(req.rev===s.rev,'STALE');if(['roster.add','roster.rename','roster.status'].includes(req.action))gbaNeed_(gbpRosterAllowed_(req.clubId),'ACTION_DENIED');const now=new Date(),draft=gbDraftLogoSnapshot_(s,req);let extra=[];if(req.action==='platform.account.status'||req.action==='platform.account.revoke')extra=gbpModeration_(ss,c,s,actor,req,now);else if(req.action==='squad.logo')extra=gbSquadLogo_(ss,dc,s,actor,req,now);else if(typeof req.action==='string'&&/^(platform|club)\.cms\./.test(req.action))extra=gbCmsContent_(ss,dc,s,actor,req,now);else GBPilot.mutate(s,actor,req,{now:now.toISOString(),day:Utilities.formatDate(now,'Asia/Jakarta','yyyy-MM-dd'),id:()=>Utilities.getUuid(),rand:n=>parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,8),16)%n});if(draft)extra.push(...gbPruneDraftLogoRows_(ss,dc,s,draft));s.rev++;s.receipts.push({uid:a.uid,id:req.requestId,digest});if(s.receipts.length>300)s.receipts.shift();const integrity=GBIntegrity.inspect(s);if(!GBCms.inspect(s))throw Error('CMS_INTEGRITY');if(!integrity.ok){console.warn('GASBOLA_INTEGRITY '+integrity.issues.join(','));throw Error('PILOT_INTEGRITY')}if(dc.demo)GBDemo.validate(s,a.uid,GBIntegrity.inspect);gbpWrite_(c,sh,s,extra);return response()})}
+function gbpDispatch_(c,p){gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true','PILOT_DISABLED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,a,gbpRead_(ss.getSheetByName(GBP_TAB))),sh=dc.sh,s=dc.state;gbaRate_(CacheService.getScriptCache(),'pilot:'+a.uid,60);const adminMode=p.action==='admin.view'||p.action==='admin.mutate';gbaNeed_(!dc.demo||!adminMode,'FORBIDDEN');const account=dc.demo?{...a,admin:false}:a,actor=GBPlatform.workspaceActor(account,adminMode);const response=()=>{const v=adminMode?GBPlatform.project(s,actor,gbaRows_(gbaSheet_(ss,'auth_accounts'),7),gbpGovernanceConfig_(ss,c)):{...GBPlatform.playerView(s,account,GBPilot),...(dc.demo?{demo:true}: {})};return {...v,businessTransactions:adminMode||dc.demo?[]:GBBusinessRuntime.project(s,actor,gbBusinessConfig_()),studioAi:adminMode?null:gbStudioView_(dc,account),...(adminMode?{studioAdmin:gbStudioAdmin_(gbaProps_()),integrationAdmin:gbIntegrationAdminSafe_(gbaProps_())}:{}),features:{...v.features,dynamicCms:true,squadLogos:true,publicClubRing:!dc.demo,persistentClubRosterCreate:!adminMode&&(v.myMemberships||[]).some(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)),persistentClubRosterClubIds:adminMode?[]:(v.myMemberships||[]).filter(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)).map(m=>m.clubId),persistentClubRosterLifecycle:true},content:GBCms.project(s,actor,adminMode)}};if(p.action==='pilot.view'||p.action==='admin.view')return response();const req=p.payload;gbaNeed_((p.action==='pilot.mutate'||p.action==='admin.mutate')&&req&&typeof req.requestId==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(req.requestId),'INVALID_REQUEST');GBPlatform.workspaceAction(actor,adminMode,req.action);const digest=gbaHash_(JSON.stringify(req));const old=s.receipts.find(r=>r.uid===a.uid&&r.id===req.requestId);if(old){gbaNeed_(old.digest===digest,'INVALID_REQUEST');return response()}gbaNeed_(req.rev===s.rev,'STALE');if(['roster.add','roster.rename','roster.status'].includes(req.action))gbaNeed_(gbpRosterAllowed_(req.clubId),'ACTION_DENIED');const now=new Date(),draft=gbDraftLogoSnapshot_(s,req);let extra=[];if(req.action==='platform.account.status'||req.action==='platform.account.revoke')extra=gbpModeration_(ss,c,s,actor,req,now);else if(req.action==='squad.logo')extra=gbSquadLogo_(ss,dc,s,actor,req,now);else if(typeof req.action==='string'&&/^(platform|club)\.cms\./.test(req.action))extra=gbCmsContent_(ss,dc,s,actor,req,now);else if(typeof req.action==='string'&&req.action.startsWith('business.')){gbaNeed_(!adminMode&&!dc.demo,'FORBIDDEN');GBBusinessRuntime.apply(s,actor,req,gbBusinessConfig_(),{now:now.toISOString(),id:()=>Utilities.getUuid()})}else GBPilot.mutate(s,actor,req,{now:now.toISOString(),day:Utilities.formatDate(now,'Asia/Jakarta','yyyy-MM-dd'),id:()=>Utilities.getUuid(),rand:n=>parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,8),16)%n});if(draft)extra.push(...gbPruneDraftLogoRows_(ss,dc,s,draft));s.rev++;s.receipts.push({uid:a.uid,id:req.requestId,digest});if(s.receipts.length>300)s.receipts.shift();const integrity=GBIntegrity.inspect(s);if(!GBCms.inspect(s))throw Error('CMS_INTEGRITY');if(!GBBusinessRuntime.inspect(s))throw Error('BUSINESS_INTEGRITY');if(!integrity.ok){console.warn('GASBOLA_INTEGRITY '+integrity.issues.join(','));throw Error('PILOT_INTEGRITY')}if(dc.demo)GBDemo.validate(s,a.uid,GBIntegrity.inspect);gbpWrite_(c,sh,s,extra);return response()})}
 
 /* Bounded JPEG media, kept separate from the business snapshot. */
 (function(root){'use strict';
@@ -716,7 +716,7 @@ function auditInfrastructureCapacity(){
   const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
  })
 }
-function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
+function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!GBBusinessRuntime.inspect(s))issues.push('BUSINESS_INTEGRITY');if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
 (function(root){'use strict';const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -875,6 +875,128 @@ function gbStudioAdmin_(props) {
   };
 }
 
+(function(root){
+'use strict';
+// Internal transaction candidate. Not wired into GAS or the live workspace.
+// Caller must authenticate actor, acquire the existing club-state lock, enforce
+// request receipt/revision checks, and persist returned state + audit atomically.
+const CATEGORIES=new Set(['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','SPONSOR','MERCHANDISE','ACADEMY','VENUE']);
+const copy=x=>JSON.parse(JSON.stringify(x));
+function need(v,code='INVALID_INPUT'){if(!v)throw Error(code)}
+function int(v,min,max){need(Number.isSafeInteger(v)&&v>=min&&v<=max);return v}
+function label(v,max=80){need(typeof v==='string'&&v.trim().length>=2&&v.trim().length<=max);return v.trim()}
+function find(xs,id){const x=xs.find(y=>y.id===id);need(x,'NOT_FOUND');return x}
+function access(s,a,clubId,roles,allowDraft=false){
+ need(a&&typeof a.uid==='string'&&a.uid,'FORBIDDEN');
+ const c=s.clubs.find(x=>x.id===clubId),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid&&x.playerOnly!==true);
+ need(c&&m&&roles.includes(m.role),'FORBIDDEN');
+ need(c.status==='APPROVED'&&m.status==='APPROVED'||allowDraft&&c.status==='PENDING'&&c.privateSetup===true&&c.requestedBy===a.uid&&m.status==='PENDING'&&m.role==='OWNER','FORBIDDEN');return c
+}
+function blank(){return {offers:[],orders:[],invoices:[]}}
+function aggregate(c){return c.businessCore===undefined?blank():c.businessCore}
+function inspect(b){
+ const issues=new Set(),check=(v,c)=>{if(!v)issues.add(c)},integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max,validId=v=>typeof v==='string'&&v.length>0,validText=(v,max)=>typeof v==='string'&&v.trim()===v&&v.length>=2&&v.length<=max;
+ if(!b||!['offers','orders','invoices'].every(k=>Array.isArray(b[k])))return {ok:false,issues:['BUSINESS_SCHEMA']};
+ if([...b.offers,...b.orders,...b.invoices].some(x=>!x||typeof x!=='object'||Array.isArray(x)))return {ok:false,issues:['BUSINESS_SCHEMA']};
+ const all=[...b.offers,...b.orders,...b.invoices],ids=all.map(x=>x.id);
+ check(ids.every(validId)&&new Set(ids).size===ids.length,'BUSINESS_ID');
+ check(b.offers.length<=100&&b.orders.length<=1000&&b.invoices.length<=1000,'BUSINESS_CAPACITY');
+ const offers=new Map(b.offers.map(x=>[x.id,x])),orders=new Map(b.orders.map(x=>[x.id,x]));
+ for(const o of b.offers){
+  check(CATEGORIES.has(o.category)&&validText(o.title,80)&&integer(o.unitPrice,0,10000000)&&integer(o.capacity,1,10000)&&['DRAFT','ACTIVE','ARCHIVED'].includes(o.status),'OFFER_SCHEMA');
+  check(b.orders.filter(x=>x.offerId===o.id&&x.status!=='CANCELLED').reduce((n,x)=>n+x.quantity,0)<=o.capacity,'RESERVATION_CAPACITY');
+ }
+ for(const o of b.orders){
+  const offer=offers.get(o.offerId),invoices=b.invoices.filter(i=>i.orderId===o.id),cancelled=o.status==='CANCELLED';
+  check(offer&&CATEGORIES.has(o.category)&&o.category!=='MEMBERSHIP'&&validId(o.memberId)&&validText(o.offerTitle,80)&&integer(o.quantity,1,10000)&&integer(o.unitPrice,0,10000000)&&integer(o.amount,0,1000000000)&&o.amount===o.unitPrice*o.quantity&&o.currency==='IDR','ORDER_SCHEMA');
+  check(['AWAITING_PAYMENT','NO_PAYMENT_REQUIRED','CANCELLED'].includes(o.status)&&(cancelled?validText(o.cancelReason,180):o.status===(o.amount===0?'NO_PAYMENT_REQUIRED':'AWAITING_PAYMENT')),'ORDER_STATUS');
+  check(o.amount===0?invoices.length===0:invoices.length===1&&invoices[0].amount===o.amount&&invoices[0].status===(cancelled?'CANCELLED':'UNPAID'),'INVOICE_LINK');
+ }
+ for(const i of b.invoices){check(orders.has(i.orderId)&&integer(i.amount,1,1000000000)&&i.currency==='IDR'&&['UNPAID','CANCELLED'].includes(i.status),'INVOICE_SCHEMA')}
+ return {ok:issues.size===0,issues:[...issues]};
+}
+function verified(b){need(inspect(b).ok,'BUSINESS_INTEGRITY');return b}
+function project(s,a,clubId){return copy(verified(aggregate(access(s,a,clubId,['OWNER','TREASURER'],true))))}
+function memberProject(s,a,clubId){
+ const c=access(s,a,clubId,['OWNER','TREASURER','MATCH_ADMIN','MEMBER']),b=verified(aggregate(c)),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid&&x.playerOnly!==true);
+ const orders=b.orders.filter(o=>o.memberId===m.id);
+ return copy({offers:b.offers.filter(o=>o.status==='ACTIVE').map(o=>({id:o.id,category:o.category,title:o.title,unitPrice:o.unitPrice,remaining:o.capacity-b.orders.filter(x=>x.offerId===o.id&&x.status!=='CANCELLED').reduce((n,x)=>n+x.quantity,0)})),orders,invoices:b.invoices.filter(i=>orders.some(o=>o.id===i.orderId))});
+}
+function apply(s,a,p,ctx){
+ need(p&&typeof p.action==='string'&&ctx&&typeof ctx.id==='function'&&typeof ctx.now==='string');
+ need(Number.isSafeInteger(s.rev)&&p.rev===s.rev,'STALE');
+ const draftActions=['offer.create','offer.edit','offer.archive'];
+ const c=access(s,a,p.clubId,p.action.startsWith('offer.')?['OWNER']:p.action==='order.self'?['OWNER','TREASURER','MATCH_ADMIN','MEMBER']:['OWNER','TREASURER'],draftActions.includes(p.action));
+ const b=copy(verified(aggregate(c)));const event={clubId:c.id,uid:a.uid,at:ctx.now,action:p.action};
+ const id=()=>{const v=ctx.id();need(typeof v==='string'&&v.length>0&&![...b.offers,...b.orders,...b.invoices].some(x=>x.id===v),'DUP_ID');return v};
+ const used=offerId=>b.orders.filter(o=>o.offerId===offerId&&o.status!=='CANCELLED').reduce((n,o)=>n+o.quantity,0);
+ const fields=x=>{need(CATEGORIES.has(x.category));return {category:x.category,title:label(x.title),unitPrice:int(x.unitPrice,0,10000000),capacity:int(x.capacity,1,10000)}};
+ switch(p.action){
+ case 'offer.create':{need(b.offers.length<100,'CAPACITY');const o={id:id(),...fields(p.offer||{}),status:'DRAFT',createdAt:ctx.now};b.offers.push(o);event.offerId=o.id;break}
+ case 'offer.edit':{const o=find(b.offers,p.offerId);need(o.status!=='ARCHIVED','INVALID_STATE');const v=fields(p.offer||{});need(v.capacity>=used(o.id),'CAPACITY');need(!used(o.id)||v.category===o.category,'INVALID_STATE');Object.assign(o,v);event.offerId=o.id;break}
+ case 'offer.activate':{const o=find(b.offers,p.offerId);need(o.status==='DRAFT','INVALID_STATE');o.status='ACTIVE';event.offerId=o.id;break}
+ case 'offer.archive':{const o=find(b.offers,p.offerId);need(o.status!=='ARCHIVED','INVALID_STATE');o.status='ARCHIVED';event.offerId=o.id;break}
+ case 'order.self':case 'order.create':{
+   const o=find(b.offers,p.offerId);need(o.status==='ACTIVE','INVALID_STATE');need(o.category!=='MEMBERSHIP','DUE_LINK_REQUIRED');
+   const buyer=s.members.find(m=>m.id===p.memberId&&m.clubId===c.id&&m.status==='APPROVED');need(buyer&&buyer.playerOnly!==true&&(p.action!=='order.self'||buyer.uid===a.uid),'FORBIDDEN');
+   need(p.action!=='order.self'||p.expectedUnitPrice===o.unitPrice,'STALE');const q=int(p.quantity,1,10000);need(used(o.id)+q<=o.capacity,'CAPACITY');need(b.orders.length<1000,'CAPACITY');
+   const amount=int(q*o.unitPrice,0,1000000000),orderId=id();
+   const order={id:orderId,offerId:o.id,memberId:buyer.id,quantity:q,offerTitle:o.title,category:o.category,unitPrice:o.unitPrice,amount,currency:'IDR',status:amount===0?'NO_PAYMENT_REQUIRED':'AWAITING_PAYMENT',createdAt:ctx.now};
+   b.orders.push(order);if(amount>0)b.invoices.push({id:id(),orderId,amount,currency:'IDR',status:'UNPAID',createdAt:ctx.now});event.orderId=orderId;break}
+ case 'order.cancel':{const o=find(b.orders,p.orderId);need(['AWAITING_PAYMENT','NO_PAYMENT_REQUIRED'].includes(o.status),'INVALID_STATE');const invoice=b.invoices.find(i=>i.orderId===o.id);need(!invoice||invoice.status==='UNPAID','INVALID_STATE');o.status='CANCELLED';o.cancelReason=label(p.reason,180);if(invoice)invoice.status='CANCELLED';event.orderId=o.id;break}
+ default:throw Error('ACTION_DENIED');
+ }
+ // No receipt, cash, dues, fulfillment, public publication or external calls.
+ // Atomic return lets the future adapter commit once or reject without mutation.
+ verified(b);const next=copy(s);next.clubs.find(x=>x.id===c.id).businessCore=b;next.rev=s.rev+1;
+ return {state:next,event};
+}
+root.GBBusinessCore={blank,project,memberProject,apply,inspect};
+
+})(globalThis);
+/* Internal club catalogue pilot. Separate root aggregate; never generic club projection. */
+(function(root){'use strict';
+const B=typeof module==='object'&&module.exports?require('./business-core'):root.GBBusinessCore;
+const categories=['MERCHANDISE','ACADEMY','VENUE'],roles=['OWNER','TREASURER','MATCH_ADMIN','MEMBER'];
+const clone=x=>JSON.parse(JSON.stringify(x)),need=(v,c)=>{if(!v)throw Error(c)};
+const records=s=>s.businessRecords===undefined?[]:s.businessRecords;
+function inspect(s){
+ try{const rows=records(s);need(Array.isArray(rows)&&rows.length<=10,'BUSINESS_CAPACITY');need(new Set(rows.map(r=>r.clubId)).size===rows.length,'BUSINESS_INTEGRITY');
+ let orders=0;
+ for(const r of rows){need(s.clubs.some(c=>c.id===r.clubId)&&B.inspect(r.data).ok,'BUSINESS_INTEGRITY');need(r.data.offers.length<=20&&r.data.orders.length<=100&&r.data.offers.every(o=>categories.includes(o.category)),'BUSINESS_CAPACITY');need(r.data.orders.every(o=>categories.includes(o.category)&&s.members.some(m=>m.clubId===r.clubId&&m.id===o.memberId)),'BUSINESS_INTEGRITY');orders+=r.data.orders.length}
+ need(orders<=200,'BUSINESS_CAPACITY');return true}catch{return false}
+}
+function allowed(s,a,id,cfg){
+ return cfg?.enabled===true&&cfg.clubIds.includes(id)&&s.clubs.some(c=>c.id===id&&c.status==='APPROVED')&&s.members.some(m=>m.clubId===id&&m.uid===a.uid&&m.playerOnly!==true&&m.status==='APPROVED'&&roles.includes(m.role));
+}
+function scope(s,id){
+ need(inspect(s),'BUSINESS_INTEGRITY');const row=records(s).find(r=>r.clubId===id);
+ return {...s,clubs:s.clubs.map(c=>c.id===id?{...c,businessCore:row?.data??B.blank()}:c)};
+}
+function project(s,a,cfg){
+ need(inspect(s),'BUSINESS_INTEGRITY');return s.clubs.filter(c=>allowed(s,a,c.id,cfg)).map(c=>{
+ const m=s.members.find(m=>m.clubId===c.id&&m.uid===a.uid&&m.playerOnly!==true);
+ const x=scope(s,c.id),manage=['OWNER','TREASURER'].includes(m.role);
+ return {clubId:c.id,manage,member:B.memberProject(x,a,c.id),...(manage?{records:B.project(x,a,c.id)}:{})};
+ });
+}
+function apply(s,a,p,cfg,ctx){
+ need(allowed(s,a,p.clubId,cfg),'ACTION_DENIED');need(inspect(s),'BUSINESS_INTEGRITY');
+ const action=p.action.slice('business.'.length);
+ need(['offer.create','offer.edit','offer.activate','offer.archive','order.create','order.self','order.cancel'].includes(action),'ACTION_DENIED');
+ if(action.startsWith('offer.')&&p.offer)need(categories.includes(p.offer.category),'INVALID_INPUT');
+ const x=scope(s,p.clubId),result=B.apply(x,a,{...p,action},ctx),data=result.state.clubs.find(c=>c.id===p.clubId).businessCore;
+ const next=clone(s);next.businessRecords=records(next).filter(r=>r.clubId!==p.clubId);next.businessRecords.push({clubId:p.clubId,data});
+ need(inspect(next),'BUSINESS_CAPACITY');
+ // Existing dispatcher owns global revision, receipt and atomic write.
+ s.businessRecords=next.businessRecords;
+ s.audit.push({...result.event,action:p.action,requestId:p.requestId});
+}
+const api={inspect,project,apply};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBBusinessRuntime=api;
+})(globalThis);
+
+function gbBusinessConfig_(){const p=gbaProps_();return {enabled:p.getProperty('GB_BUSINESS_ENABLED')==='true',clubIds:String(p.getProperty('GB_BUSINESS_CLUB_ALLOWLIST')||'').split(',').map(x=>x.trim()).filter(Boolean)}}
+
 /* GASBOLA integration contract. Preparation is not activation; no network I/O here. */
 (function(root){'use strict';
 const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)};
@@ -1020,3 +1142,5 @@ function gbIntegrationConfigure_(c,p){
   return GBIntegrationRegistry.adminView(props);
  });
 }
+
+function gbIntegrationAdminSafe_(props){try{return GBIntegrationRegistry.adminView(props)}catch(e){return {executionEnabled:false,mode:'CONFIGURATION_ERROR',services:[],tasks:[],policyError:true}}}
