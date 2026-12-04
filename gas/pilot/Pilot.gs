@@ -1733,5 +1733,5 @@ function gbIntegrationOperations_(c,p){
 /* Read-only feature availability, derived from current server authorization, never from client flags. */
 function gbAIPreparationView_(s,actor){
  const props=gbaProps_(),cfg=gbDocumentConfig_(),clubs=s.clubs.filter(c=>GBDocumentStore.allowed(s,actor,c.id,cfg)).map(c=>c.id);
- return {libraryClubIds:props.getProperty('GB_PRIVATE_LIBRARY_ENABLED')==='true'?clubs:[],quoteClubIds:props.getProperty('GB_AI_QUOTE_ENABLED')==='true'?clubs:[],visualClubIds:props.getProperty('GB_VISUAL_PLAN_ENABLED')==='true'?clubs:[],executionEnabled:false}
+ return {libraryClubIds:props.getProperty('GB_PRIVATE_LIBRARY_ENABLED')==='true'?clubs:[],quoteClubIds:props.getProperty('GB_AI_QUOTE_ENABLED')==='true'?clubs:[],visualClubIds:props.getProperty('GB_VISUAL_PLAN_ENABLED')==='true'?clubs:[],visualSkills:props.getProperty('GB_VISUAL_PLAN_ENABLED')==='true'&&clubs.length?GBAISkills.manifest().filter(t=>['IMAGE','VIDEO'].includes(t.capability)):[],executionEnabled:false}
 }

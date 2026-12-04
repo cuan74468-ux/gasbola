@@ -242,3 +242,5 @@ test('new preparation availability is owner scoped and old studio cannot bypass 
  a.throws(()=>f.env.gbAIProviderRun_(f.c,'O','any-job'),/ACTION_DENIED/);
  a.equal(f.writes,0);a.ok(!JSON.stringify(f.dispatch(tokens.o)).includes('private-legacy-key'));
 });
+
+test('visual skill manifest is server-derived and limited to allowlisted owners',()=>{const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true'});const o=f.dispatch(tokens.o).aiPreparation; a.equal(o.visualSkills.length,7);a.equal(o.visualSkills.filter(t=>t.capability==='VIDEO').length,1);a.ok(o.visualSkills.every(t=>!Object.hasOwn(t,'instruction')&&!Object.hasOwn(t,'system')));a.equal(f.dispatch(tokens.x).aiPreparation.visualSkills.length,0);f.props.GB_VISUAL_PLAN_ENABLED='false';a.equal(f.dispatch(tokens.o).aiPreparation.visualSkills.length,0)});
