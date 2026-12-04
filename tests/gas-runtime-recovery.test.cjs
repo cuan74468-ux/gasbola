@@ -204,3 +204,31 @@ test('admin can choose compatible visual provider per skill; descriptor stays se
  delete f.props.GB_INT_SEEDREAM_IMAGE_KEY;a.throws(()=>W.buildRequest(f.read(),{uid:'O'},q,props,cfg,ctx),/CONNECTOR_NOT_READY/);
  configure(tokens.admin,2,'DEEPSEEK_TEXT','sponsor.proposal',512);a.equal(f.env.GBIntegrationRegistry.adminView(props).tasks.find(t=>t.id==='sponsor.proposal').policy.connector,'DEEPSEEK_TEXT');a.equal(f.writes,0);
 });
+
+test('Super Admin budget draft is versioned, capability bounded, secret-free and never activates provider',()=>{
+ const f=fixture(),run=(token,payload)=>f.env.gbIntegrationOperations_(f.c,{action:'integration.budget',token,payload,actor:{uid:'A',admin:true}}),p={rev:0,requestId:'12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa',policy:{dailyEstimatedIdr:100,providers:[{connector:'DEEPSEEK_TEXT',dailyCalls:2,estimatedIdrPerCall:25}]}};
+ f.props.GB_INT_DEEPSEEK_TEXT_KEY='private-admin-test-key';
+ for(const t of [tokens.o,tokens.x,tokens.d])a.throws(()=>run(t,p),/FORBIDDEN/);
+ a.throws(()=>run(tokens.admin,{...p,policy:{...p.policy,providers:[{connector:'FLUX_IMAGE',dailyCalls:2,estimatedIdrPerCall:25}]}}),/DISPATCH_POLICY/);
+ const v=run(tokens.admin,p);a.equal(v.operations.budgetRevision,1);a.equal(v.operations.budget.dailyEstimatedIdr,100);a.equal(v.operations.dispatchGateEnabled,false);a.ok(!JSON.stringify(v).includes('private-admin-test-key'));a.equal(run(tokens.admin,p).operations.budgetRevision,1);
+ a.throws(()=>run(tokens.admin,{...p,policy:{...p.policy,dailyEstimatedIdr:200}}),/REQUEST_CONFLICT/);
+ a.throws(()=>run(tokens.admin,{...p,requestId:'87654321-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}),/STALE/);
+ f.props.GB_AI_PROVIDER_DISPATCH_ENABLED='true';a.throws(()=>run(tokens.admin,{...p,rev:1,requestId:'87654321-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}),/ACTION_DENIED/);
+ a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.operations.budgetRevision,1);a.equal(Object.hasOwn(f.dispatch(tokens.o),'integrationAdmin'),false);a.equal(f.writes,0);
+});
+test('expired never-dispatched reservation recovery is admin scoped, atomic, idempotent and not provider refund',()=>{
+ const f=fixture(),q={clubId:f.clubId,documentId:'document-00000000001',documentRev:1,requestId:'quote-request-0000001'};
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_AI_QUOTE_ENABLED:'true',GB_AI_CREDIT_PILOT_ENABLED:'true',GB_INT_DEEPSEEK_TEXT_KEY:'synthetic-key',GB_INT_DEEPSEEK_TEXT_MODEL:'test-model'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'sponsor.proposal',connector:'DEEPSEEK_TEXT',credits:7,maxTokens:512}}});
+ f.env.gbDocumentDispatch_(f.c,{action:'document.save',token:tokens.o,payload:{clubId:f.clubId,id:q.documentId,requestId:'document-request-0001',expectedRev:0,data:{title:'Proposal',partner:'Mitra uji',purpose:'Latihan',benefits:'Logo',deliverables:'Laporan',duration:'3 bulan',value:50000}}});
+ const s=f.read(),C=f.env.GBAICreditStore;C.grant(s,'O',{id:'grant-event-01',requestId:'grant-request-01',at:'2026-12-04T02:00:00Z',type:'GRANT',payload:{amount:10,reference:'synthetic-funding-01'}},{trusted:true,account:'O',role:'CREDIT_ADMIN',verifiedReference:'synthetic-funding-01'});f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ const quote=f.env.gbAIQuoteDispatch_(f.c,{token:tokens.o,payload:q}).quote,job=f.env.gbAICreditReserve_(f.c,{token:tokens.o,payload:{clubId:f.clubId,quoteId:quote.id,requestId:'credit-request-00001',consent:true}}).jobId;
+ const run=token=>f.env.gbIntegrationOperations_(f.c,{action:'integration.expire',token,payload:{jobId:job}});
+ a.throws(()=>run(tokens.admin),/ACTION_DENIED/);f.props.GB_AI_RECOVERY_ENABLED='true';a.throws(()=>run(tokens.o),/FORBIDDEN/);a.throws(()=>run(tokens.admin),/INVALID_STATE/);
+ // Synthetic clock-independent fixture: shift receipt issuance and expiry together.
+ const expired=f.read();expired.aiQuoteReceipts[0].issuedAt-=600000;expired.aiQuoteReceipts[0].quote.expiresAt-=600000;f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),expired);
+ const ops=f.dispatch(tokens.admin,'admin.view').integrationAdmin.operations;a.equal(ops.attention[0].expired,true);a.ok(!Object.hasOwn(ops.attention[0],'account'));a.ok(!JSON.stringify(ops).includes(quote.inputDigest));
+ const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>run(tokens.admin),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ a.equal(run(tokens.admin).operations.counts.RELEASED,1);a.equal(f.writes,writes+1);a.equal(run(tokens.admin).operations.counts.RELEASED,1);a.equal(f.writes,writes+1);
+ a.equal(C.view(f.read(),{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance.available,10);a.equal(f.read().cash.length,0);
+});

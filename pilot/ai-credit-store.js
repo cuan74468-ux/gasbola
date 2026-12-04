@@ -92,8 +92,20 @@ function finish(s,account,jobId,authority,raw,ctx){
  const r=append(s,account,{id:ctx.id(),requestId:'capture:'+jobId,at:new Date(ctx.now).toISOString(),type:'CAPTURE',payload:{jobId,outputRef:output.id,evidenceRef:output.evidenceRef}},{...authority,outputStored:true,outputRef:output.id},output);
  return {status:r.state.jobs[jobId].status,outputId:output.id,replayed:false}
 }
+// Expired, never-dispatched reservations only. Authorization bound to trusted platform admin.
+function expireReserved(s,jobId,authority,ctx){
+ need(authority?.trusted===true&&authority.admin===true&&typeof authority.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(authority.actor),'FORBIDDEN');
+ need(reqId(jobId)&&ctx&&Number.isSafeInteger(ctx.now)&&typeof ctx.id==='function','INVALID_INPUT');need(inspect(s),'LEDGER_INTEGRITY');
+ const row=rows(s).find(r=>r.journal.events.some(e=>e.type==='RESERVE'&&e.payload.jobId===jobId));need(row,'NOT_FOUND');const account=row.account,v=C.replay(row.journal,account),j=v.jobs[jobId],requestId='expire:'+jobId,prior=v.receipts[requestId];
+ need(!(s.aiDispatchAdmissions||[]).some(x=>x.jobId===jobId),'INVALID_STATE');
+ if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===jobId&&j.status==='RELEASED','LEDGER_INTEGRITY');return {jobId,status:j.status,replayed:true}}
+ const quote=(s.aiQuoteReceipts||[]).find(x=>x.quote.id===j.quoteId)?.quote;
+ need(j.status==='RESERVED'&&quote&&ctx.now>=quote.expiresAt,'INVALID_STATE');
+ const evidenceRef='expired:'+authority.actor;const r=append(s,account,{id:ctx.id(),requestId,at:new Date(ctx.now).toISOString(),type:'RELEASE',payload:{jobId,evidenceRef}},{trusted:true,role:'JOB_WORKER',account,jobId,verifiedReference:evidenceRef});
+ return {jobId,status:r.state.jobs[jobId].status,replayed:false}
+}
 function headroom(s){need(inspect(s),'LEDGER_INTEGRITY');let n=0;for(const row of rows(s)){for(const j of Object.values(C.replay(row.journal,row.account).jobs))if(['RESERVED','RUNNING','UNKNOWN'].includes(j.status))n++}return n*18000}
 // Only an authenticated approved owner may read own account balance; no other club job metadata.
 function view(s,a,clubId,docCfg){need(D.allowed(s,a,clubId,docCfg),'FORBIDDEN');need(inspect(s),'LEDGER_INTEGRITY');const v=C.replay(journal(s,a.uid),a.uid);return {balance:balances(v),jobs:Object.values(v.jobs).filter(j=>j.clubId===clubId).map(j=>({jobId:j.jobId,task:j.task,amount:j.amount,status:j.status})),executionEnabled:false}}
-const api=Object.freeze({inspect,grant,reserve,cancelReserved,view,claim,markUnknown,finish,headroom});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
+const api=Object.freeze({inspect,grant,reserve,cancelReserved,view,claim,markUnknown,finish,expireReserved,headroom});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAICreditStore=api;
 })(globalThis);
