@@ -1,6 +1,6 @@
 /* Motion is presentation only: no network calls, fabricated metrics or changes to canonical text. */
 (function(){'use strict';
- const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong';
+ const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong,#screen .gb-squad-metrics strong,#dialog .demo-skill-list strong,#dialog .demo-skill-list progress,#dialog .football-stats strong';
  const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map(),observed=new Set(),scores=new Map(),scannedScores=new WeakSet();
  let observer;
  function clear(el){
@@ -38,7 +38,7 @@
   if('IntersectionObserver'in window)observer=new IntersectionObserver(entries=>{for(const e of entries)if(e.isIntersecting){observer.unobserve(e.target);observed.delete(e.target);reveal(e.target)}},{threshold:.12});
   let queued=false;
   const schedule=()=>{if(queued)return;queued=true;requestAnimationFrame(()=>{queued=false;scan()})};
-  const screen=document.getElementById('screen');if(screen)new MutationObserver(schedule).observe(screen,{subtree:true,childList:true});
+  for(const id of ['screen','dialog']){const el=document.getElementById(id);if(el)new MutationObserver(schedule).observe(el,{subtree:true,childList:true})}
   reduced.addEventListener?.('change',()=>{if(reduced.matches)for(const el of running.keys())clear(el)});
   document.addEventListener('visibilitychange',()=>{if(document.hidden)for(const el of running.keys())clear(el)});
   scan();
