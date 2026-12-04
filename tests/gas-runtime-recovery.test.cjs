@@ -406,3 +406,14 @@ test('shared budget preflight denies missing and over-ceiling visual provider es
  f.props.GB_AI_DISPATCH_POLICY_V1=JSON.stringify({dailyEstimatedIdr:100,providers:[{connector:'DEEPSEEK_TEXT',dailyCalls:2,estimatedIdrPerCall:20},{connector:'FLUX_IMAGE',dailyCalls:1,estimatedIdrPerCall:100}]});
  const v=P.checkBudget(s,props,'FLUX_IMAGE',Date.now());a.equal(v.estimatedIdr,100);a.equal(v.remainingEstimatedIdr,0);a.equal(v.admissionRecorded,false);a.equal(s.aiDispatchAdmissions,undefined);a.throws(()=>P.checkBudget(s,props,'SEEDREAM_IMAGE',Date.now()),/DISPATCH_POLICY/);a.equal(f.writes,0);
 });
+
+test('FLUX media output validates job binding, response digest, JPEG structure and expected dimensions',()=>{
+ const f=fixture(),O=f.env.GBVisualOutput,F=f.env.GBFluxResponse,providerJobId='flux-job-123',receipt=F.accepted(200,JSON.stringify({id:providerJobId,polling_url:'https://api.bfl.ai/v1/get_result?id='+providerJobId})),response={status:200,body:JSON.stringify({id:providerJobId,status:'Ready',result:{sample:'https://delivery.example.test/output.jpg?sig=private'}})},ctx={digest,sha256Bytes:b=>crypto.createHash('sha256').update(Buffer.from(b)).digest('hex')};
+ const job={id:'visual-job-000000001',clubId:f.clubId,account:'O',connector:'FLUX_IMAGE',model:'flux-2-pro',capability:'IMAGE',status:'ACCEPTED',providerJobId,aspect:'1:1'};
+ // Synthetic structural JPEG fixture, not a decodable production image.
+ const bytes=[255,216,255,192,0,11,8,4,0,4,0,1,1,17,0,255,218,0,8,1,1,0,0,63,0,1,2,3,4,5,6,7,8,255,217],delivery={trusted:true,providerJobId,responseDigest:digest(response.body),status:200,mime:'image/jpeg',bytes};
+ const out=O.verify(job,receipt,response,delivery,ctx);a.equal(out.width,1024);a.equal(out.height,1024);a.equal(out.digest,ctx.sha256Bytes(bytes));a.equal(out.bytes,bytes.length);a.equal(out.executionEnabled,false);a.ok(!JSON.stringify(out).includes('private'));a.ok(!Array.isArray(out.bytes));
+ a.throws(()=>O.verify({...job,aspect:'16:9'},receipt,response,delivery,ctx),/OUTPUT_DIMENSIONS/);a.throws(()=>O.verify(job,receipt,response,{...delivery,trusted:false},ctx),/OUTPUT_UNVERIFIED/);a.throws(()=>O.verify(job,receipt,response,{...delivery,responseDigest:digest('wrong')},ctx),/OUTPUT_UNVERIFIED/);a.throws(()=>O.verify(job,receipt,response,{...delivery,mime:'text/html'},ctx),/OUTPUT_UNVERIFIED/);
+ for(const bad of [[...bytes,0],bytes.slice(0,-2),[255,216,...Array(40).fill(0),255,217]])a.throws(()=>O.jpeg(bad),/OUTPUT_INVALID/);
+ a.equal(f.writes,0);a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/visual-output.js','utf8').trim()));
+});
