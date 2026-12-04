@@ -12,7 +12,7 @@ function scenario(L){
  a.throws(()=>go(event('GRANT',{amount:10,reference:'verified-grant'}),user),/FORBIDDEN/);go(event('GRANT',{amount:10,reference:'verified-grant'}),grant);
  const p={jobId:'J',quoteId:'Q',task:quote.task,clubId:'C',connector:quote.connector,amount:3,inputDigest:'digest1'},reserve=event('RESERVE',p);
  a.throws(()=>go(reserve,{...user,now:201}),/QUOTE_REQUIRED/);a.throws(()=>go(reserve,{...user,clubId:'X'}),/QUOTE_REQUIRED/);a.throws(()=>go({...reserve,payload:{...p,amount:1}},user),/QUOTE_REQUIRED/);
- let v=go(reserve,user).state;a.equal(v.available,7);a.equal(v.reserved,3);a.equal(go(reserve,user).replayed,true);a.throws(()=>go({...reserve,payload:{...p,amount:2}},user),/REQUEST_CONFLICT/);
+ let v=go(reserve,user).state;a.equal(v.available,7);a.equal(v.reserved,3);a.equal(go(reserve,user).replayed,true);a.throws(()=>go(reserve,grant),/QUOTE_REQUIRED/);a.throws(()=>go(event('RESERVE',{...p,jobId:'J2'}),user),/LEDGER_INTEGRITY/);a.throws(()=>go({...reserve,payload:{...p,amount:2}},user),/REQUEST_CONFLICT/);
  go(event('START',{jobId:'J'}),worker);go(event('UNKNOWN',{jobId:'J'}),worker);
  const capture=event('CAPTURE',{jobId:'J',outputRef:'asset:1',evidenceRef:'provider-evidence'});a.throws(()=>go(capture,{...worker,outputStored:false}),/FORBIDDEN/);v=go(capture,worker).state;a.equal(v.captured,3);a.equal(v.reserved,0);a.equal(v.available,7);a.equal(go(capture,worker).replayed,true);a.throws(()=>go(event('RELEASE',{jobId:'J',evidenceRef:'provider-evidence'}),worker),/LEDGER_INTEGRITY/);
  a.throws(()=>go(event('GRANT',{amount:10,reference:'verified-grant'}),grant),/LEDGER_INTEGRITY/);a.throws(()=>L.replay(j,'other'),/LEDGER_INTEGRITY/);a.equal(L.replay(j,account).captured,3)
