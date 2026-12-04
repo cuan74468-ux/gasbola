@@ -1,4 +1,6 @@
 # Revenue workflow — output contract
+
+> **Arah produk aktif (4 Desember 2026):** [Product Masterplan](PRODUCT-MASTERPLAN.md) berlaku untuk pengembangan baru. Dokumen ini tetap rekaman keputusan/versi pada tanggal asal; fakta audit dan pembatasan keamanan tidak dihapus. Manual gratis lengkap, AI kontekstual berbayar opsional, output nyata dan pemisahan revenue klub/platform menjadi standar baru.
 Existing GAS v1.9.33; no schema, provider or live payment changes.
 - Open Mabar: existing agenda → open guest slots → guest directory listing → share invitation → review guests. Only open future non-archived agenda can be shared. Demo is labeled; no external registration link in demo.
 - Membership: draft program → dues cycle → actual unpaid/paid status and cash workflow → invite members when allowed. Draft price is not automatically a bill.

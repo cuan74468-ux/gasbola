@@ -918,7 +918,7 @@ function inspect(b){
 function verified(b){need(inspect(b).ok,'BUSINESS_INTEGRITY');return b}
 function project(s,a,clubId){return copy(verified(aggregate(access(s,a,clubId,['OWNER','TREASURER'],true))))}
 function memberProject(s,a,clubId){
- const c=access(s,a,clubId,['OWNER','TREASURER','MATCH_ADMIN','PLAYER']),b=verified(aggregate(c)),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid&&x.playerOnly!==true);
+ const c=access(s,a,clubId,['OWNER','TREASURER','MATCH_ADMIN','MEMBER']),b=verified(aggregate(c)),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid&&x.playerOnly!==true);
  const orders=b.orders.filter(o=>o.memberId===m.id);
  return copy({offers:b.offers.filter(o=>o.status==='ACTIVE').map(o=>({id:o.id,category:o.category,title:o.title,unitPrice:o.unitPrice,remaining:o.capacity-b.orders.filter(x=>x.offerId===o.id&&x.status!=='CANCELLED').reduce((n,x)=>n+x.quantity,0)})),orders,invoices:b.invoices.filter(i=>orders.some(o=>o.id===i.orderId))});
 }
@@ -926,7 +926,7 @@ function apply(s,a,p,ctx){
  need(p&&typeof p.action==='string'&&ctx&&typeof ctx.id==='function'&&typeof ctx.now==='string');
  need(Number.isSafeInteger(s.rev)&&p.rev===s.rev,'STALE');
  const draftActions=['offer.create','offer.edit','offer.archive'];
- const c=access(s,a,p.clubId,p.action.startsWith('offer.')?['OWNER']:p.action==='order.self'?['OWNER','TREASURER','MATCH_ADMIN','PLAYER']:['OWNER','TREASURER'],draftActions.includes(p.action));
+ const c=access(s,a,p.clubId,p.action.startsWith('offer.')?['OWNER']:p.action==='order.self'?['OWNER','TREASURER','MATCH_ADMIN','MEMBER']:['OWNER','TREASURER'],draftActions.includes(p.action));
  const b=copy(verified(aggregate(c)));const event={clubId:c.id,uid:a.uid,at:ctx.now,action:p.action};
  const id=()=>{const v=ctx.id();need(typeof v==='string'&&v.length>0&&![...b.offers,...b.orders,...b.invoices].some(x=>x.id===v),'DUP_ID');return v};
  const used=offerId=>b.orders.filter(o=>o.offerId===offerId&&o.status!=='CANCELLED').reduce((n,o)=>n+o.quantity,0);
@@ -957,7 +957,7 @@ root.GBBusinessCore={blank,project,memberProject,apply,inspect};
 /* Internal club catalogue pilot. Separate root aggregate; never generic club projection. */
 (function(root){'use strict';
 const B=typeof module==='object'&&module.exports?require('./business-core'):root.GBBusinessCore;
-const categories=['MERCHANDISE','ACADEMY','VENUE'],roles=['OWNER','TREASURER','MATCH_ADMIN','PLAYER'];
+const categories=['MERCHANDISE','ACADEMY','VENUE'],roles=['OWNER','TREASURER','MATCH_ADMIN','MEMBER'];
 const clone=x=>JSON.parse(JSON.stringify(x)),need=(v,c)=>{if(!v)throw Error(c)};
 const records=s=>s.businessRecords===undefined?[]:s.businessRecords;
 function inspect(s){

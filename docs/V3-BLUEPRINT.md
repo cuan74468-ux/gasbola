@@ -1,4 +1,6 @@
 # GASBOLA V3 — revisi ruang lingkup 1 Desember 2026
+
+> **Arah produk aktif (4 Desember 2026):** [Product Masterplan](PRODUCT-MASTERPLAN.md) berlaku untuk pengembangan baru. Dokumen ini tetap rekaman keputusan/versi pada tanggal asal; fakta audit dan pembatasan keamanan tidak dihapus. Manual gratis lengkap, AI kontekstual berbayar opsional, output nyata dan pemisahan revenue klub/platform menjadi standar baru.
 Owner menambah liga internal empat hari, pengacakan jadwal antar tim, top skor dan assist sepanjang liga. Blueprint terbaru: 24 player + 4 GK, siklus 30 hari, iuran default 150000, GK gratis default, spin GK-first 2–4 tim, sparring ACC eksklusif owner, timer dan skor. Stack tetap vanilla JS + GAS + Sheets + Drive.
 ## Keputusan desain sementara
 - Siklus 30 hari dengan end-date eksklusif. Iuran per siklus diarsipkan (tidak menghapus pembayaran lama). Kuota aktif berdasarkan posisi. Penggantian/deaktivasi member belum ada dalam domain kandidat; perlu aturan pelestarian histori.

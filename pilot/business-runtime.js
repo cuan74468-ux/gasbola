@@ -1,7 +1,7 @@
 /* Internal club catalogue pilot. Separate root aggregate; never generic club projection. */
 (function(root){'use strict';
 const B=typeof module==='object'&&module.exports?require('./business-core'):root.GBBusinessCore;
-const categories=['MERCHANDISE','ACADEMY','VENUE'],roles=['OWNER','TREASURER','MATCH_ADMIN','PLAYER'];
+const categories=['MERCHANDISE','ACADEMY','VENUE'],roles=['OWNER','TREASURER','MATCH_ADMIN','MEMBER'];
 const clone=x=>JSON.parse(JSON.stringify(x)),need=(v,c)=>{if(!v)throw Error(c)};
 const records=s=>s.businessRecords===undefined?[]:s.businessRecords;
 function inspect(s){

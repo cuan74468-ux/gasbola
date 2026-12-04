@@ -1,5 +1,7 @@
 # Creator Workspace foundation — candidate v1.9.27
 
+> **Arah produk aktif (4 Desember 2026):** [Product Masterplan](PRODUCT-MASTERPLAN.md) berlaku untuk pengembangan baru. Dokumen ini tetap rekaman keputusan/versi pada tanggal asal; fakta audit dan pembatasan keamanan tidak dihapus. Manual gratis lengkap, AI kontekstual berbayar opsional, output nyata dan pemisahan revenue klub/platform menjadi standar baru.
+
 Authority: private GASBOLA masterplan 3 December 2026. Club Creator setup before recruitment; DANA-first affiliate monetization is the platform strategy. No provider access, affiliate code, payment processing, or checkout is enabled by this release.
 
 ## New behavior

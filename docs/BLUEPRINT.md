@@ -1,4 +1,6 @@
 # GASBOLA — Blueprint 01
+
+> **Arah produk aktif (4 Desember 2026):** [Product Masterplan](PRODUCT-MASTERPLAN.md) berlaku untuk pengembangan baru. Dokumen ini tetap rekaman keputusan/versi pada tanggal asal; fakta audit dan pembatasan keamanan tidak dihapus. Manual gratis lengkap, AI kontekstual berbayar opsional, output nyata dan pemisahan revenue klub/platform menjadi standar baru.
 Tanggal: 1 Desember 2026. Owner: Linggau AI Studio.
 
 ## Tujuan

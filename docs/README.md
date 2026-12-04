@@ -4,6 +4,10 @@ Mulai dari [Status terkini pada audit](STATUS.md). Dokumen lama dipertahankan un
 
 ## Status dan panduan utama
 
+- [PRODUCT MASTERPLAN — acuan aktif](PRODUCT-MASTERPLAN.md)
+- [Kontrak workflow (kode)](../pilot/workflow-contract.js)
+- [REVENUE WORKFLOW](REVENUE-WORKFLOW.md)
+
 - [STATUS](STATUS.md)
 - [Audit branch 3 Desember — sesi akhir](BRANCH-HYGIENE-20261203-FINAL.md)
 - [CLIENT REQUIREMENTS 20261201](CLIENT-REQUIREMENTS-20261201.md)

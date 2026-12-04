@@ -1,4 +1,6 @@
 # Checkpoint 01 — 1 Desember 2026
+
+> **Arah produk aktif (4 Desember 2026):** [Product Masterplan](PRODUCT-MASTERPLAN.md) berlaku untuk pengembangan baru. Dokumen ini tetap rekaman keputusan/versi pada tanggal asal; fakta audit dan pembatasan keamanan tidak dihapus. Manual gratis lengkap, AI kontekstual berbayar opsional, output nyata dan pemisahan revenue klub/platform menjadi standar baru.
 - Owner menyetujui repository publik dan penggunaan data fiktif bila perlu.
 - Repo awal berisi README; baseline backend 367 baris ditemukan dari pekerjaan terdahulu.
 - Folder Drive proyek dan spreadsheet STAGING dengan lima header tab telah disiapkan. ID database privat tidak disimpan dalam repo.
