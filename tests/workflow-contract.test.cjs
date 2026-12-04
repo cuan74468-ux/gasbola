@@ -1,0 +1,4 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),W=require('../pilot/workflow-contract');
+test('build manage grow contracts have unique IDs and real outputs without forced AI spend',()=>{a.equal(W.inspect(),true);a.equal(W.workflows.length,12);a.deepEqual([...new Set(W.workflows.map(w=>w.phase))],['BUILD','MANAGE','GROW']);for(const w of W.workflows){a.ok(w.output&&w.kind);a.equal(w.manual.required,true);a.equal(w.manual.creditCost,0);a.equal(w.ai.enabled,false);a.equal(w.ai.pricing,'QUOTE_REQUIRED');a.ok(w.stages.includes('SAVE'));a.ok(w.stages.includes('HANDOVER'));a.ok(w.stages.includes('MONITOR'))}});
+test('registry is immutable and unknown workflow fails closed',()=>{a.equal(W.get('missing'),null);a.throws(()=>{W.get('identity').ai.enabled=true},TypeError);a.throws(()=>{W.workflows.push({})},TypeError);a.equal(W.get('sponsor').kind,'REVIEWED_DOCUMENT');a.equal(W.get('merchandise').status,'CANDIDATE')});
