@@ -22,6 +22,14 @@ function squadSlot(s,actor,subject,write){
   return {source,teamId,key:'SQUAD:'+subject};
 }
 function target(s,a,p,write){
+ if(p?.kind==='MEMBER_PROFILE'){
+  ok(!write,'ACTION_DENIED');
+  const member=s.members.find(x=>x.id===p.subject);
+  ok(member&&member.status==='APPROVED'&&member.playerOnly!==true&&typeof member.uid==='string'&&member.uid.length>0&&member.photoVisible===true,'FORBIDDEN');
+  ok(s.clubs.some(c=>c.id===member.clubId&&c.status==='APPROVED')&&s.members.some(x=>x.clubId===member.clubId&&x.uid===a.uid&&x.playerOnly!==true&&x.status==='APPROVED'),'FORBIDDEN');
+  return 'PROFILE:'+member.uid;
+ }
+
   if(p?.kind==='SQUAD'){
     ok(!write,'ACTION_DENIED');
     return squadSlot(s,a,p.subject,false).key;

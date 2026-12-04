@@ -45,6 +45,15 @@ jobs:
       - run: node tests/pilot-social-profile-browser.cjs
       - run: node tests/brand-browser.cjs
       - run: node tests/internal-workspace-browser.cjs
+        env:
+          GB_TEST_STUDIO_IMAGES: ${{ runner.temp }}/gasbola-studio-qa
       - run: node tests/owner-parity-shell-browser.cjs
       - run: node tests/ui-kit-controls-browser.cjs
       - run: node tests/motion-browser.cjs
+      - name: Bukti visual dashboard dan Studio (data uji)
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-studio-cms-mobile
+          path: ${{ runner.temp }}/gasbola-studio-qa/*.png
+          if-no-files-found: error
+          retention-days: 7

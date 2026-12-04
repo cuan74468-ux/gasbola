@@ -103,3 +103,66 @@ test('legacy pending owner can enable private setup without bypassing verificati
  assert.throws(()=>run(s,owner,'club.businessDraft',{clubId,draft}),/FORBIDDEN/);run(s,owner,'club.setup.enable',{clubId});run(s,owner,'club.businessDraft',{clubId,draft});run(s,owner,'club.withdraw',{clubId,reason:'Change plan'});
  assert.equal(c.status,'REJECTED');assert.equal(c.privateSetup,undefined);assert.equal(P.view(s,owner).clubs[0].businessDraft,undefined);assert.equal(s.audit.length,4);assert.ok(I.inspect(s).ok);
 });
+
+function studioFixture(provider='GEMINI') {
+ const crypto=require('node:crypto'), env={};
+ vm.runInNewContext(fs.readFileSync('gas/pilot/Pilot.gs','utf8'),env);
+ const values={GB_PILOT_ENABLED:'true',GB_STUDIO_ENABLED:'true',GB_STUDIO_PROVIDER:provider,
+  GB_STUDIO_CLUBS:'alpha',GB_STUDIO_DAILY_LIMIT:'6',['GB_STUDIO_'+provider+'_MODEL']:'model-test',['GB_STUDIO_'+provider+'_KEY']:'test-only'};
+ const props={getProperty:k=>values[k]??null,setProperty:(k,v)=>{values[k]=v}};
+ const state={clubs:[{id:'alpha',status:'APPROVED'},{id:'other',status:'APPROVED'}],members:[{uid:'u1',clubId:'alpha',status:'APPROVED',role:'OWNER'}]};
+ const context={state,demo:false}, actor={uid:'u1'};
+ let locked=false;
+ const calls=[], outputs={
+  GEMINI:{candidates:[{content:{parts:[{thought:true,text:'internal'},{text:'Draf klub'}]}}]},
+  DEEPSEEK:{choices:[{message:{content:'Draf klub',reasoning_content:'internal'}}]},
+  CLAUDE:{content:[{type:'thinking',thinking:'internal'},{type:'text',text:'Draf klub'}]}};
+ const reply={status:200,body:outputs[provider]};
+ Object.assign(env,{gbaProps_:()=>props,gbaLock_:fn=>{locked=true;try{return fn()}finally{locked=false}},
+  gbStudioDay_:()=>'2026-12-04',gbaHash_:v=>crypto.createHash('sha256').update(v).digest('hex'),
+  gbaDb_:()=>({getSheetByName:()=>({})}),gbpActor_:(_,p)=>{assert.equal(p.token,'session-fixture');return actor},
+  gbpRead_:()=>state,gbDemoContext_:()=>context,
+  UrlFetchApp:{fetch:(url,opts)=>{assert.equal(locked,false);calls.push({url,opts});return {getResponseCode:()=>reply.status,getContentText:()=>JSON.stringify(reply.body)}}}});
+ const make=(overrides={})=>({token:'session-fixture',payload:{clubId:'alpha',consent:true,brief:'Latihan besok sore.',
+  requestId:crypto.randomUUID(),provider,model:'model-test',day:'2026-12-04',...overrides}});
+ const send=p=>env.gbStudioDraft_({},p);
+ return {env,props,state,context,actor,values,calls,reply,make,send};
+}
+for(const [provider,host] of [['GEMINI','generativelanguage.googleapis.com'],['DEEPSEEK','api.deepseek.com'],['CLAUDE','api.anthropic.com']]){
+ test('studio uses approved '+provider+' only, keeps provider credentials and CMS state private',()=>{
+  const f=studioFixture(provider),before=JSON.stringify(f.state),request=f.make();
+  const manifest=f.env.gbStudioView_(f.context,f.actor);
+  assert.equal(manifest.provider,provider);assert.deepEqual(Array.from(manifest.clubs),['alpha']);
+  assert.ok(!JSON.stringify(manifest).includes('test-only'));assert.ok(!JSON.stringify(f.env.gbStudioAdmin_(f.props)).includes('test-only'));
+  assert.equal(f.send(request).text,'Draf klub');assert.equal(f.calls.length,1);
+  const {url,opts}=f.calls[0];assert.equal(new URL(url).hostname,host);assert.equal(opts.followRedirects,false);
+  assert.equal(Object.values(opts.headers).some(x=>x.includes('test-only')),true);
+  for(const secret of ['alpha','session-fixture','test-only','internal'])assert.ok(!opts.payload.includes(secret));
+  assert.ok(opts.payload.includes(request.payload.brief));assert.equal(JSON.stringify(f.state),before);
+  assert.throws(()=>f.send(request),/STUDIO_ALREADY_SENT/);assert.equal(f.calls.length,1);
+  assert.ok(!f.values.GB_STUDIO_USAGE.includes('Latihan'));assert.ok(!f.values.GB_STUDIO_USAGE.includes('session-fixture'));
+ });
+}
+test('studio enforces current membership, consent, pilot scope, provider changes and daily budget',()=>{
+ const f=studioFixture();const m=f.state.members[0];
+ for(const role of ['MEMBER','TREASURER']){m.role=role;assert.equal(f.env.gbStudioView_(f.context,f.actor),null);assert.throws(()=>f.send(f.make()),/FORBIDDEN/)}
+ m.role='MATCH_ADMIN';assert.throws(()=>f.send(f.make({clubId:'other'})),/FORBIDDEN/);
+ f.actor.uid='someone-else';assert.throws(()=>f.send(f.make()),/FORBIDDEN/);f.actor.uid='u1';
+ f.context.demo=true;assert.throws(()=>f.send(f.make()),/FORBIDDEN/);f.context.demo=false;
+ m.status='PENDING';assert.throws(()=>f.send(f.make()),/FORBIDDEN/);m.status='APPROVED';
+ f.state.clubs[0].status='SUSPENDED';assert.throws(()=>f.send(f.make()),/FORBIDDEN/);f.state.clubs[0].status='APPROVED';
+ assert.throws(()=>f.send(f.make({consent:false})),/INVALID_REQUEST/);
+ assert.throws(()=>f.send(f.make({brief:'a'.repeat(601)})),/INVALID_REQUEST/);
+ for(const variation of [{provider:'CLAUDE'},{model:'other-model'},{day:'2026-12-03'}])assert.throws(()=>f.send(f.make(variation)),/STUDIO_CHANGED/);
+ f.values.GB_STUDIO_ENABLED='false';assert.throws(()=>f.send(f.make()),/STUDIO_UNAVAILABLE/);f.values.GB_STUDIO_ENABLED='true';
+ assert.equal(f.calls.length,0);for(let i=0;i<5;i++)f.send(f.make());assert.throws(()=>f.send(f.make()),/STUDIO_LIMIT/);
+ f.actor.uid='second';f.state.members.push({...m,uid:'second'});f.send(f.make());assert.throws(()=>f.send(f.make()),/STUDIO_LIMIT/);
+});
+test('studio does not retry errors or send a failed draft to another provider',()=>{
+ const f=studioFixture();f.reply.status=429;const same=f.make();
+ assert.throws(()=>f.send(same),/STUDIO_PROVIDER_ERROR/);assert.equal(f.calls.length,1);assert.throws(()=>f.send(same),/STUDIO_ALREADY_SENT/);
+ f.reply.status=200;f.reply.body={};assert.throws(()=>f.send(f.make()),/STUDIO_PROVIDER_ERROR/);
+ f.values.GB_STUDIO_PROVIDER='CLAUDE';assert.equal(f.env.gbStudioView_(f.context,f.actor),null);
+ f.values.GB_STUDIO_CLAUDE_KEY='test-2';f.values.GB_STUDIO_CLAUDE_MODEL='another-model';assert.equal(f.env.gbStudioView_(f.context,f.actor).provider,'CLAUDE');
+ assert.throws(()=>f.send(f.make()),/STUDIO_CHANGED/);assert.equal(f.calls.length,2);
+});
