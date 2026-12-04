@@ -47,3 +47,4 @@ jobs:
       - run: node tests/internal-workspace-browser.cjs
       - run: node tests/owner-parity-shell-browser.cjs
       - run: node tests/ui-kit-controls-browser.cjs
+      - run: node tests/motion-browser.cjs
