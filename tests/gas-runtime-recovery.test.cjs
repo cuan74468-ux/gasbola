@@ -232,3 +232,13 @@ test('expired never-dispatched reservation recovery is admin scoped, atomic, ide
  a.equal(run(tokens.admin).operations.counts.RELEASED,1);a.equal(f.writes,writes+1);a.equal(run(tokens.admin).operations.counts.RELEASED,1);a.equal(f.writes,writes+1);
  a.equal(C.view(f.read(),{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance.available,10);a.equal(f.read().cash.length,0);
 });
+
+test('new preparation availability is owner scoped and old studio cannot bypass new gateway',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_PRIVATE_LIBRARY_ENABLED:'true',GB_AI_QUOTE_ENABLED:'true',GB_VISUAL_PLAN_ENABLED:'true',GB_STUDIO_ENABLED:'true',GB_STUDIO_PROVIDER:'DEEPSEEK',GB_STUDIO_DEEPSEEK_MODEL:'test-model',GB_STUDIO_DEEPSEEK_KEY:'private-legacy-key',GB_STUDIO_DAILY_LIMIT:'5',GB_STUDIO_CLUBS:f.clubId});
+ const o=f.dispatch(tokens.o),x=f.dispatch(tokens.x);a.equal(o.aiPreparation.libraryClubIds[0],f.clubId);a.equal(o.aiPreparation.quoteClubIds[0],f.clubId);a.equal(o.aiPreparation.executionEnabled,false);a.equal(x.aiPreparation.libraryClubIds.length,0);a.equal(Object.hasOwn(f.dispatch(tokens.d),'aiPreparation'),false);a.equal(Object.hasOwn(f.dispatch(tokens.admin,'admin.view'),'aiPreparation'),false);a.ok(o.studioAi);
+ f.props.GB_AI_PROVIDER_DISPATCH_ENABLED='true';f.props.GB_AI_CREDIT_PILOT_ENABLED='true';
+ a.equal(f.dispatch(tokens.o).studioAi,null);a.equal(f.dispatch(tokens.admin,'admin.view').studioAdmin.blockedByNewGateway,true);
+ a.throws(()=>f.env.gbStudioDraft_(f.c,{token:tokens.o,payload:{clubId:f.clubId,consent:true,brief:'Catatan latihan',requestId:'12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}}),/STUDIO_UNAVAILABLE/);
+ a.throws(()=>f.env.gbAIProviderRun_(f.c,'O','any-job'),/ACTION_DENIED/);
+ a.equal(f.writes,0);a.ok(!JSON.stringify(f.dispatch(tokens.o)).includes('private-legacy-key'));
+});
