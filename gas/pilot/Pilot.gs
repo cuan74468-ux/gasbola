@@ -108,11 +108,11 @@ function gbaSession_(c,p,revoke){gbaNeed_(GBAuthCore.challengeValid(p.token),'SE
  const u=users[0];gbaNeed_(gbpAllowed_(u[2],c),'TEST_USER_DENIED');return {expiresAt:r[4],account:{userId:u[0],name:u[3],email:u[2],accountType:'MEMBER',waVerified:false}}
  })}
 function gbaJson_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(e){if(e?.parameter?.view==='public_club_ring'){try{return gbaJson_({ok:true,data:gbPublicRing_()})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}if(e?.parameter?.view==='cms'||e?.parameter?.view==='cms_asset'){try{return gbaJson_({ok:true,data:gbCmsPublic_(e.parameter)})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.9.32',signupOpen:gbpSignupOpen_(),pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
-function doPost(e){let route='invalid';try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=56000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');gbaNeed_(raw.length<=10000||p.action==='media.put'||p.action==='pilot.mutate'&&p.payload?.action==='squad.logo'||['pilot.mutate','admin.mutate'].includes(p.action)&&['club.cms.asset.add','platform.cms.asset.add'].includes(p.payload?.action),'INVALID_REQUEST');const c=gbaConfig_(true);let data;route=['auth.begin','auth.exchange','session.me','session.logout','pilot.view','pilot.mutate','admin.view','admin.mutate','cms.asset.get','media.get','media.put','media.remove'].includes(p.action)?p.action:'unknown';
- switch(p.action){case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;case 'pilot.view':case 'pilot.mutate':case 'admin.view':case 'admin.mutate':data=gbpDispatch_(c,p);break;case 'cms.asset.get':data=gbCmsRead_(c,p);break;case 'media.get':case 'media.put':case 'media.remove':data=gbmDispatch_(c,p);break;default:throw Error('ACTION_DENIED')}
+function doGet(e){if(e?.parameter?.view==='public_club_ring'){try{return gbaJson_({ok:true,data:gbPublicRing_()})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}if(e?.parameter?.view==='cms'||e?.parameter?.view==='cms_asset'){try{return gbaJson_({ok:true,data:gbCmsPublic_(e.parameter)})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.9.33',signupOpen:gbpSignupOpen_(),pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
+function doPost(e){let route='invalid';try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=56000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');gbaNeed_(raw.length<=10000||p.action==='media.put'||p.action==='pilot.mutate'&&p.payload?.action==='squad.logo'||['pilot.mutate','admin.mutate'].includes(p.action)&&['club.cms.asset.add','platform.cms.asset.add'].includes(p.payload?.action),'INVALID_REQUEST');const c=gbaConfig_(true);let data;route=['studio.draft','auth.begin','auth.exchange','session.me','session.logout','pilot.view','pilot.mutate','admin.view','admin.mutate','cms.asset.get','media.get','media.put','media.remove'].includes(p.action)?p.action:'unknown';
+ switch(p.action){case 'studio.draft':data=gbStudioDraft_(c,p);break;case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;case 'pilot.view':case 'pilot.mutate':case 'admin.view':case 'admin.mutate':data=gbpDispatch_(c,p);break;case 'cms.asset.get':data=gbCmsRead_(c,p);break;case 'media.get':case 'media.put':case 'media.remove':data=gbmDispatch_(c,p);break;default:throw Error('ACTION_DENIED')}
  return gbaJson_({ok:true,data})
- }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','AUTH_CAPACITY_REVIEW','TEST_USER_DENIED','SIGNUP_CLOSED','SIGNUP_FULL','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];const known=allowed.concat(['PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','USERNAME_TAKEN','RSVP_FULL','SCHEDULE_LOCKED','MEMBER_IN_MATCH','LEDGER_REVIEW','RSVP_LOCKED','GUEST_ACTIVE','GUEST_MEMBER','MEDIA_SIZE','MEDIA_FORMAT','MEDIA_DIMENSIONS','MEDIA_SCHEMA','MEDIA_CAPACITY','FORMAT_INVALID','PILOT_INTEGRITY','DEMO_ACCOUNT_CONFLICT','DEMO_INTEGRITY','PROTECTED_ACCOUNT','CLUB_OWNER','JOIN_CLOSED','INVITE_REQUIRED','CMS_INTEGRITY','CMS_CAPACITY','ASSET_IN_USE','LEAGUE_PLAN_INVALID','LEAGUE_NOT_READY','PREPARATION_STALE','SEASON_WINDOW','SEASON_POSITION_FULL','Periode atau kuota tidak valid','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m);if(!known)console.error('GASBOLA_API_UNEXPECTED route='+route);return gbaJson_({ok:false,error:known?m:'AUTH_ERROR'})}}
+ }catch(err){const m=String(err.message||'');const allowed=['AUTH_NOT_CONFIGURED','AUTH_DISABLED','AUTH_CAPACITY_REVIEW','TEST_USER_DENIED','SIGNUP_CLOSED','SIGNUP_FULL','BUSY','RATE_LIMIT','INVALID_CHALLENGE','INVALID_CALLBACK','STATE_EXPIRED','STATE_MISMATCH','GOOGLE_EXCHANGE_FAILED','SESSION_INVALID','SESSION_EXPIRED','ACCOUNT_DISABLED','ACTION_DENIED','INVALID_REQUEST'];const known=allowed.concat(['STUDIO_UNAVAILABLE','STUDIO_CHANGED','STUDIO_PROVIDER_ERROR','STUDIO_LIMIT','STUDIO_ALREADY_SENT','PILOT_DISABLED','PILOT_NOT_READY','PILOT_SCHEMA','PILOT_CAPACITY','FORBIDDEN','INVALID_INPUT','NOT_FOUND','INVALID_STATE','REQUEST_EXISTS','CLUB_FULL','STALE','INSUFFICIENT_CASH','SCHEDULE_CONFLICT','JERSEY_TAKEN','USERNAME_TAKEN','RSVP_FULL','SCHEDULE_LOCKED','MEMBER_IN_MATCH','LEDGER_REVIEW','RSVP_LOCKED','GUEST_ACTIVE','GUEST_MEMBER','MEDIA_SIZE','MEDIA_FORMAT','MEDIA_DIMENSIONS','MEDIA_SCHEMA','MEDIA_CAPACITY','FORMAT_INVALID','PILOT_INTEGRITY','DEMO_ACCOUNT_CONFLICT','DEMO_INTEGRITY','PROTECTED_ACCOUNT','CLUB_OWNER','JOIN_CLOSED','INVITE_REQUIRED','CMS_INTEGRITY','CMS_CAPACITY','ASSET_IN_USE','LEAGUE_PLAN_INVALID','LEAGUE_NOT_READY','PREPARATION_STALE','SEASON_WINDOW','SEASON_POSITION_FULL','Periode atau kuota tidak valid','Kuota season penuh','Pendaftaran ditutup','Anggota tidak memenuhi syarat','Peserta kurang','Jadwal melewati tengah malam','Assist tidak valid','Aktivitas atau MOTM bukan peserta aktual','Konfirmasi peserta kedua tim','Laga sudah selesai','Tanggal tidak valid','Jumlah laga atau durasi tidak valid']).includes(m);if(!known)console.error('GASBOLA_API_UNEXPECTED route='+route);return gbaJson_({ok:false,error:known?m:'AUTH_ERROR'})}}
 
 /* V4 competition candidate. Pure domain; actor authorization and atomic storage are mandatory at server boundary. */
 (function(root){'use strict';
@@ -469,7 +469,7 @@ function auditDemoCuanHoki(){
  const account=accounts.find(r=>r[0]===uid&&r[4]==='ACTIVE');const live=gbpRead_(ss.getSheetByName(GBP_TAB)),ctx=gbDemoContext_(ss,{uid,admin:GBPlatform.allowed(account[2],c.owner,c.secondaryAdmin)},live);
  gbaNeed_(ctx.demo&&gbCmsAudit_(ss,ctx),'DEMO_INTEGRITY');const report=GBIntegrity.inspect(ctx.state),media=gbmSheet_(ss,false,GBD_MEDIA);
  gbaNeed_(media&&gbaRows_(media,4).length<=GBM_LIMIT,'DEMO_INTEGRITY');
- const result={status:'PASS',version:'1.9.32',demoRevision:ctx.state.rev,sharedRevision:live.rev,counts:report.counts};
+ const result={status:'PASS',version:'1.9.33',demoRevision:ctx.state.rev,sharedRevision:live.rev,counts:report.counts};
  console.log(JSON.stringify(result));return result;});
 }
 
@@ -493,7 +493,7 @@ function gbCmsRead_(c,p){return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(
 function gbCmsPublic_(p){gbaNeed_(p.view==='cms'||p.view==='cms_asset','INVALID_REQUEST');if(p.view==='cms_asset')gbaNeed_(typeof p.id==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(p.id),'INVALID_REQUEST');return gbaPublicRead_(p.view==='cms'?'public-cms-docs':'public-cms-assets',p.view==='cms'?60:120,()=>{const c=gbaConfig_(false);const ss=gbaDb_(c.db),state=gbpRead_(ss.getSheetByName(GBP_TAB)),dc={demo:false,state};gbaNeed_(GBCms.inspect(state),'CMS_INTEGRITY');return p.view==='cms'?{docs:GBCms.publicView(state)}:gbCmsAsset_(ss,dc,{},p.id,true)})}
 // Roster writes require global enable plus an exact approved club allowlist. No wildcard.
 function gbpRosterAllowed_(clubId){const p=gbaProps_();return p.getProperty('GB_ROSTER_ADD_ENABLED')==='true'&&typeof clubId==='string'&&clubId.length>0&&String(p.getProperty('GB_ROSTER_CLUB_ALLOWLIST')||'').split(',').map(x=>x.trim()).filter(Boolean).includes(clubId)}
-function gbpDispatch_(c,p){gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true','PILOT_DISABLED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,a,gbpRead_(ss.getSheetByName(GBP_TAB))),sh=dc.sh,s=dc.state;gbaRate_(CacheService.getScriptCache(),'pilot:'+a.uid,60);const adminMode=p.action==='admin.view'||p.action==='admin.mutate';gbaNeed_(!dc.demo||!adminMode,'FORBIDDEN');const account=dc.demo?{...a,admin:false}:a,actor=GBPlatform.workspaceActor(account,adminMode);const response=()=>{const v=adminMode?GBPlatform.project(s,actor,gbaRows_(gbaSheet_(ss,'auth_accounts'),7),gbpGovernanceConfig_(ss,c)):{...GBPlatform.playerView(s,account,GBPilot),...(dc.demo?{demo:true}: {})};return {...v,features:{...v.features,dynamicCms:true,squadLogos:true,publicClubRing:!dc.demo,persistentClubRosterCreate:!adminMode&&(v.myMemberships||[]).some(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)),persistentClubRosterClubIds:adminMode?[]:(v.myMemberships||[]).filter(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)).map(m=>m.clubId),persistentClubRosterLifecycle:true},content:GBCms.project(s,actor,adminMode)}};if(p.action==='pilot.view'||p.action==='admin.view')return response();const req=p.payload;gbaNeed_((p.action==='pilot.mutate'||p.action==='admin.mutate')&&req&&typeof req.requestId==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(req.requestId),'INVALID_REQUEST');GBPlatform.workspaceAction(actor,adminMode,req.action);const digest=gbaHash_(JSON.stringify(req));const old=s.receipts.find(r=>r.uid===a.uid&&r.id===req.requestId);if(old){gbaNeed_(old.digest===digest,'INVALID_REQUEST');return response()}gbaNeed_(req.rev===s.rev,'STALE');if(['roster.add','roster.rename','roster.status'].includes(req.action))gbaNeed_(gbpRosterAllowed_(req.clubId),'ACTION_DENIED');const now=new Date(),draft=gbDraftLogoSnapshot_(s,req);let extra=[];if(req.action==='platform.account.status'||req.action==='platform.account.revoke')extra=gbpModeration_(ss,c,s,actor,req,now);else if(req.action==='squad.logo')extra=gbSquadLogo_(ss,dc,s,actor,req,now);else if(typeof req.action==='string'&&/^(platform|club)\.cms\./.test(req.action))extra=gbCmsContent_(ss,dc,s,actor,req,now);else GBPilot.mutate(s,actor,req,{now:now.toISOString(),day:Utilities.formatDate(now,'Asia/Jakarta','yyyy-MM-dd'),id:()=>Utilities.getUuid(),rand:n=>parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,8),16)%n});if(draft)extra.push(...gbPruneDraftLogoRows_(ss,dc,s,draft));s.rev++;s.receipts.push({uid:a.uid,id:req.requestId,digest});if(s.receipts.length>300)s.receipts.shift();const integrity=GBIntegrity.inspect(s);if(!GBCms.inspect(s))throw Error('CMS_INTEGRITY');if(!integrity.ok){console.warn('GASBOLA_INTEGRITY '+integrity.issues.join(','));throw Error('PILOT_INTEGRITY')}if(dc.demo)GBDemo.validate(s,a.uid,GBIntegrity.inspect);gbpWrite_(c,sh,s,extra);return response()})}
+function gbpDispatch_(c,p){gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true','PILOT_DISABLED');return gbaLock_(()=>{const ss=gbaDb_(c.db),a=gbpActor_(c,p,ss),dc=gbDemoContext_(ss,a,gbpRead_(ss.getSheetByName(GBP_TAB))),sh=dc.sh,s=dc.state;gbaRate_(CacheService.getScriptCache(),'pilot:'+a.uid,60);const adminMode=p.action==='admin.view'||p.action==='admin.mutate';gbaNeed_(!dc.demo||!adminMode,'FORBIDDEN');const account=dc.demo?{...a,admin:false}:a,actor=GBPlatform.workspaceActor(account,adminMode);const response=()=>{const v=adminMode?GBPlatform.project(s,actor,gbaRows_(gbaSheet_(ss,'auth_accounts'),7),gbpGovernanceConfig_(ss,c)):{...GBPlatform.playerView(s,account,GBPilot),...(dc.demo?{demo:true}: {})};return {...v,studioAi:adminMode?null:gbStudioView_(dc,account),...(adminMode?{studioAdmin:gbStudioAdmin_(gbaProps_())}:{}),features:{...v.features,dynamicCms:true,squadLogos:true,publicClubRing:!dc.demo,persistentClubRosterCreate:!adminMode&&(v.myMemberships||[]).some(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)),persistentClubRosterClubIds:adminMode?[]:(v.myMemberships||[]).filter(m=>m.status==='APPROVED'&&m.clubStatus==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(m.role)&&gbpRosterAllowed_(m.clubId)).map(m=>m.clubId),persistentClubRosterLifecycle:true},content:GBCms.project(s,actor,adminMode)}};if(p.action==='pilot.view'||p.action==='admin.view')return response();const req=p.payload;gbaNeed_((p.action==='pilot.mutate'||p.action==='admin.mutate')&&req&&typeof req.requestId==='string'&&/^[A-Za-z0-9-]{16,80}$/.test(req.requestId),'INVALID_REQUEST');GBPlatform.workspaceAction(actor,adminMode,req.action);const digest=gbaHash_(JSON.stringify(req));const old=s.receipts.find(r=>r.uid===a.uid&&r.id===req.requestId);if(old){gbaNeed_(old.digest===digest,'INVALID_REQUEST');return response()}gbaNeed_(req.rev===s.rev,'STALE');if(['roster.add','roster.rename','roster.status'].includes(req.action))gbaNeed_(gbpRosterAllowed_(req.clubId),'ACTION_DENIED');const now=new Date(),draft=gbDraftLogoSnapshot_(s,req);let extra=[];if(req.action==='platform.account.status'||req.action==='platform.account.revoke')extra=gbpModeration_(ss,c,s,actor,req,now);else if(req.action==='squad.logo')extra=gbSquadLogo_(ss,dc,s,actor,req,now);else if(typeof req.action==='string'&&/^(platform|club)\.cms\./.test(req.action))extra=gbCmsContent_(ss,dc,s,actor,req,now);else GBPilot.mutate(s,actor,req,{now:now.toISOString(),day:Utilities.formatDate(now,'Asia/Jakarta','yyyy-MM-dd'),id:()=>Utilities.getUuid(),rand:n=>parseInt(Utilities.getUuid().replace(/-/g,'').slice(0,8),16)%n});if(draft)extra.push(...gbPruneDraftLogoRows_(ss,dc,s,draft));s.rev++;s.receipts.push({uid:a.uid,id:req.requestId,digest});if(s.receipts.length>300)s.receipts.shift();const integrity=GBIntegrity.inspect(s);if(!GBCms.inspect(s))throw Error('CMS_INTEGRITY');if(!integrity.ok){console.warn('GASBOLA_INTEGRITY '+integrity.issues.join(','));throw Error('PILOT_INTEGRITY')}if(dc.demo)GBDemo.validate(s,a.uid,GBIntegrity.inspect);gbpWrite_(c,sh,s,extra);return response()})}
 
 /* Bounded JPEG media, kept separate from the business snapshot. */
 (function(root){'use strict';
@@ -694,7 +694,7 @@ function gbCreatorSmoke_(){
 }
 function auditCreatorSetup(){
  const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');
- const smoke=gbCreatorSmoke_();const out={...smoke,version:'1.9.32',scope:'ISOLATED_MEMORY',demoRequired:false};
+ const smoke=gbCreatorSmoke_();const out={...smoke,version:'1.9.33',scope:'ISOLATED_MEMORY',demoRequired:false};
  console.log(JSON.stringify(out));return out;
 }
 
@@ -707,7 +707,7 @@ function auditInfrastructureCapacity(){
   const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
  })
 }
-function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.32',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
+function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.33',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
 (function(root){'use strict';const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -763,3 +763,105 @@ function project(s,logo){return {clubs:select(s).map(c=>{let jpeg=null;try{jpeg=
 function cleanJpeg(b){if(!Array.isArray(b)||b.length<20||b.length>40000)throw Error('MEDIA_FORMAT');const at=i=>b[i]&255,out=b.slice(0,2);let i=2;if(at(0)!==255||at(1)!==216)throw Error('MEDIA_FORMAT');while(i<b.length-2){const start=i;if(at(i++)!==255)throw Error('MEDIA_FORMAT');while(i<b.length&&at(i)===255)i++;const m=at(i++);if(i+1>=b.length)throw Error('MEDIA_FORMAT');const len=at(i)*256+at(i+1);if(len<2||i+len>b.length-2)throw Error('MEDIA_FORMAT');if(m===218){for(let j=i+len;j<b.length-2;j++){if(at(j)===255){const k=at(j+1);if(k>=224&&k<=239||k===254)throw Error('MEDIA_METADATA')}}return out.concat(b.slice(start))}if(!(m>=224&&m<=239||m===254))out.push(...b.slice(start,i+len));i+=len}throw Error('MEDIA_FORMAT')}
 const api={select,project,cleanJpeg};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBPublicRing=api})(globalThis);
 function gbPublicRing_(){const c=gbaConfig_(false);gbaNeed_(c.enabled&&gbaProps_().getProperty('GB_PILOT_ENABLED')==='true','PILOT_DISABLED');return gbaPublicRead_('public-club-ring',120,()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),sh=gbmSheet_(ss,false),rows=sh?gbaRows_(sh,4):[];gbaNeed_(rows.length<=GBM_LIMIT,'MEDIA_SCHEMA');return GBPublicRing.project(s,id=>{const m=rows.filter(r=>r[0]==='CLUB:'+id);if(m.length!==1)return null;const b=String(m[0][1]||'')+String(m[0][2]||'');if(!b||b.length>53336||b.length%4!==0||!/^[A-Za-z0-9+/]+={0,2}$/.test(b))return null;const raw=Utilities.base64Decode(b);GBMedia.validate(raw);const clean=GBPublicRing.cleanJpeg(raw);GBMedia.validate(clean);return Utilities.base64Encode(clean)})})}
+
+/* Private studio drafts. A provider never receives a session, club record or CMS content. */
+function gbStudioConfig_(props) {
+  if (props.getProperty('GB_STUDIO_ENABLED') !== 'true') return null;
+  const provider = props.getProperty('GB_STUDIO_PROVIDER') || 'GEMINI';
+  if (!['GEMINI', 'DEEPSEEK', 'CLAUDE'].includes(provider)) return null;
+  const prefix = 'GB_STUDIO_' + provider;
+  const model = props.getProperty(prefix + '_MODEL') || '';
+  const key = props.getProperty(prefix + '_KEY');
+  const limit = Number(props.getProperty('GB_STUDIO_DAILY_LIMIT') || 0);
+  if (!key || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(model) ||
+      !Number.isInteger(limit) || limit < 1 || limit > 80) return null;
+  const clubs = (props.getProperty('GB_STUDIO_CLUBS') || '').split(',').map(id => id.trim()).filter(Boolean);
+  if (!clubs.length) return null;
+  return { provider, model, key, limit, clubs, workspace: provider === 'CLAUDE' ? props.getProperty(prefix + '_WORKSPACE') : null };
+}
+function gbStudioDay_() { return Utilities.formatDate(new Date(), 'Asia/Jakarta', 'yyyy-MM-dd'); }
+function gbStudioClubs_(state, actor, config) {
+  return state.members.filter(m => m.uid === actor.uid && m.status === 'APPROVED' &&
+    ['OWNER','MATCH_ADMIN'].includes(m.role) && config.clubs.includes(m.clubId) &&
+    state.clubs.some(c => c.id === m.clubId && c.status === 'APPROVED')).map(m => m.clubId);
+}
+function gbStudioView_(context, actor) {
+  if (context.demo) return null;
+  const config = gbStudioConfig_(gbaProps_());
+  if (!config) return null;
+  const clubs = gbStudioClubs_(context.state, actor, config);
+  return clubs.length ? { provider: config.provider, model: config.model, day: gbStudioDay_(), clubs } : null;
+}
+function gbStudioReserve_(props, config, uid, requestId, day) {
+  const key = 'GB_STUDIO_USAGE', raw = props.getProperty(key);
+  let usage = raw ? JSON.parse(raw) : { day, ids: [] };
+  gbaNeed_(typeof usage.day === 'string' && Array.isArray(usage.ids) && usage.ids.length <= 80, 'STUDIO_UNAVAILABLE');
+  gbaNeed_(usage.day <= day, 'STUDIO_UNAVAILABLE');
+  if (usage.day !== day) usage = { day, ids: [] };
+  const prefix = gbaHash_(uid).slice(0,20) + ':', id = prefix + requestId;
+  gbaNeed_(!usage.ids.includes(id), 'STUDIO_ALREADY_SENT');
+  gbaNeed_(usage.ids.length < config.limit && usage.ids.filter(x => x.startsWith(prefix)).length < 5, 'STUDIO_LIMIT');
+  usage.ids.push(id);
+  props.setProperty(key, JSON.stringify(usage));
+}
+function gbStudioCall_(config, brief) {
+  const instruction = 'Tulis pengumuman klub sepak bola dalam Bahasa Indonesia, maksimal 900 karakter, teks biasa. Gunakan hanya fakta dalam catatan pengguna. Jangan mengarang hasil, angka, sponsor, atau pembayaran.';
+  const {provider, key, model} = config;
+  const messages = [{role:'user', content:brief}];
+  let url, headers, body;
+  if (provider === 'GEMINI') {
+    url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent';
+    headers = {'x-goog-api-key':key};
+    body = {systemInstruction:{parts:[{text:instruction}]}, contents:[{role:'user',parts:[{text:brief}]}], generationConfig:{maxOutputTokens:768}};
+  } else if (provider === 'DEEPSEEK') {
+    url = 'https://api.deepseek.com/chat/completions';
+    headers = {Authorization:'Bearer ' + key};
+    body = {model, messages:[{role:'system',content:instruction}, ...messages], max_tokens:768, stream:false};
+  } else if (provider === 'CLAUDE') {
+    url = 'https://api.anthropic.com/v1/messages';
+    headers = {Authorization:'Bearer ' + key, 'anthropic-version':'2026-10-21'};
+    if (config.workspace) headers['anthropic-workspace-id'] = config.workspace;
+    body = {model, system:instruction, messages, max_tokens:768};
+  } else throw Error('STUDIO_UNAVAILABLE');
+  try {
+    const r = UrlFetchApp.fetch(url, {method:'post',contentType:'application/json',headers,
+      payload:JSON.stringify(body),muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true});
+    if (r.getResponseCode() !== 200) throw Error();
+    const data = JSON.parse(r.getContentText());
+    let result;
+    if (provider === 'GEMINI') result = data.candidates?.[0]?.content?.parts?.filter(x=>!x.thought && typeof x.text === 'string').map(x=>x.text).join('\n');
+    if (provider === 'DEEPSEEK') result = data.choices?.[0]?.message?.content;
+    if (provider === 'CLAUDE') result = data.content?.filter(x=>x.type === 'text' && typeof x.text === 'string').map(x=>x.text).join('\n');
+    if (typeof result !== 'string' || !result.trim()) throw Error();
+    return {text:result.trim().slice(0,1200)};
+  } catch { throw Error('STUDIO_PROVIDER_ERROR'); }
+}
+function gbStudioDraft_(c,p) {
+  const q = p.payload || {};
+  gbaNeed_(q.consent === true && typeof q.brief === 'string' && q.brief.trim().length >= 5 && q.brief.length <= 600 &&
+    typeof q.requestId === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/i.test(q.requestId), 'INVALID_REQUEST');
+  const config = gbaLock_(() => {
+    const props = gbaProps_(), active = gbStudioConfig_(props);
+    gbaNeed_(props.getProperty('GB_PILOT_ENABLED') === 'true' && active, 'STUDIO_UNAVAILABLE');
+    const ss = gbaDb_(c.db), actor = gbpActor_(c,p,ss);
+    const context = gbDemoContext_(ss,actor,gbpRead_(ss.getSheetByName(GBP_TAB)));
+    gbaNeed_(!context.demo && gbStudioClubs_(context.state,actor,active).includes(q.clubId), 'FORBIDDEN');
+    const day = gbStudioDay_();
+    gbaNeed_(q.provider === active.provider && q.model === active.model && q.day === day, 'STUDIO_CHANGED');
+    gbStudioReserve_(props,active,actor.uid,q.requestId,day);
+    return active;
+  });
+  return gbStudioCall_(config,q.brief.trim());
+}
+
+function gbStudioAdmin_(props) {
+  const selected = props.getProperty('GB_STUDIO_PROVIDER') || 'GEMINI';
+  return {
+    enabled:props.getProperty('GB_STUDIO_ENABLED') === 'true',
+    prepared:!!gbStudioConfig_(props),
+    providers:['GEMINI','DEEPSEEK','CLAUDE'].map(name=>({
+      name, selected:selected===name, model:props.getProperty('GB_STUDIO_'+name+'_MODEL') || '',
+      hasKey:!!props.getProperty('GB_STUDIO_'+name+'_KEY')
+    }))
+  };
+}
