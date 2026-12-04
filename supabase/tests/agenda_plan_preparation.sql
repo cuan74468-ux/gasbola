@@ -54,5 +54,25 @@ do $$ begin
  if (select count(*) from gasbola_private.attendance_requests)<>3 then raise exception 'receipt mismatch'; end if;
  if has_function_privilege('anon','public.save_club_agenda_plan(uuid,uuid,bigint,uuid,integer,integer,integer,text,integer,jsonb)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: internal agenda plan and preparation regression' as result;
+-- Additional draft and competition lock regression.
+insert into public.formation_drafts(club_id,agenda_id,team_slot,points) values
+('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000005',3,'[{"x":10,"y":10}]');
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ begin
+ begin perform public.save_club_agenda_plan('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000005',3,gen_random_uuid(),2,20,1,'FRIENDLY',1); raise exception 'draft deletion bypass'; exception when object_not_in_prerequisite_state then if sqlerrm<>'DRAFT_RECONCILIATION_REQUIRED' then raise; end if; end;
+end $$;
+reset role;
+insert into public.club_competitions(club_id,agenda_id,name,format,duration_minutes,legs) values
+('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000005','Synthetic competition','FRIENDLY',20,1);
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ begin
+ begin perform public.save_club_agenda_plan('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000005',3,gen_random_uuid(),3,20,3,'TROFEO',1); raise exception 'competition lock bypass'; exception when object_not_in_prerequisite_state then if sqlerrm<>'SCHEDULE_LOCKED' then raise; end if; end;
+end $$;
+reset role;
+do $$ begin
+ if (select count(*) from public.formation_drafts)<>1 or (select count(*) from gasbola_private.attendance_requests)<>3 then raise exception 'draft or receipts changed'; end if;
+end $$;
+select 'PASS: internal agenda plan and preparation regression including draft and competition locks' as result;
 rollback;
