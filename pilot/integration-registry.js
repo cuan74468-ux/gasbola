@@ -31,10 +31,33 @@ function config(props,id){
  const validModel=(id==='GEMINI_TEXT'?geminiModelValid:modelValid)(model);
  return {service:s,model,key,apiVersion,workspace,configured:bounded(key,512)&&validModel&&(id!=='CLAUDE_TEXT'||['2023-06-01','2026-10-21'].includes(apiVersion))&&(!workspace||/^wrkspc_[A-Za-z0-9]{4,80}$/.test(workspace))};
 }
+const POLICY_KEY='GB_INT_TASK_POLICIES_V1';
+function policyEntry(x){
+ need(x&&Object.keys(x).length===4&&typeof x.task==='string'&&typeof x.connector==='string'&&Number.isSafeInteger(x.credits)&&x.credits>=1&&x.credits<=10000&&Number.isSafeInteger(x.maxTokens)&&x.maxTokens>=64&&x.maxTokens<=2048,'INVALID_INPUT');
+ const t=task(x.task),s=get(x.connector);need(t.capability==='TEXT'&&s.capability===t.capability&&s.implementation==='ADAPTER','CONNECTOR_NOT_READY');
+ return {task:t.id,connector:s.id,credits:x.credits,maxTokens:x.maxTokens}
+}
+function readPolicy(props){
+ const raw=props.getProperty(POLICY_KEY);if(!raw)return {rev:0,entries:[],audit:[]};
+ try{need(raw.length<=8000,'POLICY_INTEGRITY');const p=JSON.parse(raw);need(p&&Number.isSafeInteger(p.rev)&&p.rev>=0&&Array.isArray(p.entries)&&p.entries.length<=tasks.length&&Array.isArray(p.audit)&&p.audit.length<=20,'POLICY_INTEGRITY');
+ const entries=p.entries.map(policyEntry);need(new Set(entries.map(e=>e.task)).size===entries.length,'POLICY_INTEGRITY');
+ const audit=p.audit.map(a=>{need(a&&typeof a.at==='string'&&a.at.length<=40&&typeof a.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(a.actor)&&Number.isSafeInteger(a.rev)&&a.rev>0&&a.rev<=p.rev&&typeof a.requestId==='string'&&/^[a-f0-9-]{36}$/i.test(a.requestId),'POLICY_INTEGRITY');return {at:a.at,actor:a.actor,rev:a.rev,requestId:a.requestId,entry:policyEntry(a.entry)}});
+ need(new Set(audit.map(a=>a.requestId)).size===audit.length,'POLICY_INTEGRITY');return {rev:p.rev,entries,audit}
+ }catch{throw Error('POLICY_INTEGRITY')}
+}
+function preparePolicy(props,req,authority){
+ need(authority?.trusted===true&&authority.admin===true&&typeof authority.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(authority.actor)&&typeof authority.at==='string'&&authority.at.length<=40,'FORBIDDEN');
+ need(req&&Object.keys(req).length===3&&Number.isSafeInteger(req.rev)&&typeof req.requestId==='string'&&/^[a-f0-9-]{36}$/i.test(req.requestId),'INVALID_INPUT');
+ const next=policyEntry(req.entry),p=readPolicy(props),prior=p.audit.find(a=>a.requestId===req.requestId);
+ if(prior){need(prior.actor===authority.actor&&JSON.stringify(prior.entry)===JSON.stringify(next),'REQUEST_CONFLICT');return {policy:p,replayed:true}}
+ need(req.rev===p.rev,'STALE');need(p.rev<Number.MAX_SAFE_INTEGER,'POLICY_INTEGRITY');
+ const q={rev:p.rev+1,entries:[...p.entries.filter(e=>e.task!==next.task),next],audit:[...p.audit,{at:authority.at,actor:authority.actor,rev:p.rev+1,requestId:req.requestId,entry:next}].slice(-20)};
+ need(JSON.stringify(q).length<=8000,'POLICY_INTEGRITY');return {policy:q,replayed:false}
+}
 function adminView(props){
- return {executionEnabled:false,mode:'PREPARATION_ONLY',services:services.map(s=>{
+ const p=readPolicy(props);return {executionEnabled:false,mode:'PREPARATION_ONLY',policyRev:p.rev,policyLastChange:p.audit.at(-1)?.at||null,services:services.map(s=>{
  const c=config(props,s.id);return {id:s.id,name:s.name,capability:s.capability,implementation:s.implementation,propertyPrefix:s.prefix,hasCredential:bounded(c.key,512),model:c.model&&(s.capability==='TEXT')&&modelValid(c.model)?c.model:'',configReady:s.implementation==='ADAPTER'&&c.configured,live:false};
- }),tasks:tasks.map(t=>({...t,enabled:false,priceConfigured:false}))};
+ }),tasks:tasks.map(t=>{const policy=p.entries.find(x=>x.task===t.id);return {...t,enabled:false,priceConfigured:!!policy,policy:policy||null}})};
 }
 const instructions=freeze({
  'club.announcement':'Tulis pengumuman klub yang jelas.',
@@ -64,5 +87,5 @@ function parseText(id,status,data){
  else throw Error('UNKNOWN_CONNECTOR');
  need(bounded(result,12000),'PROVIDER_INCOMPLETE');return result.trim()
 }
-const api=freeze({services,tasks,adminView,buildTextRequest,parseText});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
+const api=freeze({services,tasks,adminView,buildTextRequest,parseText,preparePolicy,POLICY_KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
 })(globalThis);
