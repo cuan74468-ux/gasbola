@@ -1464,7 +1464,18 @@ function expireReserved(s,jobId,authority,ctx){
  need(authority?.trusted===true&&authority.admin===true&&typeof authority.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(authority.actor),'FORBIDDEN');
  need(reqId(jobId)&&ctx&&Number.isSafeInteger(ctx.now)&&typeof ctx.id==='function','INVALID_INPUT');need(inspect(s),'LEDGER_INTEGRITY');
  const row=rows(s).find(r=>r.journal.events.some(e=>e.type==='RESERVE'&&e.payload.jobId===jobId));need(row,'NOT_FOUND');const account=row.account,v=C.replay(row.journal,account),j=v.jobs[jobId],requestId='expire:'+jobId,prior=v.receipts[requestId];
- need(!visualJob(s,j.quoteId)&&!(s.aiDispatchAdmissions||[]).some(x=>x.jobId===jobId),'INVALID_STATE');
+ need(!(s.aiDispatchAdmissions||[]).some(x=>x.jobId===jobId),'INVALID_STATE');
+ const visual=visualJob(s,j.quoteId);
+ if(visual){
+  need(visual.id===jobId&&visual.account===account&&visual.clubId===j.clubId&&visual.providerJobId===null&&visual.outputVersionId===null&&!(s.privateMediaIntents||[]).some(x=>x.assetId===jobId),'INVALID_STATE');
+  if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===jobId&&j.status==='RELEASED'&&visual.status==='CANCELLED','LEDGER_INTEGRITY');return {jobId,status:j.status,replayed:true}}
+  need(j.status==='RESERVED'&&visual.status==='PREPARED'&&ctx.now>=Date.parse(visual.expiresAt),'INVALID_STATE');
+  const stage=copy(s),evidenceRef='expired:'+authority.actor,at=new Date(ctx.now).toISOString(),released=C.append(journal(stage,account),account,{id:ctx.id(),requestId,at,type:'RELEASE',payload:{jobId,evidenceRef}},{trusted:true,role:'JOB_WORKER',account,jobId,verifiedReference:evidenceRef});
+  stage.aiCreditAccounts.find(x=>x.account===account).journal=released.journal;
+  const next=visualJob(stage,jobId);next.status='CANCELLED';next.updatedAt=at;
+  need(inspect(stage)&&visualEngine().inspect(stage),'LEDGER_INTEGRITY');s.aiCreditAccounts=stage.aiCreditAccounts;s.visualJobs=stage.visualJobs;
+  return {jobId,status:'RELEASED',replayed:false}
+ }
  if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===jobId&&j.status==='RELEASED','LEDGER_INTEGRITY');return {jobId,status:j.status,replayed:true}}
  const quote=(s.aiQuoteReceipts||[]).find(x=>x.quote.id===j.quoteId)?.quote;
  need(j.status==='RESERVED'&&quote&&ctx.now>=quote.expiresAt,'INVALID_STATE');
@@ -1620,10 +1631,10 @@ const C=typeof module==='object'&&module.exports?require('./ai-credit-store'):ro
 const L=typeof module==='object'&&module.exports?require('./credit-journal'):root.GBCreditJournal;
 const R=typeof module==='object'&&module.exports?require('./integration-registry'):root.GBIntegrationRegistry;
 const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)},clone=x=>JSON.parse(JSON.stringify(x)),exact=(o,k)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x)),id=x=>typeof x==='string'&&/^[A-Za-z0-9._:-]{1,100}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x),num=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
-const connectors=['GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT'],rows=s=>s.aiDispatchAdmissions===undefined?[]:s.aiDispatchAdmissions,KEY='GB_AI_DISPATCH_POLICY_V1';
+const connectors=['GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT'],budgetConnectors=[...connectors,'GEMINI_IMAGE','FLUX_IMAGE','SEEDREAM_IMAGE','GEMINI_OMNI_VIDEO','SEEDANCE_VIDEO'],rows=s=>s.aiDispatchAdmissions===undefined?[]:s.aiDispatchAdmissions,KEY='GB_AI_DISPATCH_POLICY_V1';
 function validatePolicy(p){
- need(exact(p,['dailyEstimatedIdr','providers'])&&num(p.dailyEstimatedIdr,1,1000000)&&Array.isArray(p.providers)&&p.providers.length>=1&&p.providers.length<=3,'DISPATCH_POLICY');
- const seen=new Set();for(const x of p.providers){need(exact(x,['connector','dailyCalls','estimatedIdrPerCall'])&&connectors.includes(x.connector)&&!seen.has(x.connector)&&num(x.dailyCalls,1,100)&&num(x.estimatedIdrPerCall,1,p.dailyEstimatedIdr),'DISPATCH_POLICY');seen.add(x.connector)}
+ need(exact(p,['dailyEstimatedIdr','providers'])&&num(p.dailyEstimatedIdr,1,1000000)&&Array.isArray(p.providers)&&p.providers.length>=1&&p.providers.length<=budgetConnectors.length,'DISPATCH_POLICY');
+ const seen=new Set();for(const x of p.providers){need(exact(x,['connector','dailyCalls','estimatedIdrPerCall'])&&budgetConnectors.includes(x.connector)&&!seen.has(x.connector)&&num(x.dailyCalls,1,100)&&num(x.estimatedIdrPerCall,1,p.dailyEstimatedIdr),'DISPATCH_POLICY');seen.add(x.connector)}
  return {dailyEstimatedIdr:p.dailyEstimatedIdr,providers:p.providers.map(x=>({connector:x.connector,dailyCalls:x.dailyCalls,estimatedIdrPerCall:x.estimatedIdrPerCall}))}
 }
 function envelope(props){try{const raw=props.getProperty(KEY);if(!raw)return {rev:0,policy:null,audit:[]};need(raw.length<=8000,'DISPATCH_POLICY');const p=JSON.parse(raw);if(exact(p,['dailyEstimatedIdr','providers']))return {rev:0,policy:validatePolicy(p),audit:[]};need(exact(p,['rev','policy','audit'])&&num(p.rev,1,Number.MAX_SAFE_INTEGER)&&Array.isArray(p.audit)&&p.audit.length>=1&&p.audit.length<=20,'DISPATCH_POLICY');const ids=new Set();let last=0;for(const a of p.audit){need(exact(a,['rev','actor','requestId','at','policy'])&&num(a.rev,1,p.rev)&&a.rev>last&&typeof a.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(a.actor)&&typeof a.requestId==='string'&&/^[a-f0-9-]{36}$/i.test(a.requestId)&&!ids.has(a.requestId)&&typeof a.at==='string'&&Number.isFinite(Date.parse(a.at)),'DISPATCH_POLICY');ids.add(a.requestId);last=a.rev;validatePolicy(a.policy)}const q=validatePolicy(p.policy);need(last===p.rev&&JSON.stringify(q)===JSON.stringify(validatePolicy(p.audit.at(-1).policy)),'DISPATCH_POLICY');return {rev:p.rev,policy:q,audit:p.audit}}catch{throw Error('DISPATCH_POLICY')}}
@@ -1654,10 +1665,11 @@ function result(s,account,jobId,status,body,ctx){
  return C.finish(s,account,jobId,{trusted:true,role:'JOB_WORKER',account,jobId,verifiedReference:evidence},JSON.stringify(draft.sections),ctx)
 }
 function unknown(s,account,jobId,ctx){need(inspect(s)&&rows(s).some(x=>x.account===account&&x.jobId===jobId),'DISPATCH_INTEGRITY');return C.markUnknown(s,account,jobId,{trusted:true,role:'JOB_WORKER',account,jobId},ctx)}
-function summary(s,props,now){need(inspect(s),'DISPATCH_INTEGRITY');const today=rows(s).filter(x=>x.day===new Date(now).toISOString().slice(0,10));let p=null;try{p=policy(props)}catch{}return {configured:!!p,live:false,dayBasis:'UTC',dailyEstimatedIdr:p?.dailyEstimatedIdr||0,admittedEstimatedIdr:today.reduce((n,x)=>n+x.estimatedIdr,0),providers:connectors.map(connector=>({connector,admitted:today.filter(x=>x.connector===connector).length,dailyCalls:p?.providers.find(x=>x.connector===connector)?.dailyCalls||0})),actualBillingVerified:false}}
+function summary(s,props,now){need(inspect(s),'DISPATCH_INTEGRITY');const today=rows(s).filter(x=>x.day===new Date(now).toISOString().slice(0,10));let p=null;try{p=policy(props)}catch{}return {configured:!!p,live:false,dayBasis:'UTC',dailyEstimatedIdr:p?.dailyEstimatedIdr||0,admittedEstimatedIdr:today.reduce((n,x)=>n+x.estimatedIdr,0),providers:budgetConnectors.map(connector=>({connector,executionPrepared:connectors.includes(connector),admitted:today.filter(x=>x.connector===connector).length,dailyCalls:p?.providers.find(x=>x.connector===connector)?.dailyCalls||0})),actualBillingVerified:false}}
 function operations(s,props,now){
  need(inspect(s),'DISPATCH_INTEGRITY');const totals={RESERVED:0,RUNNING:0,UNKNOWN:0,SUCCEEDED:0,RELEASED:0},attention=[],admitted=new Set(rows(s).map(x=>x.jobId)),quotes=new Map((s.aiQuoteReceipts||[]).map(x=>[x.quote.id,x.quote]));
- for(const row of s.aiCreditAccounts||[]){const v=L.replay(row.journal,row.account);for(const j of Object.values(v.jobs)){totals[j.status]++;const expired=j.status==='RESERVED'&&quotes.get(j.quoteId)?.expiresAt<=now&&!admitted.has(j.jobId);if(expired||['RUNNING','UNKNOWN'].includes(j.status))attention.push({jobId:j.jobId,task:j.task,connector:j.connector,status:j.status,amount:j.amount,admitted:admitted.has(j.jobId),expired:!!expired})}}
+ for(const row of s.aiCreditAccounts||[]){const v=L.replay(row.journal,row.account);for(const j of Object.values(v.jobs)){totals[j.status]++;const visual=(s.visualJobs||[]).find(x=>x.id===j.quoteId),expiry=visual?Date.parse(visual.expiresAt):quotes.get(j.quoteId)?.expiresAt;
+ const expired=j.status==='RESERVED'&&expiry<=now&&!admitted.has(j.jobId)&&(!visual||visual.status==='PREPARED'&&visual.providerJobId===null&&visual.outputVersionId===null&&!(s.privateMediaIntents||[]).some(x=>x.assetId===j.jobId));if(expired||['RUNNING','UNKNOWN'].includes(j.status))attention.push({jobId:j.jobId,task:j.task,connector:j.connector,status:j.status,amount:j.amount,admitted:admitted.has(j.jobId),expired:!!expired})}}
  let config=null,policyError=false;try{config=envelope(props)}catch{policyError=true}
  return {budget:summary(s,props,now),budgetRevision:config?.rev??null,budgetPolicy:config?.policy??null,policyError,dispatchGateEnabled:props.getProperty('GB_AI_PROVIDER_DISPATCH_ENABLED')==='true',recoveryEnabled:props.getProperty('GB_AI_RECOVERY_ENABLED')==='true',counts:totals,attention,capacity:{admissions:rows(s).length,maxAdmissions:100,outputs:(s.aiJobOutputs||[]).length,maxOutputs:20},actualBillingVerified:false}
 }
@@ -1972,7 +1984,7 @@ function prepare(s,a,q,props,cfg,ctx){
  const next=[...copy(all),j];need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return {...view(j,ctx.now),replayed:false}
 }
 function cancel(s,a,club,jobId,cfg,ctx){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');const j=rows(s).find(x=>x.id===jobId&&x.clubId===club&&x.account===a.uid);need(j,'NOT_FOUND');if(j.status==='CANCELLED')return {...view(j),replayed:true};need(j.status==='PREPARED','INVALID_STATE');const next=copy(rows(s)),v=next.find(x=>x.id===jobId);v.status='CANCELLED';v.updatedAt=new Date(ctx.now).toISOString();need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return {...view(v),replayed:false}}
-function list(s,a,club,cfg){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(j=>j.clubId===club&&j.account===a.uid).map(view)}
+function list(s,a,club,cfg){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(j=>j.clubId===club&&j.account===a.uid).map(j=>view(j))}
 function summary(s,now=Date.now()){need(inspect(s),'VISUAL_JOB_INTEGRITY');const counts={PREPARED:0,SUBMISSION_UNKNOWN:0,ACCEPTED:0,OUTPUT_READY:0,CANCELLED:0};for(const j of rows(s))counts[j.status]++;return {counts,expired:rows(s).filter(j=>j.status==='PREPARED'&&now>=Date.parse(j.expiresAt)).length,capacity:MAX,executionEnabled:false,creditReservationEnabled:false}}
 const api=Object.freeze({inspect,prepare,cancel,list,summary});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBVisualJobs=api;
 })(globalThis);

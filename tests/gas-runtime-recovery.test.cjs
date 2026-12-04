@@ -209,7 +209,7 @@ test('Super Admin budget draft is versioned, capability bounded, secret-free and
  const f=fixture(),run=(token,payload)=>f.env.gbIntegrationOperations_(f.c,{action:'integration.budget',token,payload,actor:{uid:'A',admin:true}}),p={rev:0,requestId:'12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa',policy:{dailyEstimatedIdr:100,providers:[{connector:'DEEPSEEK_TEXT',dailyCalls:2,estimatedIdrPerCall:25}]}};
  f.props.GB_INT_DEEPSEEK_TEXT_KEY='private-admin-test-key';
  for(const t of [tokens.o,tokens.x,tokens.d])a.throws(()=>run(t,p),/FORBIDDEN/);
- a.throws(()=>run(tokens.admin,{...p,policy:{...p.policy,providers:[{connector:'FLUX_IMAGE',dailyCalls:2,estimatedIdrPerCall:25}]}}),/DISPATCH_POLICY/);
+ a.throws(()=>run(tokens.admin,{...p,policy:{...p.policy,providers:[{connector:'UNKNOWN_PROVIDER',dailyCalls:2,estimatedIdrPerCall:25}]}}),/DISPATCH_POLICY/);
  const v=run(tokens.admin,p);a.equal(v.operations.budgetRevision,1);a.equal(v.operations.budget.dailyEstimatedIdr,100);a.equal(v.operations.dispatchGateEnabled,false);a.ok(!JSON.stringify(v).includes('private-admin-test-key'));a.equal(run(tokens.admin,p).operations.budgetRevision,1);
  a.throws(()=>run(tokens.admin,{...p,policy:{...p.policy,dailyEstimatedIdr:200}}),/REQUEST_CONFLICT/);
  a.throws(()=>run(tokens.admin,{...p,requestId:'87654321-aaaa-4aaa-aaaa-aaaaaaaaaaaa'}),/STALE/);
@@ -370,4 +370,23 @@ test('visual reservation uses existing account credit balance, revalidates quote
  a.throws(()=>C.cancelReserved(state,{uid:'O'},{clubId:f.clubId,jobId:v.id,requestId:'cancel-text-00000001'},{enabled:true,clubs:[f.clubId]},ctx),/INVALID_STATE/);
  const cancel=()=>f.env.gbVisualJobsDispatch_(f.c,{token:tokens.o,action:'visual.cancel',payload:{clubId:f.clubId,jobId:v.id}});const after=JSON.stringify(f.data);f.fail(true);a.throws(cancel,/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),after);f.fail(false);
  const result=cancel();a.equal(result.status,'CANCELLED');a.equal(result.balance.available,20);a.equal(result.balance.reserved,0);a.equal(cancel().replayed,true);a.equal(reserve().status,'RELEASED');a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);a.equal(f.read().aiDispatchAdmissions,undefined);
+});
+
+test('shared budget draft accepts text and visual providers without enabling visual dispatch',()=>{
+ const f=fixture(),p={rev:0,requestId:'12345678-aaaa-4aaa-aaaa-aaaaaaaaaaaa',policy:{dailyEstimatedIdr:1000,providers:[{connector:'DEEPSEEK_TEXT',dailyCalls:2,estimatedIdrPerCall:25},{connector:'FLUX_IMAGE',dailyCalls:1,estimatedIdrPerCall:500}]}};
+ const v=f.env.gbIntegrationOperations_(f.c,{action:'integration.budget',token:tokens.admin,payload:p});a.equal(v.operations.budgetPolicy.providers.length,2);a.equal(v.operations.budget.dailyEstimatedIdr,1000);a.equal(v.operations.budget.providers.find(x=>x.connector==='FLUX_IMAGE').executionPrepared,false);a.equal(v.operations.dispatchGateEnabled,false);a.equal(v.visualJobs.executionEnabled,false);a.equal(f.writes,0);
+});
+test('admin releases only expired never-dispatched visual reservation even when club allowlist revoked',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true',GB_VISUAL_JOBS_ENABLED:'true',GB_AI_CREDIT_PILOT_ENABLED:'true',GB_VISUAL_CREDIT_PILOT_ENABLED:'true',GB_INT_FLUX_IMAGE_MODEL:'flux-2-pro',GB_INT_FLUX_IMAGE_KEY:'synthetic-key'});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'identity.logo',connector:'FLUX_IMAGE',credits:9,maxTokens:0}}});
+ const brief={clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'1:1'}},v=f.env.gbVisualJobsDispatch_(f.c,{token:tokens.o,action:'visual.prepare',payload:{brief,requestId:'visual-request-00001'}});
+ const s=f.read(),C=f.env.GBAICreditStore,reference='synthetic-visual-grant-01';C.grant(s,'O',{id:'grant-visual-00001',requestId:'grant-request-visual-01',at:new Date().toISOString(),type:'GRANT',payload:{amount:20,reference}},{trusted:true,role:'CREDIT_ADMIN',account:'O',verifiedReference:reference});f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ f.env.gbVisualCreditReserve_(f.c,{token:tokens.o,payload:{clubId:f.clubId,jobId:v.id,requestId:'reserve-visual-00001',brief,consent:true}});
+ const call=(token=tokens.admin)=>f.env.gbIntegrationOperations_(f.c,{action:'integration.expire',token,payload:{jobId:v.id}});
+ a.throws(()=>call(),/ACTION_DENIED/);f.props.GB_AI_RECOVERY_ENABLED='true';a.throws(()=>call(tokens.o),/FORBIDDEN/);a.throws(()=>call(),/INVALID_STATE/);
+ const expired=f.read(),j=expired.visualJobs[0];j.createdAt=new Date(Date.now()-600000).toISOString();j.expiresAt=new Date(Date.now()-300000).toISOString();j.updatedAt=j.createdAt;f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),expired);
+ f.props.GB_DOCUMENT_CLUB_ALLOWLIST='';a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.operations.attention.find(x=>x.jobId===v.id).expired,true);
+ const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>call(),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
+ a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);
+ const final=f.read();a.equal(final.visualJobs[0].status,'CANCELLED');a.equal(C.view(final,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance.available,20);a.equal(final.cash.length,0);
 });

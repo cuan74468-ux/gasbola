@@ -41,7 +41,7 @@ function simulate(s,jobId,command,evidence,auth,ctx){
  else throw Error('ACTION_DENIED');
  j.updatedAt=new Date(ctx.now).toISOString();need(inspect({...s,visualJobs:next}),'VISUAL_JOB_INTEGRITY');s.visualJobs=next;return view(j)
 }
-function list(s,a,club,cfg){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(j=>j.clubId===club&&j.account===a.uid).map(view)}
+function list(s,a,club,cfg){need(D.allowed(s,a,club,cfg)&&inspect(s),'FORBIDDEN');return rows(s).filter(j=>j.clubId===club&&j.account===a.uid).map(j=>view(j))}
 function summary(s,now=Date.now()){need(inspect(s),'VISUAL_JOB_INTEGRITY');const counts={PREPARED:0,SUBMISSION_UNKNOWN:0,ACCEPTED:0,OUTPUT_READY:0,CANCELLED:0};for(const j of rows(s))counts[j.status]++;return {counts,expired:rows(s).filter(j=>j.status==='PREPARED'&&now>=Date.parse(j.expiresAt)).length,capacity:MAX,executionEnabled:false,creditReservationEnabled:false}}
 const api=Object.freeze({inspect,prepare,cancel,list,summary,simulate});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBVisualJobs=api;
 })(globalThis);

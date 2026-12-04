@@ -101,7 +101,18 @@ function expireReserved(s,jobId,authority,ctx){
  need(authority?.trusted===true&&authority.admin===true&&typeof authority.actor==='string'&&/^[A-Za-z0-9_-]{20,100}$/.test(authority.actor),'FORBIDDEN');
  need(reqId(jobId)&&ctx&&Number.isSafeInteger(ctx.now)&&typeof ctx.id==='function','INVALID_INPUT');need(inspect(s),'LEDGER_INTEGRITY');
  const row=rows(s).find(r=>r.journal.events.some(e=>e.type==='RESERVE'&&e.payload.jobId===jobId));need(row,'NOT_FOUND');const account=row.account,v=C.replay(row.journal,account),j=v.jobs[jobId],requestId='expire:'+jobId,prior=v.receipts[requestId];
- need(!visualJob(s,j.quoteId)&&!(s.aiDispatchAdmissions||[]).some(x=>x.jobId===jobId),'INVALID_STATE');
+ need(!(s.aiDispatchAdmissions||[]).some(x=>x.jobId===jobId),'INVALID_STATE');
+ const visual=visualJob(s,j.quoteId);
+ if(visual){
+  need(visual.id===jobId&&visual.account===account&&visual.clubId===j.clubId&&visual.providerJobId===null&&visual.outputVersionId===null&&!(s.privateMediaIntents||[]).some(x=>x.assetId===jobId),'INVALID_STATE');
+  if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===jobId&&j.status==='RELEASED'&&visual.status==='CANCELLED','LEDGER_INTEGRITY');return {jobId,status:j.status,replayed:true}}
+  need(j.status==='RESERVED'&&visual.status==='PREPARED'&&ctx.now>=Date.parse(visual.expiresAt),'INVALID_STATE');
+  const stage=copy(s),evidenceRef='expired:'+authority.actor,at=new Date(ctx.now).toISOString(),released=C.append(journal(stage,account),account,{id:ctx.id(),requestId,at,type:'RELEASE',payload:{jobId,evidenceRef}},{trusted:true,role:'JOB_WORKER',account,jobId,verifiedReference:evidenceRef});
+  stage.aiCreditAccounts.find(x=>x.account===account).journal=released.journal;
+  const next=visualJob(stage,jobId);next.status='CANCELLED';next.updatedAt=at;
+  need(inspect(stage)&&visualEngine().inspect(stage),'LEDGER_INTEGRITY');s.aiCreditAccounts=stage.aiCreditAccounts;s.visualJobs=stage.visualJobs;
+  return {jobId,status:'RELEASED',replayed:false}
+ }
  if(prior){need(prior.type==='RELEASE'&&prior.payload.jobId===jobId&&j.status==='RELEASED','LEDGER_INTEGRITY');return {jobId,status:j.status,replayed:true}}
  const quote=(s.aiQuoteReceipts||[]).find(x=>x.quote.id===j.quoteId)?.quote;
  need(j.status==='RESERVED'&&quote&&ctx.now>=quote.expiresAt,'INVALID_STATE');
