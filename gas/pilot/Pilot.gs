@@ -427,8 +427,8 @@ function gbpAllowed_(email,c){return GBAuthCore.stagingOwnerAllowed(email,c.owne
 function gbpSignupOpen_(){return gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&gbaProps_().getProperty('GB_PILOT_SIGNUP_CLOSED')!=='true'}
 function gbpAdmission_(identity,c,accounts,existing){gbaNeed_(gbpAllowed_(identity.email,c),'TEST_USER_DENIED');if(existing){gbaNeed_(existing.r[4]==='ACTIVE','ACCOUNT_DISABLED');return}if(GBAuthCore.stagingOwnerAllowed(identity.email,c.owner))return;gbaNeed_(gbpSignupOpen_(),'SIGNUP_CLOSED');gbaNeed_(accounts.length<GBP_ACCOUNT_CAP,'SIGNUP_FULL')}
 function setupPilot(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db);let sh=ss.getSheetByName(GBP_TAB);if(!sh){sh=ss.insertSheet(GBP_TAB);sh.getRange(1,1,1,2).setValues([['chunk','json']]);sh.setFrozenRows(1);SpreadsheetApp.flush();gbpWrite_(c,sh,GBPilot.empty())}else gbpRead_(sh);if(gbaProps_().getProperty('GB_PILOT_ENABLED')===null)gbaProps_().setProperty('GB_PILOT_ENABLED','false');console.log('GASBOLA_PILOT_SCHEMA_READY');return {status:'READY'}})}
-function gbpRead_(sh){gbaNeed_(sh&&JSON.stringify(sh.getRange(1,1,1,2).getValues()[0])==='["chunk","json"]','PILOT_NOT_READY');const rows=sh.getRange(2,1,GBP_CHUNKS,2).getValues();gbaNeed_(rows.every((r,i)=>r[0]===i+1),'PILOT_SCHEMA');const raw=rows.map(r=>String(r[1]||'')).join(''),s=JSON.parse(raw);if(s.sparring===undefined)s.sparring=[];if(s.guests===undefined)s.guests=[];gbaNeed_(Number.isInteger(s.rev)&&Object.keys(GBPilot.empty()).every(k=>k==='rev'||Array.isArray(s[k])),'PILOT_SCHEMA');gbaNeed_(GBAIQuoteStore.inspect(s),'QUOTE_INTEGRITY');gbaNeed_(GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');gbaNeed_(GBPrivateLibrary.inspect(s),'ASSET_INTEGRITY');return s}
-function gbpWrite_(c,sh,s,extra=[]){gbaNeed_(GBPrivateLibrary.inspect(s),'ASSET_INTEGRITY');gbaNeed_(GBAIQuoteStore.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');const raw=JSON.stringify(s);gbaNeed_(raw.length+GBAICreditStore.headroom(s)<=GBP_CHUNKS*GBP_SIZE,'PILOT_CAPACITY');const rows=Array.from({length:GBP_CHUNKS},(_,i)=>({values:[gbaCell_(i+1),gbaCell_(raw.slice(i*GBP_SIZE,(i+1)*GBP_SIZE))]}));gbaBatch_(c.db,[{updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:1,columnIndex:0},rows,fields:'userEnteredValue'}},...extra])}
+function gbpRead_(sh){gbaNeed_(sh&&JSON.stringify(sh.getRange(1,1,1,2).getValues()[0])==='["chunk","json"]','PILOT_NOT_READY');const rows=sh.getRange(2,1,GBP_CHUNKS,2).getValues();gbaNeed_(rows.every((r,i)=>r[0]===i+1),'PILOT_SCHEMA');const raw=rows.map(r=>String(r[1]||'')).join(''),s=JSON.parse(raw);if(s.sparring===undefined)s.sparring=[];if(s.guests===undefined)s.guests=[];gbaNeed_(Number.isInteger(s.rev)&&Object.keys(GBPilot.empty()).every(k=>k==='rev'||Array.isArray(s[k])),'PILOT_SCHEMA');gbaNeed_(GBAIQuoteStore.inspect(s),'QUOTE_INTEGRITY');gbaNeed_(GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');gbaNeed_(GBPrivateLibrary.inspect(s),'ASSET_INTEGRITY');gbaNeed_(GBProviderDispatch.inspect(s),'DISPATCH_INTEGRITY');return s}
+function gbpWrite_(c,sh,s,extra=[]){gbaNeed_(GBProviderDispatch.inspect(s),'DISPATCH_INTEGRITY');gbaNeed_(GBPrivateLibrary.inspect(s),'ASSET_INTEGRITY');gbaNeed_(GBAIQuoteStore.inspect(s)&&GBAICreditStore.inspect(s),'LEDGER_INTEGRITY');const raw=JSON.stringify(s);gbaNeed_(raw.length+GBAICreditStore.headroom(s)<=GBP_CHUNKS*GBP_SIZE,'PILOT_CAPACITY');const rows=Array.from({length:GBP_CHUNKS},(_,i)=>({values:[gbaCell_(i+1),gbaCell_(raw.slice(i*GBP_SIZE,(i+1)*GBP_SIZE))]}));gbaBatch_(c.db,[{updateCells:{start:{sheetId:sh.getSheetId(),rowIndex:1,columnIndex:0},rows,fields:'userEnteredValue'}},...extra])}
 function gbpActor_(c,p,ss){gbaNeed_(GBAuthCore.challengeValid(p.token),'SESSION_INVALID');const h=gbaHash_(p.token),rows=gbaRows_(gbaSheet_(ss,'auth_sessions'),6).filter(r=>r[0]===h);gbaNeed_(rows.length===1&&GBAuthCore.activeSession({status:rows[0][2],expiresAt:rows[0][4]},Date.now()),'SESSION_EXPIRED');const a=gbaRows_(gbaSheet_(ss,'auth_accounts'),7).filter(r=>r[0]===rows[0][1]&&r[4]==='ACTIVE');gbaNeed_(a.length===1&&gbpAllowed_(a[0][2],c),'FORBIDDEN');return {uid:a[0][0],name:a[0][3],admin:GBPlatform.allowed(a[0][2],c.owner,c.secondaryAdmin)}}
 /* Isolate one explicitly configured authenticated demo account. No public account ID. */
 (function(root){'use strict';
@@ -716,7 +716,7 @@ function auditInfrastructureCapacity(){
   const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
  })
 }
-function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!GBBusinessRuntime.inspect(s))issues.push('BUSINESS_INTEGRITY');if(!GBDocumentStore.inspect(s))issues.push('DOCUMENT_INTEGRITY');if(!GBAIQuoteStore.inspect(s))issues.push('QUOTE_INTEGRITY');if(!GBAICreditStore.inspect(s))issues.push('LEDGER_INTEGRITY');if(!GBPrivateLibrary.inspect(s))issues.push('ASSET_INTEGRITY');if((s.aiCreditAccounts||[]).some(r=>!accountIds.has(r.account)))issues.push('CREDIT_ACCOUNT_REFERENCE');if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
+function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!GBBusinessRuntime.inspect(s))issues.push('BUSINESS_INTEGRITY');if(!GBDocumentStore.inspect(s))issues.push('DOCUMENT_INTEGRITY');if(!GBAIQuoteStore.inspect(s))issues.push('QUOTE_INTEGRITY');if(!GBAICreditStore.inspect(s))issues.push('LEDGER_INTEGRITY');if(!GBPrivateLibrary.inspect(s))issues.push('ASSET_INTEGRITY');if(!GBProviderDispatch.inspect(s))issues.push('DISPATCH_INTEGRITY');if((s.aiCreditAccounts||[]).some(r=>!accountIds.has(r.account)))issues.push('CREDIT_ACCOUNT_REFERENCE');if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.35',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
 (function(root){'use strict';const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
@@ -1558,4 +1558,70 @@ function gbPrivateLibraryDispatch_(c,p){
   if(!result.replayed){s.rev++;gbaNeed_(JSON.stringify(s).length<=Math.floor(GBP_CHUNKS*GBP_SIZE*.7),'ASSET_CAPACITY');gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBPrivateLibrary.inspect(s),'ASSET_INTEGRITY');gbpWrite_(c,dc.sh,s)}
   return result;
  });
+}
+
+/* Provider dispatch admission ledger. Server-only; no public route or automatic retry. */
+(function(root){'use strict';
+const C=typeof module==='object'&&module.exports?require('./ai-credit-store'):root.GBAICreditStore;
+const L=typeof module==='object'&&module.exports?require('./credit-journal'):root.GBCreditJournal;
+const R=typeof module==='object'&&module.exports?require('./integration-registry'):root.GBIntegrationRegistry;
+const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)},clone=x=>JSON.parse(JSON.stringify(x)),exact=(o,k)=>!!o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).length===k.length&&k.every(x=>Object.hasOwn(o,x)),id=x=>typeof x==='string'&&/^[A-Za-z0-9._:-]{1,100}$/.test(x)&&!['__proto__','prototype','constructor'].includes(x),num=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+const connectors=['GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT'],rows=s=>s.aiDispatchAdmissions===undefined?[]:s.aiDispatchAdmissions,KEY='GB_AI_DISPATCH_POLICY_V1';
+function policy(props){try{
+ const p=JSON.parse(props.getProperty(KEY)||'null');need(exact(p,['dailyEstimatedIdr','providers'])&&num(p.dailyEstimatedIdr,1,1000000)&&Array.isArray(p.providers)&&p.providers.length>=1&&p.providers.length<=3,'DISPATCH_POLICY');
+ const seen=new Set();for(const x of p.providers){need(exact(x,['connector','dailyCalls','estimatedIdrPerCall'])&&connectors.includes(x.connector)&&!seen.has(x.connector)&&num(x.dailyCalls,1,100)&&num(x.estimatedIdrPerCall,1,p.dailyEstimatedIdr),'DISPATCH_POLICY');seen.add(x.connector)}
+ return p
+ }catch{throw Error('DISPATCH_POLICY')}}
+function inspect(s){try{
+ const all=rows(s);need(C.inspect(s)&&Array.isArray(all)&&all.length<=100&&JSON.stringify(all).length<=60000,'DISPATCH_INTEGRITY');const jobs=new Set(),quotes=new Map((s.aiQuoteReceipts||[]).map(x=>[x.quote.id,x.quote])),accounts=new Map((s.aiCreditAccounts||[]).map(x=>[x.account,L.replay(x.journal,x.account)]));
+ for(const x of all){need(exact(x,['jobId','account','quoteId','connector','day','at','estimatedIdr'])&&id(x.jobId)&&id(x.account)&&id(x.quoteId)&&!jobs.has(x.jobId)&&connectors.includes(x.connector)&&typeof x.at==='string'&&Number.isFinite(Date.parse(x.at))&&new Date(x.at).toISOString()===x.at&&x.day===x.at.slice(0,10)&&num(x.estimatedIdr,1,1000000),'DISPATCH_INTEGRITY');jobs.add(x.jobId);
+ const q=quotes.get(x.quoteId),j=accounts.get(x.account)?.jobs[x.jobId];need(q&&j&&q.account===x.account&&q.connector===x.connector&&j.quoteId===x.quoteId&&j.connector===x.connector&&['RUNNING','UNKNOWN','SUCCEEDED','RELEASED'].includes(j.status),'DISPATCH_INTEGRITY')
+ }return true}catch{return false}}
+function prepare(s,account,jobId,props,docCfg,ctx){
+ need(inspect(s),'DISPATCH_INTEGRITY');need(!rows(s).some(x=>x.jobId===jobId),'INVALID_STATE');need(rows(s).length<100,'DISPATCH_CAPACITY');
+ const p=policy(props),at=new Date(ctx.now).toISOString(),day=at.slice(0,10),stage=clone(s),auth={trusted:true,role:'JOB_WORKER',account,jobId};
+ const job=C.claim(stage,account,jobId,auth,props,docCfg,ctx),q=job.quote,limit=p.providers.find(x=>x.connector===q.connector);need(limit,'DISPATCH_POLICY');
+ const today=rows(s).filter(x=>x.day===day);need(today.filter(x=>x.connector===q.connector).length<limit.dailyCalls&&today.reduce((n,x)=>n+x.estimatedIdr,0)+limit.estimatedIdrPerCall<=p.dailyEstimatedIdr,'DISPATCH_BUDGET');
+ // Build using same frozen property snapshot as claim, never return to client or log.
+ const request=R.buildTextRequest(props,q.connector,q.task,job.structuredInput,q.maxTokens);
+ stage.aiDispatchAdmissions=[...rows(stage),{jobId,account,quoteId:q.id,connector:q.connector,day,at,estimatedIdr:limit.estimatedIdrPerCall}];
+ need(inspect(stage),'DISPATCH_INTEGRITY');return {state:stage,request,task:q.task,connector:q.connector}
+}
+function result(s,account,jobId,status,body,ctx){
+ need(inspect(s),'DISPATCH_INTEGRITY');const x=rows(s).find(x=>x.account===account&&x.jobId===jobId);need(x,'FORBIDDEN');
+ const q=(s.aiQuoteReceipts||[]).find(v=>v.quote.id===x.quoteId)?.quote;need(q,'DISPATCH_INTEGRITY');
+ need(typeof body==='string'&&body.length<=200000,'PROVIDER_INCOMPLETE');
+ const draft=R.parseSkillResult(x.connector,q.task,status,JSON.parse(body));
+ const evidence='response:'+ctx.digest(body);need(id(evidence),'DISPATCH_INTEGRITY');
+ return C.finish(s,account,jobId,{trusted:true,role:'JOB_WORKER',account,jobId,verifiedReference:evidence},JSON.stringify(draft.sections),ctx)
+}
+function unknown(s,account,jobId,ctx){need(inspect(s)&&rows(s).some(x=>x.account===account&&x.jobId===jobId),'DISPATCH_INTEGRITY');return C.markUnknown(s,account,jobId,{trusted:true,role:'JOB_WORKER',account,jobId},ctx)}
+function summary(s,props,now){need(inspect(s),'DISPATCH_INTEGRITY');const today=rows(s).filter(x=>x.day===new Date(now).toISOString().slice(0,10));let p=null;try{p=policy(props)}catch{}return {configured:!!p,live:false,dayBasis:'UTC',dailyEstimatedIdr:p?.dailyEstimatedIdr||0,admittedEstimatedIdr:today.reduce((n,x)=>n+x.estimatedIdr,0),providers:connectors.map(connector=>({connector,admitted:today.filter(x=>x.connector===connector).length,dailyCalls:p?.providers.find(x=>x.connector===connector)?.dailyCalls||0})),actualBillingVerified:false}}
+const api=Object.freeze({inspect,prepare,result,unknown,summary,KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBProviderDispatch=api;
+})(globalThis);
+
+
+/* Dormant internal provider transport. No public route, trigger or scheduler.
+ * Admission is persisted before network I/O. Never automatically replay an ambiguous call.
+ */
+function gbAIProviderRun_(c,account,jobId){
+ const gate=()=>{const p=gbaProps_();gbaNeed_(p.getProperty('GB_PILOT_ENABLED')==='true'&&p.getProperty('GB_AI_QUOTE_ENABLED')==='true'&&p.getProperty('GB_AI_CREDIT_PILOT_ENABLED')==='true'&&p.getProperty('GB_AI_PROVIDER_DISPATCH_ENABLED')==='true'&&p.getProperty('GB_AI_WORKER_TEST_ENABLED')!=='true','ACTION_DENIED');return p};
+ const context=()=>({now:Date.now(),id:()=>Utilities.getUuid(),digest:gbaHash_});
+ const commit=(ss,sh,s)=>{s.rev++;gbaNeed_(GBIntegrity.inspect(s).ok&&GBDocumentStore.inspect(s)&&GBBusinessRuntime.inspect(s)&&GBCms.inspect(s)&&GBProviderDispatch.inspect(s),'DISPATCH_INTEGRITY');gbpWrite_(c,sh,s)};
+ const prepared=gbaLock_(()=>{
+  const p=gate(),ss=gbaDb_(c.db),sh=ss.getSheetByName(GBP_TAB),s=gbpRead_(sh);
+  gbaNeed_(gbaRows_(gbaSheet_(ss,'auth_accounts'),7).filter(r=>r[0]===account&&r[4]==='ACTIVE').length===1,'FORBIDDEN');
+  gbaNeed_(!gbDemoContext_(ss,{uid:account},s).demo,'FORBIDDEN');
+  // Cache reads for a coherent, server-only request descriptor. Never persist credentials.
+  const cached=new Map(),props={getProperty:k=>{if(!cached.has(k))cached.set(k,p.getProperty(k));return cached.get(k)}};
+  const prepared=GBProviderDispatch.prepare(s,account,jobId,props,gbDocumentConfig_(),context());commit(ss,sh,prepared.state);return prepared.request
+ });
+ try{
+  gate();
+  const response=UrlFetchApp.fetch(prepared.url,prepared.options),status=response.getResponseCode(),body=response.getContentText();
+  return gbaLock_(()=>{const ss=gbaDb_(c.db),sh=ss.getSheetByName(GBP_TAB),s=gbpRead_(sh),v=GBProviderDispatch.result(s,account,jobId,status,body,context());if(!v.replayed)commit(ss,sh,s);return v});
+ }catch{
+  // Do not log exception, URL, secret, request or provider content. No retry.
+  try{return gbaLock_(()=>{const ss=gbaDb_(c.db),sh=ss.getSheetByName(GBP_TAB),s=gbpRead_(sh),v=GBProviderDispatch.unknown(s,account,jobId,context());if(!v.replayed)commit(ss,sh,s);return {status:'UNKNOWN',reconciliationRequired:true}})}catch{return {status:'RECONCILIATION_REQUIRED'}}
+ }
 }

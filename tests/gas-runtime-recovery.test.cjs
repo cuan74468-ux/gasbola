@@ -152,3 +152,24 @@ test('private library image versions: authenticated scope, strict bytes, atomic 
  a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
 });
 test('exact GAS embeds private library contract',()=>{a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/private-library.js','utf8').trim()))});
+
+test('dormant provider transport: durable admission before fetch, budget rejection and uncertain response',()=>{
+ const f=fixture(),q={clubId:f.clubId,documentId:'document-00000000001',documentRev:1,requestId:'quote-request-0000001'};
+ const run=job=>f.env.gbAIProviderRun_(f.c,'O',job);a.throws(()=>run('missing'),/ACTION_DENIED/);
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_AI_QUOTE_ENABLED:'true',GB_AI_CREDIT_PILOT_ENABLED:'true',GB_INT_GEMINI_TEXT_KEY:'synthetic-key',GB_INT_GEMINI_TEXT_MODEL:'test-model',GB_AI_PROVIDER_DISPATCH_ENABLED:'true',GB_AI_DISPATCH_POLICY_V1:JSON.stringify({dailyEstimatedIdr:20,providers:[{connector:'GEMINI_TEXT',dailyCalls:2,estimatedIdrPerCall:10}]})});
+ f.env.gbIntegrationConfigure_(f.c,{token:tokens.admin,payload:{rev:0,requestId:'aaaaaaaa-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task:'sponsor.proposal',connector:'GEMINI_TEXT',credits:7,maxTokens:512}}});
+ f.env.gbDocumentDispatch_(f.c,{action:'document.save',token:tokens.o,payload:{clubId:f.clubId,id:q.documentId,requestId:'document-request-0001',expectedRev:0,data:{title:'Proposal',partner:'Mitra uji',purpose:'Latihan',benefits:'Logo',deliverables:'Laporan',duration:'3 bulan',value:50000}}});
+ const s=f.read();f.env.GBAICreditStore.grant(s,'O',{id:'grant-event-01',requestId:'grant-request-01',at:'2026-12-04T02:00:00Z',type:'GRANT',payload:{amount:30,reference:'synthetic-funding-01'}},{trusted:true,account:'O',role:'CREDIT_ADMIN',verifiedReference:'synthetic-funding-01'});f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ const reserve=n=>{const quote=f.env.gbAIQuoteDispatch_(f.c,{token:tokens.o,payload:{...q,requestId:'quote-request-000000'+n}}).quote;return f.env.gbAICreditReserve_(f.c,{token:tokens.o,payload:{clubId:f.clubId,quoteId:quote.id,requestId:'credit-request-0000'+n,consent:true}}).jobId};
+ const j1=reserve(1),j2=reserve(2),j3=reserve(3);let calls=0;
+ const raw=JSON.stringify({summary:'PRIVATE_PROVIDER_TEST',objectives:'Tujuan',benefits:'Manfaat',deliverables:'Output',terms:'Syarat',nextSteps:'Tindak lanjut'});
+ f.env.UrlFetchApp={fetch:(url,options)=>{calls++;a.equal(f.read().aiDispatchAdmissions.length,calls);a.equal(new URL(url).hostname,'generativelanguage.googleapis.com');a.equal(options.followRedirects,false);if(calls===2)throw Error('synthetic timeout');return {getResponseCode:()=>200,getContentText:()=>JSON.stringify({candidates:[{finishReason:'STOP',content:{parts:[{text:raw}]}}]})}}};
+ f.fail(true);a.throws(()=>run(j1),/INJECTED_BATCH_FAILURE/);a.equal(calls,0);f.fail(false);
+ a.equal(run(j1).status,'SUCCEEDED');a.equal(calls,1);a.throws(()=>run(j1),/INVALID_STATE/);a.equal(calls,1);
+ a.equal(run(j2).status,'UNKNOWN');a.equal(calls,2);a.throws(()=>run(j2),/INVALID_STATE/);
+ a.throws(()=>run(j3),/DISPATCH_BUDGET/);a.equal(calls,2);
+ const final=f.read(),C=f.env.GBAICreditStore,view=C.view(final,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]});a.equal(view.jobs.find(x=>x.jobId===j3).status,'RESERVED');a.equal(view.balance.captured,7);a.equal(view.balance.reserved,14);
+ a.equal(final.aiJobOutputs[0].draft.sections.summary,'PRIVATE_PROVIDER_TEST');a.ok(!JSON.stringify(final.aiDispatchAdmissions).includes('synthetic-key'));a.ok(!JSON.stringify(f.dispatch(tokens.x)).includes('PRIVATE_PROVIDER_TEST'));
+ const summary=f.env.GBProviderDispatch.summary(final,{getProperty:k=>f.props[k]??null},Date.now());a.equal(summary.admittedEstimatedIdr,20);a.equal(summary.actualBillingVerified,false);
+});
+test('exact GAS embeds dormant transport contract, no public dispatch route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/provider-dispatch.js','utf8').trim()));a.ok(!src.includes("case 'ai.dispatch':"))});
