@@ -109,6 +109,18 @@ test('internal AI credit adapter uses persistent reservation, strict consent, sc
  f.fail(false);const cancelled=cancel(tokens.o);a.equal(cancelled.status,'RELEASED');a.equal(cancelled.balance.available,10);a.equal(cancelled.balance.reserved,0);a.equal(cancelled.balance.captured,0);a.equal(f.writes,cancelWrites+1);
  a.equal(cancel(tokens.o).replayed,true);a.equal(f.writes,cancelWrites+1);a.throws(()=>cancel(tokens.o,{...cancelReq,requestId:'cancel-request-00002'}),/INVALID_STATE/);
  a.equal(reserve(tokens.o,p).status,'RELEASED');a.throws(()=>reserve(tokens.o,{...p,requestId:'credit-request-00003'}),/REQUEST_CONFLICT/);
+ const q2=f.env.gbAIQuoteDispatch_(f.c,{token:tokens.o,payload:{...q,requestId:'quote-request-0000002'}}).quote;
+ const p2={...p,quoteId:q2.id,requestId:'credit-request-00004'},v2=reserve(tokens.o,p2),worker=(command,evidence,raw)=>f.env.gbAIWorkerTransition_(f.c,'O',v2.jobId,command,evidence,raw);
+ a.throws(()=>worker('CLAIM'),/ACTION_DENIED/);f.props.GB_AI_WORKER_TEST_ENABLED='true';
+ const beforeClaim=JSON.stringify(f.data);f.fail(true);a.throws(()=>worker('CLAIM'),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),beforeClaim);f.fail(false);
+ a.equal(worker('CLAIM').status,'RUNNING');a.throws(()=>worker('CLAIM'),/INVALID_STATE/);a.throws(()=>cancel(tokens.o,{...cancelReq,jobId:v2.jobId,requestId:'cancel-request-00003'}),/INVALID_STATE/);
+ a.equal(worker('UNKNOWN').status,'UNKNOWN');a.equal(worker('UNKNOWN').replayed,true);a.throws(()=>worker('CLAIM'),/INVALID_STATE/);
+ const raw=JSON.stringify({summary:'Ringkasan',objectives:'Tujuan',benefits:'Manfaat',deliverables:'Output',terms:'Syarat',nextSteps:'Tindak lanjut'}),evidence='synthetic:result-01';
+ a.throws(()=>worker('FINISH','unverified',raw),/FORBIDDEN/);a.throws(()=>worker('FINISH',evidence,'{}'),/SKILL_OUTPUT_INVALID/);
+ const beforeFinish=JSON.stringify(f.data);f.fail(true);a.throws(()=>worker('FINISH',evidence,raw),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),beforeFinish);f.fail(false);
+ const done=worker('FINISH',evidence,raw);a.equal(done.status,'SUCCEEDED');a.equal(worker('FINISH',evidence,raw).replayed,true);
+ const final=f.read();a.equal(final.aiJobOutputs.length,1);a.equal(C.inspect(final),true);const balance=C.view(final,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance;a.equal(balance.available,3);a.equal(balance.reserved,0);a.equal(balance.captured,7);
+ const missing=clone(final);delete missing.aiJobOutputs;a.equal(C.inspect(missing),false);a.equal(JSON.stringify(f.dispatch(tokens.x)).includes('Ringkasan'),false);a.equal(JSON.stringify(f.dispatch(tokens.admin,'admin.view')).includes('Ringkasan'),false);
  f.props.GB_AI_CREDIT_PILOT_ENABLED='false';a.throws(()=>reserve(tokens.o,p),/ACTION_DENIED/);
 });
 test('exact GAS contains credit storage contract, reservation is not a public route',()=>{
