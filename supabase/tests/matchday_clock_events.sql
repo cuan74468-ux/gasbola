@@ -84,5 +84,13 @@ do $$ begin
  if not exists(select 1 from gasbola_private.attendance_requests where payload->>'action'='MATCH_EDIT' and result->'previous_event' is not null) then raise exception 'correction audit missing'; end if;
  if has_function_privilege('anon','public.manage_club_matchday(uuid,uuid,uuid,uuid,bigint,text,uuid,text,uuid,uuid,integer,text,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
-select 'PASS: matchday clock, goal/assist, own goal, save, corrections, void, score and access' as result;
+-- Finished fixture cannot be mutated even by owner.
+update public.match_fixtures set status='FINISHED',clock_end_at=null where competition_id='83000000-0000-4000-8000-000000000001';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ begin
+ begin perform public.manage_club_matchday('22000000-0000-4000-8000-000000000001','83000000-0000-4000-8000-000000000001',current_setting('test.fixture_id')::uuid,gen_random_uuid(),9,'RESET'); raise exception 'finished clock accepted'; exception when object_not_in_prerequisite_state then if sqlerrm<>'INVALID_STATE' then raise; end if; end;
+end $$;
+reset role;
+select 'PASS: matchday clock, events, corrections, score, expiry, final-state lock and access' as result;
 rollback;
