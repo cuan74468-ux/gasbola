@@ -292,3 +292,37 @@
 .brand-app #dialog .demo-skill-list strong{font-variant-numeric:tabular-nums;color:var(--gb-motion-ink)}
 .brand-app #dialog .demo-skill-list [data-no-data]{grid-column:1/-1;color:var(--text-muted)}
 @media(min-width:768px){.brand-app #screen .gb-squad-photo-grid{grid-template-columns:repeat(8,minmax(0,1fr));gap:10px}}
+
+/* Club pride: purposeful contrast, identity and opportunity, without changing access. */
+.brand-app #screen[data-page=home]>.gb-pride-hero{position:relative;isolation:isolate;overflow:hidden;display:grid!important;grid-template-columns:minmax(0,1fr);gap:12px;padding:20px!important;background:#112b21!important;border:1px solid #4e8068;color:#f3fbf6;border-radius:14px}
+.brand-app #screen[data-page=home]>.gb-pride-hero::before{content:"";position:absolute;z-index:-1;right:-30px;top:-46px;width:185px;height:185px;border:1px solid #8ce3a52e;border-radius:50%;box-shadow:0 0 0 24px #8ce3a509,0 0 0 48px #8ce3a508;pointer-events:none}
+.brand-app #screen[data-page=home] .gb-pride-hero .gb-dashboard-person{min-width:0;align-items:center}
+.brand-app #screen[data-page=home] .gb-pride-hero .gb-dashboard-person>.avatar{width:62px;height:62px;flex:0 0 62px;border:2px solid #8de3b0;box-shadow:0 0 15px #78d99c29}
+.brand-app #screen[data-page=home] .gb-pride-hero .gb-dashboard-person h1{color:#fff!important;overflow-wrap:anywhere;line-height:1.18}
+.brand-app #screen[data-page=home] .gb-pride-hero .gb-dashboard-person small{color:#a9dfbe!important;letter-spacing:.09em;font-size:.68rem}
+.brand-app #screen[data-page=home] .gb-pride-copy{margin:0!important;color:#d1e6d8!important;font-size:.9rem;line-height:1.5;max-width:64ch}
+.brand-app #screen[data-page=home] .gb-pride-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.brand-app #screen[data-page=home] .gb-pride-actions>button{min-height:46px!important;min-width:0!important;width:100%!important;max-width:none!important;margin:0!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.3;box-shadow:none!important;font-size:.82rem}
+.brand-app #screen[data-page=home] .gb-pride-actions>button:only-child{grid-column:1/-1}
+.brand-app #screen[data-page=home] .gb-pride-actions>button.primary{background:#12613e!important;color:#fff!important;border:1px solid #78b993!important}
+.brand-app #screen[data-page=home] .gb-pride-actions>button.gb-dashboard-profile{background:#fff!important;color:#123323!important;border:1px solid #aec9b8!important;border-radius:9px!important;align-self:stretch}
+.brand-app #screen[data-page=home] .gb-pride-actions>button.gb-dashboard-profile span,.brand-app #screen[data-page=home] .gb-pride-actions>button.gb-dashboard-profile svg{color:#123323!important}
+.brand-app #screen[data-page=home] .gb-pride-actions>button:focus-visible,.brand-app #screen[data-page=home] .gb-pride-opportunity:focus-visible{outline:2px solid #e9ba65;outline-offset:2px}
+.brand-app #screen[data-page=home]>.gb-pilot-context{display:flex!important;flex-wrap:wrap;gap:6px 9px;align-items:center;padding:8px 10px!important;margin:0 0 9px!important;font-size:.72rem;min-width:0}
+.brand-app #screen[data-page=home]>.gb-pilot-context strong{font-size:.72rem;white-space:nowrap}
+.brand-app #screen[data-page=home]>.gb-pilot-context span{flex:1;min-width:90px}
+.brand-app #screen[data-page=home]>.gb-pilot-context button{min-height:44px!important;width:auto!important;padding:6px 9px!important;font-size:.72rem!important;margin:0!important}
+.brand-app #screen[data-page=home]>.gb-pride-opportunities{grid-column:1/-1;display:grid;gap:10px;min-width:0;padding:14px 0}
+.brand-app #screen[data-page=home] .gb-pride-sectionhead small{color:var(--gb-motion-ink);font-weight:750;letter-spacing:.12em;font-size:.68rem}
+.brand-app #screen[data-page=home] .gb-pride-sectionhead h2{font-size:1.2rem;margin:4px 0}
+.brand-app #screen[data-page=home] .gb-pride-sectionhead p,.brand-app #screen[data-page=home] .gb-pride-disclaimer{font-size:.76rem;color:var(--text-muted);margin:0;line-height:1.4}
+.brand-app #screen[data-page=home] .gb-pride-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app #screen[data-page=home] .gb-pride-opportunity{position:relative;display:grid!important;justify-items:start;align-content:start;text-align:left;gap:5px;width:100%!important;min-width:0!important;min-height:108px;padding:11px!important;margin:0!important;background:var(--bg-surface)!important;color:var(--text-chrome)!important;border:1px solid var(--border-metallic)!important;border-radius:10px!important;white-space:normal;box-shadow:none!important}
+.brand-app #screen[data-page=home] .gb-pride-opportunity:last-child:nth-child(odd){grid-column:1/-1}
+.brand-app #screen[data-page=home] .gb-pride-opportunity strong{font-size:.85rem;line-height:1.3;overflow-wrap:anywhere}
+.brand-app #screen[data-page=home] .gb-pride-opportunity small{font-size:.7rem;color:var(--text-muted);line-height:1.35;overflow-wrap:anywhere}
+.brand-app #screen[data-page=home] .gb-pride-icon{display:grid;place-items:center;width:34px;height:34px;background:var(--gb-motion-track);color:var(--gb-motion-ink);border-radius:8px}
+.brand-app #screen[data-page=home] .gb-pride-icon svg{width:22px;height:22px}
+.brand-app #screen[data-page=home] .gb-pride-arrow{position:absolute;right:11px;top:13px;color:var(--text-muted);font-size:1.2rem}
+@media(min-width:768px){.brand-app #screen[data-page=home] .gb-pride-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.brand-app #screen[data-page=home] .gb-pride-actions{max-width:440px}}
+@media(max-width:359px){.brand-app #screen[data-page=home]>.gb-pride-hero{padding:13px!important}.brand-app #screen[data-page=home] .gb-pride-actions{grid-template-columns:1fr}}
