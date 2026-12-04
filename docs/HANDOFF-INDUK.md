@@ -119,6 +119,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - season_lifecycle_replacement.sql (0d9521e4) PASS, 10 suite sebelumnya PASS ulang, data sintetis rollback, 0 WARN/5 INFO. CI 55df0250 run 47354566029 masih in progress saat diperiksa. L3.
 - Berikutnya season league plan/preparation/draft, competition generation/fixtures/matchday. Season audit projection, replacement chain/import mapping, concurrency, Auth/onboarding, frontend/import/UAT/cutover masih open. Jangan ulang 18 migrasi. PR91 draft, main/legacy tetap.
  
+### Checkpoint terbaru — season league planning & squad preparation (4 Desember 2026 WIB)
+- 19 migrasi, 22 tabel semua RLS; 20261204143557 gasbola_season_league_plan (c469c5c3) tersimpan. public.save_club_season_plan official/custom, 2–8 tim, 5–180 menit, 1–120 laga, 1–31 tanggal unik, legacy allocation, midnight/period/capacity guards, normalized venue/day order, anonymous squad labels/colors dan 5–11 pemain per tim. Trigger core edit invariant, revision/receipt/exclusive club lock, draft/competition guards. Initial SQL rejection corrected before successful migration.
+- season_league_plan.sql (7a715121) PASS, 11 suite sebelumnya PASS ulang; synthetic rollback, 0 WARN/5 INFO, CI de81d35f run 47355183773 SUCCESS. L3.
+- Berikutnya shared formation draft save/clear/reconciliation agenda+season, actual team assignment, competition generation/fixture scheduling & matchday/statistics. Belum fixture generation, core create+plan atomik, cross-club specific plan test, concurrency, Auth/onboarding, frontend/import/UAT/cutover. Jangan ulang 19 migrasi. PR91 draft, main/legacy tetap.
+ 
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
