@@ -173,3 +173,22 @@ test('dormant provider transport: durable admission before fetch, budget rejecti
  const summary=f.env.GBProviderDispatch.summary(final,{getProperty:k=>f.props[k]??null},Date.now());a.equal(summary.admittedEstimatedIdr,20);a.equal(summary.actualBillingVerified,false);
 });
 test('exact GAS embeds dormant transport contract, no public dispatch route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/provider-dispatch.js','utf8').trim()));a.ok(!src.includes("case 'ai.dispatch':"))});
+
+test('visual wrappers bind owner scope, current club name, immutable asset versions and capability parameters',()=>{
+ const f=fixture(),run=(token,payload)=>f.env.gbVisualPlanDispatch_(f.c,{token,payload,actor:{uid:'A',admin:true}}),q={clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'1:1'}};
+ a.throws(()=>run(tokens.o,q),/ACTION_DENIED/);Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_VISUAL_PLAN_ENABLED:'true',GB_PRIVATE_LIBRARY_ENABLED:'true',GB_INT_GEMINI_IMAGE_MODEL:'gemini-nano-banana-2.1',GB_INT_GEMINI_IMAGE_KEY:'synthetic-image-key',GB_INT_GEMINI_OMNI_VIDEO_MODEL:'gemini-omni-1.2-flash',GB_INT_GEMINI_OMNI_VIDEO_KEY:'synthetic-video-key'});
+ for(const t of [tokens.x,tokens.d,tokens.admin])a.throws(()=>run(t,q),/FORBIDDEN/);
+ a.throws(()=>run(tokens.o,{...q,input:{...q.input,name:'Other FC'}}),/STALE/);a.throws(()=>run(tokens.o,{...q,system:'override'}),/INVALID_INPUT/);
+ const v=run(tokens.o,q);a.equal(v.executionEnabled,false);a.equal(v.editorOverlayFields[0],'clubName');a.ok(!Object.hasOwn(v,'plan'));a.ok(!JSON.stringify(v).includes('synthetic-image-key'));
+ const props={getProperty:k=>f.props[k]??null},cfg={enabled:true,clubs:[f.clubId]},ctx={digest,decode:x=>Array.from(Buffer.from(x,'base64')),encode:x=>Buffer.from(x).toString('base64')},W=f.env.GBVisualWrapper;
+ const image=W.buildRequest(f.read(),{uid:'O'},q,props,cfg,ctx),body=JSON.parse(image.request.options.payload);a.equal(image.connector,'GEMINI_IMAGE');a.equal(body.response_format.aspect_ratio,'1:1');a.equal(image.request.options.followRedirects,false);a.equal(image.executionEnabled,false);
+ const video={...q,task:'media.video',input:{concept:'Promosi',style:'Sinematik',scene:'Lapangan'},options:{aspect:'9:16',duration:6}};
+ const vv=W.buildRequest(f.read(),{uid:'O'},video,props,cfg,ctx),vb=JSON.parse(vv.request.options.payload);a.equal(vv.connector,'GEMINI_OMNI_VIDEO');a.equal(vb.response_format.duration,'6s');a.equal(vb.response_format.delivery,'uri');a.throws(()=>run(tokens.o,{...video,options:{aspect:'1:1',duration:6}}),/SKILL_INPUT_INVALID/);
+ const photo={...q,task:'identity.photo',input:{style:'Studio',background:'Netral'}};a.equal(run(tokens.o,photo).blockers[0],'REFERENCE_PERMISSION_REQUIRED');a.throws(()=>W.buildRequest(f.read(),{uid:'O'},photo,props,cfg,ctx),/REFERENCE_PERMISSION_REQUIRED/);
+ const jpeg=Buffer.from([255,216,255,192,0,11,8,1,0,1,0,1,1,17,0,255,218,0,4,0,0,42,255,217]).toString('base64'),assetId='asset-000000000001';
+ const saved=f.env.gbPrivateLibraryDispatch_(f.c,{action:'library.saveImage',token:tokens.o,payload:{clubId:f.clubId,assetId,expectedVersion:null,requestId:'asset-request-000001',label:'Foto referensi',jpeg}});
+ const ref={assetId,versionId:saved.versionId},p={...photo,references:[ref]},plan=run(tokens.o,p);a.equal(plan.references.length,1);a.equal(plan.referencePermissionVerified,false);a.ok(!JSON.stringify(plan).includes(jpeg));a.throws(()=>W.buildRequest(f.read(),{uid:'O'},p,props,cfg,ctx),/REFERENCE_PERMISSION_REQUIRED/);a.throws(()=>run(tokens.o,{...p,references:[{...ref,consent:true}]}),/INVALID_INPUT/);
+ a.throws(()=>run(tokens.o,{...p,references:[{...ref,versionId:'missing-00000000001'}]}),/NOT_FOUND/);
+ a.equal(f.writes,1);a.equal(f.read().cash.length,0);
+});
+test('exact GAS embeds visual wrapper; no visual execution route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/visual-wrapper.js','utf8').trim()));a.ok(!src.includes("case 'visual.execute':"))});
