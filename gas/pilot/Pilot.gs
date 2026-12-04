@@ -1804,7 +1804,7 @@ const api=Object.freeze({inspect,begin,verify,markUnknown,list,read,summary,MAX_
 const need=(v,c='STORAGE_UNVERIFIED')=>{if(!v)throw Error(c)},id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{16,160}$/.test(x),key=x=>typeof x==='string'&&/^gb-media-v1-[A-Za-z0-9-]{16,100}$/.test(x),mime=x=>['image/jpeg','image/png','image/webp','video/mp4'].includes(x),size=x=>Number.isSafeInteger(x)&&x>=20&&x<=8*1024*1024;
 const FOLDER='application/vnd.google-apps.folder';
 function create(g,cfg){
- need(g&&['get','permissions','find','read','create'].every(k=>typeof g[k]==='function')&&id(cfg?.folderId)&&id(cfg?.ownerPermissionId));
+ need(g&&['rootId','get','permissions','find','read','create'].every(k=>typeof g[k]==='function')&&id(cfg?.folderId)&&id(cfg?.ownerPermissionId));
  function acl(file){const p=g.permissions(file.id);need(p&&Array.isArray(p.permissions)&&!p.nextPageToken&&p.permissions.length===1);const a=p.permissions[0];need(a.id===cfg.ownerPermissionId&&a.type==='user'&&a.role==='owner'&&a.deleted!==true&&a.pendingOwner!==true&&!a.expirationTime);}
  function owned(f){need(f&&id(f.id)&&f.trashed===false&&f.ownedByMe===true&&!f.driveId&&Array.isArray(f.owners)&&f.owners.length===1&&f.owners[0].permissionId===cfg.ownerPermissionId);acl(f);return f}
  function folder(){let f=owned(g.get(cfg.folderId)),depth=0;need(f.id===cfg.folderId&&f.mimeType===FOLDER);const seen=new Set();while(true){need(++depth<=16&&!seen.has(f.id));seen.add(f.id);need(f.mimeType===FOLDER);if(!f.parents||f.parents.length===0){need(f.id===g.rootId());break}need(Array.isArray(f.parents)&&f.parents.length===1&&id(f.parents[0]));const parent=f.parents[0];f=owned(g.get(parent));need(f.id===parent)}return true}
@@ -1845,7 +1845,7 @@ function gbPrivateMediaUpload_(c,p,bytes){
   GBPrivateMediaStore.markUnknown(s,v.id,auth);s.rev++;gbpWrite_(c,dc.sh,s);return {id:v.id,auth,adapter,objectKey:'gb-media-v1-'+v.id,mime:q.mime,expectedBytes:q.bytes}
  });
  if(prepare.replayed)return prepare;
- try{prepare.adapter.createOnce({objectKey:prepare.objectKey,storageRef:null,mime:prepare.mime,expectedBytes:prepare.expectedBytes},bytes);return gbPrivateMediaRecover_(c,p,prepare.id)}catch{return {id:prepare.id,status:'UNKNOWN',reconciliationRequired:true}}
+ try{gbaNeed_(gbaProps_().getProperty('GB_PILOT_ENABLED')==='true'&&gbaProps_().getProperty('GB_PRIVATE_MEDIA_DRIVE_ENABLED')==='true','ACTION_DENIED');prepare.adapter.createOnce({objectKey:prepare.objectKey,storageRef:null,mime:prepare.mime,expectedBytes:prepare.expectedBytes},bytes);return gbPrivateMediaRecover_(c,p,prepare.id)}catch{return {id:prepare.id,status:'UNKNOWN',reconciliationRequired:true}}
 }
 /* Recovery reads only: no create, deletion, sharing, or retry of external writes. */
 function gbPrivateMediaRecover_(c,p,versionId){

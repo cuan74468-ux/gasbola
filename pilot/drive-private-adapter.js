@@ -5,7 +5,7 @@
 const need=(v,c='STORAGE_UNVERIFIED')=>{if(!v)throw Error(c)},id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{16,160}$/.test(x),key=x=>typeof x==='string'&&/^gb-media-v1-[A-Za-z0-9-]{16,100}$/.test(x),mime=x=>['image/jpeg','image/png','image/webp','video/mp4'].includes(x),size=x=>Number.isSafeInteger(x)&&x>=20&&x<=8*1024*1024;
 const FOLDER='application/vnd.google-apps.folder';
 function create(g,cfg){
- need(g&&['get','permissions','find','read','create'].every(k=>typeof g[k]==='function')&&id(cfg?.folderId)&&id(cfg?.ownerPermissionId));
+ need(g&&['rootId','get','permissions','find','read','create'].every(k=>typeof g[k]==='function')&&id(cfg?.folderId)&&id(cfg?.ownerPermissionId));
  function acl(file){const p=g.permissions(file.id);need(p&&Array.isArray(p.permissions)&&!p.nextPageToken&&p.permissions.length===1);const a=p.permissions[0];need(a.id===cfg.ownerPermissionId&&a.type==='user'&&a.role==='owner'&&a.deleted!==true&&a.pendingOwner!==true&&!a.expirationTime);}
  function owned(f){need(f&&id(f.id)&&f.trashed===false&&f.ownedByMe===true&&!f.driveId&&Array.isArray(f.owners)&&f.owners.length===1&&f.owners[0].permissionId===cfg.ownerPermissionId);acl(f);return f}
  function folder(){let f=owned(g.get(cfg.folderId)),depth=0;need(f.id===cfg.folderId&&f.mimeType===FOLDER);const seen=new Set();while(true){need(++depth<=16&&!seen.has(f.id));seen.add(f.id);need(f.mimeType===FOLDER);if(!f.parents||f.parents.length===0){need(f.id===g.rootId());break}need(Array.isArray(f.parents)&&f.parents.length===1&&id(f.parents[0]));const parent=f.parents[0];f=owned(g.get(parent));need(f.id===parent)}return true}

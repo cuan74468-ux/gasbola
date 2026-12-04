@@ -298,3 +298,18 @@ test('private Drive adapter rejects shared or moved objects and checks ancestor 
  const paged=A.create({...g,permissions:id=>({...g.permissions(id),nextPageToken:'more'})},{folderId:folder,ownerPermissionId:ownerId});a.throws(()=>paged.checkFolder(),/STORAGE_UNVERIFIED/);
  const f=fixture();a.throws(()=>f.env.gbPrivateDriveAdapter_({getProperty:()=>null}),/ACTION_DENIED/);a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/drive-private-adapter.js','utf8').trim()));
 });
+
+test('internal Drive upload persists UNKNOWN before external write and recovers without duplicate creation',()=>{
+ const f=fixture(),root='root-00000000000001',folder='folder-000000000001',ownerId='owner-0000000000001',file='file-00000000000001',bytes=[255,216,...Array(22).fill(1),255,217],digestBytes=b=>crypto.createHash('sha256').update(Buffer.from(b)).digest('hex');
+ Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_PRIVATE_MEDIA_DRIVE_ENABLED:'true',GB_PRIVATE_MEDIA_FOLDER_ID:folder,GB_PRIVATE_MEDIA_OWNER_PERMISSION_ID:ownerId});
+ const common={trashed:false,ownedByMe:true,owners:[{permissionId:ownerId}]},data={[root]:{...common,id:root,mimeType:'application/vnd.google-apps.folder'},[folder]:{...common,id:folder,mimeType:'application/vnd.google-apps.folder',parents:[root]}};let creates=0;
+ f.env.Utilities.computeDigest=(_,b)=>Array.from(crypto.createHash('sha256').update(Buffer.from(b)).digest());f.env.Utilities.DigestAlgorithm={SHA_256:'SHA_256'};f.env.Utilities.newBlob=b=>b;
+ f.env.Drive={Files:{get:id=>clone(data[id==='root'?root:id]),list:()=>({files:Object.values(data).filter(x=>x.appProperties?.gbMediaKey).map(x=>({id:x.id}))}),create:(meta,blob)=>{creates++;a.equal(f.read().privateMediaIntents[0].status,'UNKNOWN');data[file]={...common,...meta,id:file,size:String(blob.length)};throw Error('synthetic response lost after file creation')}},Permissions:{list:()=>({permissions:[{id:ownerId,type:'user',role:'owner'}]})}};
+ f.env.DriveApp={getFileById:()=>({getBlob:()=>({getBytes:()=>[...bytes]})})};
+ const q={clubId:f.clubId,assetId:'media-asset-00000001',expectedVersion:null,requestId:'media-request-000001',label:'Gambar asli',mime:'image/jpeg',bytes:bytes.length,digest:digestBytes(bytes)},p={token:tokens.o,payload:q},run=()=>f.env.gbPrivateMediaUpload_(f.c,p,bytes);
+ a.throws(()=>f.env.gbPrivateMediaUpload_(f.c,{...p,token:tokens.x},bytes),/FORBIDDEN/);a.throws(()=>f.env.gbPrivateMediaUpload_(f.c,p,[...bytes,1]),/INVALID_INPUT/);
+ f.fail(true);a.throws(run,/INJECTED_BATCH_FAILURE/);a.equal(creates,0);f.fail(false);
+ const first=run();a.equal(first.status,'UNKNOWN');a.equal(creates,1);a.equal(run().replayed,true);a.equal(creates,1);
+ a.throws(()=>f.env.gbPrivateMediaRecover_(f.c,{...p,token:tokens.x},first.id),/FORBIDDEN/);f.fail(true);a.throws(()=>f.env.gbPrivateMediaRecover_(f.c,p,first.id),/INJECTED_BATCH_FAILURE/);a.equal(f.read().privateMediaIntents[0].status,'UNKNOWN');f.fail(false);
+ a.equal(f.env.gbPrivateMediaRecover_(f.c,p,first.id).status,'READY');a.equal(f.env.gbPrivateMediaRecover_(f.c,p,first.id).replayed,true);a.equal(creates,1);a.equal(run().status,'READY');a.equal(f.read().cash.length,0);
+});
