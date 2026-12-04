@@ -108,7 +108,7 @@ function gbaSession_(c,p,revoke){gbaNeed_(GBAuthCore.challengeValid(p.token),'SE
  const u=users[0];gbaNeed_(gbpAllowed_(u[2],c),'TEST_USER_DENIED');return {expiresAt:r[4],account:{userId:u[0],name:u[3],email:u[2],accountType:'MEMBER',waVerified:false}}
  })}
 function gbaJson_(x){return ContentService.createTextOutput(JSON.stringify(x)).setMimeType(ContentService.MimeType.JSON)}
-function doGet(e){if(e?.parameter?.view==='public_club_ring'){try{return gbaJson_({ok:true,data:gbPublicRing_()})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}if(e?.parameter?.view==='cms'||e?.parameter?.view==='cms_asset'){try{return gbaJson_({ok:true,data:gbCmsPublic_(e.parameter)})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.9.31',signupOpen:gbpSignupOpen_(),pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
+function doGet(e){if(e?.parameter?.view==='public_club_ring'){try{return gbaJson_({ok:true,data:gbPublicRing_()})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}if(e?.parameter?.view==='cms'||e?.parameter?.view==='cms_asset'){try{return gbaJson_({ok:true,data:gbCmsPublic_(e.parameter)})}catch{return gbaJson_({ok:false,error:'CONTENT_UNAVAILABLE'})}}return gbaJson_({service:'GASBOLA_AUTH_STAGING',version:'1.9.32',signupOpen:gbpSignupOpen_(),pilotEnabled:gbaProps_().getProperty('GB_PILOT_ENABLED')==='true',enabled:gbaProps_().getProperty('GB_AUTH_ENABLED')==='true'})}
 function doPost(e){let route='invalid';try{const raw=e&&e.postData&&e.postData.contents;gbaNeed_(typeof raw==='string'&&raw.length>0&&raw.length<=56000,'INVALID_REQUEST');const p=JSON.parse(raw);gbaNeed_(p&&typeof p.action==='string','INVALID_REQUEST');gbaNeed_(raw.length<=10000||p.action==='media.put'||p.action==='pilot.mutate'&&p.payload?.action==='squad.logo'||['pilot.mutate','admin.mutate'].includes(p.action)&&['club.cms.asset.add','platform.cms.asset.add'].includes(p.payload?.action),'INVALID_REQUEST');const c=gbaConfig_(true);let data;route=['auth.begin','auth.exchange','session.me','session.logout','pilot.view','pilot.mutate','admin.view','admin.mutate','cms.asset.get','media.get','media.put','media.remove'].includes(p.action)?p.action:'unknown';
  switch(p.action){case 'auth.begin':data=gbaBegin_(c,p);break;case 'auth.exchange':data=gbaExchange_(c,p);break;case 'session.me':data=gbaSession_(c,p,false);break;case 'session.logout':data=gbaSession_(c,p,true);break;case 'pilot.view':case 'pilot.mutate':case 'admin.view':case 'admin.mutate':data=gbpDispatch_(c,p);break;case 'cms.asset.get':data=gbCmsRead_(c,p);break;case 'media.get':case 'media.put':case 'media.remove':data=gbmDispatch_(c,p);break;default:throw Error('ACTION_DENIED')}
  return gbaJson_({ok:true,data})
@@ -469,7 +469,7 @@ function auditDemoCuanHoki(){
  const account=accounts.find(r=>r[0]===uid&&r[4]==='ACTIVE');const live=gbpRead_(ss.getSheetByName(GBP_TAB)),ctx=gbDemoContext_(ss,{uid,admin:GBPlatform.allowed(account[2],c.owner,c.secondaryAdmin)},live);
  gbaNeed_(ctx.demo&&gbCmsAudit_(ss,ctx),'DEMO_INTEGRITY');const report=GBIntegrity.inspect(ctx.state),media=gbmSheet_(ss,false,GBD_MEDIA);
  gbaNeed_(media&&gbaRows_(media,4).length<=GBM_LIMIT,'DEMO_INTEGRITY');
- const result={status:'PASS',version:'1.9.31',demoRevision:ctx.state.rev,sharedRevision:live.rev,counts:report.counts};
+ const result={status:'PASS',version:'1.9.32',demoRevision:ctx.state.rev,sharedRevision:live.rev,counts:report.counts};
  console.log(JSON.stringify(result));return result;});
 }
 
@@ -694,7 +694,7 @@ function gbCreatorSmoke_(){
 }
 function auditCreatorSetup(){
  const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');
- const smoke=gbCreatorSmoke_();const out={...smoke,version:'1.9.31',scope:'ISOLATED_MEMORY',demoRequired:false};
+ const smoke=gbCreatorSmoke_();const out={...smoke,version:'1.9.32',scope:'ISOLATED_MEMORY',demoRequired:false};
  console.log(JSON.stringify(out));return out;
 }
 
@@ -707,7 +707,7 @@ function auditInfrastructureCapacity(){
   const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
  })
 }
-function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.31',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
+function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.32',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
 (function(root){'use strict';const norm=v=>typeof v==='string'?v.trim().toLowerCase():'';
