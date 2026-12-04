@@ -559,7 +559,16 @@
 .brand-app #screen .gb-match-card-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:7px}
 .brand-app #screen .gb-match-card-head strong{font-size:.78rem;letter-spacing:.06em;color:var(--text-chrome)}
 .brand-app #screen .gb-match-card-head span{font-size:.73rem;color:var(--text-muted);overflow-wrap:anywhere}
-.brand-app #screen .gb-match-event-groups{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px}
+/* Keep home and away activity in their corresponding columns even on mobile. */
+.brand-app #screen .gb-match-event-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;align-items:start}
+.brand-app #screen .gb-match-card .gb-match-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
+.brand-app #screen .gb-match-card .gb-match-primary button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.brand-app #screen .gb-match-team-events h4,.brand-app #screen .gb-match-team-events .row,.brand-app #screen .gb-match-team-events .row>div,.brand-app #screen .gb-match-team-events .actions,.brand-app #screen .gb-match-team-events .gb-beta-event-tools{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.brand-app #screen .gb-match-team-events .row{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px 0}
+.brand-app #screen .gb-match-team-events .row>div:first-child{flex:0 1 auto}
+.brand-app #screen .gb-match-team-events .actions,.brand-app #screen .gb-match-team-events .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px}
+.brand-app #screen .gb-match-team-events .actions button,.brand-app #screen .gb-match-team-events .gb-beta-event-tools button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.brand-app #screen .gb-match-event-groups>section:nth-child(n+3){grid-column:1/-1}
 .brand-app #screen .gb-match-team-events{min-width:0;border-top:1px solid var(--border-metallic);padding-top:8px}
 .brand-app #screen .gb-match-team-events h4{display:flex;align-items:center;gap:6px;font-size:.84rem;margin:0 0 5px}
 .brand-app #screen .gb-match-team-events p{font-size:.76rem;margin:4px 0}
@@ -596,3 +605,10 @@
 .brand-app #screen .gb-beta-event>div:first-child{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}
 .brand-app #screen .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .brand-app #screen .gb-beta-event-tools button{min-height:44px;white-space:normal}
+
+/* P0: pair the teams, including narrow phones; avoid inherited section margins. */
+.brand-app #screen .gb-match-card .gb-match-event-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;justify-items:stretch;width:100%;min-width:0;box-sizing:border-box}
+.brand-app #screen .gb-match-card .gb-match-event-groups>.gb-match-team-events{margin:0;min-width:0;width:100%;box-sizing:border-box;align-self:start}
+.brand-app #screen .gb-match-card .gb-match-event-groups>.gb-match-team-events:nth-child(1){grid-column:1;grid-row:1}
+.brand-app #screen .gb-match-card .gb-match-event-groups>.gb-match-team-events:nth-child(2){grid-column:2;grid-row:1}
+.brand-app #screen .gb-match-card .gb-match-primary{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(44px,auto)}
