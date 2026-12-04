@@ -681,6 +681,15 @@ function auditCreatorSetup(){
  console.log(JSON.stringify(out));return out;
 }
 
+// Owner-only, read-only capacity assessment; no new tab or deployment.
+function auditInfrastructureCapacity(){
+ const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');
+ return gbaLock_(()=>{
+  const ss=gbaDb_(c.db),now=Date.now(),sessionCount=Math.max(0,gbaSheet_(ss,'auth_sessions').getLastRow()-1),accounts=Math.max(0,gbaSheet_(ss,'auth_accounts').getLastRow()-1),limit=GBP_CHUNKS*GBP_SIZE;
+  const states=[GBP_TAB,GBD_STATE].map(name=>{const sh=ss.getSheetByName(name);if(!sh)return {name,status:'MISSING'};const s=gbpRead_(sh),chars=JSON.stringify(s).length,percent=Math.round(chars/limit*10000)/100;return {name,revision:s.rev,chars,limit,percent,status:percent>=90?'CRITICAL':percent>=70?'WARNING':'OK',clubs:s.clubs.length,fixtures:s.comps.reduce((n,c)=>n+c.fixtures.length,0),auditRows:s.audit.length}});
+  const out={status:sessionCount>=9000||accounts>=135||states.some(s=>s.status!=='OK')?'REVIEW':'OK',sessionCount,sessionLimit:10000,accountCount:accounts,accountLimit:GBP_ACCOUNT_CAP,states,checkedAt:new Date(now).toISOString()};console.log(JSON.stringify(out));return out
+ })
+}
 function auditPilotRelease(){const c=gbaConfig_(false);gbaNeed_(GBAuthCore.stagingOwnerAllowed(Session.getActiveUser().getEmail(),c.owner),'OWNER_REQUIRED');return gbaLock_(()=>{const ss=gbaDb_(c.db),s=gbpRead_(ss.getSheetByName(GBP_TAB)),report=GBIntegrity.inspect(s),accounts=gbaRows_(gbaSheet_(ss,'auth_accounts'),7),accountIds=new Set(accounts.map(r=>r[0]));const issues=report.issues.slice();if(!gbCmsAudit_(ss,{demo:false,state:s}))issues.push('CMS_INTEGRITY');if(accountIds.size!==accounts.length)issues.push('DUP_ACCOUNT');if(s.members.some(m=>m.playerOnly!==true&&!accountIds.has(m.uid))||s.profiles.some(p=>!accountIds.has(p.uid))||s.guests.some(g=>!accountIds.has(g.uid)))issues.push('ACCOUNT_REFERENCE');const media=gbmSheet_(ss,false);if(media){const rows=gbaRows_(media,4);if(rows.length>GBM_LIMIT||new Set(rows.map(r=>r[0])).size!==rows.length)issues.push('MEDIA_SCHEMA')}const out={status:issues.length?'FAIL':'PASS',version:'1.9.31',revision:s.rev,accounts:accounts.length,counts:report.counts,issues};console.log(JSON.stringify(out));return out})}
 
 /* Platform administrator identity is derived from verified account email and private config. */
