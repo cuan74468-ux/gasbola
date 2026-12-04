@@ -4,8 +4,8 @@ const P=require('../pilot/domain'),I=require('../pilot/integrity');
 const clone=x=>JSON.parse(JSON.stringify(x));
 test('GAS dispatch containment: default deny, opt-in, replay after disable, preserve roster and future attendance',()=>{
   const gas=fs.readFileSync('gas/pilot/Pilot.gs','utf8');
-  const start=gas.indexOf('function gbpDispatch_('),end=gas.indexOf('\nfunction ',start+1);
-  a.ok(start>=0&&end>start);
+  const dispatchSource=gas.split(/\r?\n/).find(line=>line.startsWith('function gbpDispatch_('));
+  a.ok(dispatchSource&&dispatchSource.endsWith('}'));
   let n=0,state=P.empty(),writes=0;
   const owner={uid:'OWNER',name:'Owner'},other={uid:'OTHER',name:'Other'},admin={uid:'ADMIN',name:'Admin',admin:true};
   const id=()=>String(++n).padStart(20,'0'),ctx={id,now:'2026-12-04T01:00:00Z',day:'2026-12-04',rand:()=>0};
@@ -29,7 +29,7 @@ test('GAS dispatch containment: default deny, opt-in, replay after disable, pres
     gbDraftLogoSnapshot_:()=>null,Utilities:{formatDate:()=>ctx.day,getUuid:id},
     gbpWrite_:(_c,_sh,s)=>{state=clone(s);writes++},console
   };
-  vm.createContext(scope);vm.runInContext(gas.slice(start,end),scope);
+  vm.createContext(scope);vm.runInContext(dispatchSource,scope);
   const dispatch=(action,actor=owner,payload)=>scope.gbpDispatch_({db:'isolated'},{action,actor,payload});
   const view=(actor=owner)=>dispatch('pilot.view',actor);
   const req=(action,p)=>({action,clubId,rev:state.rev,requestId:'request-'+id(),...p});
