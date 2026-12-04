@@ -1,10 +1,12 @@
 # GASBOLA
 
-Platform pengelolaan klub, kreator konten dan komunitas sepak bola, futsal, dan mini soccer oleh **Linggau AI Studio**.
+Platform pengembangan klub sepak bola, futsal dan mini soccer — BUILD · MANAGE · GROW — fasilitas manual gratis dan AI opsional berbasis kredit, dikembangkan oleh **Linggau AI Studio**.
 
 [Website](https://cuan74468-ux.github.io/gasbola/) · [Masuk](https://cuan74468-ux.github.io/gasbola/auth.html) · [Dokumentasi](docs/README.md) · [Status rilis](docs/STATUS.md)
 
 **LIVE PILOT** — kelola klub, anggota, agenda, kompetisi, formasi, statistik, konten dan rencana bisnis. Pembayaran otomatis dan bantuan AI belum aktif.
+
+[Product Masterplan](docs/PRODUCT-MASTERPLAN.md) adalah arah produk aktif. Fitur berbayar masih roadmap.
 
 ## Teknologi
 
