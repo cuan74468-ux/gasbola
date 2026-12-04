@@ -29,7 +29,7 @@ test('GAS dispatch containment: default deny, opt-in, replay after disable, pres
     gbDraftLogoSnapshot_:()=>null,Utilities:{formatDate:()=>ctx.day,getUuid:id},
     gbpWrite_:(_c,_sh,s)=>{state=clone(s);writes++},console
   };
-  vm.createContext(scope);vm.runInContext(dispatchSource,scope);
+  vm.createContext(scope);vm.runInContext(gas.split(/\r?\n/).find(line=>line.startsWith('function gbpRosterAllowed_('))+'\n'+dispatchSource,scope);
   const dispatch=(action,actor=owner,payload)=>scope.gbpDispatch_({db:'isolated'},{action,actor,payload});
   const view=(actor=owner)=>dispatch('pilot.view',actor);
   const req=(action,p)=>({action,clubId,rev:state.rev,requestId:'request-'+id(),...p});
@@ -39,7 +39,12 @@ test('GAS dispatch containment: default deny, opt-in, replay after disable, pres
   a.throws(()=>dispatch('pilot.mutate',owner,add),/ACTION_DENIED/);
   a.deepEqual(state,before);a.equal(writes,0);
   props.set('GB_ROSTER_ADD_ENABLED','true');
+  a.equal(view().features.persistentClubRosterCreate,false);
+  a.throws(()=>dispatch('pilot.mutate',owner,add),/ACTION_DENIED/);
+  props.set('GB_ROSTER_CLUB_ALLOWLIST',clubId);
   a.equal(view().features.persistentClubRosterCreate,true);
+  a.equal(view(other).features.persistentClubRosterCreate,false);
+  a.throws(()=>dispatch('pilot.mutate',other,req('roster.add',{clubId:state.clubs[1].id,name:'Outside'})),/ACTION_DENIED/);
   a.throws(()=>dispatch('pilot.mutate',other,add),/FORBIDDEN/);
   a.equal(writes,0);
   dispatch('pilot.mutate',owner,add);
