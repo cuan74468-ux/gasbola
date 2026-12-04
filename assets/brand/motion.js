@@ -1,6 +1,6 @@
 /* Motion is presentation only: no network calls, fabricated metrics or changes to canonical text. */
 (function(){'use strict';
- const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong';
+ const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong,#screen .gb-squad-metrics strong,#screen .gb-squad-position-tabs strong';
  const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map(),observed=new Set(),scores=new Map(),scannedScores=new WeakSet();
  let observer;
  function clear(el){
