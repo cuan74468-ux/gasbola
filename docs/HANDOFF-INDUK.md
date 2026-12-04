@@ -175,6 +175,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - profile_club_onboarding.sql (20991eeb) PASS including newly approved owner creating agenda, 23 prior suites PASS ulang (24 total), synthetic rollback, 0 WARN/7 INFO. CI e0dac01d run 47442407820 SUCCESS (calendar repair verified).
 - Next admin review queue, club profile/discovery/invitations/role governance and actual authenticated staging integration. Private setup parity, manual account link, remaining sport gaps, concurrency, Auth/Storage, finance/creative/grow, frontend/import/UAT/cutover pending. Jangan ulang 34 migrasi. PR91 draft, main/legacy tetap.
 
+### Checkpoint terbaru — club identity, review queue & discovery (5 Desember 2026 WIB)
+- 35 migrasi, 27 tabel semua RLS; 20261204230624 gasbola_club_identity_discovery_review_queue (aae8f063) tersimpan. Pending admin queue only active allowlist, own application projection, authenticated opt-in approved club discovery, owner EDIT/WITHDRAW with revision/receipt, capacity guard and synchronized rejection. No new tables or direct grants, showcase default false; anonymous directory remains disabled.
+- club_identity_discovery_review_queue.sql (80af8995) PASS, 24 prior suites PASS ulang (25 total), synthetic rollback, 0 WARN/7 INFO, CI 10c92e89 run 47443243245 SUCCESS. L3.
+- Next secure invite-only admission/code rotation, role request/review and real authenticated staging integration. Queue audit reason UI, manual account linking, pending private setup, Auth/Storage, remaining sport/finance/creative/grow/frontend/import/UAT/cutover open. Jangan ulang 35 migrasi. PR91 draft, main/legacy tetap.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
