@@ -180,6 +180,12 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - club_identity_discovery_review_queue.sql (80af8995) PASS, 24 prior suites PASS ulang (25 total), synthetic rollback, 0 WARN/7 INFO, CI 10c92e89 run 47443243245 SUCCESS. L3.
 - Next secure invite-only admission/code rotation, role request/review and real authenticated staging integration. Queue audit reason UI, manual account linking, pending private setup, Auth/Storage, remaining sport/finance/creative/grow/frontend/import/UAT/cutover open. Jangan ulang 35 migrasi. PR91 draft, main/legacy tetap.
 
+### Checkpoint terbaru — secure invitations & role governance (5 Desember 2026 WIB)
+- 37 migrasi, 29 tabel semua RLS; 20261204232801 gasbola_secure_club_invites (0bfd130e), 20261204232858 gasbola_role_governance (4071577c) tersimpan. Secure owner rotation 32 hex token one-time reveal, digest only, CLOSED revoke, INVITE join via shared membership core (PENDING approval), legacy 12-char code must rotate/reissue. Replay metadata no code.
+- Owner role REQUEST/CANCEL, platform admin REVIEW, nonowner roles only, one pending request, current eligibility check, reason/revision/receipt, owner/admin queue, auto-cancel on retirement. Actual admin remains unprovisioned.
+- secure_club_invites.sql (79cf8851), role_governance.sql (584fae70) PASS; 25 earlier suites PASS ulang (27 total), synthetic rollback, 0 WARN/9 INFO, CI d593db38 run 47444280003 SUCCESS. L3.
+- Next actual authenticated staging integration, manual account linking, Storage, remaining sporting/finance/creative/grow/frontend/import/UAT/cutover. Invite expiry/rate-limit, additional role negative tests, independent concurrency pending. Jangan ulang 37 migrasi. PR91 draft, main/legacy tetap.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
