@@ -1,7 +1,7 @@
 /* Motion is presentation only: no network calls, fabricated metrics or changes to canonical text. */
 (function(){'use strict';
  const selector='#screen .demo-skill-list progress,#screen .gb-command-setup progress,#screen .matchday-capacity,#screen .gb-fixture-score,#screen .football-stats strong,#screen .career-grid strong,#screen .matchday-metrics strong,#screen .demo-skill-list strong';
- const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map(),observed=new Set();
+ const seen=new WeakSet(),reduced=matchMedia('(prefers-reduced-motion: reduce)'),running=new Map(),observed=new Set(),scores=new Map(),scannedScores=new WeakSet();
  let observer;
  function clear(el){
   const active=running.get(el);if(!active)return;
@@ -26,6 +26,7 @@
  }
  function scan(){
   for(const el of document.querySelectorAll(selector)){
+   if(el.matches('[data-gb-score-key]')&&!scannedScores.has(el)){scannedScores.add(el);const key=el.dataset.gbScoreKey,value=el.querySelector('.score')?.textContent;if(value!==undefined){if(scores.has(key)&&scores.get(key)!==value)el.dataset.gbScoreChanged='1';scores.delete(key);scores.set(key,value);if(scores.size>160)scores.delete(scores.keys().next().value)}}
    if(seen.has(el))continue;
    if(observer){if(!observed.has(el)){observed.add(el);observer.observe(el)}}else reveal(el);
   }
