@@ -10,19 +10,41 @@ function label(v,max=80){need(typeof v==='string'&&v.trim().length>=2&&v.trim().
 function find(xs,id){const x=xs.find(y=>y.id===id);need(x,'NOT_FOUND');return x}
 function access(s,a,clubId,roles,allowDraft=false){
  need(a&&typeof a.uid==='string'&&a.uid,'FORBIDDEN');
- const c=s.clubs.find(x=>x.id===clubId),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid);
+ const c=s.clubs.find(x=>x.id===clubId),m=s.members.find(x=>x.clubId===clubId&&x.uid===a.uid&&x.playerOnly!==true);
  need(c&&m&&roles.includes(m.role),'FORBIDDEN');
  need(c.status==='APPROVED'&&m.status==='APPROVED'||allowDraft&&c.status==='PENDING'&&c.privateSetup===true&&c.requestedBy===a.uid&&m.status==='PENDING'&&m.role==='OWNER','FORBIDDEN');return c
 }
 function blank(){return {offers:[],orders:[],invoices:[]}}
-function aggregate(c){return c.businessCore||blank()}
-function project(s,a,clubId){return copy(aggregate(access(s,a,clubId,['OWNER','TREASURER'],true)))}
+function aggregate(c){return c.businessCore===undefined?blank():c.businessCore}
+function inspect(b){
+ const issues=new Set(),check=(v,c)=>{if(!v)issues.add(c)},integer=(v,min,max)=>Number.isSafeInteger(v)&&v>=min&&v<=max,validId=v=>typeof v==='string'&&v.length>0,validText=(v,max)=>typeof v==='string'&&v.trim()===v&&v.length>=2&&v.length<=max;
+ if(!b||!['offers','orders','invoices'].every(k=>Array.isArray(b[k])))return {ok:false,issues:['BUSINESS_SCHEMA']};
+ if([...b.offers,...b.orders,...b.invoices].some(x=>!x||typeof x!=='object'||Array.isArray(x)))return {ok:false,issues:['BUSINESS_SCHEMA']};
+ const all=[...b.offers,...b.orders,...b.invoices],ids=all.map(x=>x.id);
+ check(ids.every(validId)&&new Set(ids).size===ids.length,'BUSINESS_ID');
+ check(b.offers.length<=100&&b.orders.length<=1000&&b.invoices.length<=1000,'BUSINESS_CAPACITY');
+ const offers=new Map(b.offers.map(x=>[x.id,x])),orders=new Map(b.orders.map(x=>[x.id,x]));
+ for(const o of b.offers){
+  check(CATEGORIES.has(o.category)&&validText(o.title,80)&&integer(o.unitPrice,0,10000000)&&integer(o.capacity,1,10000)&&['DRAFT','ACTIVE','ARCHIVED'].includes(o.status),'OFFER_SCHEMA');
+  check(b.orders.filter(x=>x.offerId===o.id&&x.status!=='CANCELLED').reduce((n,x)=>n+x.quantity,0)<=o.capacity,'RESERVATION_CAPACITY');
+ }
+ for(const o of b.orders){
+  const offer=offers.get(o.offerId),invoices=b.invoices.filter(i=>i.orderId===o.id),cancelled=o.status==='CANCELLED';
+  check(offer&&CATEGORIES.has(o.category)&&o.category!=='MEMBERSHIP'&&validId(o.memberId)&&validText(o.offerTitle,80)&&integer(o.quantity,1,10000)&&integer(o.unitPrice,0,10000000)&&integer(o.amount,0,1000000000)&&o.amount===o.unitPrice*o.quantity&&o.currency==='IDR','ORDER_SCHEMA');
+  check(['AWAITING_PAYMENT','NO_PAYMENT_REQUIRED','CANCELLED'].includes(o.status)&&(cancelled?validText(o.cancelReason,180):o.status===(o.amount===0?'NO_PAYMENT_REQUIRED':'AWAITING_PAYMENT')),'ORDER_STATUS');
+  check(o.amount===0?invoices.length===0:invoices.length===1&&invoices[0].amount===o.amount&&invoices[0].status===(cancelled?'CANCELLED':'UNPAID'),'INVOICE_LINK');
+ }
+ for(const i of b.invoices){check(orders.has(i.orderId)&&integer(i.amount,1,1000000000)&&i.currency==='IDR'&&['UNPAID','CANCELLED'].includes(i.status),'INVOICE_SCHEMA')}
+ return {ok:issues.size===0,issues:[...issues]};
+}
+function verified(b){need(inspect(b).ok,'BUSINESS_INTEGRITY');return b}
+function project(s,a,clubId){return copy(verified(aggregate(access(s,a,clubId,['OWNER','TREASURER'],true))))}
 function apply(s,a,p,ctx){
  need(p&&typeof p.action==='string'&&ctx&&typeof ctx.id==='function'&&typeof ctx.now==='string');
  need(Number.isSafeInteger(s.rev)&&p.rev===s.rev,'STALE');
  const draftActions=['offer.create','offer.edit','offer.archive'];
  const c=access(s,a,p.clubId,p.action.startsWith('offer.')?['OWNER']:['OWNER','TREASURER'],draftActions.includes(p.action));
- const b=copy(aggregate(c));const event={clubId:c.id,uid:a.uid,at:ctx.now,action:p.action};
+ const b=copy(verified(aggregate(c)));const event={clubId:c.id,uid:a.uid,at:ctx.now,action:p.action};
  const id=()=>{const v=ctx.id();need(typeof v==='string'&&v.length>0&&![...b.offers,...b.orders,...b.invoices].some(x=>x.id===v),'DUP_ID');return v};
  const used=offerId=>b.orders.filter(o=>o.offerId===offerId&&o.status!=='CANCELLED').reduce((n,o)=>n+o.quantity,0);
  const fields=x=>{need(CATEGORIES.has(x.category));return {category:x.category,title:label(x.title),unitPrice:int(x.unitPrice,0,10000000),capacity:int(x.capacity,1,10000)}};
@@ -43,7 +65,7 @@ function apply(s,a,p,ctx){
  }
  // No receipt, cash, dues, fulfillment, public publication or external calls.
  // Atomic return lets the future adapter commit once or reject without mutation.
- const next=copy(s);next.clubs.find(x=>x.id===c.id).businessCore=b;next.rev=s.rev+1;
+ verified(b);const next=copy(s);next.clubs.find(x=>x.id===c.id).businessCore=b;next.rev=s.rev+1;
  return {state:next,event};
 }
-module.exports={blank,project,apply};
+module.exports={blank,project,apply,inspect};

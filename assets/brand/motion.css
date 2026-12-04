@@ -1,0 +1,59 @@
+/* GASBOLA — broadcast motion system. Purely visual; authoritative numbers remain in DOM. */
+@property --gb-count {syntax:"<integer>";initial-value:0;inherits:false}
+:root{--gb-motion-accent:#087d50;--gb-motion-bright:#9fffb0;--gb-motion-ink:#123f2d;--gb-motion-track:#dce8e0}
+:root[data-theme=dark]{--gb-motion-accent:#51dc9a;--gb-motion-bright:#c0ffb4;--gb-motion-ink:#caffdb;--gb-motion-track:#29382f}
+.brand-app #screen .demo-skill-list{display:grid;gap:10px;margin:14px 0 4px}
+.brand-app #screen .demo-skill-list>div{display:grid!important;grid-template-columns:minmax(0,1fr) auto;gap:6px 12px;align-items:center;min-width:0;padding:10px 12px;background:color-mix(in srgb,var(--bg-surface) 88%,var(--gb-motion-track));border:1px solid var(--border-metallic);border-radius:10px}
+.brand-app #screen .demo-skill-list>div>span{font-size:.88rem;font-weight:650;min-width:0;overflow-wrap:anywhere}
+.brand-app #screen .demo-skill-list>div>strong{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:1.18rem;font-variant-numeric:tabular-nums;line-height:1.2;color:var(--gb-motion-ink);text-align:right}
+.brand-app #screen .demo-skill-list progress,.brand-app #screen .gb-command-setup progress{display:block!important;grid-column:1/-1;appearance:none;-webkit-appearance:none;width:100%!important;max-width:none;height:9px!important;border:0;border-radius:99px;background:var(--gb-motion-track);overflow:hidden}
+.brand-app progress::-webkit-progress-bar{background:var(--gb-motion-track);border-radius:99px}
+.brand-app progress::-webkit-progress-value{background:linear-gradient(90deg,#0b8053,#4cce8b,#c2ef8c);border-radius:99px}
+.brand-app progress::-moz-progress-bar{background:linear-gradient(90deg,#0b8053,#4cce8b,#c2ef8c);border-radius:99px}
+.brand-app progress[data-gb-motion-visible]::-webkit-progress-value{transform-origin:left;animation:gb-bar-reveal .82s cubic-bezier(.18,.78,.28,1) both}
+.brand-app progress[data-gb-motion-visible]::-moz-progress-bar{transform-origin:left;animation:gb-bar-reveal .82s cubic-bezier(.18,.78,.28,1) both}
+.brand-app #screen .demo-skill-list progress[data-gb-motion-visible]{box-shadow:0 1px 9px color-mix(in srgb,var(--gb-motion-accent) 22%,transparent)}
+.brand-app #screen .demo-skill-list [data-no-data]{grid-column:1/-1;font-size:.72rem;color:var(--text-muted)}
+.brand-app #screen .football-section .football-stats{display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:8px!important;margin:10px 0!important;border:0!important}
+.brand-app #screen .football-section .football-stats>div{grid-column:span 2;position:relative;min-width:0;padding:11px 5px!important;background:color-mix(in srgb,var(--bg-surface) 88%,var(--gb-motion-track));border:1px solid var(--border-metallic)!important;border-radius:10px;text-align:center}
+.brand-app #screen .football-section .football-stats>div:last-child:nth-child(3n+1){grid-column:1/-1}
+.brand-app #screen .football-section .football-stats>div:nth-last-child(-n+2):nth-child(3n+1),.brand-app #screen .football-section .football-stats>div:last-child:nth-child(3n+2){grid-column:span 3}
+.brand-app #screen .football-section .football-stats>div:last-child:nth-child(3n+1){grid-column:1/-1}
+.brand-app #screen .football-section .football-stats strong{font-family:"Barlow Condensed",system-ui,sans-serif;font-size:clamp(1.5rem,5vw,2.1rem);line-height:1.2;display:block;color:var(--gb-motion-ink);font-variant-numeric:tabular-nums}
+.brand-app #screen .football-section .football-stats small{font-size:.73rem;line-height:1.25;display:block;overflow-wrap:anywhere}
+.brand-app [data-gb-motion-number]{font-variant-numeric:tabular-nums;position:relative}
+.brand-app .gb-count-visual{position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;color:var(--gb-count-ink);font:inherit;line-height:inherit;white-space:nowrap}
+.brand-app .gb-count-visual{counter-reset:gbvalue var(--gb-count)}
+.brand-app .gb-count-visual::before{content:counter(gbvalue) attr(data-suffix)}
+.brand-app [data-gb-counting]{color:transparent!important}
+.brand-app [data-gb-counting]>.gb-count-visual{animation:gb-digit-in .3s ease-out both}
+.brand-app #screen .demo-skill-list strong>.gb-count-visual{justify-content:flex-end}
+.brand-app #screen .gb-fixture-score{position:relative;isolation:isolate;overflow:hidden;min-width:0;box-shadow:inset 0 0 0 1px #a5ffd629,0 4px 16px #0f2a1f30!important}
+.brand-app #screen .gb-fixture-score::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.25;background:repeating-linear-gradient(0deg,transparent 0 3px,#b8ffe00b 3px 4px),linear-gradient(110deg,transparent 35%,#bcffce1c 50%,transparent 65%);transform:translateX(-120%)}
+.brand-app #screen .gb-fixture-score[data-gb-motion-visible]::before{animation:gb-score-sweep .85s ease-out both}
+.brand-app #screen .gb-fixture-score .score{font-variant-numeric:tabular-nums;white-space:nowrap;min-width:0;text-shadow:0 0 12px #7dffb877!important}
+.brand-app #screen .gb-fixture-score[data-gb-motion-visible] .score{animation:gb-digit-in .44s cubic-bezier(.16,.8,.3,1) both}
+.brand-app #screen .matchday-capacity>div{background:linear-gradient(90deg,#13875a,#8fe5a2);border-radius:99px;transform-origin:left}
+.brand-app #screen .matchday-capacity[data-gb-motion-visible]>div{animation:gb-bar-reveal .8s ease-out both}
+.brand-app #dialog #matchClock{font-variant-numeric:tabular-nums;font-family:"Barlow Condensed",system-ui,sans-serif;letter-spacing:.06em;color:#baffca;background:#102b20;border:1px solid #3f986a;border-radius:12px;text-shadow:0 0 14px #68ffac65}
+.brand-app #dialog #matchClock[data-gb-clock-running="true"]{box-shadow:0 0 16px #32e58c38;animation:gb-clock-glow 2.2s ease-in-out infinite}
+.brand-app :is(#screen,#dialog) button:not(:disabled):active{transform:scale(.975);transition:transform .1s ease-out}
+.brand-app #nav button[aria-current=page]{transition:background-color .18s,color .18s,box-shadow .18s}
+@keyframes gb-bar-reveal{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+@keyframes gb-digit-in{from{opacity:.55;transform:translateY(5px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes gb-score-sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+@keyframes gb-clock-glow{0%,100%{box-shadow:0 0 8px #32e58c25}50%{box-shadow:0 0 18px #32e58c55}}
+@media(prefers-reduced-motion:reduce){
+ /* Keep vendor-specific pseudo-elements in separate rules: an unsupported selector invalidates a whole selector list. */
+ .brand-app progress::-webkit-progress-value{animation:none!important;transform:none!important}
+ .brand-app progress::-moz-progress-bar{animation:none!important;transform:none!important}
+ .brand-app #screen .gb-fixture-score[data-gb-motion-visible]::before,.brand-app #screen .gb-fixture-score[data-gb-motion-visible] .score,.brand-app #screen .matchday-capacity[data-gb-motion-visible]>div,.brand-app #dialog #matchClock,.brand-app .gb-count-visual{animation:none!important;transform:none!important}
+ .brand-app :is(#screen,#dialog) button:not(:disabled):active{transform:none!important}
+ .brand-app [data-gb-counting]{color:var(--gb-count-ink)!important}
+ .brand-app .gb-count-visual{display:none!important}
+}
+@media(max-width:359px){.brand-app #screen .football-section .football-stats{gap:5px!important}.brand-app #screen .demo-skill-list>div{padding:8px 10px}}
+
+.brand-app #screen .gb-fixture-score[data-gb-score-changed][data-gb-motion-visible] .score{animation:gb-score-change .65s cubic-bezier(.15,.78,.3,1) both}
+@keyframes gb-score-change{0%{transform:scale(.94);filter:brightness(1)}35%{transform:scale(1.06);filter:brightness(1.25)}100%{transform:scale(1);filter:brightness(1)}}
+@media(prefers-reduced-motion:reduce){.brand-app #screen .gb-fixture-score[data-gb-score-changed][data-gb-motion-visible] .score{animation:none!important;transform:none!important;filter:none!important}}
