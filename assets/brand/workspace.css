@@ -596,3 +596,5 @@
 .brand-app #screen .gb-beta-event>div:first-child{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}
 .brand-app #screen .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
 .brand-app #screen .gb-beta-event-tools button{min-height:44px;white-space:normal}
+
+.brand-app #screen .gb-beta-clock{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0}.brand-app #screen .gb-beta-clock strong{font-variant-numeric:tabular-nums;min-width:4em;text-align:center}.brand-app #screen .gb-beta-clock button{min-height:44px;white-space:normal}.brand-app #screen .gb-beta-fixture .gb-match-team-events>button{min-height:44px;white-space:normal;width:100%}
