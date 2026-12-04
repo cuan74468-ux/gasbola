@@ -351,3 +351,5 @@
 
 /* Manual sponsor document workspace */
 .brand-app .gb-sponsor-form{display:grid;gap:14px;min-width:0}.brand-app .gb-sponsor-form textarea{width:100%;max-width:100%;resize:vertical;line-height:1.5}.brand-app .gb-sponsor-preview{padding:16px;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-surface);overflow-wrap:anywhere}.brand-app .gb-sponsor-preview h3{margin:18px 0 4px;font-size:1rem}.brand-app .gb-sponsor-preview p{white-space:pre-wrap}.brand-app .gb-sponsor-preview small{font-weight:700}.brand-app #gbSponsorReview .gb-config-actions{margin-top:16px}
+
+.brand-app #gbSponsorForm[hidden],.brand-app #gbSponsorReview[hidden]{display:none!important}
