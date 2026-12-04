@@ -19,14 +19,21 @@ function inspect(s){try{
  for(const x of all){need(exact(x,['jobId','account','quoteId','connector','day','at','estimatedIdr'])&&id(x.jobId)&&id(x.account)&&id(x.quoteId)&&!jobs.has(x.jobId)&&connectors.includes(x.connector)&&typeof x.at==='string'&&Number.isFinite(Date.parse(x.at))&&new Date(x.at).toISOString()===x.at&&x.day===x.at.slice(0,10)&&num(x.estimatedIdr,1,1000000),'DISPATCH_INTEGRITY');jobs.add(x.jobId);
  const q=quotes.get(x.quoteId),j=accounts.get(x.account)?.jobs[x.jobId];need(q&&j&&q.account===x.account&&q.connector===x.connector&&j.quoteId===x.quoteId&&j.connector===x.connector&&['RUNNING','UNKNOWN','SUCCEEDED','RELEASED'].includes(j.status),'DISPATCH_INTEGRITY')
  }return true}catch{return false}}
+// One shared estimated ceiling; this check alone does not record an admission.
+function checkBudget(s,props,connector,now){
+ need(inspect(s)&&Number.isSafeInteger(now)&&budgetConnectors.includes(connector),'DISPATCH_INTEGRITY');
+ const p=policy(props),day=new Date(now).toISOString().slice(0,10),limit=p.providers.find(x=>x.connector===connector);need(limit,'DISPATCH_POLICY');
+ const today=rows(s).filter(x=>x.day===day),used=today.reduce((n,x)=>n+x.estimatedIdr,0);
+ need(today.filter(x=>x.connector===connector).length<limit.dailyCalls&&used+limit.estimatedIdrPerCall<=p.dailyEstimatedIdr,'DISPATCH_BUDGET');
+ return {day,estimatedIdr:limit.estimatedIdrPerCall,remainingEstimatedIdr:p.dailyEstimatedIdr-used-limit.estimatedIdrPerCall,admissionRecorded:false,actualBillingVerified:false}
+}
 function prepare(s,account,jobId,props,docCfg,ctx){
  need(inspect(s),'DISPATCH_INTEGRITY');need(!rows(s).some(x=>x.jobId===jobId),'INVALID_STATE');need(rows(s).length<100,'DISPATCH_CAPACITY');
- const p=policy(props),at=new Date(ctx.now).toISOString(),day=at.slice(0,10),stage=clone(s),auth={trusted:true,role:'JOB_WORKER',account,jobId};
- const job=C.claim(stage,account,jobId,auth,props,docCfg,ctx),q=job.quote,limit=p.providers.find(x=>x.connector===q.connector);need(limit,'DISPATCH_POLICY');
- const today=rows(s).filter(x=>x.day===day);need(today.filter(x=>x.connector===q.connector).length<limit.dailyCalls&&today.reduce((n,x)=>n+x.estimatedIdr,0)+limit.estimatedIdrPerCall<=p.dailyEstimatedIdr,'DISPATCH_BUDGET');
+ const at=new Date(ctx.now).toISOString(),stage=clone(s),auth={trusted:true,role:'JOB_WORKER',account,jobId};
+ const job=C.claim(stage,account,jobId,auth,props,docCfg,ctx),q=job.quote,limit=checkBudget(s,props,q.connector,ctx.now),day=limit.day;
  // Build using same frozen property snapshot as claim, never return to client or log.
  const request=R.buildTextRequest(props,q.connector,q.task,job.structuredInput,q.maxTokens);
- stage.aiDispatchAdmissions=[...rows(stage),{jobId,account,quoteId:q.id,connector:q.connector,day,at,estimatedIdr:limit.estimatedIdrPerCall}];
+ stage.aiDispatchAdmissions=[...rows(stage),{jobId,account,quoteId:q.id,connector:q.connector,day,at,estimatedIdr:limit.estimatedIdr}];
  need(inspect(stage),'DISPATCH_INTEGRITY');return {state:stage,request,task:q.task,connector:q.connector}
 }
 function result(s,account,jobId,status,body,ctx){
@@ -46,5 +53,5 @@ function operations(s,props,now){
  let config=null,policyError=false;try{config=envelope(props)}catch{policyError=true}
  return {budget:summary(s,props,now),budgetRevision:config?.rev??null,budgetPolicy:config?.policy??null,policyError,dispatchGateEnabled:props.getProperty('GB_AI_PROVIDER_DISPATCH_ENABLED')==='true',recoveryEnabled:props.getProperty('GB_AI_RECOVERY_ENABLED')==='true',counts:totals,attention,capacity:{admissions:rows(s).length,maxAdmissions:100,outputs:(s.aiJobOutputs||[]).length,maxOutputs:20},actualBillingVerified:false}
 }
-const api=Object.freeze({inspect,prepare,result,unknown,summary,operations,configure,KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBProviderDispatch=api;
+const api=Object.freeze({inspect,prepare,result,unknown,summary,operations,configure,checkBudget,KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBProviderDispatch=api;
 })(globalThis);

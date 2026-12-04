@@ -1646,14 +1646,21 @@ function inspect(s){try{
  for(const x of all){need(exact(x,['jobId','account','quoteId','connector','day','at','estimatedIdr'])&&id(x.jobId)&&id(x.account)&&id(x.quoteId)&&!jobs.has(x.jobId)&&connectors.includes(x.connector)&&typeof x.at==='string'&&Number.isFinite(Date.parse(x.at))&&new Date(x.at).toISOString()===x.at&&x.day===x.at.slice(0,10)&&num(x.estimatedIdr,1,1000000),'DISPATCH_INTEGRITY');jobs.add(x.jobId);
  const q=quotes.get(x.quoteId),j=accounts.get(x.account)?.jobs[x.jobId];need(q&&j&&q.account===x.account&&q.connector===x.connector&&j.quoteId===x.quoteId&&j.connector===x.connector&&['RUNNING','UNKNOWN','SUCCEEDED','RELEASED'].includes(j.status),'DISPATCH_INTEGRITY')
  }return true}catch{return false}}
+// One shared estimated ceiling; this check alone does not record an admission.
+function checkBudget(s,props,connector,now){
+ need(inspect(s)&&Number.isSafeInteger(now)&&budgetConnectors.includes(connector),'DISPATCH_INTEGRITY');
+ const p=policy(props),day=new Date(now).toISOString().slice(0,10),limit=p.providers.find(x=>x.connector===connector);need(limit,'DISPATCH_POLICY');
+ const today=rows(s).filter(x=>x.day===day),used=today.reduce((n,x)=>n+x.estimatedIdr,0);
+ need(today.filter(x=>x.connector===connector).length<limit.dailyCalls&&used+limit.estimatedIdrPerCall<=p.dailyEstimatedIdr,'DISPATCH_BUDGET');
+ return {day,estimatedIdr:limit.estimatedIdrPerCall,remainingEstimatedIdr:p.dailyEstimatedIdr-used-limit.estimatedIdrPerCall,admissionRecorded:false,actualBillingVerified:false}
+}
 function prepare(s,account,jobId,props,docCfg,ctx){
  need(inspect(s),'DISPATCH_INTEGRITY');need(!rows(s).some(x=>x.jobId===jobId),'INVALID_STATE');need(rows(s).length<100,'DISPATCH_CAPACITY');
- const p=policy(props),at=new Date(ctx.now).toISOString(),day=at.slice(0,10),stage=clone(s),auth={trusted:true,role:'JOB_WORKER',account,jobId};
- const job=C.claim(stage,account,jobId,auth,props,docCfg,ctx),q=job.quote,limit=p.providers.find(x=>x.connector===q.connector);need(limit,'DISPATCH_POLICY');
- const today=rows(s).filter(x=>x.day===day);need(today.filter(x=>x.connector===q.connector).length<limit.dailyCalls&&today.reduce((n,x)=>n+x.estimatedIdr,0)+limit.estimatedIdrPerCall<=p.dailyEstimatedIdr,'DISPATCH_BUDGET');
+ const at=new Date(ctx.now).toISOString(),stage=clone(s),auth={trusted:true,role:'JOB_WORKER',account,jobId};
+ const job=C.claim(stage,account,jobId,auth,props,docCfg,ctx),q=job.quote,limit=checkBudget(s,props,q.connector,ctx.now),day=limit.day;
  // Build using same frozen property snapshot as claim, never return to client or log.
  const request=R.buildTextRequest(props,q.connector,q.task,job.structuredInput,q.maxTokens);
- stage.aiDispatchAdmissions=[...rows(stage),{jobId,account,quoteId:q.id,connector:q.connector,day,at,estimatedIdr:limit.estimatedIdrPerCall}];
+ stage.aiDispatchAdmissions=[...rows(stage),{jobId,account,quoteId:q.id,connector:q.connector,day,at,estimatedIdr:limit.estimatedIdr}];
  need(inspect(stage),'DISPATCH_INTEGRITY');return {state:stage,request,task:q.task,connector:q.connector}
 }
 function result(s,account,jobId,status,body,ctx){
@@ -1673,7 +1680,7 @@ function operations(s,props,now){
  let config=null,policyError=false;try{config=envelope(props)}catch{policyError=true}
  return {budget:summary(s,props,now),budgetRevision:config?.rev??null,budgetPolicy:config?.policy??null,policyError,dispatchGateEnabled:props.getProperty('GB_AI_PROVIDER_DISPATCH_ENABLED')==='true',recoveryEnabled:props.getProperty('GB_AI_RECOVERY_ENABLED')==='true',counts:totals,attention,capacity:{admissions:rows(s).length,maxAdmissions:100,outputs:(s.aiJobOutputs||[]).length,maxOutputs:20},actualBillingVerified:false}
 }
-const api=Object.freeze({inspect,prepare,result,unknown,summary,operations,configure,KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBProviderDispatch=api;
+const api=Object.freeze({inspect,prepare,result,unknown,summary,operations,configure,checkBudget,KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBProviderDispatch=api;
 })(globalThis);
 
 
@@ -2009,3 +2016,28 @@ function gbVisualCreditReserve_(c,p){
   if(!v.replayed){s.rev++;gbaNeed_(JSON.stringify(s).length+GBAICreditStore.headroom(s)<=Math.floor(GBP_CHUNKS*GBP_SIZE*.7),'LEDGER_CAPACITY');gbpWrite_(c,dc.sh,s)}return v
  });
 }
+
+/* FLUX.2 Pro response contract, server-only, no network call.
+ * Deliberately supports the documented global polling endpoint only.
+ * Download delivery hosts are not verified: no download descriptor is produced.
+ */
+(function(root){'use strict';
+const need=(v,c='PROVIDER_INCOMPLETE')=>{if(!v)throw Error(c)},id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,160}$/.test(x),obj=x=>x&&typeof x==='object'&&!Array.isArray(x);
+function json(status,body){need(Number.isInteger(status)&&status>=200&&status<300&&typeof body==='string'&&body.length<=65536);let v;try{v=JSON.parse(body)}catch{throw Error('PROVIDER_INCOMPLETE')}need(obj(v));return v}
+function pollUrl(url,jobId){need(id(jobId)&&typeof url==='string'&&url==='https://api.bfl.ai/v1/get_result?id='+jobId,'PROVIDER_ENDPOINT_DENIED');return url}
+function accepted(status,body){const v=json(status,body);need(id(v.id));return {providerJobId:v.id,pollingUrl:pollUrl(v.polling_url,v.id),status:'ACCEPTED',actualBillingVerified:false}}
+function pollRequest(receipt,key){need(receipt?.status==='ACCEPTED'&&typeof key==='string'&&key.trim().length>0&&key.length<=512,'CONNECTOR_NOT_READY');return {url:pollUrl(receipt.pollingUrl,receipt.providerJobId),options:{method:'get',headers:{accept:'application/json','x-key':key},muteHttpExceptions:true,followRedirects:false,validateHttpsCertificates:true}}}
+function result(receipt,status,body){need(receipt?.status==='ACCEPTED'&&id(receipt.providerJobId));pollUrl(receipt.pollingUrl,receipt.providerJobId);const v=json(status,body);
+ if(v.id!==undefined)need(v.id===receipt.providerJobId,'PROVIDER_RESPONSE_MISMATCH');
+ if(['Pending','Reasoning','Generating'].includes(v.status))return {status:'PENDING',actualBillingVerified:false};
+ if(['Error','Failed','Request Moderated','Content Moderated'].includes(v.status))return {status:'PROVIDER_FAILED',reconciliationRequired:true,actualBillingVerified:false};
+ if(v.status==='Ready'){
+  need(obj(v.result)&&typeof v.result.sample==='string'&&v.result.sample.length>8&&v.result.sample.length<=4096&&/^https:\/\/[A-Za-z0-9.-]+\/[^\s\\]+$/.test(v.result.sample));
+  // Never expose or persist signed result URLs, and never follow them here.
+  // A future verified delivery adapter must consume the original response in server memory.
+  return {status:'OUTPUT_AVAILABLE',downloadEnabled:false,reviewRequired:true,actualBillingVerified:false};
+ }
+ throw Error('PROVIDER_INCOMPLETE')
+}
+const api=Object.freeze({accepted,pollRequest,result});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBFluxResponse=api;
+})(globalThis);

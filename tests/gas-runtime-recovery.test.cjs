@@ -390,3 +390,19 @@ test('admin releases only expired never-dispatched visual reservation even when 
  a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);
  const final=f.read();a.equal(final.visualJobs[0].status,'CANCELLED');a.equal(C.view(final,{uid:'O'},f.clubId,{enabled:true,clubs:[f.clubId]}).balance.available,20);a.equal(final.cash.length,0);
 });
+
+test('FLUX response adapter denies arbitrary endpoints and never exposes signed output URLs or treats provider errors as refunds',()=>{
+ const f=fixture(),F=f.env.GBFluxResponse,job='flux-job-123',url='https://api.bfl.ai/v1/get_result?id='+job,body=JSON.stringify({id:job,polling_url:url,cost:0.04});
+ const receipt=F.accepted(200,body);a.equal(receipt.providerJobId,job);a.equal(receipt.actualBillingVerified,false);
+ for(const bad of ['http://api.bfl.ai/v1/get_result?id='+job,'https://api.bfl.ai.evil.test/v1/get_result?id='+job,'https://api.bfl.ai@evil.test/v1/get_result?id='+job,url+'&redirect=evil','https://api.bfl.ai/v1/get_result?id=other','https://127.0.0.1/v1/get_result?id='+job])a.throws(()=>F.accepted(200,JSON.stringify({id:job,polling_url:bad})),/PROVIDER_ENDPOINT_DENIED/);
+ const req=F.pollRequest(receipt,'synthetic-flux-key');a.equal(req.url,url);a.equal(req.options.followRedirects,false);a.equal(req.options.method,'get');a.throws(()=>F.pollRequest({...receipt,pollingUrl:'https://evil.test/a'},'synthetic-flux-key'),/PROVIDER_ENDPOINT_DENIED/);
+ a.equal(F.result(receipt,200,JSON.stringify({id:job,status:'Pending'})).status,'PENDING');a.throws(()=>F.result(receipt,200,JSON.stringify({id:'other',status:'Ready'})),/PROVIDER_RESPONSE_MISMATCH/);
+ const ready=F.result(receipt,200,JSON.stringify({id:job,status:'Ready',result:{sample:'https://delivery.example.test/a.jpg?sig=private-signature'}}));a.equal(ready.status,'OUTPUT_AVAILABLE');a.equal(ready.downloadEnabled,false);a.ok(!JSON.stringify(ready).includes('private-signature'));
+ a.equal(F.result(receipt,200,JSON.stringify({status:'Failed'})).reconciliationRequired,true);a.throws(()=>F.result(receipt,500,'{}'),/PROVIDER_INCOMPLETE/);a.throws(()=>F.result(receipt,200,JSON.stringify({status:'Unknown'})),/PROVIDER_INCOMPLETE/);
+ a.ok(fs.readFileSync('gas/pilot/Pilot.gs','utf8').includes(fs.readFileSync('pilot/flux-response.js','utf8').trim()));
+});
+test('shared budget preflight denies missing and over-ceiling visual provider estimates and records no admission',()=>{
+ const f=fixture(),P=f.env.GBProviderDispatch,s=f.read(),props={getProperty:k=>f.props[k]??null};a.throws(()=>P.checkBudget(s,props,'FLUX_IMAGE',Date.now()),/DISPATCH_POLICY/);
+ f.props.GB_AI_DISPATCH_POLICY_V1=JSON.stringify({dailyEstimatedIdr:100,providers:[{connector:'DEEPSEEK_TEXT',dailyCalls:2,estimatedIdrPerCall:20},{connector:'FLUX_IMAGE',dailyCalls:1,estimatedIdrPerCall:100}]});
+ const v=P.checkBudget(s,props,'FLUX_IMAGE',Date.now());a.equal(v.estimatedIdr,100);a.equal(v.remainingEstimatedIdr,0);a.equal(v.admissionRecorded,false);a.equal(s.aiDispatchAdmissions,undefined);a.throws(()=>P.checkBudget(s,props,'SEEDREAM_IMAGE',Date.now()),/DISPATCH_POLICY/);a.equal(f.writes,0);
+});
