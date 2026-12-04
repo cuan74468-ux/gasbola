@@ -94,6 +94,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - agenda_retirement_guest_audit.sql (46e4f766) PASS; guest suite audit d802d657 PASS; 4 suite sebelumnya PASS ulang. Data sintetis rollback; 0 WARN/5 INFO deny-all private. CI f36a2b12 run 47350211696 SUCCESS. L3 saja.
 - Berikutnya roster add/rename/retire dan membership-guest overlap under compatible locks, season/competition/matchday, draft workflow. Authorized audit read UI, import mapping, cancellation refund/notification dan projection filtering, concurrency, Auth/frontend, UAT dan cutover belum selesai. Jangan ulang 11 migrasi. PR91 draft, main/legacy tetap.
  
+### Checkpoint terbaru — manual roster transactions (4 Desember 2026 WIB)
+- 13 migrasi, 22 tabel semua RLS; 20261204141502 gasbola_manual_roster_transactions (93b500ae) dan 20261204141545 gasbola_roster_season_revision_precision (9022e6b2) tersimpan. public.manage_club_manual_roster ADD/RENAME/IDENTITY/RETIRE/REACTIVATE: stable UUID/nomor, nama sama boleh, jersey aktif unik, kapasitas 100 default, optional add+RSVP atomik, retire tanpa hapus histori, antrean promosi, season unlocked WITHDRAWN, reaktivasi tidak menghidupkan RSVP lama. Exclusive club lock sebelum lock lain; future membership/season/competition wajib konsisten.
+- manual_roster_transactions.sql (3da44dbb) PASS; 6 suite sebelumnya PASS ulang; data sintetis rollback, 0 WARN/5 INFO, CI dd867d5c run 47351503872 SUCCESS. L3. Guard fixture/closed RSVP dan capacity belum diuji khusus; multi-session concurrency belum.
+- Berikutnya membership review/identity & guest overlap, season transaction termasuk add+season atomik, competition/matchday/draft, frontend/Auth/import/UAT. Jangan ulang 13 migrasi. PR91 draft, main/legacy tetap.
+ 
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
