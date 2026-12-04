@@ -432,3 +432,17 @@ test('official fixture removal is scoped, audited, atomic and preserves other fi
  call('match.event',{compId:z.id,fixtureId:first.id,event:{kind:'GOAL',memberId:player.id,assistId:'',minute:null,note:''}});
  a.throws(()=>call('competition.removeFixture',{compId:z.id,fixtureId:first.id,reason:'Ada skor'}),/SCHEDULE_LOCKED/);a.equal(f.read().comps[0].fixtures[0].events.length,1);
 });
+
+test('official void records removed event in audit, rejects stale revision and preserves other activity',()=>{
+ const f=fixture(),call=(action,p={})=>f.dispatch(tokens.o,'pilot.mutate',f.req(action,f.clubId,p));
+ call('roster.add',{name:'Pemain Dua'});const m=f.read().members.filter(x=>x.clubId===f.clubId);
+ call('season.create',{name:'Liga Bebas',start:'2026-12-04',end:'2026-12-18',cap:8});const seasonId=f.read().seasons[0].id;
+ for(const x of m)call('season.add',{seasonId,memberId:x.id,reason:'Peserta uji'});
+ call('competition.create',{seasonId,name:'Liga Bebas',venue:'Pitch',kind:'LEAGUE',n:2,count:2,duration:15,days:[{date:'2026-12-18',time:'19:00'}]});const z=f.read().comps[0],first=z.fixtures[0],player=z.teams.find(t=>t.id===first.home).players[0];
+ for(const kind of ['GOAL','OWN_GOAL'])call('match.event',{compId:z.id,fixtureId:first.id,event:{kind,memberId:player.id,assistId:'',minute:null,note:''}});
+ const before=f.read(),events=before.comps[0].fixtures[0].events,q=f.req('match.void',f.clubId,{compId:z.id,fixtureId:first.id,eventId:events[0].id});
+ a.throws(()=>f.dispatch(tokens.x,'pilot.mutate',q),/FORBIDDEN/);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',{...q,rev:q.rev-1}),/STALE/);
+ const saved=JSON.stringify(f.data);f.fail(true);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),saved);f.fail(false);
+ f.dispatch(tokens.o,'pilot.mutate',q);const next=f.read();a.deepEqual(next.comps[0].fixtures[0].events,[events[1]]);a.deepEqual(next.audit.at(-1).previousEvent,events[0]);a.equal(next.audit.at(-1).fixtureId,first.id);
+ const writes=f.writes;f.dispatch(tokens.o,'pilot.mutate',q);a.equal(f.writes,writes);a.deepEqual(next.comps[0].fixtures[1],before.comps[0].fixtures[1]);
+});
