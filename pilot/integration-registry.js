@@ -8,6 +8,9 @@ const services=freeze([
  ['DEEPSEEK_TEXT','DeepSeek','TEXT','GB_INT_DEEPSEEK_TEXT','ADAPTER'],
  ['CLAUDE_TEXT','Claude','TEXT','GB_INT_CLAUDE_TEXT','ADAPTER'],
  ['GEMINI_IMAGE','Gemini Image','IMAGE','GB_INT_GEMINI_IMAGE','PLANNED'],
+ ['FLUX_IMAGE','FLUX (Black Forest Labs)','IMAGE','GB_INT_FLUX_IMAGE','PLANNED'],
+ ['SEEDREAM_IMAGE','Seedream (BytePlus)','IMAGE','GB_INT_SEEDREAM_IMAGE','PLANNED'],
+ ['SEEDANCE_VIDEO','Seedance (BytePlus)','VIDEO','GB_INT_SEEDANCE_VIDEO','PLANNED'],
  ['GEMINI_OMNI_VIDEO','Gemini Omni Flash','VIDEO','GB_INT_GEMINI_OMNI_VIDEO','PLANNED'],
  ['VEO_VIDEO','Veo Preview (legacy)','VIDEO','GB_INT_VEO_VIDEO','LEGACY'],
  ['DANA_MERCHANT','DANA Bisnis','PAYMENT','GB_INT_DANA_MERCHANT','PLANNED'],
@@ -29,8 +32,8 @@ function config(props,id){
 }
 const POLICY_KEY='GB_INT_TASK_POLICIES_V1';
 function policyEntry(x){
- need(x&&Object.keys(x).length===4&&typeof x.task==='string'&&typeof x.connector==='string'&&Number.isSafeInteger(x.credits)&&x.credits>=1&&x.credits<=10000&&Number.isSafeInteger(x.maxTokens)&&x.maxTokens>=64&&x.maxTokens<=2048,'INVALID_INPUT');
- const t=task(x.task),s=get(x.connector);need(t.capability==='TEXT'&&s.capability===t.capability&&s.implementation==='ADAPTER','CONNECTOR_NOT_READY');
+ need(x&&Object.keys(x).length===4&&typeof x.task==='string'&&typeof x.connector==='string'&&Number.isSafeInteger(x.credits)&&x.credits>=1&&x.credits<=10000&&Number.isSafeInteger(x.maxTokens)&&x.maxTokens>=0&&x.maxTokens<=2048,'INVALID_INPUT');
+ const t=task(x.task),s=get(x.connector);need(s.capability===t.capability&&(t.capability==='TEXT'?s.implementation==='ADAPTER'&&x.maxTokens>=64:['IMAGE','VIDEO'].includes(t.capability)&&s.implementation==='PLANNED'&&x.maxTokens===0),'CONNECTOR_NOT_READY');
  return {task:t.id,connector:s.id,credits:x.credits,maxTokens:x.maxTokens}
 }
 function readPolicy(props){
@@ -52,7 +55,7 @@ function preparePolicy(props,req,authority){
 }
 function adminView(props){
  const p=readPolicy(props);return {executionEnabled:false,mode:'PREPARATION_ONLY',policyRev:p.rev,policyLastChange:p.audit.at(-1)?.at||null,services:services.map(s=>{
- const c=config(props,s.id);return {id:s.id,name:s.name,capability:s.capability,implementation:s.implementation,propertyPrefix:s.prefix,hasCredential:bounded(c.key,512),model:c.model&&(s.capability==='TEXT')&&modelValid(c.model)?c.model:'',configReady:s.implementation==='ADAPTER'&&c.configured,live:false};
+ const c=config(props,s.id);return {id:s.id,name:s.name,capability:s.capability,implementation:s.implementation,propertyPrefix:s.prefix,hasCredential:bounded(c.key,512),model:c.model&&['TEXT','IMAGE','VIDEO'].includes(s.capability)&&modelValid(c.model)?c.model:'',configReady:s.implementation==='ADAPTER'&&c.configured,live:false};
  }),tasks:tasks.map(t=>{const policy=p.entries.find(x=>x.task===t.id);return {...t,enabled:false,priceConfigured:!!policy,policy:policy||null}})};
 }
 function buildTextRequest(props,connectorId,taskId,brief,maxTokens){
@@ -76,5 +79,5 @@ function parseText(id,status,data){
  need(bounded(result,12000),'PROVIDER_INCOMPLETE');return result.trim()
 }
 function parseSkillResult(connectorId,taskId,status,data){return S.validateText(taskId,parseText(connectorId,status,data))}
-const api=freeze({services,tasks,adminView,buildTextRequest,parseText,parseSkillResult,preparePolicy,POLICY_KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
+const api=freeze({services,tasks,adminView,readPolicy,buildTextRequest,parseText,parseSkillResult,preparePolicy,POLICY_KEY});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrationRegistry=api;
 })(globalThis);

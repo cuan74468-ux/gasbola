@@ -192,3 +192,15 @@ test('visual wrappers bind owner scope, current club name, immutable asset versi
  a.equal(f.writes,1);a.equal(f.read().cash.length,0);
 });
 test('exact GAS embeds visual wrapper; no visual execution route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/visual-wrapper.js','utf8').trim()));a.ok(!src.includes("case 'visual.execute':"))});
+
+test('admin can choose compatible visual provider per skill; descriptor stays server-only and no automatic fallback',()=>{
+ const f=fixture();Object.assign(f.props,{GB_DOCUMENT_ENABLED:'true',GB_DOCUMENT_CLUB_ALLOWLIST:f.clubId,GB_INT_FLUX_IMAGE_MODEL:'flux-2-pro',GB_INT_FLUX_IMAGE_KEY:'synthetic-flux',GB_INT_SEEDREAM_IMAGE_MODEL:'dola-seedream-5-5-261028',GB_INT_SEEDREAM_IMAGE_KEY:'synthetic-seedream'});
+ const configure=(token,rev,connector,task='identity.logo',maxTokens=0)=>f.env.gbIntegrationConfigure_(f.c,{token,payload:{rev,requestId:String(rev+1).padStart(8,'0')+'-aaaa-4aaa-aaaa-aaaaaaaaaaaa',entry:{task,connector,credits:9,maxTokens}}});
+ a.throws(()=>configure(tokens.o,0,'FLUX_IMAGE'),/FORBIDDEN/);a.throws(()=>configure(tokens.admin,0,'DEEPSEEK_TEXT'),/CONNECTOR_NOT_READY/);a.throws(()=>configure(tokens.admin,0,'FLUX_IMAGE','identity.logo',512),/CONNECTOR_NOT_READY/);
+ const v=configure(tokens.admin,0,'FLUX_IMAGE');a.equal(v.tasks.find(t=>t.id==='identity.logo').policy.connector,'FLUX_IMAGE');a.ok(!JSON.stringify(v).includes('synthetic-flux'));
+ const W=f.env.GBVisualWrapper,q={clubId:f.clubId,task:'identity.logo',input:{name:'Owner FC',colors:'Merah hitam',concept:'Siluet bola'},references:[],options:{aspect:'4:5'}},props={getProperty:k=>f.props[k]??null},cfg={enabled:true,clubs:[f.clubId]},ctx={digest};
+ const flux=W.buildRequest(f.read(),{uid:'O'},q,props,cfg,ctx);a.equal(flux.protocol,'ASYNC_POLL');a.equal(flux.request.url,'https://api.bfl.ai/v1/flux-2-pro');a.equal(JSON.parse(flux.request.options.payload).height,1280);a.equal(flux.executionEnabled,false);
+ configure(tokens.admin,1,'SEEDREAM_IMAGE');const seed=W.buildRequest(f.read(),{uid:'O'},q,props,cfg,ctx);a.equal(seed.protocol,'SYNC_IMAGE_URL');a.equal(seed.request.url,'https://ark.ap-southeast.bytepluses.com/api/v3/images/generations');a.equal(JSON.parse(seed.request.options.payload).size,'2048x2560');a.equal(seed.policyRev,2);
+ delete f.props.GB_INT_SEEDREAM_IMAGE_KEY;a.throws(()=>W.buildRequest(f.read(),{uid:'O'},q,props,cfg,ctx),/CONNECTOR_NOT_READY/);
+ configure(tokens.admin,2,'DEEPSEEK_TEXT','sponsor.proposal',512);a.equal(f.env.GBIntegrationRegistry.adminView(props).tasks.find(t=>t.id==='sponsor.proposal').policy.connector,'DEEPSEEK_TEXT');a.equal(f.writes,0);
+});
