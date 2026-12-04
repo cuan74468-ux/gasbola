@@ -10,11 +10,11 @@ test('GAS dispatch containment: default deny, opt-in, replay after disable, pres
   const owner={uid:'OWNER',name:'Owner'},other={uid:'OTHER',name:'Other'},admin={uid:'ADMIN',name:'Admin',admin:true};
   const id=()=>String(++n).padStart(20,'0'),ctx={id,now:'2026-12-04T01:00:00Z',day:'2026-12-04',rand:()=>0};
   for(const actor of [owner,other]){
-    P.mutate(state,actor,{action:'club.request',name:actor.name+' FC',city:'City',venue:'Pitch',sport:'FUTSAL'},ctx);
-    P.mutate(state,admin,{action:'club.review',clubId:state.clubs.at(-1).id,approve:true},ctx);
+    P.mutate(state,actor,{action:'club.request',requestId:'fixture-'+id(),name:actor.name+' FC',city:'City',venue:'Pitch',sport:'FUTSAL'},ctx);
+    P.mutate(state,admin,{action:'club.review',requestId:'fixture-'+id(),clubId:state.clubs.at(-1).id,approve:true},ctx);
   }
   const clubId=state.clubs[0].id;
-  P.mutate(state,owner,{action:'day.create',clubId,date:'2026-12-05',time:'19:00',venue:'Pitch',capacity:8},ctx);
+  P.mutate(state,owner,{action:'day.create',requestId:'fixture-'+id(),clubId,date:'2026-12-05',time:'19:00',venue:'Pitch',capacity:8},ctx);
   const dayId=state.days[0].id;
   const props=new Map([['GB_PILOT_ENABLED','true']]);
   const sh={},ss={getSheetByName:()=>sh},scope={
