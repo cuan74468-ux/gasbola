@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const P=require('../pilot/domain.js'),F=require('../v4/competition.js'),I=require('../pilot/integrity.js');
+function setup(){let n=0;const s=P.empty(),ctx={day:'2026-12-04',now:'2026-12-04T03:00:00Z',id:()=> (++n).toString(16).padStart(12,'0')+'-1234-4abc-8def-123456789abc',rand:()=>0},owner={uid:'OWNER',name:'Owner'},admin={uid:'ADMIN',name:'Admin',admin:true};
+ const run=(action,p={},actor=owner)=>P.mutate(s,actor,{action,requestId:'audit-request-'+(++n),...p},ctx);
+ run('club.request',{name:'Audit FC',city:'City',venue:'Pitch',sport:'FUTSAL'});const c=s.clubs[0].id;run('club.review',{clubId:c,approve:true},admin);
+ for(let i=0;i<2;i++)run('roster.add',{clubId:c,name:'Player '+i});
+ run('day.create',{clubId:c,date:ctx.day,time:'19:00',venue:'Pitch',capacity:10});const d=s.days[0];
+ for(const m of s.members)run('day.adminRsvp',{clubId:c,dayId:d.id,memberId:m.id,status:'PRESENT',reason:'Audit'});
+ run('competition.create',{clubId:c,dayId:d.id,name:'Audit match',venue:'Pitch',kind:'SINGLE',n:2,count:1,duration:15,days:[{date:d.date,time:d.time}]});
+ const z=s.comps[0],f=z.fixtures[0],ps=F.participants(z,f);run('match.event',{clubId:c,compId:z.id,fixtureId:f.id,event:{kind:'GOAL',memberId:ps[0].id,minute:5}});
+ run('match.finish',{clubId:c,compId:z.id,fixtureId:f.id,played:ps.map(x=>x.id),motm:null});
+ run('cycle.create',{clubId:c,start:'2026-12-01',end:'2026-12-31',fee:10000});const due=s.dues[0];run('due.pay',{clubId:c,dueId:due.id,paid:true});
+ a.equal(I.inspect(s).ok,true);return {s,c,z,f,due,run,ps};
+}
+test('valid event, scoring and pay-reverse-repay history remains valid',()=>{const {s,c,due,run}=setup();run('due.reverse',{clubId:c,dueId:due.id,reason:'Correction'});a.equal(I.inspect(s).ok,true);run('due.pay',{clubId:c,dueId:due.id,paid:true});a.equal(I.inspect(s).ok,true)});
+test('detect corrupted event kind, team, minute, duplicate and invalid assist',()=>{for(const corrupt of [e=>e.kind='UNKNOWN',e=>e.teamId='WRONG',e=>e.minute=99,e=>e.assistId=e.memberId]){const {s,f}=setup();corrupt(f.events[0]);a.ok(I.inspect(s).issues.includes('MATCH_EVENT_RECORD'))}const {s,f}=setup();f.events.push({...f.events[0]});a.ok(I.inspect(s).issues.includes('MATCH_EVENT_RECORD'))});
+test('detect invalid finished participants',()=>{const {s,f}=setup();f.played=[];a.ok(I.inspect(s).issues.includes('MATCH_FINAL_PARTICIPANTS'))});
+test('detect paid flag mismatch, duplicate active payments and wrong ledger link',()=>{let q=setup();q.due.paid=false;a.ok(I.inspect(q.s).issues.includes('LEDGER_DUE_RECONCILIATION'));q=setup();q.s.cash.push({...q.s.cash[0],id:'duplicate-payment'});a.ok(I.inspect(q.s).issues.includes('LEDGER_DUE_RECONCILIATION'));q=setup();q.s.cash[0].memberId='wrong';a.ok(I.inspect(q.s).issues.includes('LEDGER_DUE_LINK'))});
+test('legacy receipt without dueId is accepted only if uniquely matched; reversal remains compatible',()=>{const {s,c,due,run}=setup();delete s.cash[0].dueId;a.equal(I.inspect(s).ok,true);run('due.reverse',{clubId:c,dueId:due.id,reason:'Correction'});a.equal(I.inspect(s).ok,true);s.cash[1].cycleId='wrong';a.ok(I.inspect(s).issues.includes('LEDGER_REVERSAL_LINK'))});
