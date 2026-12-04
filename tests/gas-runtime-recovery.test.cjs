@@ -264,3 +264,22 @@ test('private image archive and recovery are version-checked, scoped, atomic and
  a.equal(f.env.gbVisualPlanDispatch_(f.c,{token:tokens.o,payload:brief}).blockers[0],'REFERENCE_PERMISSION_REQUIRED');a.equal(f.read().privateImageLifecycle.length,2);
  const bad=f.read();bad.privateImageLifecycle[1].expectedEvent=null;a.equal(f.env.GBPrivateLibrary.inspect(bad),false);a.ok(!JSON.stringify(f.dispatch(tokens.x)).includes(assetId));a.equal(f.read().cash.length,0);
 });
+
+test('external private media metadata admission, verified bytes, durable recovery and isolation in actual GAS snapshot',()=>{
+ const f=fixture(),M=f.env.GBPrivateMediaStore,cfg={enabled:true,clubs:[f.clubId,f.otherId]},bytes=[255,216,...Array(22).fill(1),255,217],sha256Bytes=b=>crypto.createHash('sha256').update(Buffer.from(b)).digest('hex'),ctx={provider:'DRIVE_PRIVATE',now:Date.now(),id:()=>crypto.randomUUID(),sha256Bytes};
+ const q={clubId:f.clubId,assetId:'media-asset-00000001',expectedVersion:null,requestId:'media-request-000001',label:'Gambar asli',mime:'image/jpeg',bytes:bytes.length,digest:sha256Bytes(bytes)},actor={uid:'O'},s=f.read();
+ a.throws(()=>M.begin(s,{uid:'X'},q,cfg,ctx),/FORBIDDEN/);a.throws(()=>M.begin(s,actor,{...q,storageRef:'client-supplied'},cfg,ctx),/INVALID_INPUT/);
+ const v=M.begin(s,actor,q,cfg,ctx);a.equal(v.status,'PENDING');a.ok(!Object.hasOwn(v,'objectKey'));a.equal(M.begin(s,actor,q,cfg,ctx).replayed,true);a.throws(()=>M.begin(s,actor,{...q,bytes:q.bytes+1},cfg,ctx),/REQUEST_CONFLICT/);
+ const before=JSON.stringify(f.data);f.fail(true);a.throws(()=>f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),s);
+ const state=f.read(),auth={trusted:true,role:'MEDIA_WORKER',versionId:v.id,clubId:f.clubId,provider:'DRIVE_PRIVATE'},storageRef='private-file-00000001',adapter={provider:'DRIVE_PRIVATE',readPrivate:({objectKey})=>({objectKey,storageRef,mime:q.mime,bytes:[...bytes],privacyVerified:true})};
+ a.throws(()=>M.verify(state,v.id,{...auth,clubId:f.otherId},adapter,ctx),/FORBIDDEN/);a.throws(()=>M.verify(state,v.id,auth,{...adapter,readPrivate:args=>({...adapter.readPrivate(args),privacyVerified:false})},ctx),/STORAGE_UNVERIFIED/);
+ a.throws(()=>M.verify(state,v.id,auth,{...adapter,readPrivate:args=>({...adapter.readPrivate(args),bytes:[255,216,...Array(22).fill(2),255,217]})},ctx),/STORAGE_UNVERIFIED/);
+ a.equal(M.markUnknown(state,v.id,auth).status,'UNKNOWN');a.throws(()=>M.begin(state,actor,{...q,requestId:'media-request-000002',expectedVersion:v.id},cfg,ctx),/INVALID_STATE/);f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),state);
+ const recovery=f.read();a.equal(M.verify(recovery,v.id,auth,adapter,ctx).status,'READY');f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),recovery);
+ const final=f.read();a.equal(M.verify(final,v.id,auth,adapter,ctx).replayed,true);a.deepEqual(Array.from(M.read(final,actor,f.clubId,v.id,cfg,adapter,ctx).bytes),bytes);a.throws(()=>M.read(final,{uid:'X'},f.clubId,v.id,cfg,adapter,ctx),/FORBIDDEN/);
+ a.throws(()=>M.read(final,actor,f.clubId,v.id,cfg,{...adapter,readPrivate:args=>({...adapter.readPrivate(args),privacyVerified:false})},ctx),/STORAGE_UNVERIFIED/);
+ a.equal(M.list(final,{uid:'X'},f.otherId,cfg).length,0);a.ok(!JSON.stringify(M.list(final,actor,f.clubId,cfg)).includes(storageRef));a.ok(!JSON.stringify(f.dispatch(tokens.admin,'admin.view').integrationAdmin).includes(storageRef));a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.mediaStorage.ready,1);
+ a.ok(!JSON.stringify(final.privateMediaIntents).includes(JSON.stringify(bytes)));a.equal(f.read().cash.length,0);a.equal(f.read().dues.length,0);
+ const bad=clone(final);bad.privateMediaIntents[0].status='PENDING';a.throws(()=>f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),bad),/MEDIA_STORAGE_INTEGRITY/);
+});
+test('exact GAS embeds external private media contract, no public media admission or read route',()=>{const src=fs.readFileSync('gas/pilot/Pilot.gs','utf8');a.ok(src.includes(fs.readFileSync('pilot/private-media-store.js','utf8').trim()));a.ok(!src.includes("case 'storage.begin':")&&!src.includes("case 'storage.read':"))});
