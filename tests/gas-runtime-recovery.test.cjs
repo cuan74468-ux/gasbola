@@ -449,3 +449,22 @@ test('official void records removed event in audit, rejects stale revision and p
  const empty=f.read().comps[0].fixtures[0];a.equal(empty.events.length,0);a.ok(empty.lastCorrection);
  a.throws(()=>call('competition.removeFixture',{compId:z.id,fixtureId:first.id,reason:'Hapus histori'}),/SCHEDULE_LOCKED/);
 });
+
+test('member retirement preserves completed match attendance and season history, releases open future participation only',()=>{
+ const f=fixture(),o=(action,p)=>f.dispatch(tokens.o,'pilot.mutate',f.req(action,f.clubId,p)),x=(action,p)=>f.dispatch(tokens.x,'pilot.mutate',f.req(action,f.clubId,p));
+ x('club.join',{});const mid=f.read().members.find(m=>m.clubId===f.clubId&&m.uid==='X').id;o('member.review',{memberId:mid,approve:true});
+ const owner=f.read().members.find(m=>m.clubId===f.clubId&&m.uid==='O').id;
+ o('day.create',{date:'2026-12-04',time:'19:00',venue:'Pitch',capacity:8});const todayId=f.read().days[0].id;
+ for(const memberId of [owner,mid])o('day.adminRsvp',{dayId:todayId,memberId,status:'PRESENT',reason:'Hadir'});
+ o('competition.create',{dayId:todayId,name:'Mabar',venue:'Pitch',kind:'SINGLE',n:2,count:1,duration:15,days:[{date:'2026-12-04',time:'19:00'}]});const comp=f.read().comps[0],match=comp.fixtures[0];
+ a.throws(()=>o('member.status',{memberId:mid,active:false,reason:'Pindah'}),/MEMBER_IN_MATCH/);
+ o('match.finish',{compId:comp.id,fixtureId:match.id,played:[owner,mid],motm:mid});
+ o('day.create',{date:'2026-12-18',time:'19:00',venue:'Pitch',capacity:8});const future=f.read().days.at(-1).id;
+ o('day.adminRsvp',{dayId:future,memberId:mid,status:'PRESENT',reason:'Hadir'});
+ o('day.close',{dayId:future});a.throws(()=>o('member.status',{memberId:mid,active:false,reason:'Pindah'}),/RSVP_LOCKED/);o('day.reopen',{dayId:future});
+ o('season.create',{name:'Season mendatang',start:'2026-12-18',end:'2026-12-31',cap:8});const season=f.read().seasons[0].id;o('season.add',{seasonId:season,memberId:mid,reason:'Peserta'});
+ const before=f.read(),q=f.req('member.status',f.clubId,{memberId:mid,active:false,reason:'Pindah klub'});a.throws(()=>f.dispatch(tokens.x,'pilot.mutate',q),/FORBIDDEN/);
+ const raw=JSON.stringify(f.data);f.fail(true);a.throws(()=>f.dispatch(tokens.o,'pilot.mutate',q),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),raw);f.fail(false);
+ f.dispatch(tokens.o,'pilot.mutate',q);const after=f.read();a.equal(after.members.find(m=>m.id===mid).status,'INACTIVE');a.deepEqual(after.comps,before.comps);a.deepEqual(after.attendance.find(a=>a.dayId===todayId&&a.memberId===mid),before.attendance.find(a=>a.dayId===todayId&&a.memberId===mid));a.equal(after.attendance.find(a=>a.dayId===future&&a.memberId===mid).status,'ABSENT');a.ok(!after.seasons[0].entries.some(e=>e.memberId===mid));a.equal(after.audit.at(-1).memberId,mid);a.equal(after.audit.at(-1).reason,'Pindah klub');a.deepEqual(after.cash,before.cash);a.deepEqual(after.dues,before.dues);a.ok(!f.dispatch(tokens.x).clubs.some(c=>c.id===f.clubId));
+ const writes=f.writes;f.dispatch(tokens.o,'pilot.mutate',q);a.equal(f.writes,writes);o('member.status',{memberId:mid,active:true,reason:'Kembali'});a.deepEqual(f.read().comps,before.comps);
+});
