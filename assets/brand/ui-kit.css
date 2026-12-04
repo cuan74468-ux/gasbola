@@ -208,3 +208,5 @@
 .brand-auth .login-card :is(#google,#logout,.secondary),.brand-public .hero-actions :is(a,button),.brand-public .entry-actions a{min-height:44px;border-radius:12px;box-sizing:border-box}
 .brand-auth .login-card :is(button,a):focus-visible,.brand-public :is(a,button):focus-visible{outline:3px solid var(--brand-emerald);outline-offset:3px}
 .brand-auth #google:disabled{opacity:.6;cursor:wait}
+
+.brand-app :is(#screen,#dialog) .gb-drop[hidden]{display:none!important}
