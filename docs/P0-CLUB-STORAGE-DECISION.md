@@ -34,3 +34,6 @@ pilot/storage-pages.cjs splits serialized collection payload into Unicode-safe b
 
 ## Current next actions
 PR73 remains separate validated foundation candidate. Finish official match workflow and usability in its own candidate. Continue migration adapter only in an isolated environment; preserve existing database and history.
+
+## Generation publication reference protocol (4 Dec 2026)
+Added storage-generation.cjs and isolated memory fault tests. A generation is staged immutably, checksum-validated after readback, then the trusted pointer is published with compare-and-swap. A failed write leaves the prior committed generation readable; stale writer, conflicting generation, namespace mismatch and corruption fail closed. Exact retry after publication is idempotent. This is an interface-level proof, not a GAS/Sheets CAS implementation; the adapter must enforce atomicity, auth, bounds, durable pointer and locking, and test real recovery separately. No automated rollback to stale data after corruption. No live data or schema change.

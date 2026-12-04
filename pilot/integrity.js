@@ -2,6 +2,38 @@
 (function(root){'use strict';
 const socialRules={INSTAGRAM:/^https:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9_.]{1,30}\/?$/,FACEBOOK:/^https:\/\/(?:www\.)?facebook\.com\/(?:[A-Za-z0-9.]{1,100}\/?|profile\.php\?id=[0-9]{1,24})$/,TIKTOK:/^https:\/\/(?:www\.)?tiktok\.com\/@[A-Za-z0-9_.]{1,30}\/?$/,YOUTUBE:/^https:\/\/(?:www\.)?youtube\.com\/(?:@[A-Za-z0-9_.-]{1,100}|(?:channel|c|user)\/[A-Za-z0-9_.-]{1,100})\/?$/,X:/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/?$/,THREADS:/^https:\/\/(?:www\.)?threads\.(?:net|com)\/@[A-Za-z0-9_.]{1,30}\/?$/,TELEGRAM:/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\/?$/,WHATSAPP:/^https:\/\/whatsapp\.com\/channel\/[A-Za-z0-9]{10,80}\/?$/,LINKEDIN:/^https:\/\/(?:www\.)?linkedin\.com\/(?:in|company)\/[A-Za-z0-9_-]{1,100}\/?$/};
 function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x?.platform)).size===v.length&&v.every(x=>x&&Object.keys(x).length===3&&Object.prototype.hasOwnProperty.call(socialRules,x.platform)&&typeof x.url==='string'&&x.url.length<=220&&x.url===x.url.trim()&&socialRules[x.platform].test(x.url)&&!/(?:^|\/)\.{1,2}(?:\/|$)/.test(x.url)&&!/^https:\/\/(?:www\.)?(?:instagram\.com\/(?:accounts|explore|direct|reels|stories|p)|facebook\.com\/(?:login|share|sharer|dialog|settings|help|watch|reel|groups)|(?:x|twitter)\.com\/(?:home|login|logout|settings|intent|search|explore|compose|i)|t\.me\/(?:joinchat|share|proxy|login|socks|addstickers))(?:\/|$)/i.test(x.url)&&typeof x.visible==='boolean')}
+// Validate authoritative match events and reconcile ledger records without repairing history.
+function inspectRecords(s){
+ const issues=new Set(),check=(v,k)=>{if(!v)issues.add(k)};
+ for(const c of s.comps){
+  const seen=new Set();
+  for(const f of Array.isArray(c.fixtures)?c.fixtures:[]){
+   if(!Array.isArray(f.events)||!Array.isArray(f.played))continue;
+   const ps=new Map((Array.isArray(c.teams)?c.teams:[]).filter(t=>[f.home,f.away].includes(t.id)).flatMap(t=>(Array.isArray(t.players)?t.players:[]).map(p=>[(Array.isArray(f.replacements)?f.replacements:[]).find(r=>r.outId===p.id&&r.teamId===t.id)?.player?.id||p.id,t.id])));
+   check(['SCHEDULED','FINISHED'].includes(f.status),'FIXTURE_STATUS');
+   for(const e of f.events){
+    const valid=e&&typeof e.id==='string'&&e.id.length>=8&&!seen.has(e.id)&&['GOAL','OWN_GOAL','SAVE'].includes(e.kind)&&ps.has(e.memberId)&&ps.get(e.memberId)===e.teamId&&(!e.assistId||(e.kind==='GOAL'&&e.assistId!==e.memberId&&ps.get(e.assistId)===e.teamId))&&(e.minute==null||Number.isInteger(e.minute)&&e.minute>=0&&e.minute<=c.duration)&&typeof(e.note||'')==='string'&&(e.note||'').length<=180;
+    check(valid,'MATCH_EVENT_RECORD');if(e?.id)seen.add(e.id);
+   }
+   if(f.status==='FINISHED')check(new Set(f.played).size===f.played.length&&[f.home,f.away].every(t=>f.played.some(id=>ps.get(id)===t))&&f.events.every(e=>e&&f.played.includes(e.memberId)&&(!e.assistId||f.played.includes(e.assistId)))&&(!f.motm||f.played.includes(f.motm)),'MATCH_FINAL_PARTICIPANTS');
+   if(f.status==='SCHEDULED')check(f.played.length===0&&!f.motm,'MATCH_UNFINISHED_RESULT');
+  }
+ }
+ const byId=new Map(s.cash.map(x=>[x.id,x])),dues=new Map(s.dues.map(d=>[d.id,d])),reversed=new Set(s.cash.filter(x=>x.reversalOf).map(x=>x.reversalOf)),active=new Map();
+ const same=(x,d)=>x.clubId===d.clubId&&x.cycleId===d.cycleId&&x.memberId===d.memberId&&x.amount===d.amount;
+ const dueFor=x=>{if(x.dueId)return dues.get(x.dueId);if(x.type==='IN'&&x.title==='Iuran'){const matches=s.dues.filter(d=>same(x,d));return matches.length===1?matches[0]:undefined}};
+ for(const x of s.cash){
+  if(x.reversalOf){
+   const old=byId.get(x.reversalOf),d=old&&dueFor(old);
+   check(old&&!old.reversalOf&&old.clubId===x.clubId&&old.cycleId===x.cycleId&&old.amount===x.amount&&old.type!==x.type&&(!d||x.dueId===d.id&&same(x,d))&&(d||!x.dueId),'LEDGER_REVERSAL_LINK');
+  }else if(x.dueId||x.type==='IN'&&x.title==='Iuran'){
+   const d=dueFor(x);check(d&&same(x,d)&&x.type==='IN','LEDGER_DUE_LINK');
+   if(d&&!reversed.has(x.id))active.set(d.id,(active.get(d.id)||0)+1);
+  }
+ }
+ for(const d of s.dues){const n=active.get(d.id)||0;check(typeof d.paid==='boolean'&&(d.amount===0?n===0:n===(d.paid?1:0)),'LEDGER_DUE_RECONCILIATION')}
+ return [...issues].sort();
+}
 function inspect(s){const issues=new Set(),check=(b,k)=>{if(!b)issues.add(k)},keys=['profiles','clubs','members','requests','seasons','days','attendance','comps','cycles','dues','cash','audit','receipts','sparring','guests'];if(!s||!Number.isInteger(s.rev)||s.rev<0||!keys.every(k=>Array.isArray(s[k])))return {ok:false,issues:['SCHEMA']};
 const by=(a,k)=>new Map(a.map(x=>[x[k],x])),unique=(a,k,code)=>check(a.every(x=>typeof k(x)==='string'&&k(x).length>0)&&new Set(a.map(k)).size===a.length,code);
 for(const k of ['clubs','members','requests','seasons','days','comps','cycles','dues','cash','sparring','guests'])unique(s[k],x=>x.id,'DUP_'+k.toUpperCase());
@@ -9,7 +41,7 @@ unique(s.profiles,x=>x.uid,'DUP_PROFILE');for(const q of [...s.profiles,...s.clu
 const clubs=by(s.clubs,'id'),members=by(s.members,'id'),days=by(s.days,'id'),seasons=by(s.seasons,'id'),cycles=by(s.cycles,'id'),guests=by(s.guests,'id'),cash=by(s.cash,'id');const linked=(map,id,c)=>map.get(id)?.clubId===c;
 for(const c of s.clubs){if(c.defaultPlayersPerTeam!==undefined)check(Number.isInteger(c.defaultPlayersPerTeam)&&({MINI_SOCCER:[5,6,7,8,9,10],FUTSAL:[5],FOOTBALL:[11]}[c.sport]||[]).includes(c.defaultPlayersPerTeam),'CLUB_PLAYING_FORMAT');if(c.privateSetup!==undefined)check(c.privateSetup===true&&c.status==='PENDING','PRIVATE_SETUP_STATUS');if(c.privateSetup===true){check(!s.comps.some(x=>x.clubId===c.id)&&!s.cash.some(x=>x.clubId===c.id)&&!s.attendance.some(x=>x.clubId===c.id)&&!s.guests.some(x=>x.clubId===c.id)&&!s.seasons.some(x=>x.clubId===c.id&&x.open),'PRIVATE_SETUP_OPERATIONS')}if(c.businessDraft!==undefined){const b=c.businessDraft;check(b&&Object.keys(b).length===2&&['UNDECIDED','DANA','EXISTING_QRIS','TRANSFER'].includes(b.payment)&&Array.isArray(b.offers)&&b.offers.length<=8&&b.offers.every(o=>o&&Object.keys(o).length===3&&['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','SPONSOR','MERCHANDISE','ACADEMY','VENUE'].includes(o.category)&&typeof o.title==='string'&&o.title===o.title.trim()&&o.title.length>=2&&o.title.length<=80&&Number.isInteger(o.price)&&o.price>=0&&o.price<=10000000)&&new Set(b.offers.map(o=>o.category)).size===b.offers.length,'BUSINESS_DRAFT')}if(c.careerDefaults!==undefined){const v=c.careerDefaults;check(v&&Object.keys(v).length===2&&typeof v.goals==='boolean'&&typeof v.assists==='boolean','CAREER_DEFAULTS')}if(c.publicShowcase!==undefined)check(typeof c.publicShowcase==='boolean','CLUB_PUBLIC_SHOWCASE');const own=s.members.filter(m=>m.clubId===c.id&&m.role==='OWNER');check(own.length===1&&own[0].uid===c.requestedBy&&own[0].status===(c.status==='SUSPENDED'?'APPROVED':c.status),'OWNER_RELATION');const active=s.members.filter(m=>m.clubId===c.id&&m.status==='APPROVED'),jerseys=active.filter(m=>m.jersey!=null).map(m=>m.jersey);check(active.length<=100&&new Set(jerseys).size===jerseys.length,'ROSTER');if(c.settings!==undefined){const q=c.settings,range=(x,l,h)=>Number.isInteger(x)&&x>=l&&x<=h;check(q&&range(q.memberCap,1,100)&&active.length<=q.memberCap&&['OPEN','INVITE','CLOSED'].includes(q.admission)&&typeof q.rules==='string'&&q.rules.length<=1500&&range(q.agendaCap,2,100)&&typeof q.waitlistEnabled==='boolean'&&range(q.playerFee,0,10000000)&&range(q.goalkeeperFee,0,10000000)&&range(q.seasonCap,2,100)&&range(q.teams,2,8)&&range(q.duration,5,180)&&range(q.cycleFee,0,10000000)&&typeof q.gkFree==='boolean','CLUB_SETTINGS')}check(['PENDING','APPROVED','REJECTED','SUSPENDED'].includes(c.status),'CLUB_STATUS')}
 for(const k of ['members','requests','seasons','days','attendance','comps','cycles','dues','cash','guests'])for(const x of s[k])check(clubs.has(x.clubId),'CLUB_REFERENCE');
-for(const m of s.members){check(['OWNER','MEMBER','MATCH_ADMIN','TREASURER'].includes(m.role)&&['APPROVED','PENDING','REJECTED','INACTIVE'].includes(m.status),'MEMBER_STATUS');if(m.playerOnly===true){check(m.uid===null&&m.role==='MEMBER'&&m.status==='APPROVED'&&Number.isInteger(m.playerNo)&&m.playerNo>=1&&m.playerNo<=10000&&typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>=1&&m.name.length<=60&&['GK','DF','MF','FW'].includes(m.position),'ROSTER_IDENTITY')}else check(m.playerOnly===undefined&&m.playerNo===undefined&&typeof m.uid==='string'&&m.uid.length>0,'ACCOUNT_IDENTITY')}
+for(const m of s.members){check(['OWNER','MEMBER','MATCH_ADMIN','TREASURER'].includes(m.role)&&['APPROVED','PENDING','REJECTED','INACTIVE'].includes(m.status),'MEMBER_STATUS');if(m.playerOnly===true){check(m.uid===null&&m.role==='MEMBER'&&['APPROVED','INACTIVE'].includes(m.status)&&Number.isInteger(m.playerNo)&&m.playerNo>=1&&m.playerNo<=10000&&typeof m.name==='string'&&m.name===m.name.trim()&&m.name.length>=1&&m.name.length<=60&&['GK','DF','MF','FW'].includes(m.position),'ROSTER_IDENTITY')}else check(m.playerOnly===undefined&&m.playerNo===undefined&&typeof m.uid==='string'&&m.uid.length>0,'ACCOUNT_IDENTITY')}
 for(const r of s.requests)check(linked(members,r.memberId,r.clubId)&&members.get(r.memberId)?.playerOnly!==true&&['TREASURER','MATCH_ADMIN','MEMBER'].includes(r.role),'ROLE_REFERENCE');
 // Logo metadata must refer to an existing draft slot or a real squad, even for archived seasons.
 for(const [type,items] of [['S',s.seasons],['D',s.days],['C',s.comps]])for(const q of items)if(q.squadLogos!==undefined){
@@ -40,5 +72,6 @@ for(const d of s.dues)check(linked(cycles,d.cycleId,d.clubId)&&linked(members,d.
 for(const x of s.cash){check(linked(cycles,x.cycleId,x.clubId)&&['IN','OUT'].includes(x.type)&&Number.isInteger(x.amount)&&x.amount>0,'CASH_REFERENCE');if(x.dueId)check(s.dues.some(d=>d.id===x.dueId&&d.clubId===x.clubId&&d.amount===x.amount),'CASH_DUE');if(x.reversalOf){const old=cash.get(x.reversalOf);check(old&&old.clubId===x.clubId&&old.amount===x.amount&&old.type!==x.type&&s.cash.filter(r=>r.reversalOf===x.reversalOf).length===1,'CASH_REVERSAL')}}
 for(const c of s.clubs)check(s.cash.filter(x=>x.clubId===c.id).reduce((n,x)=>n+(x.type==='IN'?x.amount:-x.amount),0)>=0,'NEGATIVE_CASH');
 for(const r of s.sparring)check(clubs.has(r.hostClubId)&&(!r.challengerClubId||clubs.has(r.challengerClubId)),'SPARRING_REFERENCE');
+for(const issue of inspectRecords(s))issues.add(issue);
 return {ok:issues.size===0,issues:[...issues].sort(),revision:s.rev,counts:Object.fromEntries(keys.map(k=>[k,s[k].length]))}}
 const api={inspect};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBIntegrity=api})(globalThis);
