@@ -71,5 +71,15 @@ do $$ begin
  if (select count(*) from public.club_players where id in ('92000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000002'))<>2 then raise exception 'identity lost'; end if;
  if (select count(*) from gasbola_private.attendance_history where reason='ROSTER_RETIRED')<>1 then raise exception 'retirement history missing'; end if;
 end $$;
-select 'PASS: manual roster stable identity, atomic RSVP, retirement and reactivation' as result;
+-- Re-retirement after reactivation must not advance a season already withdrawn.
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$ begin
+ perform public.manage_club_manual_roster('22000000-0000-4000-8000-000000000001','92000000-0000-4000-8000-000000000001',gen_random_uuid(),'RETIRE',4,p_reason=>'Second retirement');
+end $$;
+reset role;
+do $$ begin
+ if (select revision from public.club_seasons where id='82000000-0000-4000-8000-000000000001')<>1 then raise exception 'unaffected season revision changed'; end if;
+end $$;
+select 'PASS: manual roster stable identity, atomic RSVP, retirement and season revision precision' as result;
 rollback;
