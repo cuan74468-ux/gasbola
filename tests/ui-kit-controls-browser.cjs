@@ -14,7 +14,7 @@ const {chromium}=require('playwright'),a=require('node:assert/strict'),fs=requir
   await p.locator('[name=position]').evaluate(e=>{e.disabled=false;e.options[0].disabled=true});await p.waitForFunction(()=>!document.querySelector('.gb-seg'));a.equal(await p.locator('[name=position]').getAttribute('aria-hidden'),null);
   await p.getByRole('switch',{name:'Publikasi'}).check();await p.getByRole('checkbox',{name:'Adi'}).check();a.equal(await p.locator('[name=played]').isChecked(),true);
   await p.locator('[name=photo]').setInputFiles({name:'foto-contoh.png',mimeType:'image/png',buffer:Buffer.from('test')});await p.getByText('foto-contoh.png',{exact:true}).waitFor();
-  await p.evaluate(()=>document.getElementById('fixture').reset());await p.getByText('Ketuk untuk memilih berkas',{exact:true}).waitFor();
+  await p.evaluate(()=>document.getElementById('fixture').reset());await p.getByText('Ketuk untuk membuka galeri atau kamera',{exact:true}).waitFor();
   a.equal(await p.locator('input[type=range]').evaluate(e=>e.style.getPropertyValue('--p')),'50%');
   a.equal(await p.locator('.gb-trash').getAttribute('data-gb-role'),null);
   a.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));a.deepEqual(errors,[]);await p.close();
