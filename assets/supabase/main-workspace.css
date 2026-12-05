@@ -34,3 +34,20 @@
 #screen.gb-supa-workspace form input:not([type=checkbox]):not([type=radio]),#screen.gb-supa-workspace form select{max-width:100%;min-width:0}
 #screen.gb-supa-workspace form button[type=submit]{background:#08794d!important;color:#fff!important;border-color:#08794d;min-height:44px}
 @media(max-width:650px){#screen.gb-supa-workspace .gb-supa-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#screen.gb-supa-workspace .gb-supa-hub{grid-template-columns:1fr}#screen.gb-supa-workspace .gb-supa-hero{min-height:240px}#screen.gb-supa-workspace .gb-supa-toolbar-controls select{max-width:130px}#screen.gb-supa-workspace .gb-supa-create{gap:8px}#screen.gb-supa-workspace .gb-supa-create .gb-supa-fold>summary{font-size:.82rem;padding:12px 8px}}
+
+#screen.gb-supa-workspace .gb-supa-schedule-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 16px;padding:4px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:10px}
+#screen.gb-supa-workspace .gb-supa-schedule-tabs button{min-width:0;min-height:44px;padding:8px 3px;font-size:.8rem;white-space:normal;border:0;box-shadow:none}
+#screen.gb-supa-workspace .gb-supa-schedule-tabs button[aria-pressed=true],#screen.gb-supa-workspace .gb-supa-create-button{background:#08794d!important;color:white!important;border-color:#08794d}
+#screen.gb-supa-workspace .gb-supa-create-button{width:auto;min-height:44px;margin:0 0 14px;padding:10px 16px}
+#screen.gb-supa-workspace .gb-supa-attendance-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0}
+#screen.gb-supa-workspace .gb-supa-attendance-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#screen.gb-supa-workspace .gb-supa-attendance-actions button{min-height:44px;width:100%;margin:0}
+#screen.gb-supa-workspace .gb-supa-attendance-actions [aria-pressed=true][data-attendance=PRESENT]{background:#08794d!important;color:white!important;opacity:1}
+#screen.gb-supa-workspace .gb-supa-attendance-actions [aria-pressed=true][data-attendance=ABSENT]{background:#9b3030!important;color:white!important;opacity:1}
+.brand-app #dialog.gb-supa-config[open] #body{max-width:1120px}
+.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;min-width:0;padding:18px;border:1px solid var(--border-metallic);border-radius:10px;background:var(--bg-surface);margin:0}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form label{display:block;min-width:0;margin:0;font-weight:650;line-height:1.5}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form :is(input,select){min-width:0;width:100%;max-width:100%;min-height:46px;margin:6px 0 0;font-size:1rem}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form>:not(label){grid-column:1/-1}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form button[type=submit]{background:#08794d!important;color:white!important;min-height:48px;border-color:#08794d}
+@media(max-width:650px){.brand-app #dialog.gb-supa-config[open] #body{display:block}.brand-app #dialog.gb-supa-config .gb-config-rail{position:static;margin-bottom:14px}.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{grid-template-columns:1fr;padding:14px}#screen.gb-supa-workspace .gb-supa-create-button{width:100%}}
