@@ -110,3 +110,11 @@
 .brand-app #screen .gb-page-item,.brand-admin #rows .card,.dynamic-cms{min-width:0}
 
 .brand-app .gb-trash:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+
+/* Auth uses a single login card, not a top navbar. Keep theme control beside the back link. */
+.brand-auth.site-page>main{display:flex;flex-direction:column;justify-content:center;padding-block:clamp(12px,3vw,24px)}
+.brand-auth .login-card{margin:0 0 8px}
+.brand-auth .auth-bottom-actions{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap;font-size:.88rem}
+.brand-auth .auth-bottom-actions>a{display:inline-flex;align-items:center;min-height:44px}
+.brand-auth .auth-theme-host{display:flex;align-items:center}
+.brand-auth .auth-theme-host #gbThemeToggle{width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:8px}
