@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Demo navigation repair:** actual Cuan Hoki demo projection validated (14 players, 1 agenda, 2 seasons, 30 fixtures); all no-regular-club tabs load scoped demo, no role escalation. Browser CI/deployment pending.
+
 **Direct UAT entry:** existing Google login automatically opens imported Supabase workspace; no regular club -> demo read scope auto-load, recovery avoids redirect loop. No reimport. Actual browser acceptance and full feature parity pending.
 
 **Post-import UAT:** actual data preserved, client read hotfix serialized refresh and safe diagnostics. Root cause still unconfirmed; browser retest required. No reimport.

@@ -21,6 +21,13 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,new URL(req
  await concurrent.goto('http://127.0.0.1:'+server.address().port+'/app.html?uat=read');
  await concurrent.locator('#screen').getByText('Klub impor',{exact:true}).last().waitFor();assert.equal(await concurrent.evaluate(()=>window.readMax()),1);
  await concurrent.close();
+ const demoPage=await browser.newPage({viewport:{width:360,height:800}});
+ await demoPage.addInitScript(()=>{const c='35100000-0000-4000-8000-000000000001',p='35100000-0000-4000-8000-000000000002',a='35100000-0000-4000-8000-000000000003';window.demoAllowed=true;window.demoCalls=[];window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:'demo-user'}}}),onAuthStateChange(){return {data:{subscription:{unsubscribe(){}}}}}},rpc:async(name)=>{window.demoCalls.push(name);if(name==='get_workspace_read_snapshot')return {data:{contract:'GASBOLA_WORKSPACE_READ_V1',userId:'demo-user',profile:null,clubs:[],selectedClubId:null,players:[],agendas:[],seasons:[],competitions:[],teams:[],fixtures:[],writeEnabled:false,demoEnabled:false,paymentEnabled:false}};if(name==='get_migrated_demo_snapshot')return {data:{contract:'GASBOLA_DEMO_READ_V1',userId:'demo-user',available:window.demoAllowed,club:{id:c,name:'Klub demo uji',status:'APPROVED'},profile:null,players:[{id:p,display_name:'Pemain demo uji',position:'FW',status:'APPROVED'}],agendas:[{id:a,venue:'Lapangan demo uji',starts_at:'2027-01-01T12:00:00Z',status:'OPEN'}],seasons:[],competitions:[],teams:[],fixtures:[],paymentChoice:null,writeEnabled:false,paymentEnabled:false}};return {error:{code:'UNEXPECTED_RPC'}}}}}}});
+ await demoPage.goto('http://127.0.0.1:'+server.address().port+'/app.html?uat=read#schedule');
+ await demoPage.getByText('Lapangan demo uji',{exact:true}).waitFor();
+ await demoPage.locator('#nav [data-tab=team]').click();await demoPage.getByText('Pemain demo uji',{exact:true}).waitFor();
+ await demoPage.evaluate(()=>{window.demoAllowed=false});await demoPage.getByRole('button',{name:'Segarkan data'}).click();await demoPage.getByText('Akun ini belum memiliki akses klub reguler atau demo.',{exact:false}).waitFor();assert.equal(await demoPage.getByText('Pemain demo uji',{exact:true}).count(),0);
+ assert.equal(await demoPage.evaluate(()=>window.demoCalls.every(x=>['get_workspace_read_snapshot','get_migrated_demo_snapshot'].includes(x))),true);await demoPage.close();
  console.log('PASS: existing app shell Supabase read-only routing, serialized concurrent refresh and logout');
  const candidate=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
  await candidate.route('https://script.google.com/**',r=>{gas++;return r.abort()});
