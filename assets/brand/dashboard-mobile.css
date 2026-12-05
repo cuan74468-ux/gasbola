@@ -99,3 +99,37 @@
  .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dash-hero{grid-column:1/-1}
  .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dash-metrics{grid-column:1/-1}
 }
+
+/* Separate the current activity dashboard from legacy command-card styles.
+   Every foreground/background pair is explicit, including legacy group links. */
+.brand-app #screen[data-page=home] .gb-dash-hero{background:#0f3d2e!important;color:#f7fffb!important;border:1px solid #26674d!important;box-shadow:0 4px 12px #0f3d2e18!important}
+.brand-app #screen[data-page=home] .gb-dash-hero h2{color:#fff!important}
+.brand-app #screen[data-page=home] .gb-dash-hero p{color:#d0e7db!important}
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-dash-action:not(.gb-dash-primary){background:#174b39!important;color:#fff!important;border-color:#83b9a1!important}
+.brand-app #screen[data-page=home] .gb-dash-hero button span,.brand-app #screen[data-page=home] .gb-dash-tools button span{color:inherit!important}
+.brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child:not(.gb-integration-tile){background:var(--dash-accent,#1769a4)!important;color:#fff!important;border-color:transparent!important}
+.brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child:not(.gb-integration-tile) *{color:inherit!important}
+.brand-app #screen[data-page=home]>.gb-dash-greeting,.brand-app #screen[data-page=home]>.gb-dash-main-grid,.brand-app #screen[data-page=home]>.gb-dash-content-grid{grid-column:1/-1;min-width:0;margin:0 0 12px}
+.brand-app #screen[data-page=home] .gb-dash-greeting h1{font-family:inherit;text-transform:none;letter-spacing:-.025em;font-size:clamp(19px,3vw,25px);line-height:1.25;margin:0;color:var(--dash-text)}
+.brand-app #screen[data-page=home] .gb-dash-greeting p{font-size:12px;color:var(--dash-muted);margin:4px 0 0}
+.gb-dash-main-grid,.gb-dash-content-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+.brand-app #screen[data-page=home] .gb-dash-main-grid>.gb-dash-hero{margin:0;min-width:0}
+.gb-dash-main-grid>.gb-dash-metrics,.gb-dash-content-grid>.gb-dash-operations,.gb-dash-side{min-width:0;margin:0}
+.gb-dash-side{display:grid;gap:12px}
+.brand-app #screen[data-page=home] .gb-dash-side>.gb-dash-season{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:10px;color:var(--dash-text)}
+.gb-dash-module-section,.gb-dash-community{background:var(--dash-surface);color:var(--dash-text);border:1px solid var(--dash-line);border-radius:10px;padding:12px;min-width:0}
+.brand-app #screen .gb-dash-module-section h2{font-family:inherit;font-size:15px;text-transform:none;letter-spacing:0;color:var(--dash-text);margin:0 0 10px}
+.gb-dash-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.brand-app #screen[data-page=home] .gb-dash-module-grid button.gb-dash-module{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:8px 10px;margin:0;min-width:0;width:100%;white-space:normal;text-align:left;background:var(--dash-surface)!important;color:var(--dash-text)!important;border:1px solid var(--dash-line)!important;border-radius:7px;box-shadow:none!important;font-size:12px;line-height:1.35}
+.gb-dash-module svg{width:19px;height:19px;flex:none;color:var(--dash-accent)}.gb-dash-module span{min-width:0;overflow-wrap:anywhere;color:inherit!important}
+.gb-dash-module:focus-visible{outline:2px solid #159669;outline-offset:2px}
+.gb-dash-community summary{cursor:pointer;font-size:13px;font-weight:650;min-height:30px}.gb-dash-community>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding-top:8px}
+.brand-app #screen[data-page=home] .gb-dash-community button{background:var(--dash-surface)!important;color:var(--dash-text)!important;border:1px solid var(--dash-line)!important;box-shadow:none!important}
+@media(min-width:1050px){
+ .gb-dash-main-grid,.gb-dash-content-grid{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:14px}
+ .gb-dash-main-grid{align-items:stretch}
+ .gb-dash-main-grid .gb-dash-metric-track{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));overflow:visible;padding:0;gap:8px}
+ .gb-dash-main-grid .gb-dash-metric:last-child{grid-column:1/-1}
+ .gb-dash-main-grid .gb-dash-metric{min-height:82px;padding:10px;gap:5px}
+ .gb-dash-main-grid .gb-dash-hero-actions{max-width:none}
+}

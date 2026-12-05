@@ -527,7 +527,7 @@
 .brand-app #screen[data-page=home] .gb-dashboard-links>.gb-integration-tile{flex-wrap:wrap;align-items:center}
 .brand-app #screen[data-page=home] .gb-dashboard-links>button:focus-visible,.brand-app #screen[data-page=home] .gb-dashboard-profile:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .brand-app #screen[data-page=home] .gb-command-groups{align-items:start;gap:12px}
-.brand-app #screen[data-page=home]>.gb-command-agenda{padding:14px;border-left:3px solid #1769a4;background:var(--bg-surface)}
+.brand-app #screen[data-page=home]>.gb-command-agenda:not(.gb-dash-hero){padding:14px;border-left:3px solid #1769a4;background:var(--bg-surface)}
 @media(max-width:620px){.brand-app #screen[data-page=home]>.gb-dashboard-identity{align-items:stretch;flex-direction:column;padding:14px;gap:10px}.brand-app #screen[data-page=home] .gb-dashboard-person>.avatar{width:54px;height:54px}.brand-app #screen[data-page=home] .gb-dashboard-profile{align-self:flex-end}.brand-app #screen[data-page=home] .gb-command-groups{grid-template-columns:minmax(0,1fr)}.brand-app #screen[data-page=home] .gb-pilot-summary{grid-template-columns:minmax(0,1fr)}}
 @media(min-width:621px) and (max-width:1099px){.brand-app #screen[data-page=home] .gb-command-groups{grid-template-columns:minmax(0,1fr)}}
 
@@ -550,7 +550,7 @@
 .brand-app #screen .gb-module-grid button[data-a=recruitment] .gb-module-icon{color:var(--gb-coral)}
 
 /* Matchday-first P0: scoped agenda entry and direct results links. */
-.brand-app #screen[data-page=home]>.gb-command-agenda{border-inline-start:4px solid var(--gb-blue);padding:14px 16px;margin-block:0 12px}
+.brand-app #screen[data-page=home]>.gb-command-agenda:not(.gb-dash-hero){border-inline-start:4px solid var(--gb-blue);padding:14px 16px;margin-block:0 12px}
 .brand-app #screen[data-page=schedule] .gb-matchday-result-links{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;min-width:0}
 .brand-app #screen[data-page=schedule] .gb-matchday-result-links>button{min-height:44px;border:1px solid var(--border-metallic);background:var(--bg-surface);color:var(--text-chrome);white-space:normal;overflow-wrap:anywhere}
 .brand-app #screen[data-page=schedule] [data-gb-results]{scroll-margin-top:88px}
