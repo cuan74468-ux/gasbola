@@ -3,8 +3,8 @@
 'use strict';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const STORAGE_KEY='gb.supabase.preview.auth.v1';
-const allowed=new Set(['save_my_profile','request_my_club','list_my_club_applications','join_club_by_invite','claim_club_player','list_player_link_claims','discover_clubs','manage_club_membership','save_club_agenda','manage_club_manual_roster','list_pending_club_requests','review_club_request']);
-const mutating=new Set(['save_my_profile','request_my_club','join_club_by_invite','claim_club_player','manage_club_membership','save_club_agenda','manage_club_manual_roster','review_club_request']);
+const allowed=new Set(['save_my_profile','request_my_club','list_my_club_applications','join_club_by_invite','claim_club_player','list_player_link_claims','discover_clubs','manage_club_membership','save_club_agenda','manage_club_manual_roster','list_pending_club_requests','review_club_request','get_club_merchant_workspace','submit_club_merchant','request_dana_referral']);
+const mutating=new Set(['save_my_profile','request_my_club','join_club_by_invite','claim_club_player','manage_club_membership','save_club_agenda','manage_club_manual_roster','review_club_request','submit_club_merchant','request_dana_referral']);
 const uuidFields={request_my_club:'p_club',save_club_agenda:'p_agenda',manage_club_manual_roster:'p_player'};
 function configValid(config,url){
  try{const u=new URL(url);return config?.enabled===true&&config.projectUrl===PROJECT&&typeof config.publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)&&typeof config.redirectTo==='string'&&config.redirectTo===u.origin+u.pathname&&(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)));}catch{return false}
