@@ -1,0 +1,9 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {create,PROJECT}=require('../assets/supabase/client.js');
+const url='http://127.0.0.1/app.html',club='35100000-0000-4000-8000-000000000001';
+const config={enabled:true,projectUrl:PROJECT,publishableKey:'sb_publishable_TEST_ONLY',redirectTo:url,migrationReadOnly:true,workspaceReadOnly:true};
+const snapshot={contract:'GASBOLA_WORKSPACE_READ_V1',userId:'owner',profile:{user_id:'owner'},clubs:[{id:club}],selectedClubId:club,players:[],agendas:[],seasons:[],competitions:[],teams:[],fixtures:[],writeEnabled:false,demoEnabled:false,paymentEnabled:false};
+function harness(cfg=config,result=snapshot){const calls=[];const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner',is_anonymous:false}}})},rpc:async(n,a)=>{calls.push([n,a]);return {data:result}}}}},config:cfg,url,storage:{}});return {api,calls}}
+test('main candidate allows only scoped read with exact RPC',async()=>{const h=harness();assert.equal(await h.api.readWorkspace(club),snapshot);assert.deepEqual(h.calls,[['get_workspace_read_snapshot',{p_club:club}]]);await assert.rejects(h.api.mutate('save_my_profile',{}),/MIGRATION_READ_ONLY/);await assert.rejects(h.api.rpc('get_club_merchant_workspace'),/MIGRATION_READ_ONLY/);await assert.rejects(h.api.readWorkspace('other'),/INVALID_INPUT/);assert.equal(h.calls.length,1)});
+test('identity-only preflight cannot read workspace and invalid response fails closed',async()=>{await assert.rejects(harness({...config,workspaceReadOnly:false}).api.readWorkspace(),/WORKSPACE_READ_NOT_ENABLED/);for(const bad of [{...snapshot,userId:'other'},{...snapshot,writeEnabled:true},{...snapshot,selectedClubId:null}])await assert.rejects(harness(config,bad).api.readWorkspace(club),/INVALID_WORKSPACE_RESPONSE/)});
