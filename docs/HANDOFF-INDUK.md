@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Parity-first:** original login callback CI fix and executable command bridge prepared; actual owner roster lifecycle/replay rollback PASS. Compiler not wired to production, all other domain commands and original view projection still required. See STATUS.md.
+
 **Founder correction:** original frontend visual and all workflows are mandatory. Original login shell now uses Supabase auth adapter; candidate workspace not accepted as product. Preserve legacy domain contracts via scoped normalized backend, no raw snapshot in browser, no second database. Full workspace parity remains pending.
 
 **Demo navigation repair:** actual Cuan Hoki demo projection validated (14 players, 1 agenda, 2 seasons, 30 fixtures); all no-regular-club tabs load scoped demo, no role escalation. Browser CI/deployment pending.

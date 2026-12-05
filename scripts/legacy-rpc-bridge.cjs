@@ -1,0 +1,56 @@
+'use strict';
+// Operator/server-side migration compatibility compiler. NOT a public write endpoint.
+// It translates original form commands into existing authorized normalized RPCs.
+// Revisions and UUIDs must come from the verified canonical read projection,
+// never from a user-supplied role or a guessed legacy ID.
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.close','day.reopen','day.cancel','day.archive','day.restore']);
+const fail=code=>{throw Error(code)};
+function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
+function id(v){need(typeof v==='string'&&UUID.test(v));return v}
+function rev(v){need(Number.isSafeInteger(v)&&v>=-1);return v}
+function str(v,min,max){need(typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max);return v.trim()}
+function pos(v){need(['GK','DF','MF','FW'].includes(v));return v}
+function jersey(v){if(v===null||v===undefined)return null;need(Number.isInteger(v)&&v>=1&&v<=99);return v}
+function fields(p,keys){need(Object.keys(p).every(k=>['action','clubId','rev','requestId',...keys].includes(k)),'UNMAPPED_LEGACY_FIELD')}
+function get(rows,key,club){const found=(rows||[]).filter(r=>r.legacyId===key&&r.club_id===club);need(found.length===1,'FORBIDDEN');return found[0]}
+function compile(p,c){
+ need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
+ const request=id(p.requestId),actor=id(c.userId);
+ const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
+ if(p.action==='profile.save'){
+  fields(p,['name','city','position','jersey','username']);
+  need(!c.profile||c.profile.user_id===actor,'FORBIDDEN');
+  let username=p.username===undefined?c.profile?.username??null:p.username;
+  if(username!==null){username=str(username,3,24).toLowerCase();need(/^[a-z0-9_]{3,24}$/.test(username))}
+  return out('save_my_profile',{p_revision:rev(c.profile?.revision??-1),p_name:str(p.name,2,60),p_city:str(p.city??'',0,80),p_position:pos(p.position),p_jersey:jersey(p.jersey),p_username:username});
+ }
+ const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED','FORBIDDEN');const club=id(cl.id);
+ const match=['OWNER','MATCH_ADMIN'].includes(cl.role);need(match,'FORBIDDEN');
+ const roster=(a,player,revision,extra={})=>out('manage_club_manual_roster',{p_club:club,p_player:id(player),p_action:a,p_expected_revision:rev(revision),...extra});
+ if(p.action==='roster.add'){
+  fields(p,['name','position','dayId','seasonId']);need(p.seasonId===undefined,'ATOMIC_SEASON_ROSTER_NOT_MAPPED');
+  const agenda=p.dayId===undefined?null:id(get(c.agendas,p.dayId,club).id);
+  return roster('ADD',request,-1,{p_name:str(p.name,1,60),p_position:pos(p.position??'FW'),p_agenda:agenda});
+ }
+ if(p.action==='roster.rename'||p.action==='roster.status'){
+  need(cl.role==='OWNER','FORBIDDEN');const m=get(c.players,p.memberId,club);need(m.membership_id===null,'FORBIDDEN');
+  if(p.action==='roster.rename'){fields(p,['memberId','name']);need(m.status==='APPROVED','FORBIDDEN');return roster('RENAME',m.id,m.revision,{p_name:str(p.name,1,60)})}
+  fields(p,['memberId','active','reason']);need(typeof p.active==='boolean'&&m.status===(p.active?'INACTIVE':'APPROVED'),'INVALID_STATE');return roster(p.active?'REACTIVATE':'RETIRE',m.id,m.revision,{p_reason:str(p.reason,3,180)});
+ }
+ const agenda=get(c.agendas,p.dayId,club);
+ if(p.action==='day.adminRsvp'){
+  fields(p,['dayId','memberId','status','reason']);const player=get(c.players,p.memberId,club);need(player.status==='APPROVED'&&['PRESENT','ABSENT'].includes(p.status));
+  const rows=(c.attendance||[]).filter(x=>x.club_id===club&&x.agenda_id===agenda.id&&x.player_id===player.id);need(rows.length<=1,'INTEGRITY');
+  return out('set_agenda_attendance',{p_club:club,p_agenda:id(agenda.id),p_player:id(player.id),p_status:p.status,p_expected_revision:rev(rows[0]?.revision??-1),p_reason:str(p.reason,3,180)});
+ }
+ fields(p,['dayId','reason']);const action=p.action.slice(4).toUpperCase();
+ const reason=['CANCEL','ARCHIVE','RESTORE'].includes(action)?str(p.reason,3,180):str(p.reason??'',0,180);
+ return out('set_agenda_state',{p_club:club,p_agenda:id(agenda.id),p_action:action,p_expected_revision:rev(agenda.revision),p_reason:reason});
+}
+function inventory(domain,frontend){
+ const commands=[...new Set([...domain.matchAll(/case\s+['"]([^'"]+)['"]\s*:/g)].map(m=>m[1]).filter(x=>x.includes('.')))].sort();
+ const transport=[...new Set([...frontend.matchAll(/\bapi\(\s*['"]([^'"]+)['"]/g)].map(m=>m[1]))].sort();
+ return {commands,transport,compiled:commands.filter(a=>actions.includes(a)),unmapped:commands.filter(a=>!actions.includes(a)),fullParity:false};
+}
+module.exports={compile,inventory,actions};
