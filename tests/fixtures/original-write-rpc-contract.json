@@ -1,0 +1,495 @@
+{
+  "schema": "public",
+  "verified": "2026-12-05",
+  "scope": "original write candidate",
+  "rpcs": [
+    {
+      "name": "add_manual_player_to_club_season",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_player",
+        "p_request",
+        "p_revision",
+        "p_name",
+        "p_position",
+        "p_reason"
+      ],
+      "required": 8,
+      "types": "p_club uuid, p_season uuid, p_player uuid, p_request uuid, p_revision bigint, p_name text, p_position text, p_reason text"
+    },
+    {
+      "name": "edit_club_competition_teams",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_teams",
+        "p_reason"
+      ],
+      "required": 7,
+      "types": "p_club uuid, p_competition uuid, p_request uuid, p_revision bigint, p_action text, p_teams jsonb, p_reason text"
+    },
+    {
+      "name": "edit_club_fixture_schedule",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_fixture",
+        "p_start",
+        "p_other",
+        "p_home",
+        "p_away",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_competition uuid, p_request uuid, p_revision bigint, p_action text, p_fixture uuid, p_start timestamp with time zone, p_other uuid, p_home uuid, p_away uuid, p_reason text"
+    },
+    {
+      "name": "finalize_club_match",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_fixture",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_played",
+        "p_motm",
+        "p_keepers",
+        "p_goals",
+        "p_assists",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_competition uuid, p_fixture uuid, p_request uuid, p_revision bigint, p_action text, p_played uuid[], p_motm uuid, p_keepers uuid[], p_goals boolean, p_assists boolean, p_reason text"
+    },
+    {
+      "name": "generate_club_competition",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_agenda",
+        "p_competition",
+        "p_request",
+        "p_revision"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_season uuid, p_agenda uuid, p_competition uuid, p_request uuid, p_revision bigint"
+    },
+    {
+      "name": "join_club_by_invite",
+      "args": [
+        "p_code",
+        "p_request",
+        "p_revision",
+        "p_position",
+        "p_jersey",
+        "p_club"
+      ],
+      "required": 4,
+      "types": "p_code text, p_request uuid, p_revision bigint, p_position text, p_jersey integer, p_club uuid"
+    },
+    {
+      "name": "manage_club_agenda_guest",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_request",
+        "p_action",
+        "p_expected_revision",
+        "p_guest",
+        "p_position",
+        "p_open",
+        "p_cap",
+        "p_caption",
+        "p_cost"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_agenda uuid, p_request uuid, p_action text, p_expected_revision bigint, p_guest uuid, p_position text, p_open boolean, p_cap integer, p_caption text, p_cost text"
+    },
+    {
+      "name": "manage_club_finance",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_action",
+        "p_payload"
+      ],
+      "required": 4,
+      "types": "p_club uuid, p_request uuid, p_action text, p_payload jsonb"
+    },
+    {
+      "name": "manage_club_fixture_replacement",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_fixture",
+        "p_original",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_player",
+        "p_reason"
+      ],
+      "required": 7,
+      "types": "p_club uuid, p_competition uuid, p_fixture uuid, p_original uuid, p_request uuid, p_revision bigint, p_action text, p_player uuid, p_reason text"
+    },
+    {
+      "name": "manage_club_formation_draft",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_agenda",
+        "p_request",
+        "p_revision",
+        "p_slot",
+        "p_action",
+        "p_points",
+        "p_reason"
+      ],
+      "required": 7,
+      "types": "p_club uuid, p_season uuid, p_agenda uuid, p_request uuid, p_revision bigint, p_slot integer, p_action text, p_points jsonb, p_reason text"
+    },
+    {
+      "name": "manage_club_identity",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_name",
+        "p_city",
+        "p_venue",
+        "p_format",
+        "p_caption",
+        "p_primary",
+        "p_secondary",
+        "p_showcase",
+        "p_capacity",
+        "p_reason"
+      ],
+      "required": 4,
+      "types": "p_club uuid, p_request uuid, p_revision bigint, p_action text, p_name text, p_city text, p_venue text, p_format integer, p_caption text, p_primary text, p_secondary text, p_showcase boolean, p_capacity integer, p_reason text"
+    },
+    {
+      "name": "manage_club_manual_roster",
+      "args": [
+        "p_club",
+        "p_player",
+        "p_request",
+        "p_action",
+        "p_expected_revision",
+        "p_name",
+        "p_position",
+        "p_jersey",
+        "p_agenda",
+        "p_reason"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_player uuid, p_request uuid, p_action text, p_expected_revision bigint, p_name text, p_position text, p_jersey integer, p_agenda uuid, p_reason text"
+    },
+    {
+      "name": "manage_club_matchday",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_fixture",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_event",
+        "p_kind",
+        "p_participant",
+        "p_assist",
+        "p_minute",
+        "p_note",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_competition uuid, p_fixture uuid, p_request uuid, p_revision bigint, p_action text, p_event uuid, p_kind text, p_participant uuid, p_assist uuid, p_minute integer, p_note text, p_reason text"
+    },
+    {
+      "name": "manage_club_membership",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_action",
+        "p_expected_revision",
+        "p_member",
+        "p_position",
+        "p_jersey",
+        "p_mode",
+        "p_reason"
+      ],
+      "required": 4,
+      "types": "p_club uuid, p_request uuid, p_action text, p_expected_revision bigint, p_member uuid, p_position text, p_jersey integer, p_mode text, p_reason text"
+    },
+    {
+      "name": "manage_club_role_request",
+      "args": [
+        "p_club",
+        "p_id",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_member",
+        "p_role",
+        "p_approve",
+        "p_reason"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_id uuid, p_request uuid, p_revision bigint, p_action text, p_member uuid, p_role text, p_approve boolean, p_reason text"
+    },
+    {
+      "name": "manage_club_season_absence",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_player",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_replacement",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_season uuid, p_player uuid, p_request uuid, p_revision bigint, p_action text, p_replacement uuid, p_reason text"
+    },
+    {
+      "name": "manage_club_season_entry",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_player",
+        "p_request",
+        "p_action",
+        "p_revision",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_season uuid, p_player uuid, p_request uuid, p_action text, p_revision bigint, p_reason text"
+    },
+    {
+      "name": "record_club_external_match",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_request",
+        "p_revision",
+        "p_for",
+        "p_against",
+        "p_players",
+        "p_motm",
+        "p_clean_sheet",
+        "p_goals",
+        "p_assists",
+        "p_reason"
+      ],
+      "required": 7,
+      "types": "p_club uuid, p_agenda uuid, p_request uuid, p_revision bigint, p_for integer, p_against integer, p_players jsonb, p_motm uuid, p_clean_sheet uuid, p_goals boolean, p_assists boolean, p_reason text"
+    },
+    {
+      "name": "request_my_club",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_name",
+        "p_sport",
+        "p_city",
+        "p_venue",
+        "p_format",
+        "p_caption",
+        "p_primary",
+        "p_secondary"
+      ],
+      "required": 7,
+      "types": "p_club uuid, p_request uuid, p_name text, p_sport text, p_city text, p_venue text, p_format integer, p_caption text, p_primary text, p_secondary text"
+    },
+    {
+      "name": "review_club_request",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_revision",
+        "p_approve",
+        "p_reason"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_request uuid, p_revision bigint, p_approve boolean, p_reason text"
+    },
+    {
+      "name": "rotate_club_invite",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_revision",
+        "p_mode"
+      ],
+      "required": 3,
+      "types": "p_club uuid, p_request uuid, p_revision bigint, p_mode text"
+    },
+    {
+      "name": "save_club_agenda",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_expected_revision",
+        "p_request",
+        "p_kind",
+        "p_starts_at",
+        "p_venue",
+        "p_capacity",
+        "p_goalkeeper_capacity",
+        "p_waitlist_enabled",
+        "p_player_fee",
+        "p_goalkeeper_fee",
+        "p_opponent",
+        "p_external_players"
+      ],
+      "required": 12,
+      "types": "p_club uuid, p_agenda uuid, p_expected_revision bigint, p_request uuid, p_kind text, p_starts_at timestamp with time zone, p_venue text, p_capacity integer, p_goalkeeper_capacity integer, p_waitlist_enabled boolean, p_player_fee integer, p_goalkeeper_fee integer, p_opponent text, p_external_players integer"
+    },
+    {
+      "name": "save_club_agenda_plan",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_expected_revision",
+        "p_request",
+        "p_teams",
+        "p_duration",
+        "p_count",
+        "p_format",
+        "p_legs",
+        "p_preparation"
+      ],
+      "required": 9,
+      "types": "p_club uuid, p_agenda uuid, p_expected_revision bigint, p_request uuid, p_teams integer, p_duration integer, p_count integer, p_format text, p_legs integer, p_preparation jsonb"
+    },
+    {
+      "name": "save_club_season",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_request",
+        "p_revision",
+        "p_name",
+        "p_start",
+        "p_end",
+        "p_capacity",
+        "p_open",
+        "p_reg_start",
+        "p_reg_end",
+        "p_gk",
+        "p_reason"
+      ],
+      "required": 9,
+      "types": "p_club uuid, p_season uuid, p_request uuid, p_revision bigint, p_name text, p_start date, p_end date, p_capacity integer, p_open boolean, p_reg_start date, p_reg_end date, p_gk integer, p_reason text"
+    },
+    {
+      "name": "save_club_season_plan",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_request",
+        "p_revision",
+        "p_teams",
+        "p_duration",
+        "p_count",
+        "p_format",
+        "p_legs",
+        "p_days",
+        "p_venue",
+        "p_preparation"
+      ],
+      "required": 11,
+      "types": "p_club uuid, p_season uuid, p_request uuid, p_revision bigint, p_teams integer, p_duration integer, p_count integer, p_format text, p_legs integer, p_days jsonb, p_venue text, p_preparation jsonb"
+    },
+    {
+      "name": "save_my_profile",
+      "args": [
+        "p_request",
+        "p_revision",
+        "p_name",
+        "p_city",
+        "p_position",
+        "p_jersey",
+        "p_username"
+      ],
+      "required": 5,
+      "types": "p_request uuid, p_revision bigint, p_name text, p_city text, p_position text, p_jersey integer, p_username text"
+    },
+    {
+      "name": "set_agenda_attendance",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_player",
+        "p_status",
+        "p_expected_revision",
+        "p_request",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_agenda uuid, p_player uuid, p_status text, p_expected_revision bigint, p_request uuid, p_reason text"
+    },
+    {
+      "name": "set_agenda_state",
+      "args": [
+        "p_club",
+        "p_agenda",
+        "p_action",
+        "p_expected_revision",
+        "p_request",
+        "p_reason"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_agenda uuid, p_action text, p_expected_revision bigint, p_request uuid, p_reason text"
+    },
+    {
+      "name": "set_club_career_defaults",
+      "args": [
+        "p_club",
+        "p_request",
+        "p_revision",
+        "p_goals",
+        "p_assists"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_request uuid, p_revision bigint, p_goals boolean, p_assists boolean"
+    },
+    {
+      "name": "set_club_season_state",
+      "args": [
+        "p_club",
+        "p_season",
+        "p_request",
+        "p_revision",
+        "p_action",
+        "p_reason"
+      ],
+      "required": 5,
+      "types": "p_club uuid, p_season uuid, p_request uuid, p_revision bigint, p_action text, p_reason text"
+    },
+    {
+      "name": "set_club_session_motm",
+      "args": [
+        "p_club",
+        "p_competition",
+        "p_date",
+        "p_participant",
+        "p_request",
+        "p_revision",
+        "p_reason"
+      ],
+      "required": 6,
+      "types": "p_club uuid, p_competition uuid, p_date date, p_participant uuid, p_request uuid, p_revision bigint, p_reason text"
+    }
+  ]
+}

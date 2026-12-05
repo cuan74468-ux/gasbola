@@ -28,18 +28,66 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  async function profile(){requireWorkspace();return guarded(user=>client.from('profiles').select('user_id,display_name,city,position,jersey_number,username,revision').eq('user_id',user.id).maybeSingle())}
  async function clubRows(table,club){requireWorkspace();const fields={club_agendas:'id,kind,starts_at,venue,capacity,status,revision,opponent_name,archived_at',club_players:'id,display_name,player_number,jersey_number,position,status,revision'};if(!fields[table]||typeof club!=='string'||!club)throw Error('INVALID_INPUT');return guarded(()=>client.from(table).select(fields[table]).eq('club_id',club).order(table==='club_agendas'?'starts_at':'player_number',{ascending:table!=='club_agendas'}).limit(100))}
  let originalScope=null,originalEpoch=0,originalBusy=false,originalUncertain=false;
+ // A per-account, same-tab recovery marker survives reload; never store payloads, tokens or personal fields.
+ const originalRecoveryKey=uid=>'gb.original.pending.v1:'+uid;
+ function originalRecoveryPending(uid){
+  try{if(typeof storage?.getItem!=='function')throw Error();return storage.getItem(originalRecoveryKey(uid))!==null}catch{throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+ }
+ function originalRecoveryMark(uid,request){
+  try{if(typeof storage?.setItem!=='function'||typeof storage?.removeItem!=='function'||typeof storage?.getItem!=='function')throw Error();
+   const key=originalRecoveryKey(uid);if(storage.getItem(key)!==null)throw Error();storage.setItem(key,request);if(storage.getItem(key)!==request)throw Error();
+  }catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+ }
+ function originalRecoveryClear(uid,request){
+  try{const key=originalRecoveryKey(uid);if(storage.getItem(key)!==request)throw Error();storage.removeItem(key);if(storage.getItem(key)!==null)throw Error()}
+  catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+ }
  const originalWriteNames=new Set(['save_my_profile','manage_club_manual_roster','set_agenda_attendance','set_agenda_state','set_club_season_state','manage_club_season_entry','manage_club_season_absence','add_manual_player_to_club_season','save_club_agenda','save_club_season','manage_club_identity','set_club_career_defaults','manage_club_matchday','finalize_club_match','edit_club_competition_teams','edit_club_fixture_schedule','save_club_agenda_plan','save_club_season_plan','manage_club_formation_draft','generate_club_competition','manage_club_fixture_replacement','manage_club_agenda_guest','manage_club_membership','manage_club_finance','record_club_external_match','set_club_session_motm','request_my_club','join_club_by_invite','review_club_request','manage_club_role_request','rotate_club_invite']);
  async function mutateOriginal(payload){
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true)throw Error('MIGRATION_READ_ONLY');
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
   const scope=originalScope;if(!scope||scope.demo||!scope.rows||!globalThis.GasbolaLegacyBridge)throw Error('FORBIDDEN');
+  if(originalRecoveryPending(scope.userId))throw Error('ORIGINAL_RECOVERY_REQUIRED');
   const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch);if(!originalWriteNames.has(call.name)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
   originalBusy=true;try{
-   const result=await guarded(async user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+   const result=await guarded(async user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');
+    const request=call.args.p_request;originalRecoveryMark(user.id,request);
+    let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
-    if(response.error){const code=response.error.code,msg=response.error.message;if(!code||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
-    return response});
+    if(response.error){const code=response.error.code,msg=response.error.message;if(!code||code==='40003'||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+     originalRecoveryClear(user.id,request);
+     throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
+    originalRecoveryClear(user.id,request);return response});
    originalScope=null;return result;
+  }finally{originalBusy=false}
+ }
+ // Recover only the stored request belonging to the current verified account.
+ // A positive receipt clears the local marker, but never replays the original mutation.
+ function getOriginalRecovery(){
+  const s=originalScope;
+  if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||!s||s.demo)return null;
+  let request;try{request=storage.getItem(originalRecoveryKey(s.userId))}catch{return {pending:true,available:false}}
+  if(request===null&&!originalUncertain)return null;
+  return {pending:true,available:config.originalRequestStatus===true&&uuid(request),requestId:uuid(request)?request:null};
+ }
+ async function recoverOriginalRequest(){
+  if(config.originalRequestStatus!==true)throw Error('MIGRATION_READ_ONLY');
+  if(originalBusy)throw Error('BUSY');
+  const scope=originalScope,marker=getOriginalRecovery();
+  if(!scope||!marker?.available)throw Error('ORIGINAL_RECOVERY_REQUIRED');
+  const request=marker.requestId;
+  originalBusy=true;
+  try{
+   const result=await guarded(async user=>{
+    if(originalScope!==scope||user.id!==scope.userId||storage.getItem(originalRecoveryKey(user.id))!==request)throw Error('WORKSPACE_CHANGED');
+    return client.rpc('get_original_request_status',{p_request:request});
+   });
+   if(originalScope!==scope||activeUser!==scope.userId||storage.getItem(originalRecoveryKey(scope.userId))!==request)throw Error('WORKSPACE_CHANGED');
+   if(!result||Object.keys(result).sort().join(',')!=='contract,requestId,status'||result.contract!=='GASBOLA_ORIGINAL_REQUEST_STATUS_V1'||result.requestId!==request||!['COMMITTED','UNKNOWN','AMBIGUOUS'].includes(result.status))throw Error('INVALID_RESPONSE');
+   if(result.status==='COMMITTED'){
+    originalRecoveryClear(scope.userId,request);originalUncertain=false;originalScope=null;
+   }
+   return result.status;
   }finally{originalBusy=false}
  }
  // Two fixed, private jersey slots per approved regular club. Separate from general UAT writes.
@@ -651,7 +699,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

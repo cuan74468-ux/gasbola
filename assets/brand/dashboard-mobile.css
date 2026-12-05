@@ -145,3 +145,6 @@
 
 /* Keep schedule sharing as a compact third action; no duplicate agenda card. */
 .brand-app #screen[data-page=home] .gb-dash-hero .gb-agenda-wa{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:8px 12px;border:1px solid #83b9a1!important;border-radius:8px;background:#174b39!important;color:#fff!important;box-shadow:none!important;text-align:center;font-size:12px;line-height:1.35;white-space:normal}
+
+/* Only the explicitly enabled operational candidate can show this recovery panel. */
+.gb-original-recovery{max-width:1160px;margin:12px auto;padding:12px 16px;border:1px solid #bc8e48;border-radius:8px;background:#fff7e7;color:#362609;font-size:13px;line-height:1.45;box-sizing:border-box}.gb-original-recovery p{margin:6px 0}.gb-original-recovery button{min-height:44px;padding:8px 14px;border:1px solid #74531f;border-radius:6px;background:#74531f;color:#fff;font-weight:700;cursor:pointer}.gb-original-recovery button:disabled{opacity:.65;cursor:wait}html[data-theme=dark] .gb-original-recovery{background:#302719;color:#ffebc7;border-color:#b58b4a}html[data-theme=dark] .gb-original-recovery button{background:#ffe0aa;color:#38280d;border-color:#ffe0aa}@media(max-width:767px){.gb-original-recovery{margin:10px 12px}.gb-original-recovery button{width:100%}}

@@ -5,7 +5,8 @@
  const $=id=>document.getElementById(id),status=t=>{$('status').textContent=t},project='https://vtguqdxzexxztocspakr.supabase.co';
  const workspace=cfg.originalWriteCandidate===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
  // Direct callback is enabled only after the exact dashboard URL is allowlisted in Supabase Auth.
- const redirectTo=cfg.directDashboardOAuth===true?new URL('app.html?uat=original',location.href).href:cfg.redirectTo;
+ // Write-candidate OAuth must return through the existing verified callback, which selects the candidate route after authentication.
+ const redirectTo=cfg.directDashboardOAuth===true&&cfg.originalWriteCandidate!==true?new URL('app.html?uat=original',location.href).href:cfg.redirectTo;
  const switchAccount=new URLSearchParams(location.search).get('switch')==='1';
  let client=null,busy=false;
  const signedOut=t=>{$('profile').hidden=true;$('google').hidden=false;$('google').disabled=!client;$('googleLabel').textContent='Masuk dengan Google';$('name').textContent='';$('email').textContent='';status(t)};
