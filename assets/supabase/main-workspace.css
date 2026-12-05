@@ -57,7 +57,7 @@
 #screen.gb-supa-workspace .gb-supa-agenda-flow{margin-top:12px;border-top:1px solid var(--border-metallic);padding-top:10px}#screen.gb-supa-workspace .gb-supa-team-labels{display:grid;gap:6px}#screen.gb-supa-workspace .gb-supa-team-labels>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}#screen.gb-supa-workspace .gb-supa-team-labels input[type=color]{width:44px;min-height:44px;padding:2px}
 
 /* Shared agenda/season tactile formation editor; coordinates remain accessible. */
-#screen.gb-supa-workspace .gb-supa-pitch{position:relative;aspect-ratio:3/4;max-width:360px;margin:12px auto;background:#17613c;border:2px solid #a9d7b6;border-radius:8px;overflow:hidden;touch-action:pan-y;isolation:isolate}
+#screen.gb-supa-workspace .gb-supa-pitch{position:relative;aspect-ratio:3/4;width:100%;max-width:360px;box-sizing:border-box;margin:12px auto;background:#17613c;border:2px solid #a9d7b6;border-radius:8px;overflow:hidden;touch-action:pan-y;isolation:isolate}
 #screen.gb-supa-workspace .gb-supa-pitch-markings{position:absolute;inset:5%;border:1px solid #c1e4c8;border-radius:2px;pointer-events:none}
 #screen.gb-supa-workspace .gb-supa-pitch-markings:before{content:'';position:absolute;top:50%;left:0;right:0;border-top:1px solid #c1e4c8}
 #screen.gb-supa-workspace .gb-supa-pitch-markings:after{content:'';position:absolute;top:50%;left:50%;width:29%;aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #c1e4c8;border-radius:50%}
@@ -67,3 +67,5 @@
 #screen.gb-supa-workspace .gb-supa-coordinate input{min-width:0;width:100%}
 #screen.gb-supa-workspace .gb-supa-formation-actions{display:flex;flex-wrap:wrap;gap:8px}
 #screen.gb-supa-workspace .gb-supa-formation-actions button{flex:1;min-height:44px}
+
+#screen .gb-supa-recap{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;line-height:1.5}

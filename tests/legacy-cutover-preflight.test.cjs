@@ -10,9 +10,23 @@ function fixture(){
 }
 function evidence(input){
  const p=assess(input),s=sourceManifest(input),h='a'.repeat(64);
- return {backup:{fileSha256:h,hashes:s.hashes,restoreVerified:true},frozenSourceFingerprint:s.fingerprint,sourceWritesDisabled:true,media:{sourceFingerprint:s.fingerprint,verified:true,regular:0,demo:0,driveAssets:0,destinationManifestSha256:h},reviews:Object.fromEntries(p.plan.reviewKeys.map(k=>[k,'Reviewed synthetic disposition only'])),target:{projectRef:'abcdefghijklmnopqrst',emptyVerified:true,versions:['20261205000000']},uatCommit:'b'.repeat(40),uatPassed:true};
+ return {backup:{fileSha256:h,hashes:s.hashes,restoreVerified:true},frozenSourceFingerprint:s.fingerprint,sourceWritesDisabled:true,media:{sourceFingerprint:s.fingerprint,verified:true,regular:0,demo:0,driveAssets:0,destinationManifestSha256:h},reviews:Object.fromEntries(p.plan.reviewKeys.map(k=>[k,'Reviewed synthetic disposition only'])),target:{projectRef:'vtguqdxzexxztocspakr',emptyVerified:true,versions:['20261205000000']},uatCommit:'b'.repeat(40),uatPassed:true};
 }
 test('cutover defaults to rollback and refuses missing gates',()=>{const x=fixture(),r=assess(x);assert.ok(r.rollbackSql.endsWith('rollback;'));assert.ok(r.blockers.includes('BACKUP_RESTORE_NOT_VERIFIED'));assert.throws(()=>buildPermanent(x,{},{}),/CUTOVER_BLOCKED/)});
 test('all exact evidence and owner approval required before producing commit plan',()=>{const x=fixture(),e=evidence(x),p=assess(x,e);assert.deepEqual(p.blockers,[]);assert.throws(()=>buildPermanent(x,e,{}),/OWNER_APPROVAL_REQUIRED/);const approval={action:'AUTHORIZE_PERMANENT_IMPORT',planSha256:p.planSha256};const r=buildPermanent(x,e,approval);assert.ok(r.sql.endsWith('commit;'));assert.ok(r.sql.includes('SCHEMA_VERSION_CHANGED'));assert.ok(r.sql.includes('AUTH_IDENTITY_CHANGED'));assert.ok(r.sql.includes("status='RECONCILED'"));assert.ok(r.sql.includes('bind_regular_legacy_media'));assert.ok(r.sql.indexOf('bind_regular_legacy_media')<r.sql.indexOf("set status='RECONCILED'"));assert.equal(r.executed,false);e.uatCommit='c'.repeat(40);assert.throws(()=>buildPermanent(x,e,approval),/OWNER_APPROVAL_REQUIRED/)});
 test('source changes and incomplete verified identity block permanent import',()=>{const x=fixture(),e=evidence(x);x.accountRows[1][3]='Changed';assert.ok(assess(x,e).blockers.includes('BACKUP_RESTORE_NOT_VERIFIED'));x.identities=[];assert.ok(assess(x,e).blockers.includes('IDENTITY_GATE_INCOMPLETE'))});
 test('reject overflow and unexpected source headers',()=>{const x=fixture();x.regularChunks.push([21,'extra']);assert.throws(()=>sourceManifest(x),/SOURCE_CHUNK_OVERFLOW/);x.regularChunks.pop();x.assetRows[0][0]='wrong';assert.throws(()=>sourceManifest(x),/SOURCE_HEADER/)});
+
+test('approval binds the exact target and executable SQL bytes, preserving PostgreSQL dollar quotes',()=>{
+ const input=fixture(),e=evidence(input);
+ const accepted=assess(input,e);
+ const approval={action:'AUTHORIZE_PERMANENT_IMPORT',planSha256:accepted.planSha256};
+ const sql=buildPermanent(input,e,approval).sql;
+ assert.ok(sql.startsWith('begin;\ndo $$ begin if '));
+ assert.ok(sql.split('\n')[1].endsWith('end $$;'));
+ assert.equal(accepted.plan.permanentSqlSha256,require('node:crypto').createHash('sha256').update(sql).digest('hex'));
+ e.target.projectRef='abcdefghijklmnopqrst';
+ assert.ok(assess(input,e).blockers.includes('TARGET_NOT_VERIFIED'));
+ assert.equal(assess(input,e).plan.permanentSqlSha256,null);
+ assert.throws(()=>buildPermanent(input,e,approval),/CUTOVER_BLOCKED/);
+});

@@ -6,7 +6,7 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
-**Checkpoint terbaru:** baca bagian menit kejadian matchday di awal STATUS.md serta kontrak privat Founder–Diki. Target telah menerapkan 55 migrasi. Entri kejadian saat timer berjalan dapat memakai menit server dan receipt yang sama saat dicoba ulang. SQL regresi matchday, finalisasi dan statistik lulus dalam transaksi rollback. Sumber legacy tetap aktif, tiga dari lima identitas cocok dan belum ada klub yang diimpor. Periksa head PR #91 dan bukti UI sebelum menandai UAT.
+**Checkpoint terbaru:** baca “Matchday dari agenda dan latihan pemulihan backup” di awal STATUS.md. Alur kandidat dari pilihan tim hingga koreksi, klasemen dan unduh rekap telah diuji di browser dengan data uji, termasuk drag sentuh pada lebar 360 px. Target memiliki 55 migrasi. Rehearsal pemulihan memakai XLSX asli yang tersimpan dan berakhir ROLLBACK. Dua identitas Google, pemulihan penuh instalasi legacy, recovery antarperangkat, dan penerimaan Diki/Founder masih terbuka. Cocokkan SHA, CI serta runtime sebelum meneruskan.
 
 Ketika sesi baru dimulai, baca dokumen ini, lalu verifikasi sumber aktual. Jangan memulai proyek ulang atau meminta founder menjelaskan visi dari nol. Jangan menyamakan checkpoint tertulis dengan kondisi terkini.
 
