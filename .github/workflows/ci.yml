@@ -62,6 +62,16 @@ jobs:
       - run: node tests/pilot-sharing-browser.cjs
       - run: node tests/pilot-social-profile-browser.cjs
       - run: node tests/brand-browser.cjs
+      - run: node tests/landing-preview-browser.cjs
+        env:
+          GB_LANDING_QA: ${{ runner.temp }}/gasbola-landing-qa
+      - name: Bukti visual landing page
+        uses: actions/upload-artifact@v4
+        with:
+          name: landing-reference-responsive
+          path: ${{ runner.temp }}/gasbola-landing-qa/*.png
+          if-no-files-found: error
+          retention-days: 7
       - run: node tests/internal-workspace-browser.cjs
         env:
           GB_TEST_STUDIO_IMAGES: ${{ runner.temp }}/gasbola-studio-qa
