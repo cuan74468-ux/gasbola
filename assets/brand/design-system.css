@@ -1,0 +1,34 @@
+/* GASBOLA unified component contract. Shared tokens live in theme.css.
+   Layout, pitch diagrams, poster export canvases, specific match controls and loader stay component-owned.
+   Do not add page-local generic button foreground/background overrides. */
+:is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-public,.brand-preview,.brand-offline){font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
+:is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-policy main,.brand-preview main,.brand-offline main) :is(h1,h2,h3):not(.football-number):not(.clock){font-family:inherit;letter-spacing:-.018em;text-transform:none;line-height:1.3}
+:is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-policy main,.brand-preview main,.brand-offline main) :is(p,li,label,small){overflow-wrap:anywhere}
+:is(.brand-app,.brand-admin,.brand-auth,.brand-preview,.brand-offline) :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--brand-lime);outline-offset:3px}
+:is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button,.share-link,a.primary):not(.gb-trash,.cms-remove,.remove-league-day,.gb-step,.gb-game-switch,.gb-seg-btn,[role=switch],[role=tab],#close){min-height:44px;white-space:normal;overflow-wrap:anywhere}
+:is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button.primary,a.primary,.share-link){background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius);box-shadow:none}
+:is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button.primary,a.primary,.share-link) :is(span,svg):not([class*=badge]){color:inherit}
+:is(.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) button:not(.primary,[aria-pressed=true],#google,.gb-trash,.cms-remove){background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius)}
+:is(.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){min-height:44px;max-width:100%;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius)}
+:is(.brand-app #screen,.brand-admin main,.brand-preview main) .card{border-radius:var(--gb-radius);box-shadow:var(--gb-shadow);min-width:0}
+:is(.brand-app,.brand-admin,.brand-public) dialog{border-radius:var(--gb-radius);max-width:calc(100% - 16px)}
+.brand-app dialog.gb-config-page{max-width:none}
+:is(.brand-app,.brand-admin,.brand-preview) :is(.error,#formError){color:var(--gb-error)}
+.brand-app #screen .gb-dash-hero{--dash-accent:var(--gb-action)}
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-dash-primary{background:var(--gb-action)!important;color:var(--gb-action-text)!important}
+.brand-app #screen[data-page=home] .gb-dash-module-grid button{border-radius:var(--gb-control-radius)}
+.brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child:not(.gb-integration-tile){background:var(--gb-action)!important;color:var(--gb-action-text)!important}
+.brand-app #screen[data-page=home] .gb-dashboard-group{--dash-accent:var(--gb-action);--dash-soft:var(--bg-elevated)}
+/* Preserve dark chrome; public landing has no top navbar by owner decision. */
+.brand-app #nav button svg{color:inherit}
+.brand-preview{margin:0;background:var(--bg-obsidian);color:var(--text-chrome)}
+.brand-preview header{background:var(--gb-chrome,#181818);color:#f2f2f2}
+.brand-preview main section,.brand-preview #notice{background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-radius)}
+.brand-preview :is(.intro,.record small,.muted,footer){color:var(--text-muted)}
+.brand-preview button:not(.secondary){background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action)}
+.brand-preview #notice{border-left:3px solid var(--brand-emerald)}
+.brand-offline{margin:0;min-height:100dvh;display:grid;place-items:center;background:var(--bg-obsidian);color:var(--text-chrome)}
+.brand-offline main{width:min(100% - 32px,460px);padding:22px;border:1px solid var(--border-metallic);border-radius:var(--gb-radius);background:var(--bg-surface)}
+.brand-offline h1{font-size:24px;margin:0 0 16px}.brand-offline h2{font-size:19px;margin:0 0 10px}.brand-offline p{line-height:1.6;font-size:14px;margin:0 0 18px;color:var(--text-muted)}
+.brand-offline a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;background:var(--gb-action);color:var(--gb-action-text);border-radius:var(--gb-control-radius);text-decoration:none}
+@media(prefers-reduced-motion:reduce){:is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-preview,.brand-offline) :is(button,a,input,textarea,select){transition:none!important}}

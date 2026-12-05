@@ -1,14 +1,14 @@
 /* GASBOLA UI kit — komponen kontrol (switch, segmented, dropzone, slider, grid aksi, bottom-sheet).
    Lapisan visual terakhir: tidak mengubah nama field, event, atau kontrak data. */
-.brand-app{--gb-r:14px;--gb-r-lg:20px;--gb-sh1:0 1px 2px rgb(16 40 28/.08);--gb-sh2:0 6px 18px rgb(16 40 28/.12);--gb-on:var(--brand-emerald);--gb-off:#9aa8a0;--gb-tint:color-mix(in srgb,var(--brand-emerald) 11%,var(--bg-surface));--gb-danger:#b4232f;--gb-ease:cubic-bezier(.3,.8,.3,1)}
+ .brand-app{--gb-r:var(--gb-radius);--gb-r-lg:var(--gb-radius);--gb-sh1:0 1px 2px rgb(16 40 28/.08);--gb-sh2:0 6px 18px rgb(16 40 28/.12);--gb-on:var(--brand-emerald);--gb-off:#9aa8a0;--gb-tint:color-mix(in srgb,var(--brand-emerald) 11%,var(--bg-surface));--gb-danger:#b4232f;--gb-ease:cubic-bezier(.3,.8,.3,1)}
 :root[data-theme=dark] .brand-app{--gb-off:#5b645f;--gb-sh1:0 1px 2px #0008;--gb-sh2:0 8px 22px #0009;--gb-danger:#f08a92}
 
 /* ── Tombol: tiga tingkat jelas (utama / sekunder / senyap) ───────────── */
 .brand-app :is(#screen,#dialog) button:not(.gb-step):not(.gb-game-switch):not(.gb-seg-btn):not(.gb-trash,.cms-remove,.remove-league-day):not([role=tab]):not(#close){border-radius:12px;min-height:46px;font-weight:700;transition:transform .12s var(--gb-ease),box-shadow .15s,border-color .15s,background .15s}
-.brand-app :is(#screen,#dialog) button:not(.primary):not(.gb-step):not(.gb-game-switch):not(.gb-seg-btn):not(.gb-trash,.cms-remove,.remove-league-day):not(#close):not([aria-pressed]){background:var(--bg-surface);border:1.5px solid var(--border-metallic);box-shadow:var(--gb-sh1)}
+.brand-app :is(#screen,#dialog) button:not(.primary):not(.gb-step):not(.gb-game-switch):not(.gb-seg-btn):not(.gb-trash,.cms-remove,.remove-league-day,.gb-dash-action,.gb-dash-module):not(#close):not([aria-pressed]):not(.gb-dashboard-links>button:first-child){background:var(--bg-surface);color:var(--text-chrome);border:1.5px solid var(--border-metallic);box-shadow:var(--gb-sh1)}
 .brand-app :is(#screen,#dialog) button:not(.primary):not(:disabled):not(.gb-seg-btn):not(.gb-step):not(.gb-game-switch):hover{border-color:var(--brand-emerald)}
 .brand-app :is(#screen,#dialog) button:active:not(:disabled){transform:scale(.97)}
-.brand-app :is(#screen,#dialog) button.primary{background:linear-gradient(180deg,color-mix(in srgb,var(--brand-emerald) 88%,#fff),var(--brand-emerald));box-shadow:0 2px 0 color-mix(in srgb,var(--brand-emerald) 70%,#000),0 6px 14px color-mix(in srgb,var(--brand-emerald) 30%,transparent)}
+.brand-app :is(#screen,#dialog) button.primary{background:var(--gb-action);color:var(--gb-action-text);box-shadow:var(--gb-shadow)}
 .brand-app :is(#screen,#dialog) button:disabled{opacity:.5;box-shadow:none}
 
 /* ── Kartu & judul ────────────────────────────────────────────────────── */
