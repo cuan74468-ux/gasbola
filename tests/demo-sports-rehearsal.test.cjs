@@ -11,3 +11,5 @@ test('demo namespace preserves finished and unfinished goals without fake auth o
 test('demo binding must match a real enabled legacy account',()=>{const x=sample();x.demoRows[1][1]=false;assert.throws(()=>run(x),/DEMO_PRINCIPAL/)});
 test('other real identities cannot become simulated roster entries',()=>{const x=sample();x.accountRows.push(['demo-only-1','other','private2@example.invalid','Other','ACTIVE']);assert.throws(()=>run(x),/DEMO_REAL_ACCOUNT_OVERLAP/)});
 test('cross-team goal reference rejected',()=>{const x=sample();x.state.comps[0].fixtures[0].events[0].teamId='t2';assert.throws(()=>run(x),/EVENT_REFERENCE/)});
+
+test('scheduled result metadata cannot be silently discarded',()=>{const x=sample();x.state.comps[0].fixtures[1].played=['p0'];assert.throws(()=>run(x),/SCHEDULED_RESULT_METADATA_REVIEW/)});

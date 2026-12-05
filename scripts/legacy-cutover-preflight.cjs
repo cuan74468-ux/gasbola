@@ -5,6 +5,7 @@ const crypto=require('node:crypto');
 const {parseChunks}=require('./legacy-migration-preflight.cjs');
 const integrated=require('./legacy-integrated-rehearsal.cjs');
 const {inventory}=require('./legacy-media-preflight.cjs');
+const {dispositions}=require('./legacy-mapping-dispositions.cjs');
 const need=(ok,code)=>{if(!ok)throw Error(code)};
 const hex=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const sha=x=>crypto.createHash('sha256').update(x,'utf8').digest('hex');
@@ -56,12 +57,13 @@ function assess(input,evidence={}){
  const media=evidence.media??{};
  check(media.sourceFingerprint===s.fingerprint&&media.verified===true&&media.regular===s.media.regular&&media.demo===s.media.demo&&media.driveAssets===s.media.driveAssets&&hex(media.destinationManifestSha256),'MEDIA_DESTINATION_NOT_VERIFIED');
  const reviewKeys=[...r.regularReview.map(x=>'regular:'+x.path),...r.demoReview.map(x=>'demo:'+x)].sort();
+ const mappingFindings=dispositions(reviewKeys);
  const reviews=evidence.reviews??{};
  check(Object.keys(reviews).length===reviewKeys.length&&reviewKeys.every(k=>Object.hasOwn(reviews,k)&&typeof reviews[k]==='string'&&reviews[k].trim().length>=12&&reviews[k].length<=1000),'MAPPING_REVIEW_INCOMPLETE');
  const target=evidence.target??{},versions=target.versions;
  check(typeof target.projectRef==='string'&&/^[a-z0-9]{20}$/.test(target.projectRef)&&target.emptyVerified===true&&Array.isArray(versions)&&versions.length>0&&new Set(versions).size===versions.length&&versions.every(v=>typeof v==='string'&&/^\d{14}$/.test(v)),'TARGET_NOT_VERIFIED');
  check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.uatPassed===true,'UAT_NOT_VERIFIED');
- const plan={sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null};
+ const plan={sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null};
  return {plan,planSha256:hash(plan),blockers,report:{...r,importAuthorized:false},rollbackSql:rehearsal.sql};
 }
 function buildPermanent(input,evidence,approval){
