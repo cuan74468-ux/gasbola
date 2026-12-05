@@ -1,0 +1,130 @@
+{
+  "verified": "2026-12-05",
+  "method": "installed PostgreSQL function source reference trace; not execution coverage",
+  "rpcs": [
+    {
+      "rpc": "add_manual_player_to_club_season",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "edit_club_competition_teams",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "edit_club_fixture_schedule",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "finalize_club_match",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "generate_club_competition",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "join_club_by_invite",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_agenda_guest",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_finance",
+      "receiptTable": "finance_requests"
+    },
+    {
+      "rpc": "manage_club_fixture_replacement",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_formation_draft",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_identity",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_manual_roster",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_matchday",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_membership",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_role_request",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_season_absence",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "manage_club_season_entry",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "record_club_external_match",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "request_my_club",
+      "receiptTable": "identity_requests"
+    },
+    {
+      "rpc": "review_club_request",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "rotate_club_invite",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "save_club_agenda",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "save_club_agenda_plan",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "save_club_season",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "save_club_season_plan",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "save_my_profile",
+      "receiptTable": "identity_requests"
+    },
+    {
+      "rpc": "set_agenda_attendance",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "set_agenda_state",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "set_club_career_defaults",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "set_club_season_state",
+      "receiptTable": "attendance_requests"
+    },
+    {
+      "rpc": "set_club_session_motm",
+      "receiptTable": "attendance_requests"
+    }
+  ]
+}

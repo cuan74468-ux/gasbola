@@ -16,3 +16,16 @@ test('committed config keeps write candidate, extension and external execution d
  const window={};vm.runInNewContext(read('assets/supabase/preview-config.js'),{window});
  const c=window.GASBOLA_SUPABASE_PREVIEW;a.equal(c.migrationReadOnly,true);a.notEqual(c.originalWriteCandidate,true);a.notEqual(c.originalParityExtensionCandidate,true);
 });
+
+test('receipt source inventory covers every installed candidate RPC exactly once',()=>{
+ const rpc=JSON.parse(read('tests/fixtures/original-write-rpc-contract.json')).rpcs;
+ const entries=JSON.parse(read('tests/fixtures/original-write-receipt-contract.json')).rpcs;
+ a.deepEqual(entries.map(x=>x.rpc).sort(),rpc.map(x=>x.name).sort());
+ a.equal(entries.filter(x=>x.receiptTable==='attendance_requests').length,28);
+ a.equal(entries.filter(x=>x.receiptTable==='identity_requests').length,2);
+ a.equal(entries.filter(x=>x.receiptTable==='finance_requests').length,1);
+ a.equal(new Set(entries.map(x=>x.rpc)).size,31);
+ const sql=read('scripts/original-request-status-candidate.sql');
+ for(const table of ['identity_requests','attendance_requests','finance_requests'])a.ok(sql.includes('gasbola_private.'+table+' r where r.actor_id=actor and r.request_id=p_request'));
+ a.ok(sql.includes('gasbola_private.workspace_read_actor()'));a.ok(sql.includes("'AMBIGUOUS'"));a.ok(sql.includes("'UNKNOWN'"));
+});
