@@ -11,7 +11,7 @@ function pendingOwned(){return state?.myMemberships.find(m=>m.role==='OWNER'&&m.
 function canStartCreator(){return !!(state&&feature('creatorDrafts')&&(canCreateClub()||pendingOwned()))}
 const mine=()=>state.myMemberships.find(m=>m.clubId===cid&&workspaceMembership(m)),club=()=>state.clubs.find(c=>c.id===cid),can=(...r)=>r.includes(mine()?.role),members=()=>state.members.filter(m=>m.clubId===cid),approved=()=>members().filter(m=>m.status==='APPROVED'),scoped=k=>state[k].filter(x=>x.clubId===cid),mname=id=>members().find(m=>m.id===id)?.name||(state.guestRoster||[]).find(g=>g.clubId===cid&&g.id===id)?.name||scoped('comps').flatMap(c=>c.teams.flatMap(t=>t.players)).find(m=>m.id===id)?.name||'Anggota',find=(k,id)=>state[k].find(x=>x.id===id);
 function accept(v,deferRender=false){if(leaving)return;const old=state,prev=cid,prevRole=old?mine()?.role:null;if(old&&(old.profile?.uid!==v.profile?.uid||old.demo!==v.demo))clearBetaMatchSheets();state=v;if(!state.myMemberships.some(m=>m.clubId===cid&&workspaceMembership(m))){cid=state.myMemberships.find(m=>workspaceMembership(m)&&m.role==='OWNER')?.clubId||state.myMemberships.find(workspaceMembership)?.clubId||'';resetClubUI()}if(old&&(old.profile?.uid!==v.profile?.uid||old.demo!==v.demo||prev!==cid||prevRole!==mine()?.role||old.platformAccess!==v.platformAccess)){mediaEpoch++;mediaCache.clear();mediaInflight.clear();bulletinPhotos.clear();clocks.clear();statClub='';if($('dialog').open)$('dialog').close();$('body').replaceChildren();if(!clubAdminAllowed()&&clubSection==='manage'||clubSection==='catalog'&&!revenueCatalog())clubSection='overview';if(!can('OWNER','MATCH_ADMIN')&&scheduleSection==='archive')scheduleSection='active'}const cms=$('clubCmsRoot');if(cms&&(cms.dataset.scope!==cid||!can('OWNER')||!feature('dynamicCms'))){if($('dialog').open)$('dialog').close();$('body').replaceChildren()}$('signout').hidden=false;$('nav').hidden=false;if(!deferRender||!$('gbAttendanceChecklist')?.isConnected||!$('dialog').open)render()}
-async function load(){if(busy||leaving)return;busy=true;const initial=!state&&document.body.classList.contains('gb-account-loading');try{if(initial&&!originalMode)window.GBAccountLoading?.advance(1);const view=await api('pilot.view');if(initial)window.GBAccountLoading?.advance(3);accept(view);if((!originalMode||state.originalWriteCandidate)&&!leaving&&tab!=='club-setup'&&!$('dialog').open)openPendingInvite()}catch(e){if(leaving)return;state=null;mediaEpoch++;mediaCache.clear();mediaInflight.clear();resetNavPhoto();$('signout').hidden=['SIGN_IN_REQUIRED','SESSION_EXPIRED'].includes(e.message);if($('dialog').open)$('dialog').close();$('body').replaceChildren();$('nav').hidden=true;document.body.classList.remove('gb-setup-mode');clubSetupDraft=null;clubSetupRequest=null;$('screen').innerHTML='<h1>Ruang klub</h1>'+(['SIGN_IN_REQUIRED','SESSION_REQUIRED'].includes(e.message)?card('Masuk ke ruang klub',empty('Gunakan akun Google yang terdaftar di GASBOLA untuk melihat tim dan jadwal Anda.')+'<div class="actions"><a href="auth.html">Masuk dengan Google</a></div>'):card('Belum dapat dibuka',empty(error(e))+'<div class="actions"><button type="button" onclick="location.reload()">Coba lagi</button><a href="auth.html">Kembali ke akun</a></div>'))}finally{busy=false;if(initial)window.GBAccountLoading?.finish();document.body.classList.remove('gb-account-loading')}}
+async function load(){if(busy||leaving)return;busy=true;const initial=!state&&document.body.classList.contains('gb-account-loading');try{if(initial&&!originalMode)window.GBAccountLoading?.advance(1);const view=await api('pilot.view');if(initial)window.GBAccountLoading?.advance(3);accept(view);if((!originalMode||state.originalWriteCandidate)&&!leaving&&tab!=='club-setup'&&!$('dialog').open)openPendingInvite()}catch(e){if(leaving)return;state=null;mediaEpoch++;mediaCache.clear();mediaInflight.clear();resetNavPhoto();$('signout').hidden=['SIGN_IN_REQUIRED','SESSION_EXPIRED'].includes(e.message);if($('gbHeaderProfile'))$('gbHeaderProfile').hidden=true;if($('dialog').open)$('dialog').close();$('body').replaceChildren();$('nav').hidden=true;document.body.classList.remove('gb-setup-mode');clubSetupDraft=null;clubSetupRequest=null;$('screen').innerHTML='<h1>Ruang klub</h1>'+(['SIGN_IN_REQUIRED','SESSION_REQUIRED'].includes(e.message)?card('Masuk ke ruang klub',empty('Gunakan akun Google yang terdaftar di GASBOLA untuk melihat tim dan jadwal Anda.')+'<div class="actions"><a href="auth.html">Masuk dengan Google</a></div>'):card('Belum dapat dibuka',empty(error(e))+'<div class="actions"><button type="button" onclick="location.reload()">Coba lagi</button><a href="auth.html">Kembali ke akun</a></div>'))}finally{busy=false;if(initial)window.GBAccountLoading?.finish();document.body.classList.remove('gb-account-loading')}}
 async function mutate(action,p={},requestId=crypto.randomUUID()){if(originalMode&&!state?.originalWriteCandidate){notice(error(Error('MIGRATION_READ_ONLY')));return false}if(busy||leaving)return false;busy=true;try{accept(await api('pilot.mutate',{...p,action,clubId:p.clubId??cid,rev:state.rev,requestId}));notice('Tersimpan');return true}catch(e){if(e.message==='STALE'){try{accept(await api('pilot.view'))}catch{}notice('Data telah diperbarui. Periksa kembali sebelum menyimpan.')}else notice(error(e));return false}finally{busy=false}}
 let locationObserver=null,configOrigin=null;
 function presentPanel(page){
@@ -56,6 +56,7 @@ function starterWorkspace(){return !!(state&&!cid&&canStartCreator()&&feature('p
 function previewRoute(t){return starterWorkspace()&&creatorRoutes.some(x=>x[0]===t)}
 function workspaceRouteAllowed(t){return routeAllowed(t)||previewRoute(t)}
 function syncCreatorNav(){
+ const profileButton=$('gbHeaderProfile');if(profileButton)profileButton.hidden=false;
  const nav=$('nav'),starter=canStartCreator()&&!clubAdminAllowed(),allowed=creatorRoutes.filter(x=>workspaceRouteAllowed(x[0])).map(x=>x[0]==='creator'&&starter?[x[0],'Bangun klub',...x.slice(2)]:x),key=allowed.map(x=>x[0]+':'+x[1]).join('|');
  if(nav.dataset.creatorKey!==key){
  nav.querySelectorAll('[data-creator-nav]').forEach(el=>el.remove());const spacer=nav.querySelector('.gb-nav-spacer');
@@ -63,7 +64,7 @@ function syncCreatorNav(){
  for(const [id,label,,paths] of allowed){const b=document.createElement('button');b.type='button';b.dataset.tab=id;b.dataset.creatorNav=id;b.className=id==='business'?'gb-business-nav':id==='creator'&&starter&&!starterWorkspace()?'gb-start-nav':'gb-desktop-creator-nav';b.setAttribute('aria-label',label);b.title=label;b.innerHTML='<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg><span class="gb-nav-label">'+E(label)+'</span>';nav.insertBefore(b,spacer)}
  nav.dataset.creatorKey=key;
  }
- nav.classList.toggle('gb-has-business',allowed.some(x=>x[0]==='business'));nav.classList.toggle('gb-has-start',starter&&!starterWorkspace());
+ nav.classList.toggle('gb-has-business',allowed.some(x=>x[0]==='business'));nav.classList.toggle('gb-dash-mobile-nav',true);nav.classList.toggle('gb-mobile-creative',allowed.some(x=>x[0]==='creative'));nav.classList.toggle('gb-mobile-finance',allowed.some(x=>x[0]==='finance'));nav.classList.toggle('gb-has-start',starter&&!starterWorkspace());
 }
 function creatorShortcuts(){if(canStartCreator()&&!clubAdminAllowed())return '<section class="gb-creator-shortcuts gb-creator-start"><h2>Bangun klub impian Anda</h2><p>Mulai dari klub sendiri. Siapkan tim, rencanakan kegiatan, dan rancang usaha klub sebelum mengundang pemain.</p>'+btn('Bangun klub saya','creatorRoute','creator',true)+'</section>';const labels={creator:'Persiapan klub',members:'Anggota & pengurus',league:'Liga, skuad & formasi',creative:'Studio kreatif',business:'Program usaha klub',finance:'Kas & iuran',settings:'Pengaturan klub'};const allowed=creatorRoutes.filter(x=>routeAllowed(x[0]));return allowed.length?'<section class="gb-creator-shortcuts"><h2>Ruang klub</h2><p>Semua kebutuhan pengelolaan klub dalam satu tempat.</p><div class="gb-creator-links">'+allowed.map(([id,label,,paths])=>'<button type="button" data-a="creatorRoute" data-id="'+id+'"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">'+paths+'</svg><span>'+E(labels[id]||label)+'</span></button>').join('')+'</div></section>':''}
 // Capability navigation is independent of the number of participants or fixtures.
@@ -633,7 +634,7 @@ function ownerCommandCenter(){
  const guidance=todo?btn('Lanjutkan persiapan',todo[2],todo[3],true):empty('Rencana dasar siap. Lanjutkan pengembangan klub.');
  const setup='<section class="gb-command-card gb-command-setup"><div class="gb-command-head"><h2>Persiapan klub</h2><strong>'+done+'/3</strong></div><progress aria-label="Persiapan bermain" value="'+done+'" max="3"></progress><div class="gb-command-steps">'+steps.map(([label,ok,action,id])=>'<button type="button" data-a="'+action+'" data-id="'+id+'"><span aria-hidden="true">'+(ok?'✓':'○')+'</span><span>'+E(label)+'</span><small>'+(ok?'Siap':'Lengkapi')+'</small></button>').join('')+'</div><p>Bisa membuat jadwal tanpa liga atau pengaturan pembayaran. Susunan tim dapat disiapkan setelah jadwal.</p>'+guidance+'</section>';
  const finance='<section class="gb-command-card gb-command-money"><h2>Keuangan & revenue</h2><div class="gb-command-metrics"><div class="gb-cash-confirmed"><small>Saldo kas tercatat</small><strong>'+E(money(balance))+'</strong></div><div class="gb-cash-pending"><small>Tagihan belum lunas</small><strong>'+E(money(outstanding))+'</strong></div></div><p>'+unpaid.length+' tagihan belum lunas · semua periode</p><p>Pembayaran online belum aktif.</p><div class="gb-command-actions">'+(priv?btn('Rencanakan tagihan / event','businessEdit'):btn('+ Buat tagihan / event','pilotBilling'))+integrationTile('qris')+'</div></section>';
- return intro+dashboardOpportunities()+'<div class="gb-pilot-summary">'+setup+finance+'</div>'+upcoming+
+ return intro+dashboardOpportunities()+'<div class="gb-pilot-summary">'+setup+finance+'</div>'+(dashboardActiveClub()?'':upcoming)+
  '<section class="gb-command-workspace"><h2>Kembangkan klub Anda</h2><p>Kelola operasional, performa, dan pengembangan klub.</p><div class="gb-command-groups">'+
  group('Kelola tim & agenda','Pengaturan klub, anggota, dan kompetisi.',(priv?route('Persiapan klub','creator'):btn('Buka ruang pengurus','cmsOpen','',true))+route('Pengaturan klub','settings')+route('Anggota & pengurus','members')+route('Liga & formasi','league')+btn('Jadwal main','gotoSchedule'))+
  group('Studio & taktik','Susun strategi, profil, dan materi promosi.',route('Studio kreatif','creative')+btn('Papan taktik','tacticalBoard')+btn('Profil pemain','gotoProfile')+integrationTile('ai-poster'))+
@@ -641,6 +642,65 @@ function ownerCommandCenter(){
  '</div></section>'+
  '<details class="gb-command-card gb-command-discovery"><summary>Jelajahi komunitas</summary><div class="gb-command-actions">'+btn('Cari tim','directory')+btn('Kode undangan','joinCode')+(feature('openMabar')?btn('Cari jadwal main','guestBrowse'):'')+(feature('sparring')&&!priv?btn('Cari lawan','sparring'):'')+'</div></details>';
 }
+
+// Mobile-first activity dashboard. All content is derived from the already scoped workspace.
+function dashboardActiveClub(){return !!(cid&&mine()&&club()?.status==='APPROVED'&&mine().status==='APPROVED'&&!privateSetupActive())}
+function dashboardWritable(){return !originalMode||state?.originalWriteCandidate===true}
+function dashboardNextAgenda(){return scoped('days').filter(d=>!d.archivedAt&&d.status!=='CANCELLED'&&d.date>=today()&&!d.externalResult&&!scoped('comps').some(c=>c.dayId===d.id&&c.fixtures.length&&c.fixtures.every(f=>f.status==='FINISHED'))).sort(chronological)[0]||null}
+function dashboardRoster(d){
+ const byId=new Map(state.attendance.filter(a=>a.clubId===cid&&a.dayId===d?.id).map(a=>[a.memberId,a.status]));
+ return approved().map(m=>({member:m,status:byId.get(m.id)||'NONE'}));
+}
+function dashboardClubControl(){
+ const c=club(),m=mine(),options=state.myMemberships.filter(workspaceMembership);
+ return '<section class="gb-dash-club" aria-label="Konteks klub aktif"><div class="gb-dash-crest">'+(feature('media')?avatar('CLUB',cid,c.name):'<span class="avatar">'+E(c.name.slice(0,2).toUpperCase())+'</span>')+'</div><div class="gb-dash-club-text"><small>Klub aktif · '+E(roles[m.role]||m.role)+'</small>'+(options.length>1?'<select id="activeClub" aria-label="Pilih klub aktif">'+options.map(x=>'<option value="'+E(x.clubId)+'" '+(x.clubId===cid?'selected':'')+'>'+E(state.clubs.find(c=>c.id===x.clubId).name)+'</option>').join('')+'</select>':'<strong>'+E(c.name)+'</strong>')+'</div><span class="gb-dash-active">Aktif</span></section>';
+}
+function dashboardAction(label,action,id='',primary=false,icon=''){
+ return '<button type="button" class="gb-dash-action'+(primary?' gb-dash-primary':'')+'" data-a="'+E(action)+'" data-id="'+E(id)+'">'+icon+'<span>'+E(label)+'</span></button>';
+}
+function dashboardIcon(name){
+ const paths={team:'<circle cx="9" cy="8" r="3"/><path d="M3 21v-3a6 6 0 0 1 12 0v3M17 5a3 3 0 0 1 0 6m0 3a5 5 0 0 1 4 5v2"/>',pitch:'<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 8h4v8H3m18-8h-4v8h4"/><circle cx="12" cy="12" r="3"/>',wallet:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 9h18m-7 5h4"/>',timer:'<circle cx="12" cy="13" r="8"/><path d="M12 9v5l3 2M9 2h6m-3 0v3"/>',calendar:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M7 3v4m10-4v4M3 10h18"/>'};
+ return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+(paths[name]||paths.calendar)+'</svg>';
+}
+function dashboardAgenda(d,roster){
+ const writable=dashboardWritable(),admin=can('OWNER','MATCH_ADMIN');
+ if(!d)return '<section class="gb-command-card gb-command-agenda gb-dash-hero" aria-label="Agenda terdekat"><div class="gb-dash-kicker">AGENDA TERDEKAT</div><h2>Belum ada jadwal mendatang</h2><p>'+(admin?'Siapkan kegiatan berikutnya untuk skuad Anda.':'Jadwal akan tampil setelah pengurus membuat kegiatan.')+'</p><div class="gb-dash-hero-actions">'+(admin&&writable?dashboardAction('Buat jadwal','chooseScheduleMode','',true):dashboardAction('Lihat jadwal','gotoSchedule','',true))+'</div></section>';
+ const present=roster.filter(x=>x.status==='PRESENT').length,absent=roster.filter(x=>x.status==='ABSENT').length,waiting=roster.filter(x=>x.status==='WAITING').length,unknown=roster.length-present-absent-waiting;
+ const guests=(state.guestRoster||[]).filter(g=>g.clubId===cid&&g.dayId===d.id&&g.status==='APPROVED').length;
+ const locked=!!d.externalResult||scoped('comps').some(c=>c.dayId===d.id),open=d.status==='OPEN'&&!locked&&d.date>=today();
+ const me=roster.find(x=>x.member.id===mine().id),title=d.external?'Sparring vs. '+d.external.opponent:d.agendaPlan?'Internal Game':'Agenda klub';
+ const canConfirm=writable&&open&&!!me;
+ const confirm=canConfirm?dashboardAction(me.status==='PRESENT'?'Ubah konfirmasi':me.status==='WAITING'?'Lihat antrean':'Konfirmasi hadir','matchdayFocus',d.id,true):dashboardAction('Lihat agenda','matchdayFocus',d.id,true);
+ // Existing agenda page owns RSVP capacity, waiting-list and edit checks.
+ const dots=roster.slice(0,36).map(x=>'<span data-rsvp="'+E(x.status)+'"></span>').join('');
+ return '<section class="gb-command-card gb-command-agenda gb-dash-hero" aria-label="Agenda terdekat"><div class="gb-dash-kicker"><span>AGENDA TERDEKAT</span><span class="gb-dash-hero-status">'+(locked?'Skuad disusun':open?'RSVP terbuka':'RSVP ditutup')+'</span></div><h2>'+E(title)+'</h2><p>'+E(d.date+' · '+d.time+' WIB')+'</p><p class="gb-dash-venue">'+E(d.venue||'Lokasi belum ditentukan')+'</p><div class="gb-dash-rsvp-summary">'+(dots?'<div class="gb-dash-dots" aria-hidden="true">'+dots+'</div>':'')+'<div>'+present+' hadir · '+unknown+' belum konfirmasi · '+absent+' absen'+(waiting?' · '+waiting+' antrean':'')+(guests?' · '+guests+' tamu':'')+'</div></div><div class="gb-dash-hero-actions">'+confirm+dashboardAction('Lihat skuad','attendance',d.id)+'</div><div class="gb-dash-hero-foot">'+(open?'Konfirmasi melalui agenda':locked?'Absensi terkunci':'Pendaftaran ditutup')+(d.capacity!=null?' · '+(present+guests)+'/'+E(d.capacity)+' hadir':'')+(!writable?' · Hanya-baca':'')+'</div></section>';
+}
+function dashboardTopScorer(){
+ const roster=new Map(scoped('members').map(m=>[m.id,m.name])),goals=new Map();
+ const add=(id,n)=>{if(roster.has(id)&&Number.isInteger(n)&&n>0)goals.set(id,(goals.get(id)||0)+n)};
+ for(const c of scoped('comps'))for(const f of c.fixtures||[]){if(f.status!=='FINISHED'||f.careerCounting?.goals===false)continue;for(const e of f.events||[])if(e.kind==='GOAL'&&(f.played||[]).includes(e.memberId))add(e.memberId,1)}
+ for(const d of scoped('days')){const result=d.externalResult;if(!result||result.careerCounting?.goals===false)continue;for(const m of result.players||[])add(m.id,m.goals)}
+ const leaders=[...goals].sort((a,b)=>b[1]-a[1]||String(roster.get(a[0])).localeCompare(String(roster.get(b[0])),'id'));
+ if(!leaders.length)return null;const [id,n]=leaders[0];return {name:roster.get(id),goals:n,tied:leaders.filter(x=>x[1]===n).length};
+}
+function dashboardMetrics(d,roster){
+ const n=roster.length,p=roster.filter(x=>x.status==='PRESENT').length,percent=d&&n?Math.round(p/n*100):null,top=dashboardTopScorer(),finance=can('OWNER','TREASURER');
+ const metric=(name,value,detail,extra='')=>'<article class="gb-dash-metric"><small>'+E(name)+'</small><strong>'+E(value)+'</strong><span>'+E(detail)+'</span>'+extra+'</article>';
+ let cash='';
+ if(finance){const entries=scoped('cash'),periods=scoped('cycles'),totals=Array.isArray(state.cashTotals)?scoped('cashTotals'):[],has=entries.length||totals.length||periods.length;const balance=entries.length?entries.reduce((n,x)=>n+(x.type==='IN'?Number(x.amount):-Number(x.amount)),0):totals.reduce((n,x)=>n+Number(x.income)-Number(x.expense),0);cash=metric('Kas klub',has&&Number.isFinite(balance)?money(balance):'—',has?'Saldo tercatat':'Belum ada pembukuan')}
+ else {const dues=scoped('dues').filter(x=>x.memberId===mine().id&&!x.paid),sum=dues.reduce((n,x)=>n+Number(x.amount),0);cash=metric('Iuran saya',dues.length&&Number.isFinite(sum)?money(sum):'—',dues.length?'Belum lunas':'Tidak ada tagihan tercatat')}
+ return '<section class="gb-dash-metrics" aria-label="Ringkasan klub"><h2>Ringkasan klub</h2><div class="gb-dash-metric-track" tabindex="0" role="group" aria-label="Geser untuk melihat ringkasan">'+metric('Kehadiran',percent===null?'—':percent+'%',d?n?p+'/'+n+' anggota hadir':'Belum ada anggota':'Belum ada agenda',percent===null?'':'<progress aria-label="Persentase anggota hadir" value="'+percent+'" max="100"></progress>')+cash+metric('Top skor',top?top.name:'—',top?top.goals+' gol resmi'+(top.tied>1?' · '+top.tied+' setara':''):'Belum ada gol resmi')+'</div></section>';
+}
+function dashboardOperations(d,roster){
+ const icons=dashboardIcon,admin=can('OWNER','MATCH_ADMIN'),finance=can('OWNER','TREASURER'),statusLabels={PRESENT:'Hadir',ABSENT:'Absen',WAITING:'Antrean',NONE:'Belum konfirmasi'},pos={GK:'Kiper',DF:'Bek',MF:'Gelandang',FW:'Penyerang'};
+ const rows=roster.slice(0,4).map(({member:m,status:s})=>'<li class="gb-dash-player"><span class="gb-dash-player-photo">'+(feature('clubMemberPhoto')&&m.photoVisible&&!m.playerOnly?avatar('MEMBER_PROFILE',m.id,m.name):'<span class="avatar" aria-hidden="true">'+E(String(m.name||'P').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span>')+'</span><span class="gb-dash-player-info"><strong>'+E(m.name)+'</strong><small>'+E(pos[m.position]||m.position||'Pemain')+'</small></span><span class="gb-dash-rsvp" data-rsvp="'+E(s)+'">'+E(statusLabels[s]||'Belum konfirmasi')+'</span></li>').join('');
+ const tool=(label,act,id,ico)=>dashboardAction(label,act,id,false,icons(ico));
+ // Tools navigate to existing authorized screens; no direct new mutation paths.
+ const tools=[d?tool('Susun skuad','matchdayFocus',d.id,'team'):tool('Daftar skuad','gotoTeam','','team'),d?tool('Pusat laga','matchdayFocus',d.id,'timer'):tool('Jadwal main','gotoSchedule','','calendar'),finance&&routeAllowed('finance')?tool('Kas & iuran','creatorRoute','finance','wallet'):tool('Papan strategi','tacticalBoard','','pitch')];
+ return '<section class="gb-dash-operations"><div class="gb-dash-section-head"><h2>Kehadiran skuad</h2>'+(d?dashboardAction('Lihat semua','attendance',d.id):'')+'</div>'+(d?(rows?'<ul class="gb-dash-player-list">'+rows+'</ul>':'<p class="gb-dash-empty">Belum ada pemain aktif.</p>'):'<p class="gb-dash-empty">Kehadiran ditampilkan setelah agenda tersedia.</p>')+'<div class="gb-dash-tools"><h2>Akses cepat hari pertandingan</h2><div>'+tools.join('')+'</div></div></section>';
+}
+function dashboardActivity(){const d=dashboardNextAgenda(),roster=dashboardRoster(d);return dashboardClubControl()+dashboardAgenda(d,roster)+dashboardMetrics(d,roster)+dashboardOperations(d,roster)}
+
 function home(){
  const pending=state.reviewClubs.length+state.requests.filter(r=>r.status==='PENDING').length;
  const module=(title,action,desc,icon,primary=false)=>'<button type="button" class="gb-module'+(primary?' gb-module-primary':'')+'" data-a="'+action+'" data-id="" aria-label="'+E(title)+'"><span class="gb-module-icon" aria-hidden="true">'+icon+'</span><span class="gb-module-copy"><strong>'+E(title)+'</strong><small>'+E(desc)+'</small></span></button>';
@@ -658,8 +718,8 @@ function home(){
  const statusDetail=current?current.name+' · '+(privateSetupActive()?'Menunggu verifikasi':roles[mine().role]||mine().role):waiting?waiting+' pengajuan menunggu persetujuan. Buka Tim untuk memeriksa status.':'Mulai dengan membuat tim, mencari klub atau menggunakan kode undangan.';
  const context='<section class="gb-home-status" aria-label="Status aktivitas"><div class="gb-home-status-icon" aria-hidden="true">'+teamIcon+'</div><div class="gb-home-status-copy"><h2>'+E(statusTitle)+'</h2><p>'+E(statusDetail)+'</p></div>'+(waiting&&!current?btn('Lihat status','gotoTeam','',true):'')+'</section>';
  if(starterWorkspace())return dashboardIdentity()+starterCommandCenter()+(adminWorkspaceLink()?card('Ruang kerja platform',adminWorkspaceLink()):'');
- if(current&&can('OWNER')&&feature('creatorDrafts'))return dashboardIdentity()+clubSwitcher()+ownerCommandCenter()+(adminWorkspaceLink()?card('Ruang kerja platform',adminWorkspaceLink()):'');
- return dashboardIdentity()+clubSwitcher()+context+creatorShortcuts()+
+ if(current&&can('OWNER')&&feature('creatorDrafts'))return (dashboardActiveClub()?dashboardActivity():clubSwitcher())+dashboardIdentity()+ownerCommandCenter()+(adminWorkspaceLink()?card('Ruang kerja platform',adminWorkspaceLink()):'');
+ return (dashboardActiveClub()?dashboardActivity():clubSwitcher()+context)+dashboardIdentity()+creatorShortcuts()+
  '<section class="gb-workspace-launcher" aria-label="Modul GASBOLA"><div class="gb-section-head"><h2>Akses cepat</h2></div><div class="gb-module-grid">'+
  (clubAdminAllowed()?module('Buka ruang pengurus','cmsOpen','Operasional klub',gridIcon,true):'')+
  (can('OWNER')&&!privateSetupActive()?module('Buat promosi klub','recruitment','Materi rekrutmen',inviteIcon):'')+
@@ -670,7 +730,7 @@ function home(){
  (feature('sparring')&&cid&&!privateSetupActive()?module('Cari lawan','sparring','Sparring antarklub',teamIcon):'')+
  module('Papan taktik','tacticalBoard','Strategi & formasi',pitchIcon)+
  '</div></section>'+
- nextClubTask()+
+ (dashboardActiveClub()?'':nextClubTask())+
  (adminWorkspaceLink()?card('Ruang kerja platform',empty('Anda memiliki akses Super Admin. Di ruang pemain, hak akses tetap mengikuti keanggotaan klub.')+adminWorkspaceLink()):'')+
  (state.platform&&!feature('platformConsole')?card('Pengelola platform',empty(pending?pending+' pengajuan perlu diperiksa.':'Tidak ada pengajuan menunggu.')+btn('Verifikasi klub & pengurus','review','',true)):'')
 }
