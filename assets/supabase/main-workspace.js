@@ -11,16 +11,34 @@ function record(parent,title,detail){const r=node('div',undefined,'row');r.appen
 function list(title,items,format){const s=section(title);if(!items.length)s.append(node('p','Tidak ada data yang dapat ditampilkan.','muted'));else for(const x of items){const [a,b]=format(x);record(s,a,b)}return s}
 function button(text,handler){const b=node('button',text);b.type='button';b.onclick=handler;return b}
 async function start(){
- if(window.GASBOLA_APP_BACKEND?.mode!=='supabase-read')return;
- let api=null,snapshot=null,selected=null,epoch=0,leaving=false,tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';
+ const mode=window.GASBOLA_APP_BACKEND?.mode;
+ if(!['supabase-read','supabase-uat'].includes(mode))return;
+ const writable=mode==='supabase-uat';
+ let api=null,snapshot=null,selected=null,epoch=0,leaving=false,saving=false,tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';
  const screen=$('screen'),nav=$('nav'),logout=$('signout');
  const clear=()=>{epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
  function unavailable(message,login=false){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
+ function createForm(kind){
+  const form=node('form');form.id=kind==='player'?'gbCandidatePlayer':'gbCandidateAgenda';
+  const field=(labelText,name,type,values)=>{const l=node('label',labelText),e=node(type==='select'?'select':'input');e.name=name;e.required=true;if(type==='select'){for(const [v,t] of values){const o=node('option',t);o.value=v;e.append(o)}}else e.type=type;l.append(e);form.append(l);return e};
+  const status=node('p');status.setAttribute('role','status');
+  let read;
+  if(kind==='player'){const n=field('Nama pemain','name','text'),p=field('Posisi','position','select',[['GK','Kiper'],['DF','Bek'],['MF','Gelandang'],['FW','Penyerang']]);n.maxLength=80;read=()=>({name:n.value.trim(),position:p.value})}
+  else{const k=field('Jenis agenda','kind','select',[['TRAINING','Latihan'],['INTERNAL_MATCH','Pertandingan internal']]),t=field('Waktu WIB','starts','datetime-local'),v=field('Lapangan','venue','text'),cap=field('Kapasitas','capacity','number');v.maxLength=160;cap.min=2;cap.max=500;cap.step=1;cap.value=14;read=()=>({kind:k.value,starts:t.value,venue:v.value.trim(),capacity:Number(cap.value)})}
+  const b=node('button',kind==='player'?'Tambah pemain':'Buat agenda');b.type='submit';form.append(b,status);
+  form.onsubmit=async e=>{e.preventDefault();if(saving||leaving||!snapshot||!form.reportValidity())return;
+   saving=true;const ticket=epoch,club=selected;const value=read();for(const el of form.elements)el.disabled=true;
+   try{await api.createWorkspaceItem(kind,value);if(ticket!==epoch||leaving)return;saving=false;await refresh(club)}
+   catch{if(ticket!==epoch||leaving)return;status.textContent='Penyimpanan belum terkonfirmasi. Coba lagi dengan data yang sama; jangan membuat pengajuan baru.'}
+   finally{saving=false;if(form.isConnected)for(const el of form.elements)el.disabled=false}
+  };
+  return form;
+ }
  function render(){
   if(!snapshot||leaving)return;
-  const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId),head=section('Uji migrasi · hanya baca');
-  head.append(node('p','Data Supabase. Penyimpanan, transaksi, media dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
-  if(d.clubs.length){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>refresh(sel.value);head.append(sel)}
+  const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId),head=section(writable?'Uji migrasi · roster dan agenda':'Uji migrasi · hanya baca');
+  head.append(node('p',writable?'Kandidat terbatas: tambah pemain dan agenda tanpa pembayaran. Fitur lainnya belum diaktifkan.':'Data Supabase. Penyimpanan, transaksi, media dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
+  if(d.clubs.length){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>{if(!saving)refresh(sel.value);else sel.value=selected};head.append(sel)}
   head.append(button('Segarkan data',()=>refresh(selected)));
   screen.replaceChildren(node('h1',({home:'Dashboard',team:'Tim',schedule:'Jadwal dan pertandingan',profile:'Profil'})[tab]),head);screen.dataset.page=tab;
   if(!club){const p=section('Data klub belum tersedia');p.append(node('p','Identitas masuk tidak berarti data lama sudah dipindahkan. Jangan membuat klub pengganti.'));screen.append(p)}
@@ -28,7 +46,9 @@ async function start(){
    const context=section(club.name);context.append(node('p',[club.city,club.sport,label(club.status),label(club.role)].filter(Boolean).join(' · ')));screen.append(context);
    if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));
    if(tab==='home'){const s=section('Ringkasan klub');for(const [title,count] of [['Pemain',d.players.length],['Season',d.seasons.length],['Agenda',d.agendas.length],['Pertandingan',d.fixtures.length]])record(s,title,String(count));screen.append(s)}
-   if(tab==='team')screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));
+   const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
+   if(tab==='team'){screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));if(canAdd){const f=section('Tambah pemain tanpa akun');f.append(createForm('player'));screen.append(f)}}
+   if(tab==='schedule'&&canAdd){const f=section('Buat agenda klub');f.append(createForm('agenda'));screen.append(f)}
    if(tab==='home'||tab==='schedule'){
     screen.append(list('Season',d.seasons,s=>[s.name,s.starts_on+' – '+s.ends_on+' · '+(s.archived_at?'Arsip':s.cancelled_at?'Dibatalkan':s.registration_open?'Pendaftaran terbuka':'Pendaftaran ditutup')]));
     screen.append(list('Agenda',d.agendas,a=>[a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status))]));
@@ -40,19 +60,19 @@ async function start(){
   nav.hidden=false;logout.hidden=false;for(const b of nav.querySelectorAll('[data-tab]')){b.hidden=!routes.has(b.dataset.tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
  }
  async function refresh(club){
-  if(leaving||!api)return;const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
+  if(leaving||!api||saving)return;const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
   try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;render()}
   catch(e){if(ticket!==epoch||leaving)return;unavailable(['SESSION_REQUIRED','AUTH_REQUIRED','42501'].includes(e?.message)?'Akun atau akses klub belum tersedia. Periksa kembali identitas Google.':'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.',true)}
  }
- nav.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!snapshot||!routes.has(b.dataset.tab))return;tab=b.dataset.tab;history.replaceState(null,'','#'+tab);render()});
+ nav.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!snapshot||saving||!routes.has(b.dataset.tab))return;tab=b.dataset.tab;history.replaceState(null,'','#'+tab);render()});
  window.addEventListener('popstate',()=>{if(snapshot){tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';render()}});
  window.addEventListener('pageshow',e=>{if(e.persisted&&!leaving)refresh(null)});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&api&&!leaving)refresh(selected)});
- logout.onclick=async()=>{if(leaving||!api)return;leaving=true;clear();try{await api.logout();unavailable('Anda sudah keluar dari sesi Supabase.',true)}catch{unavailable('Pencabutan sesi belum terkonfirmasi. Tutup tab sebelum masuk kembali.',true)}};
+ logout.onclick=async()=>{if(leaving||!api||saving)return;leaving=true;clear();try{await api.logout();unavailable('Anda sudah keluar dari sesi Supabase.',true)}catch{unavailable('Pencabutan sesi belum terkonfirmasi. Tutup tab sebelum masuk kembali.',true)}};
  try{
   const cfg=window.GASBOLA_SUPABASE_PREVIEW;
   if(!cfg||cfg.enabled!==true||!window.GasbolaSupabase)throw Error('PREVIEW_NOT_CONFIGURED');
-  const appCfg={...cfg,redirectTo:location.origin+location.pathname,migrationReadOnly:true,workspaceReadOnly:true};
+  const appCfg={...cfg,redirectTo:location.origin+location.pathname,migrationReadOnly:true,workspaceReadOnly:true,workspaceWriteCandidate:writable};
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=resolve;s.onerror=()=>reject(Error('SDK_UNAVAILABLE'));document.head.append(s)});
   api=window.GasbolaSupabase.create({sdk:window.supabase,config:appCfg,url:location.href,storage:sessionStorage});
   api.subscribe(event=>{if(leaving)return;clear();if(event==='SIGNED_OUT')unavailable('Sesi berakhir. Verifikasi akun Google kembali.',true);else Promise.resolve().then(()=>refresh(null))});
