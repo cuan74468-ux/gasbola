@@ -1,3 +1,6 @@
+# Preview deployment approval — 5 December 2026 WIB
+- Owner approval on 5 December 2026: explicit consent to publish ONLY the temporary Supabase preview on the existing GitHub Pages path after SDK integrity and CI gates. SDK npm/CDN comparison, Node tests and preview browser step verified SUCCESS in run 47463285689 job 145493797489; full CI still in progress and job log not yet retrievable (404). Do not deploy until SHA-384 SRI is obtained and pinned. No full PR91 merge, no legacy cutover, no new hosting and no actual admin provisioning.
+
 # Auth configuration checkpoint — 5 December 2026 WIB
 - Owner screenshots confirm existing Google Cloud project GASBOLA (gasbola-linggau), existing GASBOLA Web Client reused, existing legacy redirect retained, Supabase callback https://vtguqdxzexxztocspakr.supabase.co/auth/v1/callback added and Google reports saved. Owner added a second secret to the same client, retained legacy secret, entered new secret directly in Supabase, Google provider ENABLED confirmed by screenshot. No secret value received or stored in repo/docs.
 - Owner confirms saved exact redirect allowlist https://cuan74468-ux.github.io/gasbola/supabase-preview.html; Site URL remains http://localhost:3000 until approved cutover. No wildcard. Provider actual login still untested. No admin provisioned.
