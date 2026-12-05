@@ -33,7 +33,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true)throw Error('MIGRATION_READ_ONLY');
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
   const scope=originalScope;if(!scope||scope.demo||!scope.rows||!globalThis.GasbolaLegacyBridge)throw Error('FORBIDDEN');
-  const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch);if(!originalWriteNames.has(call.name))throw Error('RPC_NOT_ALLOWED');
+  const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch);if(!originalWriteNames.has(call.name)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
   originalBusy=true;try{
    const result=await guarded(async user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
@@ -86,6 +86,11 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   const ownGuests=unwrap(await client.from('agenda_guests').select('id,club_id,agenda_id,display_name,position,status,revision').eq('user_id',user.id).order('id',{ascending:true}).limit(501));if(!Array.isArray(ownGuests)||ownGuests.length>500||ownGuests.some(g=>!uuid(g.id)||!uuid(g.club_id)||!uuid(g.agenda_id)||!revision(g.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');d.ownGuests=ownGuests;
   d.guestOffers=[];d.guestApplicationAgendas=[];
   const agendaIds=[...new Set(ownGuests.map(g=>g.agenda_id))];for(let i=0;i<agendaIds.length;i+=50){const chunk=agendaIds.slice(i,i+50),rows=unwrap(await client.from('club_agendas').select('id,club_id,starts_at,venue,status').in('id',chunk).limit(51));if(!Array.isArray(rows)||rows.length>50||rows.some(a=>!chunk.includes(a.id)||!ownGuests.some(g=>g.agenda_id===a.id&&g.club_id===a.club_id)))throw Error('INVALID_WORKSPACE_RESPONSE');d.guestApplicationAgendas.push(...rows)}
+ }
+ if(config.originalWriteCandidate===true&&config.originalParityExtensionCandidate===true&&d.demo===false){
+  const ext=unwrap(await client.rpc('get_original_extension_state',{}));
+  if(ext?.contract!=='GASBOLA_ORIGINAL_EXTENSION_V1'||ext.userId!==user.id||ext.paymentEnabled!==false||ext.platform!==d.platform||!['clubs','sparring','guestOffers','adminClubs'].every(k=>Array.isArray(ext[k]))||ext.clubs.length>500||ext.sparring.length>1000||ext.guestOffers.length>1000||ext.adminClubs.length>1000||ext.clubs.some(z=>!d.clubs.some(a=>a.id===z.clubId))||ext.sparring.some(z=>!uuid(z.id)||!uuid(z.host_id)||!revision(z.revision))||ext.guestOffers.some(z=>!uuid(z.id)||!uuid(z.club_id)||!Number.isSafeInteger(z.remaining)||z.remaining<0)||(!d.platform&&ext.adminClubs.length)||ext.adminClubs.some(z=>!uuid(z.id)||!revision(z.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
+  d.extension=ext;d.guestOffers=ext.guestOffers;
  }
  originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
  async function readWorkspace(club=null){
