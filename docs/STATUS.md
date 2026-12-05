@@ -1,3 +1,7 @@
+# Original workspace read RPC installed — 5 Desember 2026 WIB
+
+- Applied additive UAT migration `20261205113324_gasbola_original_workspace_read` on existing Supabase. Public invoker wrapper authenticated-only, anon and service_role EXECUTE denied; all five actual existing session claims passed post-install SQL read. Existing counts unchanged: 4 clubs, 17 players, 2 reconciled batches. No data writes, payments, production route switch, or migration repetition. SQL migration file mirrors exact applied SQL. Opt-in original renderer URL `app.html?uat=original` requires successful Pages deployment and browser verification; CI not yet confirmed. Full write and feature parity remains incomplete. If rollback needed, revoke execute on the public wrapper before disabling it; preserve all imported data.
+
 # Original renderer transport wired — 5 Desember 2026 WIB
 
 - Added explicit opt-in app.html?uat=original route using original GASBOLA pilot renderer and scoped normalized projection, not four-route replacement. All server actions except scoped read denied, no GAS fallback, original logout delegates to Supabase, back-forward cache refresh, session changes clear rendered data. Pending invitation not consumed. Original main/default and previous UAT route unchanged. New mock Chromium regular/demo route coverage added. Candidate public read RPC not installed yet; this URL requires installation and deployment before use. No production switch or write parity claim.
