@@ -197,6 +197,11 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - Added Node and mock browser tests. CI run 47448826160 job 145445076141 syntax, unit and new mock browser steps SUCCESS; full CI IN_PROGRESS. Isolated committed adapter mock test PASS with URL shim; real Google OAuth unverified. SDK 2.120.0 npm confirmed, exact CDN file/integrity pending. L3.
 - Next inspect existing Google provider in correct Supabase dashboard, confirm exact staging origin and callback allowlist, verify SDK integrity, activate staging config only, real owner/member/admin UAT then integrate into existing shell and remove temporary harness. No duplicate app/database/hosting, no production or actual admin activation without explicit authorization.
 
+### Checkpoint terbaru — konfigurasi Google OAuth (5 Desember 2026 WIB)
+- Owner verified existing Google client reused, legacy URI retained, Supabase callback saved, new secret entered directly to Supabase (old retained), Google ENABLED screenshot. Owner confirmed saved exact preview redirect URL; Site URL unchanged. No secrets captured; actual OAuth untested.
+- CI 75a5edb5 run 47449035909 SUCCESS; preview CI 47448826160 SUCCESS. SDK exact CDN retrieval blocked locally; added npm-vs-CDN byte comparison and SHA-384 SRI CI gate fb48fc4d, status [{"id":47463285689,"status":"in_progress","conclusion":null}]. Verify success and pin SRI before activation.
+- Require explicit approval for temporary publicly reachable preview on existing Pages path, not full PR91 merge, not new hosting, not legacy cutover. No admin provisioning. L3. Main/legacy untouched.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
