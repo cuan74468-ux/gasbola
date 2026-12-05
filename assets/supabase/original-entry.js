@@ -1,0 +1,17 @@
+/* Uses the original GASBOLA renderer with a read-only, server-scoped Supabase transport. */
+'use strict';(()=>{
+ if(window.GASBOLA_APP_BACKEND?.mode!=='supabase-original-read')return;
+ let ready=null,adapter=null,closed=false;
+ async function initialize(){
+  const cfg=window.GASBOLA_SUPABASE_PREVIEW;
+  if(!cfg||cfg.enabled!==true||!window.GasbolaSupabase||!window.GasbolaOriginalView)throw Error('ACTION_DENIED');
+  if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=resolve;s.onerror=()=>reject(Error('SDK_UNAVAILABLE'));document.head.append(s)});
+  adapter=window.GasbolaSupabase.create({sdk:window.supabase,config:{...cfg,redirectTo:location.origin+location.pathname,migrationReadOnly:true,workspaceReadOnly:true,originalReadOnly:true},url:location.href,storage:sessionStorage});
+  adapter.subscribe(event=>{if(closed)return;closed=true;document.getElementById('screen')?.replaceChildren();document.getElementById('body')?.replaceChildren();document.getElementById('nav').hidden=true;const dialog=document.getElementById('dialog');if(dialog?.open)dialog.close();location.replace('auth.html')});
+  return adapter;
+ }
+ const get=()=>ready||(ready=initialize());
+ async function read(){if(closed)throw Error('SESSION_REQUIRED');try{const a=await get();const d=await a.readOriginalWorkspace();if(closed)throw Error('SESSION_REQUIRED');return window.GasbolaOriginalView.project(d.rows,d.actor,window.GBCompetition)}catch(e){if(['SESSION_REQUIRED','Auth session missing!','session_not_found','42501'].includes(e?.message))throw Error('SIGN_IN_REQUIRED');throw e}}
+ async function logout(){closed=true;const a=await get();await a.logout()}
+ window.GasbolaOriginalEntry=Object.freeze({read,logout});
+})();

@@ -1,3 +1,7 @@
+# Original renderer transport wired — 5 Desember 2026 WIB
+
+- Added explicit opt-in app.html?uat=original route using original GASBOLA pilot renderer and scoped normalized projection, not four-route replacement. All server actions except scoped read denied, no GAS fallback, original logout delegates to Supabase, back-forward cache refresh, session changes clear rendered data. Pending invitation not consumed. Original main/default and previous UAT route unchanged. New mock Chromium regular/demo route coverage added. Candidate public read RPC not installed yet; this URL requires installation and deployment before use. No production switch or write parity claim.
+
 # Original workspace RPC permission rehearsal — 5 Desember 2026 WIB
 
 - Hardened candidate read gateway with explicit per-collection bounds and total response size guard; owner-only migrated setup data via existing scoped RPC, restored pending private-setup flag and business draft, normalized CUSTOM format to original unspecified format. Actual DDL and public invoker RPC exercised inside ROLLBACK: authenticated five existing account/session claims, scope checks on all collections, pending setup, anon/service role execute denied and missing JWT rejected. No persistent database change; production installation and original frontend routing still pending. No new data or role grants.

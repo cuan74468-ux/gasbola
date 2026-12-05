@@ -8,6 +8,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 **Latest evidence:** five original legacy views match current scoped normalized entity counts; ten compiled legacy command names exercised in real rollback tests; not frontend parity.
 
+**Original renderer UAT integration:** explicit `app.html?uat=original` mode connected to read-only scoped RPC and original pilot renderer, writes blocked; pending installation and browser CI. No production switch.
+
 **Latest RPC rehearsal:** actual public invoker DDL tested with five authenticated roles, anonymous/missing-session denial, pending setup preservation and bounded response; rollback. Not installed.
 
 **Original normalized read projection:** candidate scoped SQL and original view conversion prepared, 28 final scores and 71 events verified privately. Not installed or routed; complete security and original UI integration.
