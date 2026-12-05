@@ -28,7 +28,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  async function profile(){requireWorkspace();return guarded(user=>client.from('profiles').select('user_id,display_name,city,position,jersey_number,username,revision').eq('user_id',user.id).maybeSingle())}
  async function clubRows(table,club){requireWorkspace();const fields={club_agendas:'id,kind,starts_at,venue,capacity,status,revision,opponent_name,archived_at',club_players:'id,display_name,player_number,jersey_number,position,status,revision'};if(!fields[table]||typeof club!=='string'||!club)throw Error('INVALID_INPUT');return guarded(()=>client.from(table).select(fields[table]).eq('club_id',club).order(table==='club_agendas'?'starts_at':'player_number',{ascending:table!=='club_agendas'}).limit(100))}
  let originalScope=null,originalEpoch=0,originalBusy=false,originalUncertain=false;
- const originalWriteNames=new Set(['save_my_profile','manage_club_manual_roster','set_agenda_attendance','set_agenda_state','set_club_season_state','manage_club_season_entry','manage_club_season_absence','add_manual_player_to_club_season']);
+ const originalWriteNames=new Set(['save_my_profile','manage_club_manual_roster','set_agenda_attendance','set_agenda_state','set_club_season_state','manage_club_season_entry','manage_club_season_absence','add_manual_player_to_club_season','save_club_agenda','save_club_season','manage_club_identity','set_club_career_defaults','manage_club_matchday','finalize_club_match','edit_club_competition_teams','edit_club_fixture_schedule']);
  async function mutateOriginal(payload){
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true)throw Error('MIGRATION_READ_ONLY');
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
@@ -37,7 +37,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   originalBusy=true;try{
    const result=await guarded(async user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
-    if(response.error){const code=response.error.code,msg=response.error.message;if(!code||!/^\\w{5}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
+    if(response.error){const code=response.error.code,msg=response.error.message;if(!code||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
     return response});
    originalScope=null;return result;
   }finally{originalBusy=false}
