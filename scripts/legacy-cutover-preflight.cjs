@@ -67,7 +67,7 @@ function assess(input,evidence={}){
  need(Array.isArray(deferred)&&deferred.length<=1,'DEFERRED_OWNER_REVIEW');
  // The exception is private and explicitly included in the approval digest. No email or name matching.
  const deferredValid=deferred.length===1&&evidence.deferredOwnerRecoveryVerified===true&&
-  !s.normalized.regularMedia.slice(1).some(r=>r[0]==='profile:'+deferred[0]);
+  !s.normalized.regularMedia.slice(1).some(r=>r[0]==='PROFILE:'+deferred[0]);
  let deferredStrict=null;
  if(deferredValid){try{deferredStrict=integrated.build(s.normalized,{requireCompleteIdentity:true,deferredOwnerUids:deferred})}catch{deferredStrict=null}}
  const r=rehearsal.report,blockers=[];

@@ -44,6 +44,9 @@ test('one missing sole owner can be deferred only after explicit recovery eviden
  const p=assess(x,e);assert.deepEqual(p.blockers,[]);assert.equal(p.report.deferredOwnerCount,1);
  const sql=buildPermanent(x,e,{action:'AUTHORIZE_PERMANENT_IMPORT',planSha256:p.planSha256}).sql;
  assert.match(sql,/do \$\$ begin if exists\(select 1 from auth.identities[^\n]+DEFERRED_IDENTITY_CHANGED[^\n]+end \$\$;/);assert.match(sql,/public_showcase=false/);
+ x.regularMedia.push(['PROFILE:deferred','','','2026-01-01T00:00:00Z']);
+ assert.ok(assess(x,e).blockers.includes('DEFERRED_OWNER_RECOVERY_NOT_VERIFIED'));
+ x.regularMedia.pop();
  e.deferredOwnerUids=['u'];assert.ok(assess(x,e).blockers.includes('DEFERRED_OWNER_RECOVERY_NOT_VERIFIED'));
  e.deferredOwnerUids=['deferred'];s.profiles.push({uid:'deferred',name:'Owner',position:'FW'});x.regularChunks[1][1]=JSON.stringify(s);
  assert.ok(assess(x,e).blockers.includes('IDENTITY_GATE_INCOMPLETE'));
