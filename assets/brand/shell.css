@@ -118,3 +118,28 @@
 .brand-auth .auth-bottom-actions>a{display:inline-flex;align-items:center;min-height:44px}
 .brand-auth .auth-theme-host{display:flex;align-items:center}
 .brand-auth .auth-theme-host #gbThemeToggle{width:44px;min-width:44px;height:44px;min-height:44px;margin:0;padding:0;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:8px}
+
+/* Auth: compact identity, one active authentication method, transparent future availability. */
+.brand-auth.site-page>main{max-width:440px;padding:20px 16px}
+.brand-auth .login-card{padding:clamp(18px,5vw,26px);border-radius:12px;box-shadow:var(--gb-shadow);background:var(--bg-surface);color:var(--text-chrome)}
+.brand-auth .gb-auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:18px}
+.brand-auth .gb-auth-brand .login-crest{width:44px;height:44px;margin:0;border-radius:9px}
+.brand-auth .gb-auth-brand span{font-size:19px;letter-spacing:-.035em;font-weight:800;color:var(--text-chrome)}
+.brand-auth .login-card h1{font-size:clamp(23px,6vw,27px);margin:0 0 8px}
+.brand-auth #description{margin:0 0 14px;line-height:1.5;color:var(--text-muted);font-size:13px}
+.brand-auth #status{margin:12px 0 8px;padding:9px 10px;background:var(--bg-elevated);color:var(--text-chrome);font-size:12px;line-height:1.45;border-radius:7px}
+.brand-auth #google{min-height:48px;margin:8px 0;border:1px solid #a9b9ad!important;background:#fff!important;color:#173126!important;box-shadow:none!important;border-radius:8px;font-size:14px}
+.brand-auth #google span{color:inherit!important}
+.brand-auth #google:hover:not(:disabled){background:#eef6ef!important}
+.brand-auth .login-note{margin:8px 0 14px;color:var(--text-muted);font-size:11px;line-height:1.5}
+.gb-auth-method-future{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--border-metallic);border-radius:8px;text-align:left;color:var(--text-muted);background:var(--bg-elevated)}
+.gb-auth-method-future>svg{flex:none}
+.gb-auth-method-future>span{display:grid;gap:3px;min-width:0}
+.gb-auth-method-future strong{font-size:12px;font-weight:650;color:var(--text-chrome)}
+.gb-auth-method-future small{font-size:11px;color:var(--text-muted)}
+.brand-auth .login-security{display:flex;align-items:flex-start;gap:7px;border:0;border-top:1px solid var(--border-metallic);padding:12px 0 0;margin:16px 0 8px;text-align:left}
+.brand-auth .login-security svg{flex:none;color:var(--gb-action);margin-top:2px}
+.brand-auth .login-security p{margin:0;font-size:11px;line-height:1.5;color:var(--text-muted)}
+.brand-auth .login-card .small{margin:0;font-size:11px;line-height:1.5;color:var(--text-muted)}
+.brand-auth .login-card .small a{color:var(--text-chrome);text-decoration:underline}
+@media(max-width:360px){.brand-auth.site-page>main{padding:12px}.brand-auth .login-card{padding:16px}}
