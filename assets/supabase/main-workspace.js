@@ -2,7 +2,7 @@
 // Read-only candidate in app.html, not a new public page.
 (()=>{
 const $=id=>document.getElementById(id),routes=new Set(['home','team','schedule','profile']);
-const labels={OWNER:'Owner',MATCH_ADMIN:'Pengurus pertandingan',TREASURER:'Bendahara',MEMBER:'Anggota',APPROVED:'Aktif',PENDING:'Menunggu persetujuan',REJECTED:'Ditolak',INACTIVE:'Nonaktif',OPEN:'Terbuka',CLOSED:'Ditutup',CANCELLED:'Dibatalkan',SCHEDULED:'Terjadwal',FINISHED:'Selesai',TRAINING:'Latihan',INTERNAL_MATCH:'Pertandingan internal',EXTERNAL_MATCH:'Sparring'};
+const labels={OWNER:'Owner',MATCH_ADMIN:'Pengurus pertandingan',TREASURER:'Bendahara',MEMBER:'Anggota',APPROVED:'Aktif',PENDING:'Menunggu persetujuan',REJECTED:'Ditolak',INACTIVE:'Nonaktif',OPEN:'Terbuka',CLOSED:'Ditutup',CANCELLED:'Dibatalkan',PRESENT:'Hadir',ABSENT:'Tidak hadir',WAITING:'Antrean',SCHEDULED:'Terjadwal',FINISHED:'Selesai',TRAINING:'Latihan',INTERNAL_MATCH:'Pertandingan internal',EXTERNAL_MATCH:'Sparring'};
 const label=x=>labels[x]||String(x??'—');
 const date=x=>{const d=new Date(x);return x&&Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d)+' WIB':'—'};
 function node(tag,value,cls){const el=document.createElement(tag);if(value!==undefined)el.textContent=String(value);if(cls)el.className=cls;return el}
@@ -23,7 +23,7 @@ async function start(){
   const field=(labelText,name,type,values)=>{const l=node('label',labelText),e=node(type==='select'?'select':'input');e.name=name;e.required=true;if(type==='select'){for(const [v,t] of values){const o=node('option',t);o.value=v;e.append(o)}}else e.type=type;l.append(e);form.append(l);return e};
   const status=node('p');status.setAttribute('role','status');
   let read;
-  if(kind==='player'){const n=field('Nama pemain','name','text'),p=field('Posisi','position','select',[['GK','Kiper'],['DF','Bek'],['MF','Gelandang'],['FW','Penyerang']]);n.maxLength=80;read=()=>({name:n.value.trim(),position:p.value})}
+  if(kind==='player'){const n=field('Nama pemain','name','text'),p=field('Posisi','position','select',[['GK','Kiper'],['DF','Bek'],['MF','Gelandang'],['FW','Penyerang']]);n.maxLength=60;read=()=>({name:n.value.trim(),position:p.value})}
   else{const k=field('Jenis agenda','kind','select',[['TRAINING','Latihan'],['INTERNAL_MATCH','Pertandingan internal']]),t=field('Waktu WIB','starts','datetime-local'),v=field('Lapangan','venue','text'),cap=field('Kapasitas','capacity','number');v.maxLength=160;cap.min=2;cap.max=500;cap.step=1;cap.value=14;read=()=>({kind:k.value,starts:t.value,venue:v.value.trim(),capacity:Number(cap.value)})}
   const b=node('button',kind==='player'?'Tambah pemain':'Buat agenda');b.type='submit';form.append(b,status);
   form.onsubmit=async e=>{e.preventDefault();if(saving||leaving||!snapshot||!form.reportValidity())return;
@@ -34,10 +34,38 @@ async function start(){
   };
   return form;
  }
+ function agendaControls(a,players){
+  const area=node('div'),msg=node('p');msg.setAttribute('role','status');
+  let loadTicket=0;
+  const command=async(kind,input)=>{
+   if(saving||leaving||!snapshot)return;
+   saving=true;const ticket=epoch,club=selected;
+   try{await api.createWorkspaceItem(kind,input);if(ticket!==epoch||leaving)return;saving=false;await refresh(club);if(kind==='attendance'&&selected===club&&tab==='schedule')document.getElementById('attendance-'+a.id)?.click()}
+   catch(e){if(ticket!==epoch||leaving)return;if(['40001','22023','42501','55000'].includes(e?.message)){saving=false;await refresh(club);return}msg.textContent='Penyimpanan belum terkonfirmasi. Ulangi tindakan yang sama.'}
+   finally{saving=false}
+  };
+  if(['OPEN','CLOSED'].includes(a.status)&&!a.archived_at){
+   area.append(button(a.status==='OPEN'?'Tutup agenda':'Buka kembali agenda',()=>command('agenda-state',{agenda:a.id,action:a.status==='OPEN'?'CLOSE':'REOPEN'})));
+   const panel=node('div'),open=button('Daftar hadir',async()=>{
+    if(saving||leaving||!snapshot)return;const ticket=++loadTicket,version=epoch;panel.replaceChildren(node('p','Memuat kehadiran…'));
+    try{const rows=await api.readAgendaAttendance(a.id);if(ticket!==loadTicket||version!==epoch||!area.isConnected)return;
+     const byId=new Map(rows.map(x=>[x.player_id,x]));panel.replaceChildren();
+     for(const p of players.filter(p=>p.status==='APPROVED')){
+      const row=node('div',undefined,'row');const status=byId.get(p.id)?.status;
+      row.append(node('strong',p.display_name),node('p',status?label(status):'Belum dicatat','muted'));
+      if(a.status==='OPEN'){for(const [value,text] of [['PRESENT','Hadir'],['ABSENT','Tidak hadir']]){const b=button(text,()=>command('attendance',{agenda:a.id,player:p.id,status:value}));b.disabled=status===value;row.append(b)}}
+      panel.append(row);
+     }
+     if(!panel.children.length)panel.append(node('p','Belum ada pemain aktif.'));
+    }catch{if(ticket===loadTicket&&version===epoch&&area.isConnected)panel.replaceChildren(node('p','Kehadiran tidak tersedia. Pilih agenda lagi.'))}
+   });open.id='attendance-'+a.id;area.append(open,panel);
+  }
+  area.append(msg);return area;
+ }
  function render(){
   if(!snapshot||leaving)return;
   const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId),head=section(writable?'Uji migrasi · roster dan agenda':'Uji migrasi · hanya baca');
-  head.append(node('p',writable?'Kandidat terbatas: tambah pemain dan agenda tanpa pembayaran. Fitur lainnya belum diaktifkan.':'Data Supabase. Penyimpanan, transaksi, media dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
+  head.append(node('p',writable?'Kandidat terbatas: roster, agenda dan kehadiran tanpa pembayaran. Fitur lainnya belum diaktifkan.':'Data Supabase. Penyimpanan, transaksi, media dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
   if(d.clubs.length){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>{if(!saving)refresh(sel.value);else sel.value=selected};head.append(sel)}
   head.append(button('Segarkan data',()=>refresh(selected)));
   screen.replaceChildren(node('h1',({home:'Dashboard',team:'Tim',schedule:'Jadwal dan pertandingan',profile:'Profil'})[tab]),head);screen.dataset.page=tab;
@@ -51,7 +79,8 @@ async function start(){
    if(tab==='schedule'&&canAdd){const f=section('Buat agenda klub');f.append(createForm('agenda'));screen.append(f)}
    if(tab==='home'||tab==='schedule'){
     screen.append(list('Season',d.seasons,s=>[s.name,s.starts_on+' – '+s.ends_on+' · '+(s.archived_at?'Arsip':s.cancelled_at?'Dibatalkan':s.registration_open?'Pendaftaran terbuka':'Pendaftaran ditutup')]));
-    screen.append(list('Agenda',d.agendas,a=>[a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status))]));
+    if(tab==='schedule'&&canAdd){const s=section('Agenda');if(!d.agendas.length)s.append(node('p','Belum ada agenda.'));for(const a of d.agendas){record(s,a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status)));s.append(agendaControls(a,d.players))}screen.append(s)}
+    else screen.append(list('Agenda',d.agendas,a=>[a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status))]));
     const teams=new Map(d.teams.map(x=>[x.id,x.label])),comps=new Map(d.competitions.map(x=>[x.id,x.name]));
     screen.append(list('Pertandingan',d.fixtures,f=>[(teams.get(f.home_team_id)||'Tim')+' vs '+(teams.get(f.away_team_id)||'Tim'),[comps.get(f.competition_id),date(f.starts_at),f.status==='FINISHED'&&f.home_score!=null&&f.away_score!=null?f.home_score+' – '+f.away_score:label(f.status)].filter(Boolean).join(' · ')]));
    }
