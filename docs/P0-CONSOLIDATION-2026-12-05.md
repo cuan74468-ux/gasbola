@@ -14,3 +14,6 @@ Baseline `cbb9ebdea89b938e6de1e56f388a7cc2ff7eb462`. PR92 and main CI passed 50 
 - Replace monolithic snapshot incrementally with server-scoped paging, preserve original UX and history.
 - Admin, creative library/CMS, notification and payment/AI service execution remain separate gates. No live activation.
 - GitHub main remains unprotected; require CI on exact candidate before merge. Configure branch protection separately with owner authorization.
+
+## Installed RPC signature checkpoint
+Read-only PostgreSQL catalog inspection confirms all 31 candidate allowlisted RPCs exist, each with one named-argument signature and authenticated EXECUTE, no anon EXECUTE. A sanitized fixture captures actual argument names, required counts and types. Existing compiler tests now validate named arguments and required fields against the catalog; no call is made to live data. This is static contract coverage, not proof of semantic/role/atomicity parity; refresh fixture from actual catalog after schema changes. The 14 staged extension commands are excluded because their RPC is not installed.

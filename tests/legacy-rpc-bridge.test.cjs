@@ -1,5 +1,24 @@
 'use strict';
-const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),{compile,inventory}=require('../scripts/legacy-rpc-bridge.cjs');
+const {test}=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),{compile:compileRaw,inventory}=require('../scripts/legacy-rpc-bridge.cjs');
+const rpcCatalog=require('./fixtures/original-write-rpc-contract.json');
+const catalog=new Map(rpcCatalog.rpcs.map(x=>[x.name,x]));
+// Check every successfully compiled core fixture against actual installed named arguments.
+// The uninstalled extension remains explicitly outside the installed-RPC contract.
+function compile(p,c){
+ const result=compileRaw(p,c);
+ if(result.name==='write_original_extension')return result;
+ const entry=catalog.get(result.name);a.ok(entry,'Uninstalled RPC '+result.name);
+ const keys=Object.keys(result.args);a.ok(keys.every(k=>entry.args.includes(k)),'Unknown named parameter '+result.name+': '+keys.filter(k=>!entry.args.includes(k)).join(','));
+ for(const k of entry.args.slice(0,entry.required))a.ok(Object.hasOwn(result.args,k)&&result.args[k]!==undefined,'Missing required argument '+result.name+'.'+k);
+ a.ok(result.args.p_request,'Missing request receipt '+result.name);
+ return result;
+}
+test('installed RPC contract covers the exact original candidate allowlist',()=>{
+ const client=fs.readFileSync('assets/supabase/client.js','utf8'),match=client.match(/originalWriteNames=new Set\(\[([\s\S]*?)\]\)/);
+ a.ok(match);const names=[...match[1].matchAll(/'([^']+)'/g)].map(x=>x[1]).sort();
+ a.deepEqual([...catalog.keys()].sort(),names);a.equal(catalog.size,31);
+ for(const row of rpcCatalog.rpcs){a.ok(row.required>=1&&row.required<=row.args.length);a.ok(row.args.includes('p_request'));a.equal(new Set(row.args).size,row.args.length)}
+});
 const uuid=n=>'35100000-0000-4000-8000-'+String(n).padStart(12,'0');
 function fixture(){return {legacyRev:46,userId:uuid(1),club:{id:uuid(2),legacyId:'club-old',workspace_kind:'REGULAR',status:'APPROVED',member_status:'APPROVED',role:'OWNER'},profile:{user_id:uuid(1),revision:4,username:'old_name'},players:[{id:uuid(3),legacyId:'member-old',club_id:uuid(2),membership_id:null,status:'APPROVED',revision:7}],agendas:[{id:uuid(4),legacyId:'agenda-old',club_id:uuid(2),revision:9}],attendance:[{club_id:uuid(2),agenda_id:uuid(4),player_id:uuid(3),revision:2}]}}
 function cmd(action,extra={}){return {action,clubId:'club-old',rev:46,requestId:uuid(5),...extra}}
