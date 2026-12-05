@@ -15,8 +15,10 @@ jobs:
       - run: node scripts/check-syntax.cjs
       - run: node --test tests/*.test.cjs
       - run: npm install --no-save --no-package-lock playwright
-      - run: npx playwright install chromium --with-deps
+      - id: browser_setup
+        run: npx playwright install chromium --with-deps
       - name: Verify pinned Supabase browser SDK
+        id: sdk_check
         timeout-minutes: 3
         shell: bash
         run: |
@@ -30,39 +32,71 @@ jobs:
           printf 'SDK SRI: sha384-'
           openssl dgst -sha384 -binary "$sdk_dir/npm-sdk.js" | openssl base64 -A
           printf '\n'
-      - run: node tests/supabase-preview-browser.cjs
-      - run: node tests/supabase-auth-entry-browser.cjs
-      - run: node tests/supabase-main-workspace-browser.cjs
-      - run: node tests/supabase-original-workspace-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-preview-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-auth-entry-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-main-workspace-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-original-workspace-browser.cjs
       - run: node tests/browser-smoke.cjs
-      - run: node tests/v3-browser.cjs
-      - run: node tests/pilot-browser.cjs
-      - run: node tests/pilot-matchday-browser.cjs
-      - run: node tests/pilot-logout-browser.cjs
-      - run: node tests/pilot-matchflow-browser.cjs
-      - run: node tests/pilot-guest-browser.cjs
-      - run: node tests/pilot-media-browser.cjs
-      - run: node tests/pilot-invitation-browser.cjs
-      - run: node tests/pilot-formats-browser.cjs
-      - run: node tests/pilot-workspace-browser.cjs
-      - run: node tests/pilot-onboarding-browser.cjs
-      - run: node tests/pilot-platform-browser.cjs
-      - run: node tests/pilot-league-plan-browser.cjs
-      - run: node tests/pilot-club-profile-browser.cjs
-      - run: node tests/pilot-season-admission-browser.cjs
-      - run: node tests/pilot-player-identity-browser.cjs
-      - run: node tests/pilot-schedule-workspace-browser.cjs
-      - run: node tests/pilot-tactics-browser.cjs
-      - run: node tests/pilot-multi-role-browser.cjs
-      - run: node tests/pilot-fixture-edit-browser.cjs
-      - run: node tests/pilot-team-poster-browser.cjs
-      - run: node tests/pilot-public-cms-browser.cjs
-      - run: node tests/pilot-parity-browser.cjs
-      - run: node tests/pilot-agenda-config-browser.cjs
-      - run: node tests/pilot-sharing-browser.cjs
-      - run: node tests/pilot-social-profile-browser.cjs
-      - run: node tests/brand-browser.cjs
-      - run: node tests/landing-preview-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/v3-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-matchday-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-logout-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-matchflow-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-guest-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-media-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-invitation-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-formats-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-workspace-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-onboarding-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-platform-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-league-plan-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-club-profile-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-season-admission-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-player-identity-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-schedule-workspace-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-tactics-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-multi-role-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-fixture-edit-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-team-poster-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-public-cms-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-parity-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-agenda-config-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-sharing-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-social-profile-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/brand-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/landing-preview-browser.cjs
         env:
           GB_LANDING_QA: ${{ runner.temp }}/gasbola-landing-qa
       - name: Bukti visual landing page
@@ -72,12 +106,16 @@ jobs:
           path: ${{ runner.temp }}/gasbola-landing-qa/*.png
           if-no-files-found: error
           retention-days: 7
-      - run: node tests/internal-workspace-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/internal-workspace-browser.cjs
         env:
           GB_TEST_STUDIO_IMAGES: ${{ runner.temp }}/gasbola-studio-qa
-      - run: node tests/owner-parity-shell-browser.cjs
-      - run: node tests/ui-kit-controls-browser.cjs
-      - run: node tests/motion-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/owner-parity-shell-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/ui-kit-controls-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/motion-browser.cjs
       - name: Bukti visual dashboard dan Studio (data uji)
         uses: actions/upload-artifact@v4
         with:
