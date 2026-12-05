@@ -5,7 +5,7 @@
 // Revisions and UUIDs must come from the verified canonical read projection,
 // never from a user-supplied role or a guessed legacy ID.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity']);
+const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw']);
 const fail=code=>{throw Error(code)};
 function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
 function id(v){need(typeof v==='string'&&UUID.test(v));return v}
@@ -43,13 +43,28 @@ function compile(p,c){
   const own=(c.players||[]).filter(x=>x.club_id===club&&x.membership_id===cl.membership_id&&x.status==='APPROVED');need(own.length===1,'FORBIDDEN');
   return out('manage_club_season_entry',{p_club:club,p_season:id(s.id),p_player:id(own[0].id),p_action:p.action==='season.join'?'JOIN':'LEAVE',p_revision:rev(s.revision),p_reason:''});
  }
- need(match,'FORBIDDEN');
- if(p.action==='member.identity'){
-  fields(p,['memberId','position','jersey']);const m=get(c.players,p.memberId,club);
-  // Membership and player revisions are distinct. Registered identity requires the membership snapshot.
-  need(m.membership_id===null,'MEMBERSHIP_REVISION_REQUIRED');need(cl.role==='OWNER'&&m.status==='APPROVED','FORBIDDEN');
-  return out('manage_club_manual_roster',{p_club:club,p_player:id(m.id),p_action:'IDENTITY',p_expected_revision:rev(m.revision),p_position:pos(p.position),p_jersey:jersey(p.jersey)});
+ if(['cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense'].includes(p.action)){
+  need(['OWNER','TREASURER'].includes(cl.role),'FORBIDDEN');
+  const finance=(action,payload)=>out('manage_club_finance',{p_club:club,p_action:action,p_payload:payload});
+  if(p.action==='cycle.create'){fields(p,['start','end','fee','gkFree']);const start=date(p.start),end=date(p.end);need(start<=end&&!(c.cycles||[]).some(z=>z.club_id===club&&z.starts_on<=end&&z.ends_on>=start),'CYCLE_INVALID_OR_OVERLAP');return finance('CREATE_CYCLE',{start,end,fee:num(p.fee,0,10000000),goalkeeperFree:bool(p.gkFree)})}
+  if(p.action==='due.add'){fields(p,['cycleId','memberId']);const cycle=get(c.cycles,p.cycleId,club),pl=get(c.players,p.memberId,club);need(pl.status==='APPROVED'&&pl.membership_id!==null,'FORBIDDEN');need(!(c.dues||[]).some(z=>z.club_id===club&&z.cycle_id===cycle.id&&z.player_id===pl.id),'DUE_EXISTS');return finance('ADD_DUE',{cycle:id(cycle.id),player:id(pl.id)})}
+  if(p.action==='due.pay'){fields(p,['dueId','paid']);const d=get(c.dues,p.dueId,club);need(p.paid===true&&d.paid===false&&d.amount_idr>0,'DUE_ALREADY_PAID_OR_FREE');return finance('PAY_DUE',{due:id(d.id)})}
+  if(p.action==='cash.expense'){fields(p,['cycleId','title','amount']);const cycle=get(c.cycles,p.cycleId,club);return finance('EXPENSE',{cycle:id(cycle.id),amount:num(p.amount,1,10000000),title:str(p.title,1,180)})}
+  const cash=(c.cash||[]).filter(z=>z.club_id===club),reversed=new Set(cash.filter(z=>z.reversal_of).map(z=>z.reversal_of));let entry;
+  if(p.action==='due.reverse'){fields(p,['dueId','reason']);const due=get(c.dues,p.dueId,club);need(due.paid===true&&due.amount_idr>0,'INVALID_STATE');const matches=cash.filter(z=>z.due_id===due.id&&z.entry_kind==='DUES_PAYMENT'&&z.direction==='IN'&&!reversed.has(z.id));need(matches.length===1,'LEDGER_REVIEW');entry=matches[0]}
+  else{fields(p,['cashId','reason']);entry=get(c.cash,p.cashId,club);need(entry.entry_kind==='EXPENSE'&&entry.direction==='OUT'&&entry.due_id===null&&!reversed.has(entry.id),'INVALID_STATE')}
+  return finance('REVERSE',{entry:id(entry.id),reason:str(p.reason,3,160)});
  }
+ if(['member.identity','member.review','member.status','member.withdraw'].includes(p.action)){
+  const m=get(c.players,p.memberId,club);
+  if(m.membership_id===null){need(p.action==='member.identity'&&cl.role==='OWNER'&&m.status==='APPROVED','FORBIDDEN');fields(p,['memberId','position','jersey']);return out('manage_club_manual_roster',{p_club:club,p_player:id(m.id),p_action:'IDENTITY',p_expected_revision:rev(m.revision),p_position:pos(p.position),p_jersey:jersey(p.jersey)})}
+  const rows=(c.memberships||[]).filter(z=>z.club_id===club&&z.id===m.membership_id&&z.status===m.status);need(rows.length===1,'MEMBERSHIP_REVISION_REQUIRED');const target=rows[0],self=target.id===cl.membership_id,base={p_club:club,p_member:id(target.id),p_expected_revision:rev(target.revision)};
+  if(p.action==='member.identity'){fields(p,['memberId','position','jersey']);need((self||cl.role==='OWNER')&&['APPROVED','PENDING'].includes(m.status),'FORBIDDEN');return out('manage_club_membership',{...base,p_action:'IDENTITY',p_position:pos(p.position),p_jersey:jersey(p.jersey)})}
+  if(p.action==='member.review'){fields(p,['memberId','approve']);need(match&&!self&&target.role==='MEMBER'&&m.status==='PENDING','FORBIDDEN');return out('manage_club_membership',{...base,p_action:bool(p.approve)?'APPROVE':'REJECT'})}
+  if(p.action==='member.withdraw'){fields(p,['memberId','reason']);need(self&&target.role==='MEMBER'&&m.status==='PENDING','FORBIDDEN');return out('manage_club_membership',{...base,p_action:'WITHDRAW',p_reason:str(p.reason??'Batalkan pengajuan anggota',3,180)})}
+  fields(p,['memberId','active','reason']);need(cl.role==='OWNER'&&!self&&target.role!=='OWNER'&&m.status===(bool(p.active)?'INACTIVE':'APPROVED'),'FORBIDDEN');return out('manage_club_membership',{...base,p_action:p.active?'REACTIVATE':'RETIRE',p_reason:str(p.reason,3,180)});
+ }
+ need(match,'FORBIDDEN');
  if(p.action==='guest.configure'){
   fields(p,['dayId','open','cap','cost','caption']);const a=get(c.agendas,p.dayId,club),open=bool(p.open);
   if(!open)need(p.cap===undefined&&p.cost===undefined&&p.caption===undefined);
@@ -189,7 +204,7 @@ function compileSnapshot(p,d,epoch){
  need(['clubs','players','agendas','seasons','attendance'].every(k=>Array.isArray(d[k])),'INVALID_WORKSPACE_RESPONSE');
  const clubs=d.clubs.filter(x=>x.id===p.clubId);need(clubs.length<=1,'INTEGRITY');
  const cl=clubs[0], map=rows=>rows.map(x=>({...x,legacyId:x.id}));
- return compile(p,{legacyRev:epoch,userId:d.userId,profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]});
+ return compile(p,{legacyRev:epoch,userId:d.userId,profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,cycles:map(d.cycles||[]),dues:map(d.dues||[]),cash:map(d.cash||[]),memberships:d.memberships||[],competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]});
 }
 return Object.freeze({compile,compileSnapshot,inventory,actions});
 
