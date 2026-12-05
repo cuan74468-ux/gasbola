@@ -16,7 +16,7 @@
    document.addEventListener('click',e=>{if(e.target.closest('#screen #gbThemeToggle'))toggle()});
    return;
   }
-  const host=document.querySelector('.site-header .theme-host')||document.querySelector('.brand-admin .admin-theme-host')||document.querySelector('.entry-actions,.head-actions,header');if(!host)return;
+  const host=(document.body.classList.contains('landing-reference')?document.querySelector('footer .theme-host'):null)||document.querySelector('.site-header .theme-host')||document.querySelector('.brand-admin .admin-theme-host')||document.querySelector('.entry-actions,.head-actions,header');if(!host)return;
   const b=document.createElement('button');b.type='button';b.id='gbThemeToggle';b.className='theme-toggle';b.onclick=toggle;host.append(b);apply();
  },{once:true});
 })();

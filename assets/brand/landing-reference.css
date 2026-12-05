@@ -1,5 +1,5 @@
 /* Locked reference composition, scoped to the public landing page. No shared app chrome changes. */
-.brand-public.landing-reference {--ref-green:#009b48;--ref-forest:#0b1711;--ref-ink:#0b100d;--ref-paper:#f6f8f4;--ref-muted:#454d47}
+.brand-public.landing-reference {--ref-green:#087d43;--ref-forest:#0b1711;--ref-ink:#0b100d;--ref-paper:#f6f8f4;--ref-muted:#454d47}
 .brand-public.landing-reference .public {background:var(--ref-paper);color:var(--ref-ink)}
 :root[data-theme=dark] .brand-public.landing-reference {--ref-paper:#141414;--ref-ink:#f0f3ef;--ref-muted:#becac0}
 .brand-public.landing-reference .public>header {position:sticky;top:5px;display:flex;justify-content:space-between;align-items:center;max-width:none;width:calc(100% - 18px);height:auto;min-height:62px;gap:22px;margin:5px auto 0;padding:10px max(18px,calc((100% - 1020px)/2));border:0;border-radius:8px;background:#0B1711!important;box-shadow:none}
@@ -16,7 +16,7 @@
 .brand-public.landing-reference .hero-copy>p {font-family:Arial,system-ui,sans-serif;font-size:clamp(15px,1.25vw,18px);line-height:1.5;color:var(--ref-ink);max-width:none;text-wrap:pretty}
 .brand-public.landing-reference .hero-actions {display:flex;justify-content:flex-start;gap:12px;flex-wrap:wrap;margin:6px 0 0;width:100%}
 .brand-public.landing-reference .hero-actions a {display:inline-flex;align-items:center;justify-content:center;text-decoration:none;min-height:44px;border-radius:7px;padding:10px 16px;font-family:Arial,system-ui,sans-serif;font-weight:600;font-size:16px;white-space:nowrap}
-.brand-public.landing-reference .hero-actions a.google-cta {background:#009b48;border:1px solid #009b48;color:white;box-shadow:none}
+.brand-public.landing-reference .hero-actions a.google-cta {background:#087d43;border:1px solid #087d43;color:white;box-shadow:none}
 .brand-public.landing-reference .hero-actions a.google-cta:hover {background:#087640;color:#fff}
 .brand-public.landing-reference .hero-actions a.landing-demo-cta {border:1px solid var(--ref-ink);color:var(--ref-ink);background:transparent}
 .brand-public.landing-reference .hero-actions a.landing-demo-cta:hover {background:#009b4814}
@@ -65,7 +65,7 @@
 .preview-player strong,.preview-player small {display:block;line-height:1.2;overflow-wrap:anywhere}
 .preview-player strong {font-size:9px;font-weight:700}.preview-player small {font-size:8px;margin-top:2px;color:#687269}
 .preview-present {font-size:8px;font-weight:600;padding:4px 6px;border-radius:8px;color:#166b3e;background:#d9f1e2;white-space:nowrap}
-.preview-player:first-child .preview-present {background:#009b48;color:#fff}
+.preview-player:first-child .preview-present {background:#087d43;color:#fff}
 .phone-cash {margin-top:7px}.phone-cash>div {display:flex;justify-content:space-between;gap:5px;margin-top:6px;font-size:9px;color:#626e65}.phone-cash>div b{color:#16834b;font-size:9px}
 .phone-amount {align-items:center;border-top:1px solid #e8ece8;padding-top:5px}.phone-amount strong {color:#0b1711;font-size:11px}
 .phone-tabbar {display:flex;justify-content:space-around;align-items:center;border-top:1px solid #e5eae5;padding:9px 5px 7px;background:#fff}
@@ -75,7 +75,7 @@
 .brand-public.landing-reference .landing-steps {margin:0 0 16px;scroll-margin-top:90px;border-radius:8px;overflow:hidden}
 .landing-steps ol {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin:0;padding:0;list-style:none;background:#009b48}
 .landing-steps li {display:flex;align-items:center;justify-content:space-between;gap:14px;position:relative;padding:14px 26px 14px 24px;min-height:68px;font-family:Arial,system-ui,sans-serif;font-size:17px;font-weight:700;color:#fff;line-height:1.25;background:#0b2418}
-.landing-steps li:first-child {z-index:2}.landing-steps li:nth-child(2) {background:#075737;z-index:1;padding-left:36px}.landing-steps li:nth-child(3){background:#009b48;padding-left:36px}
+.landing-steps li:first-child {z-index:2}.landing-steps li:nth-child(2) {background:#075737;z-index:1;padding-left:36px}.landing-steps li:nth-child(3){background:#087d43;padding-left:36px}
 .landing-steps li:not(:last-child)::after {content:"";position:absolute;right:-21px;top:0;width:22px;height:100%;clip-path:polygon(0 0,100% 50%,0 100%);background:inherit}
 .landing-steps svg {width:38px;height:38px;flex:none}
 .brand-public.landing-reference .hero-media .hero-image {position:static;display:block;width:100%;height:auto;aspect-ratio:2/1;object-fit:cover;object-position:50% 8%;margin:0;max-height:none;z-index:auto}
@@ -92,3 +92,77 @@
 @media(max-width:850px){.brand-public.landing-reference .landing-hero{grid-template-columns:minmax(0,1.95fr) minmax(0,1fr);column-gap:18px;row-gap:22px}.brand-public.landing-reference .landing-hero h1{font-size:clamp(25px,3.7vw,34px)}.brand-public.landing-reference .hero-line{display:none}.brand-public.landing-reference .landing-match{grid-template-columns:1fr}.match-preview-side{border-top:1px solid #e9ece7;border-left:0}.match-scoreboard{grid-template-columns:1fr auto 1fr}.match-events ul{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 8px}.phone-glass{min-height:480px}.landing-steps li{font-size:13px}.landing-steps svg{width:28px;height:28px}}
 @media(max-width:650px){.brand-public.landing-reference main{padding-inline:14px}.brand-public.landing-reference .public>header{position:relative;top:0;flex-wrap:wrap;padding:8px 12px;gap:3px 8px;min-height:54px;width:calc(100% - 12px);border-radius:7px}.brand-public.landing-reference .public>header .brand img{width:132px;max-height:34px}.brand-public.landing-reference .landing-header-cta{margin-left:auto;min-height:44px;padding:7px 10px;font-size:12px}.brand-public.landing-reference .public>header .landing-nav{order:3;width:100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:0}.brand-public.landing-reference .landing-nav a{justify-content:center;font-size:12px;min-height:44px;white-space:normal;text-align:center}.brand-public.landing-reference .landing-hero{grid-template-columns:1fr;grid-template-areas:"copy" "match" "phone";padding-top:26px;row-gap:22px;margin-bottom:24px}.brand-public.landing-reference .landing-hero h1{font-size:clamp(29px,7.5vw,38px);line-height:1.13}.brand-public.landing-reference .hero-copy>p{font-size:15px}.brand-public.landing-reference .hero-actions{gap:8px}.brand-public.landing-reference .hero-actions a{font-size:14px;padding-inline:12px;min-height:44px}.landing-phone{max-width:268px;width:min(100%,268px)}.phone-glass{min-height:500px}.landing-steps ol{grid-template-columns:1fr}.landing-steps li,.landing-steps li:nth-child(n+2){min-height:58px;padding:10px 20px;font-size:16px}.landing-steps li:not(:last-child)::after{display:none}.landing-steps svg{width:32px;height:32px}.brand-public.landing-reference .hero-media .hero-image{height:auto;aspect-ratio:auto;object-fit:contain;object-position:center}.match-preview-heading h2{font-size:12px}.match-events ul{font-size:10px}}
 @media(prefers-reduced-motion:reduce){.brand-public.landing-reference :is(.landing-hero,.landing-match,.landing-phone,.landing-steps,.landing-demo,.landing-demo *){animation:none!important;transition:none!important;scroll-behavior:auto!important}.brand-public.landing-reference .preview-pitch{filter:none}}
+
+/* Clean · Human · Alive: pitch-side lighting, authentic equipment surfaces and finite motion.
+   Decoration is local to the public hero; no moving user data or simulated live updates. */
+.brand-public.landing-reference .landing-hero {isolation:isolate}
+.brand-public.landing-reference .landing-hero::before {
+  display:block;content:"";position:absolute;inset:-12px -12px 0;
+  background:radial-gradient(ellipse at 86% 40%,#41996514,transparent 54%),radial-gradient(ellipse at 12% 90%,#3594570a,transparent 48%);
+  z-index:-1;pointer-events:none;border-radius:16px;
+}
+:root[data-theme=dark] .brand-public.landing-reference .landing-hero::before {
+  background:radial-gradient(ellipse at 85% 42%,#278c5321,transparent 58%);
+}
+.brand-public.landing-reference .landing-hero h1 {text-shadow:0 1px 0 #ffffff2e}
+:root[data-theme=dark] .brand-public.landing-reference .landing-hero h1 {text-shadow:none}
+.brand-public.landing-reference .public>header {box-shadow:0 5px 16px #11271e16}
+.brand-public.landing-reference .landing-nav a {position:relative}
+.brand-public.landing-reference .landing-nav a::after {content:"";height:2px;width:100%;position:absolute;bottom:6px;left:0;background:#6fd39b;transform:scaleX(0);transform-origin:left;pointer-events:none}
+.brand-public.landing-reference .landing-nav a:focus-visible::after,.brand-public.landing-reference .landing-nav a:hover::after {transform:scaleX(1)}
+.brand-public.landing-reference .landing-nav a:hover {text-decoration:none}
+.brand-public.landing-reference .hero-actions a.google-cta {box-shadow:0 3px 0 #07552e,0 8px 18px #087d4329}
+.brand-public.landing-reference .hero-actions a.landing-demo-cta {background:var(--bg-surface);box-shadow:0 2px 7px #0a24100a}
+.brand-public.landing-reference .hero-actions a:active,.brand-public.landing-reference .landing-header-cta:active {transform:translateY(1px)}
+.brand-public.landing-reference .landing-match {border-color:#d8e4da;box-shadow:0 2px 3px #14291c0b,0 10px 28px -9px #16372533}
+.match-preview-main {background:linear-gradient(180deg,#fff,#f3f7f2)}
+.preview-formation {display:inline-flex;align-items:center;gap:5px;box-shadow:0 1px 3px #15271a10}
+.preview-pitch {filter:drop-shadow(0 4px 3px #103a2325)}
+.match-preview-side {background:linear-gradient(180deg,#fff,#fafcf9)}
+.match-scoreboard {position:relative;border-bottom-color:#16834b;background:#fff}
+.match-team .preview-jersey {filter:drop-shadow(0 2px 2px #10281d38)}
+.match-score strong {font-variant-numeric:tabular-nums;letter-spacing:-.04em;text-shadow:0 2px 1px #0b171109}
+.match-events li {border-radius:3px;padding-inline:3px}
+.match-events li:nth-child(odd) {background:#f3f7f2}
+.landing-phone {background:linear-gradient(110deg,#111 5%,#696b67 22%,#1b1c1a 32%,#0b0b0b 80%,#575957 98%);border:1px solid #727670;box-shadow:inset 0 0 0 2px #a7aaa466,inset 0 0 0 4px #131613,0 2px 2px #0003,0 14px 26px -7px #10251a52}
+.landing-phone::before,.landing-phone::after {content:"";position:absolute;left:-3px;width:3px;border-radius:2px 0 0 2px;background:#414641;pointer-events:none}
+.landing-phone::before {height:28px;top:84px}.landing-phone::after {height:47px;top:125px}
+.phone-glass {border:1px solid #111;box-shadow:inset 0 0 0 1px #10181028}
+.phone-brand {background:linear-gradient(180deg,#fff,#f8faf7)}
+.phone-roster,.phone-cash {box-shadow:0 2px 5px #15271a0a}
+.preview-avatar {border:1px solid #d0dcd1;box-shadow:0 1px 3px #20362214}
+.preview-present {display:inline-flex;align-items:center;gap:2px;padding-inline:4px}
+.preview-player:first-child .preview-present {box-shadow:0 1px 3px #087d4330}
+.phone-amount {background:#f1f7f0;border-radius:4px;padding:5px}
+.phone-cash>div b {color:#087345}
+.brand-public.landing-reference .landing-steps {box-shadow:0 5px 16px #133a2420}
+.landing-steps li {isolation:isolate}
+.landing-steps li::before {content:"";position:absolute;inset:0;background:linear-gradient(115deg,#ffffff09,transparent 46%,#0000000a);pointer-events:none;z-index:-1}
+.landing-steps li svg {filter:drop-shadow(0 2px 2px #0002)}
+.brand-public.landing-reference .landing-demo {box-shadow:0 20px 70px #061b1359}
+.brand-public.landing-reference .landing-demo h2 {color:#102017}
+@media (hover:hover) and (pointer:fine) and (prefers-reduced-motion:no-preference) {
+ .brand-public.landing-reference :is(.hero-actions a,.landing-header-cta,.landing-match,.landing-phone,.landing-nav a::after,.landing-steps svg) {transition:transform .22s ease,box-shadow .22s ease,background-color .18s ease}
+ .brand-public.landing-reference .hero-actions a:hover {transform:translateY(-2px)}
+ .brand-public.landing-reference .landing-match:hover {transform:translateY(-3px);box-shadow:0 15px 30px -10px #16372540}
+ .brand-public.landing-reference .landing-phone:hover {transform:translateY(-4px);box-shadow:inset 0 0 0 2px #a7aaa466,inset 0 0 0 4px #131613,0 20px 30px -7px #10251a52}
+ .landing-steps li:hover svg {transform:translateX(2px)}
+}
+@media (prefers-reduced-motion:no-preference) {
+ .brand-public.landing-reference .landing-match {animation:gb-match-arrive .65s cubic-bezier(.2,.75,.3,1) both}
+ .brand-public.landing-reference .landing-phone {animation:gb-phone-arrive .85s cubic-bezier(.2,.75,.3,1) both}
+ .brand-public.landing-reference .match-score .live-dot {animation:gb-preview-pulse 1.3s ease-out 3}
+ .brand-public.landing-reference .preview-tactical-paths {animation:gb-route-reveal 1.25s ease-out both}
+ @keyframes gb-match-arrive {from{transform:translateY(9px);opacity:.7}to{transform:translateY(0);opacity:1}}
+ @keyframes gb-phone-arrive {from{transform:translateY(13px);opacity:.75}to{transform:translateY(0);opacity:1}}
+ @keyframes gb-preview-pulse {0%,100%{box-shadow:0 0 0 0 #cf494430}55%{box-shadow:0 0 0 4px #cf494400}}
+ @keyframes gb-route-reveal {from{stroke-dashoffset:18;opacity:.15}to{stroke-dashoffset:0;opacity:.72}}
+}
+@media(max-width:650px) {
+ .brand-public.landing-reference .landing-hero::before {inset:0 -8px;background:radial-gradient(ellipse at 50% 70%,#41996512,transparent 60%)}
+ .brand-public.landing-reference .landing-phone {box-shadow:inset 0 0 0 2px #a7aaa466,inset 0 0 0 4px #131613,0 11px 22px -8px #10251a52}
+}
+@media(prefers-reduced-motion:reduce) {
+ .brand-public.landing-reference :is(.landing-match,.landing-phone,.match-score .live-dot,.preview-tactical-paths,.landing-nav a::after,.landing-steps svg,.hero-actions a,.landing-header-cta) {animation:none!important;transition:none!important}
+ .brand-public.landing-reference :is(.landing-match,.landing-phone,.hero-actions a,.landing-header-cta):active {transform:none}
+}
