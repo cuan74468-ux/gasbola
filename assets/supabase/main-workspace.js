@@ -23,7 +23,8 @@ async function start(){
  const mediaUrls=new Set();const clearMedia=()=>{for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear()};
  window.addEventListener('pagehide',clearMedia);
  const clear=()=>{attendancePanel=null;attendanceUnknown=false;closeEditor();clearMedia();pages.clear();epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
- function unavailable(message,login=false){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
+ function unavailable(message,login=false,code=null){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(code)p.append(node('small','Kode pemeriksaan: '+code,'muted'));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
+ function safeReadError(e,stage){const v=e?.message||'';if(['SESSION_REQUIRED','AUTH_REQUIRED','SESSION_CHANGED','42501','session_not_found','refresh_token_not_found','Auth session missing!'].includes(v)||e?.name==='AuthSessionMissingError')return {code:'SESSION',login:true,text:'Sesi atau akses akun belum tersedia. Verifikasi Google pada tab ini.'};if(stage==='RENDER')return {code:'RENDER',login:false,text:'Data diterima, tetapi tampilan belum berhasil dibangun.'};const allowed=['WORKSPACE_CHANGED','INVALID_WORKSPACE_RESPONSE','PGRST202','PGRST301','PGRST116','57014','SDK_UNAVAILABLE'];return {code:allowed.includes(v)?v:'READ',login:false,text:'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.'}}
  function createForm(kind){
   const form=node('form');form.id=kind==='player'?'gbCandidatePlayer':kind==='season'?'gbCandidateSeason':'gbCandidateAgenda';
   const field=(labelText,name,type,values)=>{const l=node('label',labelText),e=node(type==='select'?'select':'input');e.name=name;e.required=true;if(type==='select'){for(const [v,t] of values){const o=node('option',t);o.value=v;e.append(o)}}else e.type=type;l.append(e);form.append(l);return e};
@@ -590,15 +591,22 @@ async function start(){
   if(tab==='profile'){const p=section('Profil akun');if(d.profile)record(p,d.profile.display_name,[d.profile.city,d.profile.position,d.profile.username].filter(Boolean).join(' · '));else p.append(node('p','Profil lama belum tersedia pada database tujuan.'));screen.append(p,folded('Foto profil',migratedMedia('PROFILE')))}
   nav.hidden=false;logout.hidden=false;for(const b of nav.querySelectorAll('[data-tab]')){b.hidden=!routes.has(b.dataset.tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
  }
- async function refresh(club){
+ let refreshFlight=null,queuedRefresh=null;
+ async function readOnce(club){
   if(leaving||!api||saving||attendanceUnknown)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
-  try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;render()}
-  catch(e){if(ticket!==epoch||leaving)return;unavailable(['SESSION_REQUIRED','AUTH_REQUIRED','42501'].includes(e?.message)?'Akun atau akses klub belum tersedia. Periksa kembali identitas Google.':'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.',true)}
+  let stage='READ';try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;stage='RENDER';render()}
+  catch(e){if(ticket!==epoch||leaving)return;const err=safeReadError(e,stage);unavailable(err.text,err.login,err.code)}
+ }
+ function refresh(club){
+  if(leaving||!api||saving||attendanceUnknown)return Promise.resolve();
+  if(refreshFlight){queuedRefresh={club};return refreshFlight}
+  refreshFlight=(async()=>{let next={club};while(next&&!leaving){queuedRefresh=null;await readOnce(next.club);next=queuedRefresh}})().finally(()=>{refreshFlight=null;queuedRefresh=null});
+  return refreshFlight;
  }
  nav.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!snapshot||saving||!routes.has(b.dataset.tab))return;navigate(b.dataset.tab)});
  window.addEventListener('popstate',()=>{if(snapshot&&!editorOpen&&!attendanceUnknown){tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';render()}});
  window.addEventListener('pageshow',e=>{if(e.persisted&&!leaving)refresh(null)});
- document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&api&&!leaving&&!editorOpen)refresh(selected)});
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&api&&!leaving&&!editorOpen&&!refreshFlight)refresh(selected)});
  logout.onclick=async()=>{if(leaving||!api||saving)return;if(attendanceUnknown&&!window.confirm('Ada pencatatan belum terkonfirmasi. Jika keluar, periksa histori sebelum mencoba lagi. Tetap keluar?'))return;leaving=true;clear();try{await api.logout();unavailable('Anda sudah keluar dari sesi Supabase.',true)}catch{unavailable('Pencabutan sesi belum terkonfirmasi. Tutup tab sebelum masuk kembali.',true)}};
  try{
   const cfg=window.GASBOLA_SUPABASE_PREVIEW;

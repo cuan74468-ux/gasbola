@@ -16,7 +16,12 @@ const server=http.createServer((req,res)=>{const p=path.resolve(root,new URL(req
  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
  assert.equal(gas,0);assert.equal(await page.evaluate(()=>window.testCalls.every(x=>x[0]==='get_workspace_read_snapshot')),true);
  await page.locator('#signout').click();await page.getByText('Anda sudah keluar dari sesi Supabase.').waitFor();assert.equal(await page.locator('#screen').getByText('Owner uji',{exact:true}).count(),0);assert.equal(gas,0);
- console.log('PASS: existing app shell Supabase read-only routing and logout');
+ const concurrent=await browser.newPage();
+ await concurrent.addInitScript(()=>{let active=0,max=0;window.readMax=()=>max;const c='35100000-0000-4000-8000-000000000001';window.supabase={createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}}),onAuthStateChange(fn){setTimeout(()=>fn('SIGNED_IN',{user:{id:'owner'}}),10);return {data:{subscription:{unsubscribe(){}}}}}},rpc:async()=>{active++;max=Math.max(max,active);await new Promise(r=>setTimeout(r,100));active--;return {data:{contract:'GASBOLA_WORKSPACE_READ_V1',userId:'owner',profile:null,clubs:[{id:c,name:'Klub impor',role:'OWNER',status:'APPROVED',member_status:'APPROVED'}],selectedClubId:c,players:[],agendas:[],seasons:[],competitions:[],teams:[],fixtures:[],writeEnabled:false,demoEnabled:false,paymentEnabled:false}}}}}}});
+ await concurrent.goto('http://127.0.0.1:'+server.address().port+'/app.html?uat=read');
+ await concurrent.locator('#screen').getByText('Klub impor',{exact:true}).last().waitFor();assert.equal(await concurrent.evaluate(()=>window.readMax()),1);
+ await concurrent.close();
+ console.log('PASS: existing app shell Supabase read-only routing, serialized concurrent refresh and logout');
  const candidate=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
  await candidate.route('https://script.google.com/**',r=>{gas++;return r.abort()});
  await candidate.route('**/assets/supabase/app-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.GASBOLA_APP_BACKEND={mode:'supabase-uat'}"}));

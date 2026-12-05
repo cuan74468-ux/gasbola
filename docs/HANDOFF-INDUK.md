@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Post-import UAT:** actual data preserved, client read hotfix serialized refresh and safe diagnostics. Root cause still unconfirmed; browser retest required. No reimport.
+
 **PERMANENT UAT IMPORT COMMITTED:** 5 identities, 4 clubs, 17 players, both batches RECONCILED. Do not repeat import. Existing Apps Script paused, main default legacy, UAT read-only available. Production cutover not authorized. See STATUS.md latest.
 
 **Founder authorized UAT import preparation.** Explicit separate UAT-import stage, read-only opt-in candidate, post-import browser acceptance mandatory. Source freeze and exact digest still required. Read STATUS.md.
