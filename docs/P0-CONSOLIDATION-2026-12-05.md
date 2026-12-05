@@ -17,3 +17,6 @@ Baseline `cbb9ebdea89b938e6de1e56f388a7cc2ff7eb462`. PR92 and main CI passed 50 
 
 ## Installed RPC signature checkpoint
 Read-only PostgreSQL catalog inspection confirms all 31 candidate allowlisted RPCs exist, each with one named-argument signature and authenticated EXECUTE, no anon EXECUTE. A sanitized fixture captures actual argument names, required counts and types. Existing compiler tests now validate named arguments and required fields against the catalog; no call is made to live data. This is static contract coverage, not proof of semantic/role/atomicity parity; refresh fixture from actual catalog after schema changes. The 14 staged extension commands are excluded because their RPC is not installed.
+
+## Transaction recovery hardening
+Original candidate now records a request-ID-only marker in account-scoped sessionStorage before RPC dispatch. It fails closed if storage is unavailable, retains marker on ambiguous network/SQLSTATE 40003 outcomes, and clears it only on a confirmed response or known rollback. Same-tab reload cannot silently reset an ambiguous write. This is not cross-device or server-side durable recovery; explicit operator reconciliation and a server receipt lookup are still required, and there is no automatic replay or browser self-clear. No live writes enabled. Tests use synthetic RPC and storage fixtures.
