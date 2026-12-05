@@ -86,8 +86,11 @@ function fixture() {
     await close();
 
     await nav('Tim');
-    assert.match(await page.locator('.hero .team-id').innerText(), /#1234ABCD/);
-    await button('Poster pemain').click();
+    assert.match(await page.locator('.gb-club-id').innerText(), /#1234ABCD/);
+    const identity=page.locator('[data-club-panel=identity]');
+    assert.equal(await identity.getAttribute('open'),null);
+    await identity.locator('summary').click();
+    await button('Poster pemain',identity).click();
     await image.waitFor();
     assert.match(await image.getAttribute('alt'), /GK · #12 · Kota Contoh · Klub Contoh Utara · Main 1 · Gol 0 · Assist 0 · Save 1 · Own goal 0 · MOTM 0/);
     assert.deepEqual(await image.evaluate(async img => {
