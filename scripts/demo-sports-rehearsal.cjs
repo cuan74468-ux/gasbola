@@ -41,6 +41,6 @@ function build({chunks,accountRows,demoRows}){
  }
  }
  out.push("do $$ begin if "+Object.entries(counts).map(([t,n])=>'(select count(*) from public.'+t+')<>'+n).concat(["exists(select 1 from public.club_memberships)","exists(select 1 from public.profiles)","exists(select 1 from public.match_fixtures where status='SCHEDULED' and home_score is not null)"]).join(' or ')+" then raise exception 'DEMO_RECONCILIATION';end if;end $$;","select 'PASS: demo sports history rollback rehearsal' as result;",'rollback;');
- return {sql:out.join('\n'),report:{sourceRevision:s.rev,counts,finished,finishedGoals,scheduledEvents,authUsersCreated:0,unmapped:['demo profile and owner entitlement','legacy invite code','business draft','finance cycle/dues/cash','audit/receipts','media','source competition kind and format','historical event timestamps and clean sheets','scheduled fixture played/motm metadata'],importAuthorized:false}};
+ return {sql:out.join('\n'),statements:out.slice(5,-3),report:{sourceRevision:s.rev,counts,finished,finishedGoals,scheduledEvents,authUsersCreated:0,unmapped:['demo profile and owner entitlement','legacy invite code','business draft','finance cycle/dues/cash','audit/receipts','media','source competition kind and format','historical event timestamps and clean sheets','scheduled fixture played/motm metadata'],importAuthorized:false}};
 }
 module.exports={build};

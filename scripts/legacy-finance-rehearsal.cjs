@@ -38,4 +38,4 @@ function rehearsal(regular,demo){
  const tables=['clubs','club_players','club_memberships','profiles','club_dues_cycles','club_dues','club_cash_entries'];
  return {sql:["begin;","set local standard_conforming_strings=on;","set local statement_timeout='30s';","lock table "+tables.map(t=>'public.'+t).join(',')+' in share row exclusive mode;', "do $$ begin if "+tables.map(t=>'exists(select 1 from public.'+t+')').join(' or ')+" then raise exception 'TARGET_NOT_EMPTY'; end if; end $$;",...a.statements,...b.statements,a.check,b.check,"select 'PASS: isolated legacy finance reconciliation' as result;","rollback;"].join('\n'),report:[a.report,b.report]};
 }
-module.exports={rehearsal};
+module.exports={rehearsal,build};

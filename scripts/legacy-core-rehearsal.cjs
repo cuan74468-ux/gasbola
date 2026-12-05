@@ -61,6 +61,6 @@ function build({accounts,state,identities},{shapeOnly=false}={}){
  for(const d of state.days){requireValid(!d.external&&!d.agendaPlan&&!d.preparation&&!d.openGuest,'UNSUPPORTED_AGENDA_DETAIL');record('transform.legacy_agenda_internal_match');insert('club_agendas',['id','club_id','kind','starts_at','venue','capacity','status','archived_at','guest_open','guest_capacity'],[stableId('agenda',d.id),stableId('club',d.clubId),...['INTERNAL_MATCH',d.date+'T'+d.time+':00+07:00',d.venue,d.capacity,d.status,d.archivedAt??null,false,0].map(literal)])}
  out.push("do $$ begin if "+Object.entries(counts).map(([t,n])=>'(select count(*) from public.'+t+')<>'+n).join(' or ')+" then raise exception 'RECONCILIATION_COUNT_MISMATCH'; end if; end $$;");
  out.push("select 'PASS: reusable legacy core rollback rehearsal' as result;","rollback;");
- return {sql:out.join('\n'),report:{sourceRevision:state.rev,mode:shapeOnly?'STRUCTURE_ONLY':'VERIFIED_IDENTITY_ONLY',counts,unresolvedMemberships:unresolved,reconciliation:Array.from(loss,([path,count])=>({path,count})).sort((a,b)=>a.path.localeCompare(b.path)),importAuthorized:false}};
+ return {sql:out.join('\n'),statements:out.slice(5,-3),report:{sourceRevision:state.rev,mode:shapeOnly?'STRUCTURE_ONLY':'VERIFIED_IDENTITY_ONLY',counts,unresolvedMemberships:unresolved,reconciliation:Array.from(loss,([path,count])=>({path,count})).sort((a,b)=>a.path.localeCompare(b.path)),importAuthorized:false}};
 }
 module.exports={build};
