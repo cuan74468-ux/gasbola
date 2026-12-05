@@ -80,21 +80,48 @@ async function start(){
    }catch{if(ticket===epoch&&area.isConnected)panel.replaceChildren(node('p','Data pemain berubah atau tidak tersedia. Segarkan data klub.'))}
   }),panel,msg);return area;
  }
- function formationControls(s,plan){
-  const area=node('details'),panel=node('div'),msg=node('p');area.append(node('summary','Formasi sebelum undian'));msg.setAttribute('role','status');
-  area.append(button('Muat formasi',async()=>{
-   if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat formasi…'));
-   try{const drafts=await api.readFormationDrafts(s.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren();
-    const pp=plan.team_preparation?.playersPerTeam,n=plan.plan_teams;if(!Number.isInteger(pp)||pp<5||pp>11||!Number.isInteger(n)||n<2||n>8)return;
-    for(let slot=1;slot<=n;slot++){const d=drafts.find(x=>x.team_slot===slot),sec=node('details');sec.append(node('summary',plan.team_preparation.teams?.[slot-1]?.label||'Tim '+slot));
-     const form=node('form'),pitch=node('div');pitch.style.cssText='position:relative;aspect-ratio:3/4;background:#167044;border:2px solid white;border-radius:8px;overflow:hidden;max-width:320px;margin:12px auto';
-     const mid=node('div');mid.style.cssText='position:absolute;top:50%;width:100%;border-top:1px solid white;pointer-events:none';pitch.append(mid);
-     form.append(pitch,node('p','Pilih posisi dengan mengubah koordinat 5–95. Formasi disimpan sebagai titik, bukan pemain tertentu.'));
-     const fields=[];for(let i=0;i<pp;i++){const value=d?.points?.[i]??{x:i===0?50:20+(i-1)%3*30,y:i===0?90:65-Math.floor((i-1)/3)*20};const dot=node('span',String(i+1));dot.style.cssText='position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#111;min-width:24px;height:24px;display:grid;place-items:center;font-weight:bold';pitch.append(dot);const line=node('div'),x=node('input'),y=node('input');for(const [input,key] of [[x,'x'],[y,'y']]){input.type='number';input.min=5;input.max=95;input.step=1;input.required=true;input.value=value[key];input.setAttribute('aria-label','Posisi '+(i+1)+' '+key)}const redraw=()=>{dot.style.left=Math.max(5,Math.min(95,Number(x.value)))+'%';dot.style.top=Math.max(5,Math.min(95,Number(y.value)))+'%'};x.oninput=redraw;y.oninput=redraw;redraw();line.append(node('span','Posisi '+(i+1)),x,y);form.append(line);fields.push({x,y})}
-     const b=node('button','Simpan formasi');b.type='submit';form.append(b);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())runManagement('formation',{season:s.id,slot,action:'SAVE',points:fields.map(p=>({x:Number(p.x.value),y:Number(p.y.value)}))},msg)};sec.append(form);if(d)sec.append(reasonForm('Kosongkan draft',reason=>runManagement('formation',{season:s.id,slot,action:'CLEAR',reason},msg)));panel.append(sec)
-    }
-   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Formasi tidak tersedia. Segarkan data season.'))}
-  }),panel,msg);return area;
+ function formationControls(s,plan,context='season'){
+  const area=node('details'),panel=node('div'),msg=node('p');area.classList.add('gb-formation-editor');area.append(node('summary','Papan formasi'));msg.setAttribute('role','status');
+  const kind=context==='agenda'?'agenda-formation':'formation',parent=context==='agenda'?{agenda:s.id}:{season:s.id};
+  const command=async(input)=>{
+   if(saving||leaving||attendanceUnknown||!snapshot)return;saving=true;const version=epoch,club=selected;msg.textContent='Menyimpan formasi…';
+   try{await api.createWorkspaceItem(kind,{...parent,...input});if(version!==epoch||leaving)return;saving=false;await refresh(club);
+    if(context==='agenda'&&tab==='schedule'&&selected===club)document.getElementById('agenda-plan-'+s.id)?.click();
+   }catch(e){if(version===epoch&&area.isConnected)msg.textContent=['40001','22023','42501','55000','INVALID_INPUT'].includes(e?.message)?'Formasi ditolak atau data berubah. Periksa rencana dan segarkan.':'Simpan belum terkonfirmasi. Ulangi dengan formasi yang sama.'}
+   finally{saving=false}
+  };
+  const load=button('Muat papan formasi',async()=>{
+   if(saving||leaving||attendanceUnknown||!snapshot)return;const version=epoch;saving=true;panel.replaceChildren(node('p','Memuat formasi…'));
+   try{const drafts=await (context==='agenda'?api.readAgendaFormationDrafts(s.id):api.readFormationDrafts(s.id));if(version!==epoch||!area.isConnected)return;panel.replaceChildren();
+    const pp=plan.team_preparation?.playersPerTeam,n=plan.plan_teams;if(!Number.isInteger(pp)||pp<5||pp>11||!Number.isInteger(n)||n<2||n>8){panel.append(node('p','Simpan rencana tim terlebih dahulu.'));return}
+    const teamSelect=node('select'),host=node('div');teamSelect.setAttribute('aria-label','Pilih tim untuk formasi');
+    for(let slot=1;slot<=n;slot++){const o=node('option',plan.team_preparation.teams?.[slot-1]?.label||'Tim '+slot);o.value=String(slot);teamSelect.append(o)}
+    const forms=new Map();panel.append(teamSelect,host);const build=slot=>{
+     const d=drafts.find(x=>x.team_slot===slot),form=node('form'),pitch=node('div',undefined,'gb-supa-pitch'),field=node('div',undefined,'gb-supa-pitch-markings');field.setAttribute('aria-hidden','true');pitch.append(field);
+     const instructions=node('p','Geser nomor posisi pada lapangan, atau gunakan tombol panah saat posisi dipilih. Ini rancangan posisi, belum susunan pemain resmi.');
+     form.append(instructions,pitch);const advanced=node('details');advanced.append(node('summary','Atur koordinat manual'));const fields=[];
+     const clamp=v=>Math.max(5,Math.min(95,Math.round(v)));
+     const base=Array.from({length:pp},(_,i)=>({x:i===0?50:20+(i-1)%3*30,y:i===0?90:65-Math.floor((i-1)/3)*20}));
+     const color=plan.team_preparation.teams?.[slot-1]?.color;
+     for(let i=0;i<pp;i++){const value=d?.points?.[i]??base[i],dot=button(String(i+1),()=>{}),line=node('div',undefined,'gb-supa-coordinate'),x=node('input'),y=node('input');
+      dot.classList.add('gb-supa-position');dot.setAttribute('aria-label','Posisi '+(i+1));if(typeof color==='string'&&/^#[0-9a-f]{6}$/i.test(color))dot.style.borderColor=color;
+      for(const [input,key] of [[x,'x'],[y,'y']]){input.type='number';input.min=5;input.max=95;input.step=1;input.required=true;input.value=value[key];input.setAttribute('aria-label','Posisi '+(i+1)+' '+key)}
+      const redraw=()=>{dot.style.left=clamp(Number(x.value))+'%';dot.style.top=clamp(Number(y.value))+'%';dot.setAttribute('aria-label','Posisi '+(i+1)+', X '+x.value+', Y '+y.value)};
+      const move=(vx,vy)=>{x.value=clamp(vx);y.value=clamp(vy);redraw()};const pointer=e=>{const rect=pitch.getBoundingClientRect();if(rect.width&&rect.height)move((e.clientX-rect.left)*100/rect.width,(e.clientY-rect.top)*100/rect.height)};
+      dot.addEventListener('pointerdown',e=>{if(saving||e.button!==0)return;e.preventDefault();dot.focus();dot.setPointerCapture(e.pointerId)});
+      dot.addEventListener('pointermove',e=>{if(!saving&&dot.hasPointerCapture(e.pointerId))pointer(e)});
+      dot.addEventListener('pointerup',e=>{if(dot.hasPointerCapture(e.pointerId))dot.releasePointerCapture(e.pointerId)});
+      dot.addEventListener('keydown',e=>{const dir={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(!dir||saving)return;e.preventDefault();move(Number(x.value)+dir[0]*(e.shiftKey?5:1),Number(y.value)+dir[1]*(e.shiftKey?5:1))});
+      x.oninput=y.oninput=redraw;redraw();pitch.append(dot);line.append(node('span','Posisi '+(i+1)),x,y);advanced.append(line);fields.push({x,y,move})
+     }
+     const controls=node('div',undefined,'gb-supa-formation-actions');controls.append(button('Reset posisi lokal',()=>{if(!saving)fields.forEach((p,i)=>p.move(base[i].x,base[i].y))}));const save=node('button','Simpan formasi');save.type='submit';controls.append(save);form.append(advanced,controls);
+     form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())command({slot,action:'SAVE',points:fields.map(p=>({x:Number(p.x.value),y:Number(p.y.value)}))})};
+     const wrapper=node('div');wrapper.append(node('p',d?'Draft tersimpan':'Rancangan awal · belum tersimpan'),form);if(d)wrapper.append(reasonForm('Hapus draft',reason=>command({slot,action:'CLEAR',reason})));return wrapper;
+    };
+    const show=()=>{if(saving&&host.children.length)return;const slot=Number(teamSelect.value);if(!forms.has(slot))forms.set(slot,build(slot));host.replaceChildren(forms.get(slot))};teamSelect.onchange=show;show();
+   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Formasi tidak tersedia. Segarkan data.'))}
+   finally{saving=false}
+  });area.append(load,panel,msg);return area;
  }
  function leagueControls(s){
   const area=node('details'),panel=node('div'),msg=node('p');area.append(node('summary','Konfigurasi liga dan undian tim'));msg.setAttribute('role','status');
@@ -175,6 +202,7 @@ async function start(){
      record(panel,'Rencana tersimpan',p.plan_teams+' tim · '+p.plan_match_count+' laga · '+p.plan_duration_minutes+' menit');
      panel.append(node('p','Peserta '+n+' · minimum sistem '+min+' · target susunan '+target+'. Kuota maksimum bukan syarat undian.'));
      if(n<target)panel.append(node('p','Susunan belum mencapai target pemain per tim. Periksa aturan komunitas sebelum melanjutkan.'));
+     if(p.status==='OPEN')panel.append(formationControls(a,p,'agenda'));
      const generate=button('Undi tim dan buat pertandingan',()=>{if(window.confirm('Buat pertandingan resmi dari '+n+' peserta sah? Kehadiran akan dikunci dan tamu pending ditolak.'))command('agenda-generate',{agenda:a.id})});
      generate.disabled=!enough;panel.append(generate);if(!enough)panel.append(node('p',n<min?'Tambahkan peserta hadir hingga minimal '+min+'.':'Jumlah peserta melampaui batas undian sistem (100).'));
     }

@@ -263,6 +263,20 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   });
   if(workspace!==w||ticket!==teamTicket)throw Error('WORKSPACE_CHANGED');teamEdit={workspace:w,id,teams:result.teams.map(t=>({...t})),players:result.players.map(p=>({...p}))};return result;
  }
+ async function readAgendaFormationDrafts(id){
+  if(workspaceBusy)throw Error('BUSY');const w=candidateScope(),a=w.agendas.find(x=>x.id===id),d=agendaPlan;
+  if(!uuid(id)||!a||a.kind!=='INTERNAL_MATCH'||a.status!=='OPEN'||a.archived_at||!revision(a.revision)||d?.workspace!==w||d.id!==id||d.linked||w.competitions.some(x=>x.agenda_id===id))throw Error('FORBIDDEN');
+  const pp=d.plan.team_preparation?.playersPerTeam,n=d.plan.plan_teams;
+  if(!Number.isInteger(pp)||pp<5||pp>11||!Number.isInteger(n)||n<2||n>8)throw Error('PLAN_REQUIRED');formation=null;
+  const rows=await guarded(async user=>{
+   if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');
+   const result=await client.from('formation_drafts').select('agenda_id,team_slot,points,revision').eq('club_id',w.club.id).eq('agenda_id',id).order('team_slot',{ascending:true}).limit(9);
+   const current=unwrap(await client.from('club_agendas').select('id,revision').eq('club_id',w.club.id).eq('id',id).single());
+   if(!current||current.id!==id||current.revision!==a.revision)throw Error('WORKSPACE_CHANGED');return result;
+  });
+  if(workspace!==w||agendaPlan!==d||!Array.isArray(rows)||rows.length>n||new Set(rows.map(x=>x?.team_slot)).size!==rows.length||rows.some(x=>!x||x.agenda_id!==id||!revision(x.revision)||!Number.isInteger(x.team_slot)||x.team_slot<1||x.team_slot>n||!Array.isArray(x.points)||x.points.length!==pp||x.points.some(p=>!p||Object.keys(p).length!==2||!['x','y'].every(k=>Number.isInteger(p[k])&&p[k]>=5&&p[k]<=95))))throw Error('INVALID_WORKSPACE_RESPONSE');
+  formation={workspace:w,id,context:'agenda',slots:new Set(rows.map(r=>r.team_slot))};return rows;
+ }
  async function readFormationDrafts(id){
   if(workspaceBusy)throw Error('BUSY');const w=candidateScope(),s=w.seasons.find(x=>x.id===id);
   if(!uuid(id)||!s||leaguePlan?.workspace!==w||leaguePlan.id!==id)throw Error('FORBIDDEN');
@@ -274,7 +288,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    if(!current||current.id!==id||current.revision!==s.revision)throw Error('WORKSPACE_CHANGED');return result;
   });
   if(workspace!==w||leaguePlan!==plan||!Array.isArray(rows)||rows.length>8||new Set(rows.map(x=>x.team_slot)).size!==rows.length||rows.some(x=>x.season_id!==id||!Number.isInteger(x.team_slot)||x.team_slot<1||x.team_slot>8||!Array.isArray(x.points)))throw Error('INVALID_WORKSPACE_RESPONSE');
-  formation={workspace:w,id,slots:new Set(rows.map(r=>r.team_slot))};return rows;
+  formation={workspace:w,id,context:'season',slots:new Set(rows.map(r=>r.team_slot))};return rows;
  }
  async function readReplacementOptions(id){
   if(workspaceBusy)throw Error('BUSY');
@@ -404,9 +418,18 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
     if(ids.length!==pool.length||new Set(ids).size!==ids.length||ids.some(id=>!pool.some(p=>p.id===id)))throw Error('INVALID_INPUT');
    }
    name='edit_club_competition_teams';args={p_club:club.id,p_competition:comp.id,p_revision:comp.revision,p_action:action,p_teams:input.teams,p_reason:input.reason};
+  }else if(kind==='agenda-formation'){
+   const a=w.agendas.find(x=>x.id===input.agenda),d=agendaPlan,slot=input.slot,action=input.action,n=d?.plan.plan_teams,pp=d?.plan.team_preparation?.playersPerTeam;
+   if(!a||!uuid(input.agenda)||a.kind!=='INTERNAL_MATCH'||a.status!=='OPEN'||a.archived_at||!revision(a.revision)||w.competitions.some(x=>x.agenda_id===a.id)||d?.workspace!==w||d.id!==a.id||d.linked||formation?.workspace!==w||formation.id!==a.id||formation.context!=='agenda'||!Number.isInteger(n)||!Number.isInteger(pp)||pp<5||pp>11||!Number.isInteger(slot)||slot<1||slot>n)throw Error('INVALID_INPUT');
+   if(action==='SAVE'){
+    if(!strict(['agenda','slot','action','points'])||!Array.isArray(input.points)||input.points.length!==pp||input.points.some(p=>!p||Object.keys(p).length!==2||!['x','y'].every(k=>Number.isInteger(p[k])&&p[k]>=5&&p[k]<=95)))throw Error('INVALID_INPUT');
+   }else if(action==='CLEAR'){
+    if(!strict(['agenda','slot','action','reason'])||!formation.slots.has(slot)||!str(input.reason,180)||input.reason.length<3)throw Error('INVALID_INPUT');
+   }else throw Error('INVALID_INPUT');
+   name='manage_club_formation_draft';args={p_club:club.id,p_season:null,p_agenda:a.id,p_revision:a.revision,p_slot:slot,p_action:action,p_points:action==='SAVE'?input.points:null,p_reason:input.reason??''};
   }else if(kind==='formation'){
    const s=w.seasons.find(x=>x.id===input.season),action=input.action,slot=input.slot;
-   if(!s||!revision(s.revision)||s.archived_at||s.cancelled_at||w.competitions.some(x=>x.season_id===s.id)||formation?.workspace!==w||formation.id!==s.id||leaguePlan?.workspace!==w||leaguePlan.id!==s.id||!Number.isInteger(slot)||slot<1||slot>leaguePlan.teams)throw Error('INVALID_INPUT');
+   if(!s||!revision(s.revision)||s.archived_at||s.cancelled_at||w.competitions.some(x=>x.season_id===s.id)||formation?.workspace!==w||formation.id!==s.id||formation.context!=='season'||leaguePlan?.workspace!==w||leaguePlan.id!==s.id||!Number.isInteger(slot)||slot<1||slot>leaguePlan.teams)throw Error('INVALID_INPUT');
    if(action==='SAVE'){
     if(!strict(['season','slot','action','points'])||!Array.isArray(input.points)||input.points.length!==leaguePlan.playersPerTeam||input.points.some(p=>!p||Object.keys(p).length!==2||!['x','y'].every(k=>Number.isInteger(p[k])&&p[k]>=5&&p[k]<=95)))throw Error('INVALID_INPUT');
    }else if(action==='CLEAR'){
@@ -458,7 +481,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readCompetitionResults,readTeamEditor,readFormationDrafts,readReplacementOptions,createWorkspaceItem,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
