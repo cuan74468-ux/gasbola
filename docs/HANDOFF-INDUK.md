@@ -1,10 +1,12 @@
 # GASBOLA — HANDOFF INDUK LINTAS SESI
 
-Checkpoint: 4 Desember 2026 WIB. Dokumen operasional hidup, bukan masterplan produk baru.
+Checkpoint: 5 Desember 2026 WIB. Dokumen operasional hidup, bukan masterplan produk baru.
 Pemilik produk: Founder Linggau AI Studio. Pelaksana: AI pengembang/auditor yang memiliki akses terotorisasi.
 Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; aplikasi lama masih merupakan pilot legacy, bukan rilis komersial.
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
+
+**Checkpoint terbaru:** baca heading pertama STATUS.md, bagian "formasi agenda dan kesinambungan lintas sesi", dan kontrak lengkap pada tab privat Drive "Kontrak Kebutuhan & UAT — 5 Des 2026". Periksa head aktual PR #91 sebelum melanjutkan. Jangan menganggap seluruh riwayat panjang di bawah sebagai instruksi yang masih berlaku.
 
 Ketika sesi baru dimulai, baca dokumen ini, lalu verifikasi sumber aktual. Jangan memulai proyek ulang atau meminta founder menjelaskan visi dari nol. Jangan menyamakan checkpoint tertulis dengan kondisi terkini.
 
@@ -432,6 +434,14 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 ### Checkpoint agenda-centered team draw — 5 December 2026 WIB
 - Existing backend save_club_agenda_plan and generate_club_competition already handle internal agenda planning, present roster and approved guests, GK-first distribution, collision and history locks. Candidate now reads exact current agenda plan and counts eligible attendance/guests, supports FRIENDLY/TROFEO/FOURFEO/LEAGUE_TABLE with labels/colors and duration, distinguishes minimum server rule (one participant per team) from target lineup size, rejects stale/unsupported source format instead of overwriting. Official generation explicitly confirms lock and guest pending rejection. Existing backend remains authoritative; minimum community format rules still require Diki acceptance.
 - Linked competition now accessible on same agenda card with team editor, paginated matchday controls and standings/statistics. No additional schema, real generation or production release. Agenda formation drafts, actual drag/drop editor, guest management, comprehensive external matches and two-device UAT remain open. Dedicated mock test and rollback SQL validation required; do not claim UAT based on simulation.
+
+### Checkpoint — formasi agenda dan kesinambungan lintas sesi (5 Desember 2026 WIB)
+- Kontrak kebutuhan A–U yang diberikan Founder telah dipertahankan utuh pada tab "Kontrak Kebutuhan & UAT — 5 Des 2026" di Google Docs privat existing "GASBOLA — DOKUMEN KERJA INDUK & HANDOFF"; baca kembali dari Drive connector pada sesi baru. Readback raw document body cocok seluruh 1.627 baris (41.938 karakter, abaikan newline penutup native Docs). Jangan publikasikan isi dokumen privat ke repo public. Register kebutuhan existing memuat matriks ringkas. Tidak ada masterplan baru.
+- Prior state verified: PR #91 draft/mergeable; head 198e1aea, base main 5ec28ba51e79883df55000e1f9d90032b5d636d3; CI 47490095363 SUCCESS. Agenda-centered draw already integrated; don't reimplement it. Candidate frontend mode gated, legacy production remains unchanged.
+- Commit cd0c6b9e implements readAgendaFormationDrafts and exact agenda-formation SAVE/CLEAR RPC binding to current approved regular manager scope, selected agenda, current revision, saved plan and unlinked competition; rejects invalid coordinates and linked competitions. Shared season/agenda tactical board supports touch/pointer drag, keyboard arrows, local reset, explicit save and optional manual coordinates. Drafts are positions, not official player identities. UI reload after save reopens agenda planning; actual drag and browser UAT still pending. Dedicated mock adapter test and JS syntax PASS; CI 47490875595 in progress at checkpoint.
+- Actual existing rollback SQL formation_draft_transactions, agenda_plan_preparation, competition_generation all PASS. Postrollback target: 54 migrations, 3 real auth users, 0 clubs, 0 formation drafts, 0 migration batches, 14 media objects, payment hard guard true. No new schema, production mutation, live deploy or real import. No paid activation.
+- Next highest priority: verify current CI, actual visual/touch editor behavior and full agenda-context matchday, results/standings/recap from same agenda, role parity, recovery of uncertain mutations (across reload/device), actual two-device UAT. Critical migration gates remain exact 5/5 Google subjects (last verified 3/5), independent restore drill, source freeze + exact recheck, all reviewed mapping and real retrieval, strict authorized import, approved cutover and rollback window. Full creative/business/admin parity remains incomplete. Do not repeat manual Storage upload or request identities before other preparatory work; never fabricate identity match. No shutdown/deletion of legacy GAS/Sheets or production switch without explicit authorization.
+- New session: read latest STATUS heading first, then this handoff section and original acceptance contract, then check live repo/Supabase/Actions and actual source/deployment only as necessary. Do not blindly replay previous tool actions. Keep checkpoint updated at every verified slice.
 
 ## 5. Audit risiko dan gap yang wajib ditutup
 

@@ -40,3 +40,5 @@ Source: Founder-provided MASTER PRODUCT REQUIREMENTS & USER ACCEPTANCE CONTRACT 
 No UAT-01–18 or Q1–10 is declared accepted based solely on synthetic tests. No unresolved rules in R are decided on behalf of Founder or Diki.
 
 Follow-up C5/C6/D1: agenda-scoped plan, eligible participant count, automatic competition generation and linked team/match/results panel implemented on candidate. Actual community minimum, visual formations, guest approval, network recovery and real UAT remain open.
+
+Follow-up 5 Dec: shared agenda/season formation board now connected to existing manage_club_formation_draft, touch/pointer and keyboard position controls. Dedicated adapter mock PASS; 3 existing SQL rollback regressions PASS. Actual browser/touch and UAT-08 not accepted yet; official participant assignment and historic integrity remain backend-authoritative. Full acceptance contract is preserved verbatim in the existing private Drive work document.
