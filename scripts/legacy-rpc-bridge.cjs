@@ -4,7 +4,7 @@
 // Revisions and UUIDs must come from the verified canonical read projection,
 // never from a user-supplied role or a guessed legacy ID.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.close','day.reopen','day.cancel','day.archive','day.restore']);
+const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave']);
 const fail=code=>{throw Error(code)};
 function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
 function id(v){need(typeof v==='string'&&UUID.test(v));return v}
@@ -26,10 +26,28 @@ function compile(p,c){
   return out('save_my_profile',{p_revision:rev(c.profile?.revision??-1),p_name:str(p.name,2,60),p_city:str(p.city??'',0,80),p_position:pos(p.position),p_jersey:jersey(p.jersey),p_username:username});
  }
  const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED','FORBIDDEN');const club=id(cl.id);
- const match=['OWNER','MATCH_ADMIN'].includes(cl.role);need(match,'FORBIDDEN');
+ const match=['OWNER','MATCH_ADMIN'].includes(cl.role);
+ // Self-enrollment must resolve the actor's approved player by membership, never accept a caller-supplied player ID.
+ if(p.action==='season.join'||p.action==='season.leave'){
+  fields(p,['seasonId']);const s=get(c.seasons,p.seasonId,club);need(cl.membership_id,'FORBIDDEN');
+  const own=(c.players||[]).filter(x=>x.club_id===club&&x.membership_id===cl.membership_id&&x.status==='APPROVED');need(own.length===1,'FORBIDDEN');
+  return out('manage_club_season_entry',{p_club:club,p_season:id(s.id),p_player:id(own[0].id),p_action:p.action==='season.join'?'JOIN':'LEAVE',p_revision:rev(s.revision),p_reason:''});
+ }
+ need(match,'FORBIDDEN');
+ if(p.action.startsWith('season.')){
+  const s=get(c.seasons,p.seasonId,club),action=p.action.slice(7).toUpperCase(),base={p_club:club,p_season:id(s.id),p_revision:rev(s.revision),p_action:action};
+  if(['CLOSE','REOPEN','CANCEL','ARCHIVE','UNARCHIVE'].includes(action)){
+   fields(p,['seasonId','reason']);return out('set_club_season_state',{...base,p_reason:['CANCEL','ARCHIVE','UNARCHIVE'].includes(action)?str(p.reason,3,180):str(p.reason??'',0,180)});
+  }
+  fields(p,action==='ADD'||action==='RESTORE'?['seasonId','memberId','reason']:['seasonId','memberId','replacementId','reason']);
+  const player=get(c.players,p.memberId,club),reason=str(p.reason,3,180);if(action==='ADD'){need(player.status==='APPROVED','FORBIDDEN');return out('manage_club_season_entry',{...base,p_player:id(player.id),p_reason:reason})}
+  need(['ABSENCE','REPLACE','RESTORE'].includes(action));let replacement=null;if(p.replacementId!=null){const x=get(c.players,p.replacementId,club);need(x.status==='APPROVED'&&x.id!==player.id,'FORBIDDEN');replacement=id(x.id)}need(action!=='REPLACE'||replacement!==null);
+  return out('manage_club_season_absence',{...base,p_player:id(player.id),p_replacement:replacement,p_reason:reason});
+ }
  const roster=(a,player,revision,extra={})=>out('manage_club_manual_roster',{p_club:club,p_player:id(player),p_action:a,p_expected_revision:rev(revision),...extra});
  if(p.action==='roster.add'){
-  fields(p,['name','position','dayId','seasonId']);need(p.seasonId===undefined,'ATOMIC_SEASON_ROSTER_NOT_MAPPED');
+  fields(p,['name','position','dayId','seasonId']);need(p.seasonId===undefined||p.dayId===undefined,'INVALID_INPUT');
+  if(p.seasonId!==undefined){const s=get(c.seasons,p.seasonId,club);return out('add_manual_player_to_club_season',{p_club:club,p_season:id(s.id),p_player:request,p_revision:rev(s.revision),p_name:str(p.name,1,60),p_position:pos(p.position??'FW'),p_reason:'Tambah pemain baru ke liga'})}
   const agenda=p.dayId===undefined?null:id(get(c.agendas,p.dayId,club).id);
   return roster('ADD',request,-1,{p_name:str(p.name,1,60),p_position:pos(p.position??'FW'),p_agenda:agenda});
  }
