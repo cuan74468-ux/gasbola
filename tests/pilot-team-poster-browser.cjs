@@ -220,6 +220,18 @@ function fixture() {
     await button('Bagikan sebagai teks').click();
     assert.match(await page.locator('#shareText').inputValue(),/Gol: 1/);
     await close();
+    // Poster generation is read-only and must not depend on identity-edit capability.
+    data.features.clubPlayerIdentity=false;
+    await page.reload();
+    await nav('Tim');
+    await page.locator('#activeClub').selectOption(clubs[0].id);
+    const readOnlyIdentity=page.locator('[data-club-panel=identity]');
+    await readOnlyIdentity.locator('summary').click();
+    assert.equal(await button('Identitas di klub',readOnlyIdentity).count(),0);
+    await button('Poster pemain',readOnlyIdentity).click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Utara'));
+    await close();
     assert.deepEqual(errors, []);
     assert.equal(operations.includes('pilot.mutate'), false);
     console.log('Team ID lookup, copy, scoped player posters, JPEG download and read-only flow PASS');
