@@ -163,7 +163,7 @@ begin
    if p_subject is not null or cl.revision<>p_revision then raise exception 'STALE' using errcode='40001';end if;
    if p_action='platform.club.status' then
     if not gasbola_private.ext_keys(p_payload,array['active','reason']) or jsonb_typeof(p_payload->'active') is distinct from 'boolean' or not gasbola_private.ext_text(p_payload->'reason',3,180) then raise exception 'INVALID_INPUT' using errcode='22023';end if;
-    if cl.status<>case when (p_payload->>'active')::boolean then 'SUSPENDED' else 'APPROVED' end then raise exception 'INVALID_STATE' using errcode='55000';end if;
+    if cl.status<>(case when (p_payload->>'active')::boolean then 'SUSPENDED' else 'APPROVED' end) then raise exception 'INVALID_STATE' using errcode='55000';end if;
     update public.clubs set status=case when (p_payload->>'active')::boolean then 'APPROVED' else 'SUSPENDED' end,revision=revision+1 where id=cl.id returning revision into expected;
    else
    if cl.status not in ('PENDING','APPROVED','SUSPENDED') then raise exception 'INVALID_STATE' using errcode='55000';end if;
@@ -253,7 +253,7 @@ begin
 end $$;
 
 -- Never publish or list private user photos by default. Sharing is opt-in per membership.
-create function gasbola_private.original_photo_shared(p_owner uuid) returns boolean language sql stable security definer set search_path='' as $
+create function gasbola_private.original_photo_shared(p_owner uuid) returns boolean language sql stable security definer set search_path='' as $$
  select gasbola_private.payment_proof_actor() is not null and exists(
   select 1 from gasbola_private.original_member_photo opt
   join public.club_memberships subject on subject.id=opt.member_id and subject.user_id=p_owner and subject.status='APPROVED'
@@ -261,7 +261,7 @@ create function gasbola_private.original_photo_shared(p_owner uuid) returns bool
   join public.clubs c on c.id=subject.club_id and c.workspace_kind='REGULAR' and c.status='APPROVED'
   join public.club_memberships viewer on viewer.club_id=c.id and viewer.user_id=auth.uid() and viewer.status='APPROVED'
   where opt.visible)
-$;
+$$;
 revoke all on function gasbola_private.original_photo_shared(uuid) from public,anon,authenticated;
 CREATE OR REPLACE FUNCTION gasbola_private.legacy_media_read_allowed(p_name text, p_metadata jsonb)
  RETURNS boolean
@@ -275,7 +275,7 @@ AS $function$
  and ((m.kind='PROFILE' and (m.user_id=(select auth.uid()) or gasbola_private.original_photo_shared(m.user_id))) or (m.kind in ('CLUB','SQUAD') and exists(select 1 from public.clubs c join public.club_memberships cm on cm.club_id=c.id where c.id=m.club_id and c.workspace_kind='REGULAR' and cm.user_id=(select auth.uid()) and ((c.status='APPROVED' and cm.status='APPROVED') or (m.kind='CLUB' and c.status='PENDING' and cm.status='PENDING' and cm.role='OWNER')) and (m.kind<>'SQUAD' or exists(select 1 from public.club_seasons s where s.id=m.season_id and s.club_id=c.id))))));
 $function$
 ;
-create function gasbola_private.original_member_photo_read(p_club uuid,p_player uuid) returns jsonb language plpgsql stable security definer set search_path='' as $
+create function gasbola_private.original_member_photo_read(p_club uuid,p_player uuid) returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare actor uuid:=gasbola_private.workspace_read_actor(); owner_id uuid; found_objects jsonb;
 begin
  select subject.user_id into owner_id from public.club_players player
@@ -289,11 +289,11 @@ begin
  where m.kind='PROFILE' and m.user_id=owner_id and gasbola_private.legacy_media_read_allowed(o.name,o.metadata);
  if jsonb_array_length(found_objects)>1 then raise exception 'MEDIA_AMBIGUOUS' using errcode='55000';end if;
  return jsonb_build_object('objectName',found_objects->>0);
-end $;
-create function public.get_original_member_photo(p_club uuid,p_player uuid) returns jsonb language sql stable security invoker set search_path='' as $select gasbola_private.original_member_photo_read(p_club,p_player)$;
+end $$;
+create function public.get_original_member_photo(p_club uuid,p_player uuid) returns jsonb language sql stable security invoker set search_path='' as $$select gasbola_private.original_member_photo_read(p_club,p_player)$$;
 revoke all on function gasbola_private.original_member_photo_read(uuid,uuid),public.get_original_member_photo(uuid,uuid) from public,anon,authenticated;
 grant execute on function gasbola_private.original_member_photo_read(uuid,uuid),public.get_original_member_photo(uuid,uuid) to authenticated;
--- A suspended owner must not bypass suspension by creating a second club.
+-- Prevent second club creation during suspension.
 CREATE OR REPLACE FUNCTION gasbola_private.request_club(p_club uuid, p_request uuid, p_name text, p_sport text, p_city text, p_venue text, p_format integer, p_caption text, p_primary text, p_secondary text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -303,8 +303,29 @@ AS $function$
 declare actor uuid:=auth.uid(); pr public.profiles%rowtype; prior gasbola_private.identity_requests%rowtype; payload jsonb; outcome jsonb; mid uuid; pid uuid; nm text:=btrim(p_name); city_text text:=btrim(p_city); venue_text text:=btrim(p_venue); caption_text text:=coalesce(btrim(p_caption),''); primary_color text:=lower(p_primary); secondary_color text:=lower(p_secondary);
 begin
  if actor is null or coalesce(auth.jwt()->>'is_anonymous','false')='true' then raise exception 'FORBIDDEN' using errcode='42501'; end if;
- if p_club is null or p_request is null or nm is null or char_length(nm) not between 2 and 80 or city_text is null or char_length(city_text) not between 2 and 80 or venue_text is null or char_length(venue_text) not between 2 and 80 or char_length(caption_text)>180 or primary_color is null or secondary_color is null or primary_color !~ '^#[0-9a-f]{6} Do not leak private links, payment drafts,
--- member identifiers or hidden club records. Public Open Mabar capacity is computed by database.
+ if p_club is null or p_request is null or nm is null or char_length(nm) not between 2 and 80 or city_text is null or char_length(city_text) not between 2 and 80 or venue_text is null or char_length(venue_text) not between 2 and 80 or char_length(caption_text)>180 or primary_color is null or secondary_color is null or primary_color !~ '^#[0-9a-f]{6}$' or secondary_color !~ '^#[0-9a-f]{6}$' or p_sport is null or p_sport not in ('FUTSAL','MINI_SOCCER','FOOTBALL') or p_format is null or not((p_sport='FUTSAL' and p_format=5) or (p_sport='FOOTBALL' and p_format=11) or (p_sport='MINI_SOCCER' and p_format between 5 and 10)) then raise exception 'INVALID_INPUT' using errcode='22023'; end if;
+ perform 1 from auth.users where id=actor for no key update;
+ if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
+ payload:=jsonb_build_object('action','CLUB_REQUEST','club',p_club,'name',nm,'sport',p_sport,'city',city_text,'venue',venue_text,'format',p_format,'caption',caption_text,'primary',primary_color,'secondary',secondary_color);
+ insert into gasbola_private.identity_requests(actor_id,request_id,payload) values(actor,p_request,payload) on conflict(actor_id,request_id) do nothing;
+ if not found then
+  select * into prior from gasbola_private.identity_requests where actor_id=actor and request_id=p_request;
+  if prior.payload is distinct from payload or prior.result is null then raise exception 'REQUEST_CONFLICT' using errcode='22023'; end if;
+  return prior.result;
+ end if;
+ select * into pr from public.profiles where user_id=actor;
+ if not found then raise exception 'PROFILE_REQUIRED' using errcode='55000'; end if;
+ if exists(select 1 from public.club_memberships m join public.clubs c on c.id=m.club_id where m.user_id=actor and m.role='OWNER' and m.status in ('PENDING','APPROVED') and c.status in ('PENDING','APPROVED','SUSPENDED')) then raise exception 'REQUEST_EXISTS' using errcode='55000'; end if;
+ insert into public.clubs(id,name,sport,city,venue,caption,jersey_primary,jersey_secondary,default_players_per_team) values(p_club,nm,p_sport,city_text,venue_text,caption_text,primary_color,secondary_color,p_format) on conflict(id) do nothing;
+ if not found then raise exception 'REQUEST_CONFLICT' using errcode='22023'; end if;
+ insert into public.club_memberships(club_id,user_id,role,status) values(p_club,actor,'OWNER','PENDING') returning id into mid;
+ insert into public.club_players(club_id,membership_id,display_name,position,jersey_number,player_number,status) values(p_club,mid,pr.display_name,pr.position,pr.jersey_number,1,'PENDING') returning id into pid;
+ outcome:=jsonb_build_object('club_id',p_club,'membership_id',mid,'player_id',pid,'status','PENDING','revision',0);
+ update gasbola_private.identity_requests set result=outcome where actor_id=actor and request_id=p_request;
+ return outcome;
+end $function$;
+
+-- Scoped supplemental read.
 create function gasbola_private.original_extension_state() returns jsonb language plpgsql stable security definer set search_path='' as $$
 declare actor uuid:=gasbola_private.workspace_read_actor(); admin boolean; profile jsonb; extras jsonb; sparring jsonb; offers jsonb; admin_clubs jsonb; photo_preferences jsonb;
 begin
@@ -339,103 +360,6 @@ begin
  if jsonb_array_length(photo_preferences)>5000 then raise exception 'WORKSPACE_READ_LIMIT' using errcode='54000';end if;
  if jsonb_array_length(extras)>500 or jsonb_array_length(sparring)>1000 or jsonb_array_length(offers)>1000 or jsonb_array_length(admin_clubs)>1000 then raise exception 'WORKSPACE_READ_LIMIT' using errcode='54000';end if;
  return jsonb_build_object('contract','GASBOLA_ORIGINAL_EXTENSION_V1','userId',actor,'profile',profile,'clubs',extras,'sparring',sparring,'guestOffers',offers,'adminClubs',admin_clubs,'photoPreferences',photo_preferences,'platform',admin,'paymentEnabled',false);
-end $$;
-create function public.write_original_extension(p_action text,p_club uuid,p_subject uuid,p_request uuid,p_revision bigint,p_payload jsonb)
-returns jsonb language sql security invoker set search_path='' as $$select gasbola_private.original_extension_write(p_action,p_club,p_subject,p_request,p_revision,p_payload)$$;
-create function public.get_original_extension_state()
-returns jsonb language sql stable security invoker set search_path='' as $$select gasbola_private.original_extension_state()$$;
-revoke all on function gasbola_private.ext_keys(jsonb,text[]),gasbola_private.ext_int(jsonb,integer,integer),gasbola_private.ext_text(jsonb,integer,integer),gasbola_private.ext_social(jsonb),gasbola_private.ext_bio(jsonb),gasbola_private.ext_business(jsonb),gasbola_private.ext_settings(jsonb),gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() from public,anon,authenticated;
-grant execute on function gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() to authenticated;
-commit;
- or secondary_color !~ '^#[0-9a-f]{6} Do not leak private links, payment drafts,
--- member identifiers or hidden club records. Public Open Mabar capacity is computed by database.
-create function gasbola_private.original_extension_state() returns jsonb language plpgsql stable security definer set search_path='' as $$
-declare actor uuid:=gasbola_private.workspace_read_actor(); admin boolean; profile jsonb; extras jsonb; sparring jsonb; offers jsonb; admin_clubs jsonb;
-begin
- admin:=exists(select 1 from gasbola_private.platform_admins where user_id=actor and active);
- select jsonb_build_object('bio',e.bio,'social',e.social) into profile from gasbola_private.original_profile_extras e where e.user_id=actor;
- select coalesce(jsonb_agg(jsonb_build_object('clubId',c.id,'settings',e.settings,'social',case when m.role='OWNER' then e.social else (select coalesce(jsonb_agg(x),'[]') from jsonb_array_elements(coalesce(e.social,'[]')) x where x->>'visible'='true') end,'businessDraft',case when m.role='OWNER' then e.business_draft else null end,'privateSetup',m.role='OWNER' and c.status='PENDING' and e.private_setup) order by c.id),'[]') into extras
- from public.clubs c join public.club_memberships m on m.club_id=c.id and m.user_id=actor join gasbola_private.original_club_extras e on e.club_id=c.id
- where c.workspace_kind='REGULAR' and ((c.status='APPROVED' and m.status='APPROVED') or (c.status='PENDING' and m.status='PENDING' and m.role='OWNER'));
- select coalesce(jsonb_agg(to_jsonb(q) order by q.starts_at,q.id),'[]') into sparring from (
-  select s.id,s.host_id,s.challenger_id,s.starts_at,s.venue,s.cost,s.caption,s.status,s.revision,h.name host_name,ch.name challenger_name,h.sport
-  from gasbola_private.original_sparring s join public.clubs h on h.id=s.host_id left join public.clubs ch on ch.id=s.challenger_id
-  where h.workspace_kind='REGULAR' and (
-   exists(select 1 from public.club_memberships m where m.user_id=actor and m.role='OWNER' and m.status='APPROVED' and m.club_id in (s.host_id,s.challenger_id))
-   or (h.status='APPROVED' and s.status='OPEN' and (s.starts_at at time zone 'Asia/Jakarta')::date >= (statement_timestamp() at time zone 'Asia/Jakarta')::date and exists(select 1 from public.club_memberships m join public.clubs c on c.id=m.club_id where m.user_id=actor and m.status='APPROVED' and m.role='OWNER' and c.status='APPROVED' and c.workspace_kind='REGULAR' and c.sport=h.sport))
-  ) order by s.starts_at,s.id limit 1001
- ) q;
- select coalesce(jsonb_agg(to_jsonb(q) order by q.starts_at,q.id),'[]') into offers from (
-  select a.id,a.club_id,a.starts_at,a.venue,a.status,a.guest_open,a.guest_cost_label,a.guest_caption,c.name club_name,c.city,c.sport,
-   greatest(0,least(a.guest_capacity-(select count(*) from public.agenda_guests g where g.club_id=a.club_id and g.agenda_id=a.id and g.status='APPROVED'),a.capacity-(select count(*) from public.agenda_attendance r where r.club_id=a.club_id and r.agenda_id=a.id and r.status='PRESENT')-(select count(*) from public.agenda_guests g where g.club_id=a.club_id and g.agenda_id=a.id and g.status='APPROVED'))) remaining
-  from public.club_agendas a join public.clubs c on c.id=a.club_id where c.status='APPROVED' and c.workspace_kind='REGULAR' and c.public_showcase and a.status='OPEN' and a.archived_at is null and a.guest_open and a.guest_capacity is not null and (a.starts_at at time zone 'Asia/Jakarta')::date >= (statement_timestamp() at time zone 'Asia/Jakarta')::date
-  and not exists(select 1 from public.club_competitions co where co.club_id=a.club_id and co.agenda_id=a.id)
-  and not exists(select 1 from public.external_match_results e where e.club_id=a.club_id and e.agenda_id=a.id)
-  order by a.starts_at,a.id limit 1001
- ) q;
- if admin then select coalesce(jsonb_agg(to_jsonb(q) order by q.name,q.id),'[]') into admin_clubs from (select c.id,c.name,c.city,c.venue,c.sport,c.status,c.revision,(select count(*) from public.club_players p where p.club_id=c.id and p.status='APPROVED') member_count,(select count(*) from public.match_fixtures f where f.club_id=c.id and f.status='FINISHED') match_count from public.clubs c where c.workspace_kind='REGULAR' order by c.name,c.id limit 1001) q;else admin_clubs:='[]';end if;
- if jsonb_array_length(extras)>500 or jsonb_array_length(sparring)>1000 or jsonb_array_length(offers)>1000 or jsonb_array_length(admin_clubs)>1000 then raise exception 'WORKSPACE_READ_LIMIT' using errcode='54000';end if;
- return jsonb_build_object('contract','GASBOLA_ORIGINAL_EXTENSION_V1','userId',actor,'profile',profile,'clubs',extras,'sparring',sparring,'guestOffers',offers,'adminClubs',admin_clubs,'platform',admin,'paymentEnabled',false);
-end $$;
-create function public.write_original_extension(p_action text,p_club uuid,p_subject uuid,p_request uuid,p_revision bigint,p_payload jsonb)
-returns jsonb language sql security invoker set search_path='' as $$select gasbola_private.original_extension_write(p_action,p_club,p_subject,p_request,p_revision,p_payload)$$;
-create function public.get_original_extension_state()
-returns jsonb language sql stable security invoker set search_path='' as $$select gasbola_private.original_extension_state()$$;
-revoke all on function gasbola_private.ext_keys(jsonb,text[]),gasbola_private.ext_int(jsonb,integer,integer),gasbola_private.ext_text(jsonb,integer,integer),gasbola_private.ext_social(jsonb),gasbola_private.ext_bio(jsonb),gasbola_private.ext_business(jsonb),gasbola_private.ext_settings(jsonb),gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() from public,anon,authenticated;
-grant execute on function gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() to authenticated;
-commit;
- or p_sport is null or p_sport not in ('FUTSAL','MINI_SOCCER','FOOTBALL') or p_format is null or not((p_sport='FUTSAL' and p_format=5) or (p_sport='FOOTBALL' and p_format=11) or (p_sport='MINI_SOCCER' and p_format between 5 and 10)) then raise exception 'INVALID_INPUT' using errcode='22023'; end if;
- perform 1 from auth.users where id=actor for no key update;
- if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
- payload:=jsonb_build_object('action','CLUB_REQUEST','club',p_club,'name',nm,'sport',p_sport,'city',city_text,'venue',venue_text,'format',p_format,'caption',caption_text,'primary',primary_color,'secondary',secondary_color);
- insert into gasbola_private.identity_requests(actor_id,request_id,payload) values(actor,p_request,payload) on conflict(actor_id,request_id) do nothing;
- if not found then
-  select * into prior from gasbola_private.identity_requests where actor_id=actor and request_id=p_request;
-  if prior.payload is distinct from payload or prior.result is null then raise exception 'REQUEST_CONFLICT' using errcode='22023'; end if;
-  return prior.result;
- end if;
- select * into pr from public.profiles where user_id=actor;
- if not found then raise exception 'PROFILE_REQUIRED' using errcode='55000'; end if;
- if exists(select 1 from public.club_memberships m join public.clubs c on c.id=m.club_id where m.user_id=actor and m.role='OWNER' and m.status in ('PENDING','APPROVED') and c.status in ('PENDING','APPROVED','SUSPENDED')) then raise exception 'REQUEST_EXISTS' using errcode='55000'; end if;
- insert into public.clubs(id,name,sport,city,venue,caption,jersey_primary,jersey_secondary,default_players_per_team) values(p_club,nm,p_sport,city_text,venue_text,caption_text,primary_color,secondary_color,p_format) on conflict(id) do nothing;
- if not found then raise exception 'REQUEST_CONFLICT' using errcode='22023'; end if;
- insert into public.club_memberships(club_id,user_id,role,status) values(p_club,actor,'OWNER','PENDING') returning id into mid;
- insert into public.club_players(club_id,membership_id,display_name,position,jersey_number,player_number,status) values(p_club,mid,pr.display_name,pr.position,pr.jersey_number,1,'PENDING') returning id into pid;
- outcome:=jsonb_build_object('club_id',p_club,'membership_id',mid,'player_id',pid,'status','PENDING','revision',0);
- update gasbola_private.identity_requests set result=outcome where actor_id=actor and request_id=p_request;
- return outcome;
-end $function$
-;
-
--- One narrow, authenticated supplemental read. Do not leak private links, payment drafts,
--- member identifiers or hidden club records. Public Open Mabar capacity is computed by database.
-create function gasbola_private.original_extension_state() returns jsonb language plpgsql stable security definer set search_path='' as $$
-declare actor uuid:=gasbola_private.workspace_read_actor(); admin boolean; profile jsonb; extras jsonb; sparring jsonb; offers jsonb; admin_clubs jsonb;
-begin
- admin:=exists(select 1 from gasbola_private.platform_admins where user_id=actor and active);
- select jsonb_build_object('bio',e.bio,'social',e.social) into profile from gasbola_private.original_profile_extras e where e.user_id=actor;
- select coalesce(jsonb_agg(jsonb_build_object('clubId',c.id,'settings',e.settings,'social',case when m.role='OWNER' then e.social else (select coalesce(jsonb_agg(x),'[]') from jsonb_array_elements(coalesce(e.social,'[]')) x where x->>'visible'='true') end,'businessDraft',case when m.role='OWNER' then e.business_draft else null end,'privateSetup',m.role='OWNER' and c.status='PENDING' and e.private_setup) order by c.id),'[]') into extras
- from public.clubs c join public.club_memberships m on m.club_id=c.id and m.user_id=actor join gasbola_private.original_club_extras e on e.club_id=c.id
- where c.workspace_kind='REGULAR' and ((c.status='APPROVED' and m.status='APPROVED') or (c.status='PENDING' and m.status='PENDING' and m.role='OWNER'));
- select coalesce(jsonb_agg(to_jsonb(q) order by q.starts_at,q.id),'[]') into sparring from (
-  select s.id,s.host_id,s.challenger_id,s.starts_at,s.venue,s.cost,s.caption,s.status,s.revision,h.name host_name,ch.name challenger_name,h.sport
-  from gasbola_private.original_sparring s join public.clubs h on h.id=s.host_id left join public.clubs ch on ch.id=s.challenger_id
-  where h.workspace_kind='REGULAR' and (
-   exists(select 1 from public.club_memberships m where m.user_id=actor and m.role='OWNER' and m.status='APPROVED' and m.club_id in (s.host_id,s.challenger_id))
-   or (h.status='APPROVED' and s.status='OPEN' and (s.starts_at at time zone 'Asia/Jakarta')::date >= (statement_timestamp() at time zone 'Asia/Jakarta')::date and exists(select 1 from public.club_memberships m join public.clubs c on c.id=m.club_id where m.user_id=actor and m.status='APPROVED' and m.role='OWNER' and c.status='APPROVED' and c.workspace_kind='REGULAR' and c.sport=h.sport))
-  ) order by s.starts_at,s.id limit 1001
- ) q;
- select coalesce(jsonb_agg(to_jsonb(q) order by q.starts_at,q.id),'[]') into offers from (
-  select a.id,a.club_id,a.starts_at,a.venue,a.status,a.guest_open,a.guest_cost_label,a.guest_caption,c.name club_name,c.city,c.sport,
-   greatest(0,least(a.guest_capacity-(select count(*) from public.agenda_guests g where g.club_id=a.club_id and g.agenda_id=a.id and g.status='APPROVED'),a.capacity-(select count(*) from public.agenda_attendance r where r.club_id=a.club_id and r.agenda_id=a.id and r.status='PRESENT')-(select count(*) from public.agenda_guests g where g.club_id=a.club_id and g.agenda_id=a.id and g.status='APPROVED'))) remaining
-  from public.club_agendas a join public.clubs c on c.id=a.club_id where c.status='APPROVED' and c.workspace_kind='REGULAR' and c.public_showcase and a.status='OPEN' and a.archived_at is null and a.guest_open and a.guest_capacity is not null and (a.starts_at at time zone 'Asia/Jakarta')::date >= (statement_timestamp() at time zone 'Asia/Jakarta')::date
-  and not exists(select 1 from public.club_competitions co where co.club_id=a.club_id and co.agenda_id=a.id)
-  and not exists(select 1 from public.external_match_results e where e.club_id=a.club_id and e.agenda_id=a.id)
-  order by a.starts_at,a.id limit 1001
- ) q;
- if admin then select coalesce(jsonb_agg(to_jsonb(q) order by q.name,q.id),'[]') into admin_clubs from (select c.id,c.name,c.city,c.venue,c.sport,c.status,c.revision,(select count(*) from public.club_players p where p.club_id=c.id and p.status='APPROVED') member_count,(select count(*) from public.match_fixtures f where f.club_id=c.id and f.status='FINISHED') match_count from public.clubs c where c.workspace_kind='REGULAR' order by c.name,c.id limit 1001) q;else admin_clubs:='[]';end if;
- if jsonb_array_length(extras)>500 or jsonb_array_length(sparring)>1000 or jsonb_array_length(offers)>1000 or jsonb_array_length(admin_clubs)>1000 then raise exception 'WORKSPACE_READ_LIMIT' using errcode='54000';end if;
- return jsonb_build_object('contract','GASBOLA_ORIGINAL_EXTENSION_V1','userId',actor,'profile',profile,'clubs',extras,'sparring',sparring,'guestOffers',offers,'adminClubs',admin_clubs,'platform',admin,'paymentEnabled',false);
 end $$;
 create function public.write_original_extension(p_action text,p_club uuid,p_subject uuid,p_request uuid,p_revision bigint,p_payload jsonb)
 returns jsonb language sql security invoker set search_path='' as $$select gasbola_private.original_extension_write(p_action,p_club,p_subject,p_request,p_revision,p_payload)$$;
