@@ -202,6 +202,9 @@ Bukti: SQL sintetis di Supabase lulus untuk isolasi klub, FK lintas klub, blokir
 - CI 75a5edb5 run 47449035909 SUCCESS; preview CI 47448826160 SUCCESS. SDK exact CDN retrieval blocked locally; added npm-vs-CDN byte comparison and SHA-384 SRI CI gate fb48fc4d, status [{"id":47463285689,"status":"in_progress","conclusion":null}]. Verify success and pin SRI before activation.
 - Require explicit approval for temporary publicly reachable preview on existing Pages path, not full PR91 merge, not new hosting, not legacy cutover. No admin provisioning. L3. Main/legacy untouched.
 
+### Checkpoint persetujuan preview — 5 Desember 2026 WIB
+- Owner approval on 5 December 2026: explicit consent to publish ONLY the temporary Supabase preview on the existing GitHub Pages path after SDK integrity and CI gates. SDK npm/CDN comparison, Node tests and preview browser step verified SUCCESS in run 47463285689 job 145493797489; full CI still in progress and job log not yet retrievable (404). Do not deploy until SHA-384 SRI is obtained and pinned. No full PR91 merge, no legacy cutover, no new hosting and no actual admin provisioning.
+
 ## 5. Audit risiko dan gap yang wajib ditutup
 
 Claude melaporkan 258 unit PASS dari ZIP, 33 gap/anomali, 28/32 tes browser menggunakan backend tiruan, snapshot 20×30.000 karakter dan global lock/revision, versi aset dan dokumen tersebar, CREATE/MONETIZE belum end-to-end. Perkiraan kapasitas 4–6 klub adalah asumsi, bukan pengukuran. Temuan harus ditelusuri ulang dari kode/runtime; pencarian kata bukan bukti ketiadaan fungsi. Belum audit XSS dan lintas klub lengkap. Jangan hapus 138 file yang diduga tidak dirujuk sebelum dependency audit. CI hijau tidak membuktikan hasil live.
