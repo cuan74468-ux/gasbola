@@ -1,0 +1,31 @@
+/* GASBOLA migration adapter. No GAS fallback, no service key, no role from user_metadata. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GasbolaSupabase=api;})(typeof globalThis==='object'?globalThis:this,function(){
+'use strict';
+const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
+const STORAGE_KEY='gb.supabase.preview.auth.v1';
+const allowed=new Set(['save_my_profile','request_my_club','list_my_club_applications','join_club_by_invite','claim_club_player','list_player_link_claims','discover_clubs','manage_club_membership','save_club_agenda','manage_club_manual_roster','list_pending_club_requests','review_club_request']);
+const mutating=new Set(['save_my_profile','request_my_club','join_club_by_invite','claim_club_player','manage_club_membership','save_club_agenda','manage_club_manual_roster','review_club_request']);
+const uuidFields={request_my_club:'p_club',save_club_agenda:'p_agenda',manage_club_manual_roster:'p_player'};
+function configValid(config,url){
+ try{const u=new URL(url);return config?.enabled===true&&config.projectUrl===PROJECT&&typeof config.publishableKey==='string'&&/^sb_publishable_[A-Za-z0-9_-]+$/.test(config.publishableKey)&&typeof config.redirectTo==='string'&&config.redirectTo===u.origin+u.pathname&&(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname)));}catch{return false}
+}
+function unwrap(response){if(!response||response.error)throw Error(response?.error?.code||response?.error?.message||'INVALID_RESPONSE');return response.data}
+function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
+ if(!configValid(config,url)||typeof sdk?.createClient!=='function')throw Error('PREVIEW_NOT_CONFIGURED');
+ const client=sdk.createClient(config.projectUrl,config.publishableKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:STORAGE_KEY,storage}});
+ const pending=new Map();let generation=0,activeUser=null;
+ function clear(){generation++;activeUser=null;pending.clear()}
+ async function verify(){const version=generation;const {user}=unwrap(await client.auth.getUser())||{};if(version!==generation)throw Error('SESSION_CHANGED');if(!user?.id||user.is_anonymous)throw Error('SESSION_REQUIRED');if(activeUser&&activeUser!==user.id){generation++;pending.clear()}activeUser=user.id;return user}
+ async function signedIn(){try{return await verify()}catch(e){clear();throw e}}
+ async function login(){return unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:config.redirectTo,scopes:'openid email profile'}}))}
+ async function logout(){clear();return unwrap(await client.auth.signOut({scope:'local'}))}
+ function subscribe(fn){const {data}=client.auth.onAuthStateChange((event,session)=>{if(event==='SIGNED_OUT'){clear();fn(event)}else if((event==='SIGNED_IN'||event==='USER_UPDATED')&&session?.user?.id!==activeUser){clear();fn(event)}});return ()=>data.subscription.unsubscribe()}
+ async function guarded(work){const user=await verify(),version=generation;const data=unwrap(await work(user));if(version!==generation||activeUser!==user.id)throw Error('SESSION_CHANGED');return data}
+ async function rpc(name,args={}){if(!allowed.has(name)||mutating.has(name))throw Error('RPC_NOT_ALLOWED');return guarded(()=>client.rpc(name,args))}
+ async function mutate(name,args={},slot=name){if(!mutating.has(name)||Object.hasOwn(args,'p_request'))throw Error('RPC_NOT_ALLOWED');return guarded(async user=>{const version=generation;const key=JSON.stringify(Object.keys(args).sort().map(k=>[k,args[k]]));const previous=pending.get(slot);let body;if(previous&&previous.key===key&&previous.name===name&&previous.userId===user.id){body=previous.body}else{body={...args,p_request:randomUUID()};const idField=uuidFields[name];if(idField&&!body[idField])body[idField]=randomUUID();pending.set(slot,{name,key,body,userId:user.id})}const response=await client.rpc(name,body);if(version===generation&&!response.error&&pending.get(slot)?.body===body)pending.delete(slot);return response})}
+ async function profile(){return guarded(user=>client.from('profiles').select('user_id,display_name,city,position,jersey_number,username,revision').eq('user_id',user.id).maybeSingle())}
+ async function clubRows(table,club){const fields={club_agendas:'id,kind,starts_at,venue,capacity,status,revision,opponent_name,archived_at',club_players:'id,display_name,player_number,jersey_number,position,status,revision'};if(!fields[table]||typeof club!=='string'||!club)throw Error('INVALID_INPUT');return guarded(()=>client.from(table).select(fields[table]).eq('club_id',club).order(table==='club_agendas'?'starts_at':'player_number',{ascending:table!=='club_agendas'}).limit(100))}
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,clear})
+}
+return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
+});
