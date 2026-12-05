@@ -6,5 +6,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "redirectTo": "https://cuan74468-ux.github.io/gasbola/supabase-preview.html",
   "migrationReadOnly": true,
   "workspaceEntry": true,
-  "authEntry": true
+  "authEntry": true,
+  "directDashboardOAuth": true
 });
