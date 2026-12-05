@@ -63,12 +63,20 @@ function permanentSql(rehearsal,binding,versions){
 function assess(input,evidence={}){
  const s=sourceManifest(input);
  const rehearsal=integrated.build(s.normalized);
+ const deferred=evidence.deferredOwnerUids??[];
+ need(Array.isArray(deferred)&&deferred.length<=1,'DEFERRED_OWNER_REVIEW');
+ // The exception is private and explicitly included in the approval digest. No email or name matching.
+ const deferredValid=deferred.length===1&&evidence.deferredOwnerRecoveryVerified===true&&
+  !s.normalized.regularMedia.slice(1).some(r=>r[0]==='profile:'+deferred[0]);
+ let deferredStrict=null;
+ if(deferredValid){try{deferredStrict=integrated.build(s.normalized,{requireCompleteIdentity:true,deferredOwnerUids:deferred})}catch{deferredStrict=null}}
  const r=rehearsal.report,blockers=[];
  const check=(ok,code)=>{if(!ok)blockers.push(code)};
  const complete=r.verifiedAccounts===r.accounts&&r.unresolvedMemberships===0;
  check(s.media.demo===0,'DEMO_ACTIVE_MEDIA_REVIEW');
- check(complete,'IDENTITY_GATE_INCOMPLETE');
- let strict=null;if(complete)strict=integrated.build(s.normalized,{requireCompleteIdentity:true});
+ check(complete||!!deferredStrict,'IDENTITY_GATE_INCOMPLETE');
+ check(deferred.length===0||!!deferredStrict,'DEFERRED_OWNER_RECOVERY_NOT_VERIFIED');
+ let strict=deferredStrict;if(complete)strict=integrated.build(s.normalized,{requireCompleteIdentity:true});
  const backup=evidence.backup??{};
  check(hex(backup.fileSha256)&&exactHashes(backup.hashes,s.hashes)&&backup.restoreVerified===true,'BACKUP_RESTORE_NOT_VERIFIED');
  check(evidence.frozenSourceFingerprint===s.fingerprint&&evidence.sourceWritesDisabled===true,'SOURCE_FREEZE_NOT_VERIFIED');
@@ -81,9 +89,9 @@ function assess(input,evidence={}){
  const target=evidence.target??{},versions=target.versions;
  check(target.projectRef===TARGET_PROJECT&&target.emptyVerified===true&&Array.isArray(versions)&&versions.length>0&&new Set(versions).size===versions.length&&versions.every(v=>typeof v==='string'&&/^\d{14}$/.test(v)),'TARGET_NOT_VERIFIED');
  check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.uatPassed===true,'UAT_NOT_VERIFIED');
- const plan={sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null,mediaBindingSqlSha256:sha(mediaBindingsSql(s))};
+ const plan={deferredOwnerHashes:deferred.map(sha),deferredOwnerRecoveryVerified:deferredValid&&!!deferredStrict,sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null,mediaBindingSqlSha256:sha(mediaBindingsSql(s))};
  plan.permanentSqlSha256=blockers.length===0?sha(permanentSql(strict.sql,mediaBindingsSql(s),plan.versions)):null;
- return {plan,planSha256:hash(plan),blockers,report:{...r,importAuthorized:false},rollbackSql:rehearsal.sql};
+ return {plan,planSha256:hash(plan),blockers,report:{...r,deferredOwnerCount:deferredStrict?.report.deferredOwnerCount??0,importAuthorized:false},rollbackSql:rehearsal.sql};
 }
 function buildPermanent(input,evidence,approval){
  const p=assess(input,evidence);
@@ -91,7 +99,7 @@ function buildPermanent(input,evidence,approval){
  // Approval must be recorded by operator after review of this exact private plan.
  // Boolean attestations do NOT verify external systems by themselves.
  need(approval?.action==='AUTHORIZE_PERMANENT_IMPORT'&&approval.planSha256===p.planSha256,'OWNER_APPROVAL_REQUIRED');
- const source=sourceManifest(input),strict=integrated.build(source.normalized,{requireCompleteIdentity:true});
+ const source=sourceManifest(input),strict=integrated.build(source.normalized,{requireCompleteIdentity:true,deferredOwnerUids:evidence.deferredOwnerUids??[]});
  const binding=mediaBindingsSql(source);need(sha(binding)===p.plan.mediaBindingSqlSha256,'MEDIA_BINDINGS_CHANGED');
  need(sha(strict.sql)===p.plan.sqlSha256&&strict.sql.endsWith('rollback;'),'REHEARSAL_CHANGED');
  const sql=permanentSql(strict.sql,binding,p.plan.versions);

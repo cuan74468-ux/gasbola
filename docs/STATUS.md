@@ -1,3 +1,8 @@
+# Deferred sole owner — 5 Desember 2026 WIB
+
+- Founder requested continuation without requiring immediate login of the one remaining account. Read-only source audit: one unverified active account, one approved sole owner/member, no profile, no profile media, no demo entitlement. Four verified identities unchanged. Do not invent auth or transfer ownership.
+- Candidate cutover planner supports exactly one explicitly reviewed deferred owner only when no profile, demo entitlement or other club member, no existing target identity and a verified recovery mechanism. Deferred club stays CLOSED and public showcase disabled; source and stable player ID retained. Default strict gate unchanged; approval digest binds private deferred account hash. Recovery execution and rollback proof still required; do not set recovery attestation until verified. No import, live cutover or database change. CI pending.
+
 # Verifikasi identitas Google keempat — 5 Desember 2026 WIB
 
 - Pembacaan ulang sumber auth_accounts (5 akun) dan target auth.users/auth.identities menemukan 4 exact matches pada Google subject/provider_id/sub dan email terkonfirmasi. Akun legacy yang berlabel Tentang Malam cocok tepat satu identitas Google; login target 14:18:49 WIB. Identifikasi memakai akun legacy, bukan nama klub. Satu identitas masih belum cocok. Jangan menyimpan subject/email atau UID asli di repository.

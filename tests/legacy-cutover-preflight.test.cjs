@@ -30,3 +30,21 @@ test('approval binds the exact target and executable SQL bytes, preserving Postg
  assert.equal(assess(input,e).plan.permanentSqlSha256,null);
  assert.throws(()=>buildPermanent(input,e,approval),/CUTOVER_BLOCKED/);
 });
+
+
+test('one missing sole owner can be deferred only after explicit recovery evidence, never demo or profile',()=>{
+ const x=fixture(),s=JSON.parse(x.regularChunks[1][1]);
+ x.accountRows.push(['deferred','456','deferred@example.invalid','Deferred owner','ACTIVE','','']);
+ s.clubs.push({id:'r',name:'Regular',requestedBy:'deferred',status:'APPROVED',sport:'FUTSAL',publicShowcase:true});
+ s.members.push({id:'r-owner',uid:'deferred',clubId:'r',name:'Owner',role:'OWNER',position:'FW',status:'APPROVED'});
+ x.regularChunks[1][1]=JSON.stringify(s);
+ const e=evidence(x);e.deferredOwnerUids=['deferred'];
+ assert.ok(assess(x,e).blockers.includes('IDENTITY_GATE_INCOMPLETE'));
+ e.deferredOwnerRecoveryVerified=true;
+ const p=assess(x,e);assert.deepEqual(p.blockers,[]);assert.equal(p.report.deferredOwnerCount,1);
+ const sql=buildPermanent(x,e,{action:'AUTHORIZE_PERMANENT_IMPORT',planSha256:p.planSha256}).sql;
+ assert.match(sql,/DEFERRED_IDENTITY_CHANGED/);assert.match(sql,/public_showcase=false/);assert.match(sql,/DEFERRED_IDENTITY_CHANGED/);
+ e.deferredOwnerUids=['u'];assert.ok(assess(x,e).blockers.includes('DEFERRED_OWNER_RECOVERY_NOT_VERIFIED'));
+ e.deferredOwnerUids=['deferred'];s.profiles.push({uid:'deferred',name:'Owner',position:'FW'});x.regularChunks[1][1]=JSON.stringify(s);
+ assert.ok(assess(x,e).blockers.includes('IDENTITY_GATE_INCOMPLETE'));
+});

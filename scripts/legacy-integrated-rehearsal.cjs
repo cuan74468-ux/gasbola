@@ -7,7 +7,7 @@ const demo=require('./demo-sports-rehearsal.cjs');
 const finance=require('./legacy-finance-rehearsal.cjs');
 const need=(v,e)=>{if(!v)throw Error(e)};
 function literal(s){need(typeof s==='string'&&!s.includes('\0'),'INVALID_SOURCE_TEXT');return "'"+s.replaceAll("'","''")+"'"}
-function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requireCompleteIdentity=false}={}){
+function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requireCompleteIdentity=false,deferredOwnerUids=[]}={}){
  need(JSON.stringify(accountRows[0])===JSON.stringify(['user_id','google_subject','email','display_name','status','created_at','last_login_at'])&&JSON.stringify(demoRows[0])===JSON.stringify(['user_id','enabled','label']),'HEADERS');
  const active=accountRows.slice(1).filter(r=>r.some(x=>x!==''&&x!=null));
  const valid=s=>typeof s==='string'&&s.length>0&&s.length<=256&&s===s.trim()&&!s.includes('\0');
@@ -26,9 +26,18 @@ function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requi
   const i=candidates[0];
   if(i.provider==='google'&&i.verified===true&&uuid.test(i.uid)&&identities.filter(x=>x.uid===i.uid).length===1)links.set(a.uid,i);
  }
- need(!requireCompleteIdentity||links.size===accounts.length,'IDENTITY_GATE_INCOMPLETE');
+ // Narrow exception: one explicitly reviewed missing sole owner, no profile or demo entitlement.
+ need(Array.isArray(deferredOwnerUids)&&deferredOwnerUids.length<=1,'DEFERRED_OWNER_REVIEW');
+ const deferred=new Set(deferredOwnerUids);
+ for(const uid of deferred){
+  const clubs=regular.state.clubs.filter(x=>x.requestedBy===uid),members=regular.state.members.filter(x=>x.uid===uid);
+  need(accounts.some(x=>x.uid===uid)&&!links.has(uid)&&!identities.some(x=>x.subject===accounts.find(a=>a.uid===uid).subject)&&!eligible.has(uid)&&!regular.state.profiles.some(x=>x.uid===uid)&&!dm.state.members.some(x=>x.uid===uid)&&!dm.state.clubs.some(x=>x.requestedBy===uid)&&!dm.state.profiles.some(x=>x.uid===uid),'DEFERRED_OWNER_REVIEW');
+  need(clubs.length===1&&clubs[0].status==='APPROVED'&&members.length===1&&members[0].clubId===clubs[0].id&&members[0].role==='OWNER'&&members[0].status==='APPROVED'&&members[0].playerOnly!==true&&regular.state.members.filter(x=>x.clubId===clubs[0].id).length===1,'DEFERRED_OWNER_REVIEW');
+ }
+ need(!requireCompleteIdentity||links.size+deferred.size===accounts.length,'IDENTITY_GATE_INCOMPLETE');
  const verified=[...links.values()];
- const a=core.build({accounts,state:regular.state,identities:verified},{shapeOnly:!requireCompleteIdentity});
+ const a=core.build({accounts,state:regular.state,identities:verified},{shapeOnly:!requireCompleteIdentity||deferred.size>0});
+ need(!requireCompleteIdentity||a.report.unresolvedMemberships===deferred.size,'DEFERRED_MEMBERSHIP_MISMATCH');
  const b=demo.build({chunks:demoChunks,accountRows,demoRows});
  const fa=finance.build(regular.state,'regular'),fb=finance.build(dm.state,'demo');
  const financeRows=x=>x.statements.filter(s=>!s.startsWith('insert into public.clubs (')&&!s.startsWith('insert into public.club_players ('));
@@ -45,6 +54,12 @@ function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requi
  // Recheck verified provider identities in the same transaction, not by email.
  for(const i of verified)out.push("do $$ begin if (select count(*) from auth.identities j where j.user_id="+literal(i.uid)+"::uuid and j.provider='google')<>1 or not exists(select 1 from auth.identities j join auth.users u on u.id=j.user_id where j.user_id="+literal(i.uid)+"::uuid and j.provider='google' and j.provider_id="+literal(i.subject)+" and j.identity_data->>'sub'=j.provider_id and j.identity_data->>'email_verified'='true' and u.email_confirmed_at is not null and not coalesce(u.is_anonymous,false)) then raise exception 'AUTH_IDENTITY_CHANGED';end if;end $$;");
  out.push(...a.statements,...b.statements,...financeRows(fa),...financeRows(fb),fa.check,fb.check);
+ // Do not expose or admit members to a club whose owner has not yet authenticated.
+ for(const uid of deferred){
+  const account=accounts.find(x=>x.uid===uid),club=regular.state.clubs.find(x=>x.requestedBy===uid);
+  out.push("do $ begin if exists(select 1 from auth.identities where provider='google' and provider_id="+literal(account.subject)+") then raise exception 'DEFERRED_IDENTITY_CHANGED';end if;end $;");
+  out.push("update public.clubs set public_showcase=false where id=md5("+literal('gasbola:regular:club:'+club.id)+")::uuid and admission_mode='CLOSED';");
+ }
  for(const [namespace,v] of [['regular',regular],['demo',dm]]){
   const digest="encode(sha256(convert_to("+literal(v.raw)+",'UTF8')),'hex')";
   out.push("insert into gasbola_private.migration_batches(source_namespace,source_revision,source_sha256,status) values("+literal(namespace)+","+v.state.rev+","+digest+",'PLANNED');");
@@ -88,6 +103,6 @@ function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requi
  "exists(select 1 from gasbola_private.paid_mabar_payment_events)");
  out.push("do $$ begin if "+checks.join(' or ')+" then raise exception 'INTEGRATED_RECONCILIATION';end if;end $$;");
  out.push("select 'PASS: integrated legacy exact source stable mappings demo binding rehearsal' as result;","rollback;");
- return {sql:out.join('\n'),report:{counts,accounts:active.length,verifiedAccounts:links.size,unmatchedAccounts:active.length-links.size,identityGate:links.size===active.length?'COMPLETE':'INCOMPLETE',mappingCount,sourceSnapshots:2,demoBindings:1,demoEligible:eligible.size,unresolvedMemberships:a.report.unresolvedMemberships,auditCount,receiptCount,regularRevision:regular.state.rev,demoRevision:dm.state.rev,finance:[fa.report,fb.report],regularReview:a.report.reconciliation,demoReview:b.report.unmapped,importAuthorized:false}};
+ return {sql:out.join('\n'),report:{counts,accounts:active.length,verifiedAccounts:links.size,unmatchedAccounts:active.length-links.size,identityGate:links.size===active.length?'COMPLETE':requireCompleteIdentity&&deferred.size?'DEFERRED_REVIEWED':'INCOMPLETE',deferredOwnerCount:deferred.size,mappingCount,sourceSnapshots:2,demoBindings:1,demoEligible:eligible.size,unresolvedMemberships:a.report.unresolvedMemberships,auditCount,receiptCount,regularRevision:regular.state.rev,demoRevision:dm.state.rev,finance:[fa.report,fb.report],regularReview:a.report.reconciliation,demoReview:b.report.unmapped,importAuthorized:false}};
 }
 module.exports={build};
