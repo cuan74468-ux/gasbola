@@ -6,7 +6,7 @@ function fixture(){
  const demo={...empty,profiles:[{uid:'u'}],clubs:[{id:'d',name:'Demo',requestedBy:'u',status:'APPROVED',sport:'FUTSAL'}],members:[{id:'m',uid:'u',clubId:'d',name:'Owner',role:'OWNER',position:'FW',status:'APPROVED'}]};
  const chunks=s=>[['chunk','json'],...Array.from({length:20},(_,i)=>[i+1,i?'':JSON.stringify(s)])];
  const media=[['key','part1','part2','updated_at']];
- return {accountRows:[['user_id','google_subject','email','display_name','status','created_at','last_login_at'],['u','123','test@example.invalid','Owner','ACTIVE','','']],demoRows:[['user_id','enabled','label'],['u',true,'Demo']],regularChunks:chunks(empty),demoChunks:chunks(demo),regularMedia:media,demoMedia:media,assetRows:[['asset_id','club_id','asset_type','drive_file_id','mime_type','byte_count','width','height','created_by_member_id','created_at']],identities:[{uid:'12000000-0000-4000-8000-000000000001',subject:'123',provider:'google',verified:true}]};
+ return {accountRows:[['user_id','google_subject','email','display_name','status','created_at','last_login_at'],['u','123','test@example.invalid','Owner','ACTIVE','','']],demoRows:[['user_id','enabled','label'],['u',true,'Demo']],regularChunks:chunks(empty),demoChunks:chunks(demo),regularMedia:media.map(row=>[...row]),demoMedia:media.map(row=>[...row]),assetRows:[['asset_id','club_id','asset_type','drive_file_id','mime_type','byte_count','width','height','created_by_member_id','created_at']],identities:[{uid:'12000000-0000-4000-8000-000000000001',subject:'123',provider:'google',verified:true}]};
 }
 function evidence(input){
  const p=assess(input),s=sourceManifest(input),h='a'.repeat(64);

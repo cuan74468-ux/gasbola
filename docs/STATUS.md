@@ -1,3 +1,8 @@
+# Cutover gate repair — 5 Desember 2026 WIB
+
+- CI 47495813118 failed only at deferred owner media regression: fixture reused the same array for regular/demo, contaminating the demo inventory when adding a regular PROFILE tombstone. Separate fixtures now preserve real namespace semantics; production strict SQL rehearsal previously PASS. CI for fix must pass before release.
+- Source code inspection: existing v1.9.35 doPost calls gbaConfig_(true); pilot flag gates workspace/worker routes. Operator freeze procedure documented, including in-flight drain and external workers. No actual freeze, no verified Apps Script runtime properties or worker state, no live switch. Only freeze in approved maintenance window after other readiness checks; no need to take existing app offline now.
+
 # Actual deferred-owner import and media rollback rehearsal — 5 Desember 2026 WIB
 
 - Source re-read using UNFORMATTED_VALUE: regular rev46, demo rev13; four exact Google subject + verified email identities, one reviewed deferred sole owner. Corrected generated SQL dollar-quote delimiter and case-sensitive PROFILE media guard. Strict deferred integrated rehearsal on target PASS with original source: 4 clubs, 2 memberships, 3 profiles, 17 players, 6 seasons, 15 entries, 2 agendas, 10 attendance, 30 fixtures, 420 fixture participant rows, 71 events, 15 dues, 7 cash entries, 59 audit, 58 receipts. Finance reconciliation regular 170000 IDR unpaid; demo 120000 IDR paid, 120000 unpaid, 60000 cash balance.
