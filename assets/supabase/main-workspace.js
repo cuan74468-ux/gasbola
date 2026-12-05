@@ -23,7 +23,7 @@ async function start(){
  const mediaUrls=new Set();const clearMedia=()=>{for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear()};
  window.addEventListener('pagehide',clearMedia);
  const clear=()=>{attendancePanel=null;attendanceUnknown=false;closeEditor();clearMedia();pages.clear();epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
- function unavailable(message,login=false,code=null){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(code)p.append(node('small','Kode pemeriksaan: '+code,'muted'));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
+ function unavailable(message,login=false,code=null){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(code)p.append(node('small','Kode pemeriksaan: '+code,'muted'));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html?recover=1';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
  function safeReadError(e,stage){const v=e?.message||'';if(['SESSION_REQUIRED','AUTH_REQUIRED','SESSION_CHANGED','42501','session_not_found','refresh_token_not_found','Auth session missing!'].includes(v)||e?.name==='AuthSessionMissingError')return {code:'SESSION',login:true,text:'Sesi atau akses akun belum tersedia. Verifikasi Google pada tab ini.'};if(stage==='RENDER')return {code:'RENDER',login:false,text:'Data diterima, tetapi tampilan belum berhasil dibangun.'};const allowed=['WORKSPACE_CHANGED','INVALID_WORKSPACE_RESPONSE','PGRST202','PGRST301','PGRST116','57014','SDK_UNAVAILABLE'];return {code:allowed.includes(v)?v:'READ',login:false,text:'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.'}}
  function createForm(kind){
   const form=node('form');form.id=kind==='player'?'gbCandidatePlayer':kind==='season'?'gbCandidateSeason':'gbCandidateAgenda';
@@ -471,7 +471,7 @@ async function start(){
    finally{loading=false;if(current())load.disabled=false}
   });area.append(load,panel,msg);return area;
  }
- function demoPanel(){
+ function demoPanel(auto=false){
   const area=section('Workspace demo'),panel=node('div');let loading=false;
   const load=button('Lihat demo hasil migrasi',async()=>{
    if(loading||leaving||!snapshot)return;loading=true;load.disabled=true;const version=epoch;panel.replaceChildren(node('p','Memeriksa akses demo…'));
@@ -490,7 +490,7 @@ async function start(){
     paginate('Kompetisi',d.competitions,c=>[c.name,c.format]);
     paginate('Pertandingan',d.fixtures,f=>[(teams.get(f.home_team_id)||'Tim')+' vs '+(teams.get(f.away_team_id)||'Tim'),[comps.get(f.competition_id),date(f.starts_at),f.status==='FINISHED'?f.home_score+' – '+f.away_score:label(f.status)].filter(Boolean).join(' · ')]);
    }catch{if(current())panel.replaceChildren(node('p','Data demo tidak tersedia atau akses ditolak.'))}finally{loading=false;if(current())load.disabled=false}
-  });area.append(load,panel);return area;
+  });area.append(load,panel);if(auto)Promise.resolve().then(()=>{if(area.isConnected&&!leaving)load.onclick()});return area;
  }
  function migratedMedia(kind){
   const area=section(kind==='PROFILE'?'Foto profil lama':'Logo klub dan tim'),panel=node('div');let busy=false;
@@ -552,7 +552,7 @@ async function start(){
   const reload=button('↻',()=>refresh(selected));reload.setAttribute('aria-label','Segarkan data');reload.title='Segarkan data';controls.append(reload);toolbar.append(controls);
   screen.replaceChildren(toolbar);screen.dataset.page=tab;
   screen.append(node('p',writable?'Kandidat UAT · belum production':'Kandidat · hanya baca','gb-supa-status'));
-  if(!club){const p=section('Data klub belum tersedia');p.append(node('p','Identitas masuk tidak berarti data lama sudah dipindahkan. Jangan membuat klub pengganti.'));screen.append(p);if(tab==='home')screen.append(folded('Workspace demo',demoPanel()))}
+  if(!club){if(tab==='home'){const demo=folded('Workspace demo',demoPanel(true));demo.open=true;screen.append(demo)}else{const p=section('Klub reguler');p.append(node('p','Akun ini tidak memiliki klub reguler yang terhubung. Data demo dapat dilihat dari Dashboard.'));screen.append(p)}}
   else{
    const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
    if(canAdd){const recovery=matchRecoveryPanel();if(recovery)screen.append(recovery)}

@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Direct UAT entry:** existing Google login automatically opens imported Supabase workspace; no regular club -> demo read scope auto-load, recovery avoids redirect loop. No reimport. Actual browser acceptance and full feature parity pending.
+
 **Post-import UAT:** actual data preserved, client read hotfix serialized refresh and safe diagnostics. Root cause still unconfirmed; browser retest required. No reimport.
 
 **PERMANENT UAT IMPORT COMMITTED:** 5 identities, 4 clubs, 17 players, both batches RECONCILED. Do not repeat import. Existing Apps Script paused, main default legacy, UAT read-only available. Production cutover not authorized. See STATUS.md latest.
