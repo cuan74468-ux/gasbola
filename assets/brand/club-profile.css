@@ -41,3 +41,22 @@
 .gb-club-jerseys{scroll-margin-top:100px;min-width:0}.brand-app #screen .gb-club-jerseys h3{font-family:inherit;text-transform:none;color:var(--text-chrome);font-size:15px}
 @media(min-width:768px){.gb-club-identity{padding-inline:20px;margin-top:-48px;gap:18px}.brand-app #screen .gb-club-emblem{flex-basis:112px}.brand-app #screen .gb-club-emblem .avatar{width:106px!important;height:106px!important}.gb-club-primary-actions{max-width:540px}.gb-club-secondary-actions{justify-content:flex-start}.gb-club-detail-card dl{grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.gb-club-detail-card dl>div{grid-template-columns:1fr;gap:4px}.gb-club-jerseys .gb-jersey-grid{max-width:520px}}
 @media(max-width:360px){.gb-club-identity{gap:8px;padding-inline:6px}.brand-app #screen .gb-club-emblem{flex-basis:70px}.brand-app #screen .gb-club-emblem .avatar{width:64px!important;height:64px!important}.gb-club-id{gap:2px}.gb-club-secondary-actions{gap:2px 6px}}
+
+/* Compact profile tail: disclosure panels, no duplicate module cards or full-height empty sections. */
+.gb-club-more{min-width:0;display:grid;gap:9px}
+.brand-app #screen .gb-club-more>h2{font-family:inherit;font-size:15px;font-weight:750;line-height:1.3;color:var(--text-chrome);margin:0;text-transform:none}
+.gb-club-overview-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:7px;align-items:start}
+.gb-club-overview-panel{min-width:0;margin:0;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:9px;scroll-margin-top:90px;overflow:hidden}
+.brand-app #screen .gb-club-overview-panel>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;min-height:54px;padding:9px 12px;margin:0;color:var(--text-chrome)}
+.gb-club-overview-panel>summary::-webkit-details-marker{display:none}
+.gb-club-panel-copy{display:grid;gap:4px;min-width:0}.gb-club-panel-copy strong{font-size:13px;line-height:1.3;overflow-wrap:anywhere}.gb-club-panel-copy small{font-size:11px;line-height:1.3;color:var(--text-muted);overflow-wrap:anywhere}
+.gb-club-overview-panel>summary svg{flex:none;color:var(--text-muted)}
+.gb-club-overview-panel[open]>summary{border-bottom:1px solid var(--border-metallic)}
+.gb-club-overview-panel[open]>summary svg{transform:rotate(180deg)}
+.gb-club-panel-content{padding:12px;min-width:0}
+.brand-app #screen .gb-club-panel-content>.football-section{margin:0;padding:0;border:0;box-shadow:none;background:transparent}
+.brand-app #screen .gb-club-panel-content>.football-section>h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.brand-app #screen .gb-club-panel-content .gb-jersey-grid{margin:0}
+.brand-app #screen .gb-club-panel-content .gb-squad-pitch-view{margin-inline:auto}
+@media(min-width:768px){.gb-club-overview-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.gb-club-overview-panel[open]{grid-column:1/-1}}
+@media(min-width:1200px){.gb-club-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
