@@ -16,6 +16,20 @@ jobs:
       - run: node --test tests/*.test.cjs
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install chromium --with-deps
+      - name: Verify pinned Supabase browser SDK
+        timeout-minutes: 3
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk_dir="$(mktemp -d)"
+          npm pack --ignore-scripts --pack-destination "$sdk_dir" @supabase/supabase-js@2.120.0
+          tar -xOzf "$sdk_dir/supabase-supabase-js-2.120.0.tgz" package/dist/umd/supabase.js > "$sdk_dir/npm-sdk.js"
+          curl --fail --silent --show-error --location --retry 2 --max-time 30 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js' -o "$sdk_dir/cdn-sdk.js"
+          test -s "$sdk_dir/npm-sdk.js"
+          cmp "$sdk_dir/npm-sdk.js" "$sdk_dir/cdn-sdk.js"
+          printf 'SDK SRI: sha384-'
+          openssl dgst -sha384 -binary "$sdk_dir/npm-sdk.js" | openssl base64 -A
+          printf '\n'
       - run: node tests/supabase-preview-browser.cjs
       - run: node tests/browser-smoke.cjs
       - run: node tests/v3-browser.cjs
