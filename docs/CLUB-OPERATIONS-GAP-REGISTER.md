@@ -20,3 +20,21 @@ Immediate patch: shared retirement function protects official results, locked at
 Follow-up completed season archival: existing lifecycle now distinguishes completed competition archive from cancelled unplayed season, preserves participants and all result/stat data, guards reopen/add-fixture/session-MOTM until restoration, adds feature projection and archive UI. Integrity requires every linked fixture FINISHED. Exact GAS regression covers authorization, atomic failure, replay, retention and restoration. No migration; deployed backend needs matching version before opening feature. Historical completed agenda archive and exceptional match outcomes remain separate gaps.
 
 Release regression fix: CI 47324709907 unit PASS but browser suite timed out on existing unplayed season confirmation Batal/Ya, hapus. Preserve previous destructive confirmation for unplayed season and plan clear; use standard configuration confirmation for completed archive, not destructive copy. No test bypass.
+
+## Acceptance contract alignment — 5 December 2026
+Source: Founder-provided MASTER PRODUCT REQUIREMENTS & USER ACCEPTANCE CONTRACT (sections A–U), 5 December 2026. This augments the existing register, not a replacement masterplan. Evidence is implementation/test scope, not live UAT acceptance.
+
+| Contract / UAT | Existing candidate | Remaining acceptance gate |
+| --- | --- | --- |
+| C1 / UAT-01–02 | OAuth, limited club projection, full-page agenda editor | Regular club creation/settings, external match and default format/venue, real timed task |
+| C2–4 / UAT-03–06 | Existing atomic roster+RSVP RPC; new agenda-context UI, stable ID and search; in-place attendance refresh | Real two-device roster reuse, duplicate names, official goal history, capacity/queue, rapid checklist, unknown-outcome recovery after reload |
+| C5–8 / UAT-07–08 | Season league/roster/formation candidate | Agenda-centered draw and formation, full format support, visual drag/drop, minimum eligibility explanation |
+| C9–17 / UAT-09–12,17 | Matchday, revisions, fixture schedule/replacement and result projections | Real official two-device match, all stats, exception rules, contextual navigation, archive and correction parity |
+| D / UAT-18 | Existing shell, hero, tabs, 8-item pages, full-page basic editors, isolated demo read | Owner regular/demo full capability parity; UI acceptance, light/dark and mobile/desktop, no excessive nesting |
+| E/F / Q1 | Identity/role/roster and sports foundations | Club onboarding/recruitment/approval/handover and all operational workflows |
+| G/H / UAT-13,Q2,Q6 | Legacy creative assets/editor foundation, private media migrated | Actual manual output workflow and contextual AI versioned skills; paid AI remains OFF |
+| I/J / Q3–5 | Manual ledger and DANA status, payment guard | Offers/referral/merchant, sponsor/merchandise/etc end-to-end, durable finance recovery, verified provider terms |
+| K/L / Q7–8 | Legacy admin/CMS, existing STATUS/HANDOFF | Growth and admin parity; no blanket private access |
+| M/N/O / UAT-14–16,Q9–10 | 54 migrations, 14 private objects, SQL rollback rehearsals, three authenticated identities | 2 identities, independent restore, freeze, strict permanent import, actual UAT, approval and rollback window; no GAS shutdown yet |
+
+No UAT-01–18 or Q1–10 is declared accepted based solely on synthetic tests. No unresolved rules in R are decided on behalf of Founder or Diki.

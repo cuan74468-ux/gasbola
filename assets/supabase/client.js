@@ -291,6 +291,10 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   if(kind==='player'){
    if(!strict(['name','position'])||!str(input.name,60)||!['GK','DF','MF','FW'].includes(input.position))throw Error('INVALID_INPUT');
    name='manage_club_manual_roster';entity='p_player';args={p_club:club.id,p_action:'ADD',p_expected_revision:-1,p_name:input.name,p_position:input.position};
+  }else if(kind==='player-attendance'){
+   const a=w.agendas.find(a=>a.id===input.agenda);
+   if(!strict(['agenda','name','position'])||!uuid(input.agenda)||!a||a.archived_at||a.status!=='OPEN'||attendance?.workspace!==w||attendance.agenda!==a.id||!str(input.name,60)||!['GK','DF','MF','FW'].includes(input.position))throw Error('INVALID_INPUT');
+   name='manage_club_manual_roster';entity='p_player';args={p_club:club.id,p_action:'ADD',p_expected_revision:-1,p_name:input.name,p_position:input.position,p_agenda:a.id,p_reason:'ROSTER_ADD_FROM_ATTENDANCE'};
   }else if(kind==='agenda'){
    const stamp=input.starts;
    if(!strict(['kind','starts','venue','capacity'])||!['TRAINING','INTERNAL_MATCH'].includes(input.kind)||typeof stamp!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp)||!Number.isFinite(Date.parse(stamp+':00+07:00'))||new Date(Date.parse(stamp+':00+07:00')+25200000).toISOString().slice(0,16)!==stamp||!str(input.venue,160)||!Number.isInteger(input.capacity)||input.capacity<2||input.capacity>500)throw Error('INVALID_INPUT');
@@ -407,7 +411,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   }else if(kind==='attendance'){
    const a=w.agendas.find(a=>a.id===input.agenda),p=w.players.find(p=>p.id===input.player);
    if(!strict(['agenda','player','status'])||!uuid(input.agenda)||!uuid(input.player)||!a||a.archived_at||a.status!=='OPEN'||!p||p.status!=='APPROVED'||!['PRESENT','ABSENT'].includes(input.status)||attendance?.workspace!==w||attendance.agenda!==a.id)throw Error('INVALID_INPUT');
-   name='set_agenda_attendance';args={p_club:club.id,p_agenda:a.id,p_player:p.id,p_status:input.status,p_expected_revision:attendance.rows.get(p.id)?.revision??-1};
+   name='set_agenda_attendance';args={p_club:club.id,p_agenda:a.id,p_player:p.id,p_status:input.status,p_expected_revision:attendance.rows.get(p.id)?.revision??-1,p_reason:'MANAGER_RSVP'};
   }else throw Error('RPC_NOT_ALLOWED');
   workspaceBusy=true;
   try{return await guarded(async user=>{

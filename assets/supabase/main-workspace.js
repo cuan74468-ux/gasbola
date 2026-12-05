@@ -16,13 +16,13 @@ async function start(){
  const writable=mode==='supabase-uat';
  let api=null,snapshot=null,selected=null,epoch=0,leaving=false,saving=false,tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';
  const screen=$('screen'),nav=$('nav'),logout=$('signout'),dialog=$('dialog'),dialogBody=$('body'),dialogTitle=$('title'),dialogClose=$('close');screen.classList.add('gb-supa-workspace');
- let scheduleTab='agenda',editorOpen=false,editorTrigger=null;const pages=new Map();
+ let attendancePanel=null,attendanceUnknown=false,scheduleTab='agenda',editorOpen=false,editorTrigger=null;const pages=new Map();
  function closeEditor(restore=false){if(!editorOpen)return;editorOpen=false;dialog.close();dialog.classList.remove('gb-config-page','gb-supa-config');dialogBody.replaceChildren();if(restore&&editorTrigger?.isConnected)editorTrigger.focus();editorTrigger=null;}
  dialogClose.onclick=()=>{if(!saving)closeEditor(true)};
  dialog.addEventListener('cancel',e=>{if(editorOpen){e.preventDefault();if(!saving)closeEditor(true)}});
  const mediaUrls=new Set();const clearMedia=()=>{for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear()};
  window.addEventListener('pagehide',clearMedia);
- const clear=()=>{closeEditor();clearMedia();pages.clear();epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
+ const clear=()=>{attendancePanel=null;attendanceUnknown=false;closeEditor();clearMedia();pages.clear();epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
  function unavailable(message,login=false){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
  function createForm(kind){
   const form=node('form');form.id=kind==='player'?'gbCandidatePlayer':kind==='season'?'gbCandidateSeason':'gbCandidateAgenda';
@@ -151,32 +151,51 @@ async function start(){
  }
  function agendaControls(a,players){
   const area=node('div'),msg=node('p');msg.setAttribute('role','status');
-  let loadTicket=0;
+  let loadTicket=0,loaded=false,rowsById=new Map(),rowNodes=new Map(),unresolved=null,localPlayers=players,localAgenda=a;
+  const current=()=>area.isConnected&&!leaving;
+  const statusText={PRESENT:'Hadir',ABSENT:'Tidak hadir',WAITING:'Antrean'};
+  const panel=node('div',undefined,'gb-supa-attendance-panel'),search=node('input'),list=node('div'),summary=node('p'),add=node('form'),name=node('input'),position=node('select'),submit=node('button','Tambah dan catat hadir');
+  search.type='search';search.placeholder='Cari nama / nomor pemain';search.setAttribute('aria-label','Cari pemain');name.placeholder='Nama pemain baru';name.maxLength=60;name.required=true;name.setAttribute('aria-label','Nama pemain baru');position.setAttribute('aria-label','Posisi pemain baru');
+  for(const [v,label] of [['FW','Penyerang'],['MF','Gelandang'],['DF','Bek'],['GK','Kiper']]){const o=node('option',label);o.value=v;position.append(o)}submit.type='submit';add.append(name,position,submit);add.hidden=true;
+  const show=()=>{const q=search.value.trim().toLocaleLowerCase('id-ID');let count=0;for(const [id,r] of rowNodes){const p=localPlayers.find(x=>x.id===id);r.hidden=!p||!(p.display_name+' '+(p.player_number??'')+' '+(p.jersey_number??'')).toLocaleLowerCase('id-ID').includes(q);if(!r.hidden)count++}summary.textContent=rowsById.size?'Hadir '+[...rowsById.values()].filter(r=>r.status==='PRESENT').length+' · Antrean '+[...rowsById.values()].filter(r=>r.status==='WAITING').length+' · '+count+' pemain ditampilkan':count+' pemain ditampilkan'};
+  search.oninput=show;
+  function draw(rows){
+   rowsById=new Map(rows.map(r=>[r.player_id,r]));
+   const active=localPlayers.filter(p=>p.status==='APPROVED'),ids=new Set(active.map(p=>p.id));
+   for(const [id,r] of rowNodes)if(!ids.has(id)){r.remove();rowNodes.delete(id)}
+   for(const p of active){let r=rowNodes.get(p.id);const state=rowsById.get(p.id)?.status;
+    if(!r){r=node('div',undefined,'row gb-supa-attendance-row');const title=node('strong'),status=node('p',undefined,'muted'),actions=node('div',undefined,'gb-supa-attendance-actions');r.append(title,status,actions);r._title=title;r._status=status;r._actions=actions;r._buttons=[];
+     for(const [value,text] of [['PRESENT','Hadir'],['ABSENT','Tidak hadir']]){const b=button(text,()=>command('attendance',{agenda:a.id,player:p.id,status:value}));b.dataset.attendance=value;actions.append(b);r._buttons.push(b)}rowNodes.set(p.id,r);list.append(r)}
+    r._title.textContent=p.display_name+(p.player_number!=null?' · #'+p.player_number:'')+' · '+(p.position||'—');r._status.textContent=statusText[state]||'Belum dicatat';r._actions.hidden=localAgenda.status!=='OPEN';for(const b of r._buttons){b.disabled=state===b.dataset.attendance;b.setAttribute('aria-pressed',String(state===b.dataset.attendance))}
+   }
+   add.hidden=localAgenda.status!=='OPEN';show();
+  }
+  const reread=async()=>{const d=await api.readWorkspace(selected);if(!current()||d.selectedClubId!==selected)throw Error('WORKSPACE_CHANGED');const next=d.agendas.find(x=>x.id===a.id);const club=d.clubs.find(x=>x.id===d.selectedClubId);if(!next||next.archived_at||!['OPEN','CLOSED'].includes(next.status)||club?.status!=='APPROVED'||club?.member_status!=='APPROVED'||!['OWNER','MATCH_ADMIN'].includes(club?.role))throw Error('WORKSPACE_CHANGED');snapshot=d;localAgenda=next;localPlayers=d.players;return api.readAgendaAttendance(a.id)};
   const command=async(kind,input)=>{
    if(saving||leaving||!snapshot)return;
-   saving=true;const ticket=epoch,club=selected;
-   try{await api.createWorkspaceItem(kind,input);if(ticket!==epoch||leaving)return;saving=false;await refresh(club);if(kind==='attendance'&&selected===club&&tab==='schedule')document.getElementById('attendance-'+a.id)?.click()}
-   catch(e){if(ticket!==epoch||leaving)return;if(['40001','22023','42501','55000'].includes(e?.message)){saving=false;await refresh(club);return}msg.textContent='Penyimpanan belum terkonfirmasi. Ulangi tindakan yang sama.'}
-   finally{saving=false}
+   if(kind==='agenda-state'){if(attendanceUnknown){msg.textContent='Selesaikan pencatatan yang belum terkonfirmasi terlebih dahulu.';return}saving=true;try{await api.createWorkspaceItem(kind,input);saving=false;await refresh(selected)}catch{msg.textContent='Perubahan agenda belum terkonfirmasi. Periksa data.'}finally{saving=false}return}
+   if(!loaded||attendancePanel!==area)return;
+   const key=JSON.stringify([kind,input]);if(unresolved&&unresolved!==key){msg.textContent='Ulangi tindakan yang belum terkonfirmasi terlebih dahulu.';return}
+   saving=true;const version=epoch;let committed=false;msg.textContent='Menyimpan…';
+   try{await api.createWorkspaceItem(kind,input);committed=true;unresolved=null;attendanceUnknown=false;if(kind==='player-attendance')name.value='';
+    if(version!==epoch||!current())return;
+    const rows=await reread();if(version!==epoch||!current())return;draw(rows);msg.textContent='Tersimpan.'; 
+   }catch(e){if(version!==epoch||!current())return;if(committed){loaded=false;msg.textContent='Server mengonfirmasi simpan. Muat daftar hadir untuk memperbarui tampilan.'}
+    else if(['40001','22023','42501','55000'].includes(e?.message)){unresolved=null;attendanceUnknown=false;loaded=false;msg.textContent='Perubahan ditolak server. Muat daftar hadir kembali.'}
+    else{unresolved=key;attendanceUnknown=true;msg.textContent='Belum terkonfirmasi. Ulangi tindakan yang sama, jangan buat pemain baru lagi.'}
+   }finally{saving=false}
   };
   if(['OPEN','CLOSED'].includes(a.status)&&!a.archived_at){
    area.append(button(a.status==='OPEN'?'Tutup agenda':'Buka kembali agenda',()=>command('agenda-state',{agenda:a.id,action:a.status==='OPEN'?'CLOSE':'REOPEN'})));
-   const panel=node('div'),open=button('Daftar hadir',async()=>{
-    if(saving||leaving||!snapshot)return;const ticket=++loadTicket,version=epoch;panel.replaceChildren(node('p','Memuat kehadiran…'));
-    try{const rows=await api.readAgendaAttendance(a.id);if(ticket!==loadTicket||version!==epoch||!area.isConnected)return;
-     const byId=new Map(rows.map(x=>[x.player_id,x]));panel.replaceChildren();
-     for(const p of players.filter(p=>p.status==='APPROVED')){
-      const row=node('div',undefined,'row gb-supa-attendance-row');const status=byId.get(p.id)?.status;
-      row.append(node('strong',p.display_name),node('p',status?label(status):'Belum dicatat','muted'));
-      if(a.status==='OPEN'){const choices=node('div',undefined,'gb-supa-attendance-actions');for(const [value,text] of [['PRESENT','Hadir'],['ABSENT','Tidak hadir']]){const b=button(text,()=>command('attendance',{agenda:a.id,player:p.id,status:value}));b.disabled=status===value;b.setAttribute('aria-pressed',String(status===value));b.dataset.attendance=value;choices.append(b)}row.append(choices)}
-      panel.append(row);
-     }
-     if(!panel.children.length)panel.append(node('p','Belum ada pemain aktif.'));
-    }catch{if(ticket===loadTicket&&version===epoch&&area.isConnected)panel.replaceChildren(node('p','Kehadiran tidak tersedia. Pilih agenda lagi.'))}
+   panel.hidden=true;panel.append(search,summary,list,add);
+   add.onsubmit=e=>{e.preventDefault();if(add.reportValidity())command('player-attendance',{agenda:a.id,name:name.value.trim(),position:position.value})};
+   const open=button('Daftar hadir',async()=>{if(saving||leaving||!snapshot)return;if(attendanceUnknown){msg.textContent='Selesaikan tindakan yang belum terkonfirmasi dahulu.';return}const ticket=++loadTicket,version=epoch;saving=true;msg.textContent='Memuat kehadiran…';
+    try{const rows=await reread();if(ticket!==loadTicket||version!==epoch||!current())return;if(attendancePanel&&attendancePanel!==area){const old=attendancePanel.querySelector('.gb-supa-attendance-panel');if(old)old.hidden=true}attendancePanel=area;panel.hidden=false;loaded=true;draw(rows);msg.textContent=''}
+    catch{loaded=false;msg.textContent='Kehadiran tidak tersedia. Pilih agenda lagi.'}finally{saving=false}
    });open.id='attendance-'+a.id;area.append(open,panel);
   }
   const actions=a.archived_at&&a.status==='CANCELLED'?[['RESTORE','Pulihkan dari arsip (tetap dibatalkan)']]:!a.archived_at&&['OPEN','CLOSED','CANCELLED'].includes(a.status)?[...(['OPEN','CLOSED'].includes(a.status)?[['CANCEL','Batalkan agenda']]:[]),['ARCHIVE','Arsipkan agenda']]:[];
-  if(actions.length){const more=node('details');more.append(node('summary','Pengelolaan agenda'));for(const [action,title] of actions)more.append(reasonForm(title,reason=>runManagement('agenda-state',{agenda:a.id,action,reason},msg)));area.append(more)}
+  if(actions.length){const more=node('details');more.append(node('summary','Pengelolaan agenda'));for(const [action,title] of actions)more.append(reasonForm(title,reason=>{if(!attendanceUnknown)runManagement('agenda-state',{agenda:a.id,action,reason},msg)}));area.append(more)}
   area.append(msg);return area;
  }
  function fixtureSchedule(f,fixtures,teams){
@@ -329,7 +348,7 @@ async function start(){
   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Draft tidak tersedia atau akses ditolak.'))}}),panel);return area;
  }
  function folded(title,body){const d=node('details',undefined,'gb-supa-fold');d.append(node('summary',title),body);return d}
- function navigate(next){if(saving||leaving||!snapshot||!routes.has(next))return;tab=next;history.replaceState(null,'','#'+tab);render();window.scrollTo(0,0)}
+ function navigate(next){if(saving||leaving||attendanceUnknown||!snapshot||!routes.has(next))return;tab=next;history.replaceState(null,'','#'+tab);render();window.scrollTo(0,0)}
  function paged(title,items,draw){const s=section(title),body=node('div',undefined,'gb-supa-records');const key=selected+':'+tab+':'+title;let index=Math.min(pages.get(key)||0,Math.max(0,Math.floor((items.length-1)/8)*8));
   const update=()=>{pages.set(key,index);body.replaceChildren();for(const item of items.slice(index,index+8)){const row=node('article',undefined,'gb-supa-item');draw(row,item);body.append(row)}if(!items.length)body.append(node('p','Belum ada data.','muted'));if(items.length>8){const controls=node('div',undefined,'gb-supa-pagination'),prev=button('Sebelumnya',()=>{index=Math.max(0,index-8);update()}),next=button('Berikutnya',()=>{index+=8;update()});prev.disabled=index===0;next.disabled=index+8>=items.length;controls.append(prev,node('span',String(index/8+1)+' / '+Math.ceil(items.length/8)),next);body.append(controls)}};update();s.append(body);return s;
  }
@@ -342,11 +361,11 @@ async function start(){
   screen.append(hero,metrics,next);
  }
  function render(){
-  clearMedia();if(!snapshot||leaving)return;
+  attendancePanel=null;clearMedia();if(!snapshot||leaving)return;
   const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId);
   const toolbar=node('div',undefined,'gb-supa-toolbar'),title=node('div');title.append(node('small','GASBOLA · WORKSPACE','gb-supa-kicker'),node('h1',({home:'Dashboard',team:'Tim',schedule:'Jadwal',profile:'Profil'})[tab]));toolbar.append(title);
   const controls=node('div',undefined,'gb-supa-toolbar-controls');
-  if(d.clubs.length>1){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>{if(!saving)refresh(sel.value);else sel.value=selected};controls.append(sel)}
+  if(d.clubs.length>1){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>{if(!saving&&!attendanceUnknown)refresh(sel.value);else sel.value=selected};controls.append(sel)}
   const reload=button('↻',()=>refresh(selected));reload.setAttribute('aria-label','Segarkan data');reload.title='Segarkan data';controls.append(reload);toolbar.append(controls);
   screen.replaceChildren(toolbar);screen.dataset.page=tab;
   screen.append(node('p',writable?'Kandidat UAT · belum production':'Kandidat · hanya baca','gb-supa-status'));
@@ -371,7 +390,7 @@ async function start(){
    if(tab==='schedule'){
     screen.append(node('p',club.name+' · '+d.agendas.length+' agenda · '+d.seasons.length+' season','gb-supa-context'));
     const tabs=node('div',undefined,'gb-supa-schedule-tabs');tabs.setAttribute('role','group');tabs.setAttribute('aria-label','Bagian jadwal');
-    for(const [key,name,count] of [['agenda','Agenda',d.agendas.length],['season','Season',d.seasons.length],['match','Pertandingan',d.fixtures.length]]){const btn=button(name+' '+count,()=>{if(saving)return;scheduleTab=key;render()});btn.setAttribute('aria-pressed',String(scheduleTab===key));tabs.append(btn)}screen.append(tabs);
+    for(const [key,name,count] of [['agenda','Agenda',d.agendas.length],['season','Season',d.seasons.length],['match','Pertandingan',d.fixtures.length]]){const btn=button(name+' '+count,()=>{if(saving||attendanceUnknown)return;scheduleTab=key;render()});btn.setAttribute('aria-pressed',String(scheduleTab===key));tabs.append(btn)}screen.append(tabs);
     if(scheduleTab==='agenda'){
      if(canAdd)screen.append(editorButton('agenda','+ Buat agenda'));
      screen.append(paged('Agenda',d.agendas,(p,a)=>{record(p,a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status)));if(canAdd)p.append(agendaControls(a,d.players))}));
@@ -389,15 +408,15 @@ async function start(){
   nav.hidden=false;logout.hidden=false;for(const b of nav.querySelectorAll('[data-tab]')){b.hidden=!routes.has(b.dataset.tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
  }
  async function refresh(club){
-  if(leaving||!api||saving)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
+  if(leaving||!api||saving||attendanceUnknown)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
   try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;render()}
   catch(e){if(ticket!==epoch||leaving)return;unavailable(['SESSION_REQUIRED','AUTH_REQUIRED','42501'].includes(e?.message)?'Akun atau akses klub belum tersedia. Periksa kembali identitas Google.':'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.',true)}
  }
  nav.addEventListener('click',e=>{const b=e.target.closest('[data-tab]');if(!b||!snapshot||saving||!routes.has(b.dataset.tab))return;navigate(b.dataset.tab)});
- window.addEventListener('popstate',()=>{if(snapshot&&!editorOpen){tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';render()}});
+ window.addEventListener('popstate',()=>{if(snapshot&&!editorOpen&&!attendanceUnknown){tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';render()}});
  window.addEventListener('pageshow',e=>{if(e.persisted&&!leaving)refresh(null)});
  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&api&&!leaving&&!editorOpen)refresh(selected)});
- logout.onclick=async()=>{if(leaving||!api||saving)return;leaving=true;clear();try{await api.logout();unavailable('Anda sudah keluar dari sesi Supabase.',true)}catch{unavailable('Pencabutan sesi belum terkonfirmasi. Tutup tab sebelum masuk kembali.',true)}};
+ logout.onclick=async()=>{if(leaving||!api||saving||attendanceUnknown)return;leaving=true;clear();try{await api.logout();unavailable('Anda sudah keluar dari sesi Supabase.',true)}catch{unavailable('Pencabutan sesi belum terkonfirmasi. Tutup tab sebelum masuk kembali.',true)}};
  try{
   const cfg=window.GASBOLA_SUPABASE_PREVIEW;
   if(!cfg||cfg.enabled!==true||!window.GasbolaSupabase)throw Error('PREVIEW_NOT_CONFIGURED');

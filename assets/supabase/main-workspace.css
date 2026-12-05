@@ -51,3 +51,5 @@
 .brand-app #dialog.gb-supa-config .gb-supa-editor-form>:not(label){grid-column:1/-1}
 .brand-app #dialog.gb-supa-config .gb-supa-editor-form button[type=submit]{background:#08794d!important;color:white!important;min-height:48px;border-color:#08794d}
 @media(max-width:650px){.brand-app #dialog.gb-supa-config[open] #body{display:block}.brand-app #dialog.gb-supa-config .gb-config-rail{position:static;margin-bottom:14px}.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{grid-template-columns:1fr;padding:14px}#screen.gb-supa-workspace .gb-supa-create-button{width:100%}}
+
+#screen.gb-supa-workspace .gb-supa-attendance-panel{margin-top:12px}#screen.gb-supa-workspace .gb-supa-attendance-panel>input{width:100%;min-height:44px}#screen.gb-supa-workspace .gb-supa-attendance-panel>form{margin-top:12px;padding:12px;border:1px solid var(--border-metallic);border-radius:10px}
