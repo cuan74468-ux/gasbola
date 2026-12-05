@@ -1,3 +1,7 @@
+# Deferred owner recovery rollback proof — 5 Desember 2026 WIB
+
+- Privileged operator-only recovery generator restores original verified Google subject, same source owner membership and same stable player ID from reconciled snapshot. Wrong Google identity denied; exact recovery replay does not duplicate or increment player revision again. Synthetic transaction on existing target PASS then ROLLBACK. No public RPC, no automatic activation or real data change; club remains admission CLOSED/showcase disabled. Actual identity remains unverified and actual post-import recovery is not UAT. Before permanent import, recheck all gates and explicit plan approval.
+
 # Deferred sole owner — 5 Desember 2026 WIB
 
 - Founder requested continuation without requiring immediate login of the one remaining account. Read-only source audit: one unverified active account, one approved sole owner/member, no profile, no profile media, no demo entitlement. Four verified identities unchanged. Do not invent auth or transfer ownership.

@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Deferred owner recovery:** privileged offline recovery generator and rollback SQL regression now available; see latest STATUS.md. Do not perform recovery without actual Google identity and reviewed authorization.
+
 **Deferred owner:** Founder requests no further immediate login from remaining owner. Narrow deferred importer candidate exists; recovery and rollback proof required, do not fabricate evidence. See STATUS.md latest.
 
 **Update identitas 5 Des 14:18 WIB:** 4/5 Google identities exact-match; akun legacy Tentang Malam terverifikasi. Satu identitas tersisa; target masih 0 klub. Baca STATUS.md terbaru; catatan 3/5 di bawah adalah historis.
