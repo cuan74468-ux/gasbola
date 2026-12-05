@@ -53,3 +53,5 @@
 @media(max-width:650px){.brand-app #dialog.gb-supa-config[open] #body{display:block}.brand-app #dialog.gb-supa-config .gb-config-rail{position:static;margin-bottom:14px}.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{grid-template-columns:1fr;padding:14px}#screen.gb-supa-workspace .gb-supa-create-button{width:100%}}
 
 #screen.gb-supa-workspace .gb-supa-attendance-panel{margin-top:12px}#screen.gb-supa-workspace .gb-supa-attendance-panel>input{width:100%;min-height:44px}#screen.gb-supa-workspace .gb-supa-attendance-panel>form{margin-top:12px;padding:12px;border:1px solid var(--border-metallic);border-radius:10px}
+
+#screen.gb-supa-workspace .gb-supa-agenda-flow{margin-top:12px;border-top:1px solid var(--border-metallic);padding-top:10px}#screen.gb-supa-workspace .gb-supa-team-labels{display:grid;gap:6px}#screen.gb-supa-workspace .gb-supa-team-labels>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}#screen.gb-supa-workspace .gb-supa-team-labels input[type=color]{width:44px;min-height:44px;padding:2px}

@@ -149,6 +149,53 @@ async function start(){
   if(s.archived_at||s.cancelled_at)more.append(reasonForm('Pulihkan season (pendaftaran tetap tutup)',reason=>runManagement('season-state',{season:s.id,action:'UNARCHIVE',reason},msg)));
   if(more.children.length>1)area.append(more);if(!linked&&!s.archived_at&&!s.cancelled_at)area.append(leagueControls(s));area.append(msg);return area;
  }
+ function agendaCompetition(a){
+  const d=snapshot,c=d.competitions.find(x=>x.agenda_id===a.id),area=node('div',undefined,'gb-supa-agenda-flow');
+  if(c){
+   const teams=new Map(d.teams.map(t=>[t.id,t.label])),fixtures=d.fixtures.filter(f=>f.competition_id===c.id);
+   area.append(node('p','Tim dan jadwal terbentuk · kehadiran terkunci','workflow-note'));
+   area.append(teamEditor(c));
+   area.append(paged('Matchday · '+c.name,fixtures,(p,f)=>{record(p,(teams.get(f.home_team_id)||'Tim')+' vs '+(teams.get(f.away_team_id)||'Tim'),date(f.starts_at)+' · '+(f.status==='FINISHED'?f.home_score+' – '+f.away_score:label(f.status)));p.append(matchControls(f,teams,d.clubs.find(x=>x.id===d.selectedClubId)?.role==='OWNER'));if(f.status==='SCHEDULED')p.append(fixtureSchedule(f,fixtures,teams))}));
+   area.append(resultControls(c));return area;
+  }
+  if(a.kind!=='INTERNAL_MATCH'||a.archived_at||!['OPEN','CLOSED'].includes(a.status))return area;
+  const panel=node('div'),msg=node('p');msg.setAttribute('role','status');
+  const load=button('Bagi tim dan atur laga',async()=>{
+   if(saving||leaving||attendanceUnknown||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memeriksa peserta…'));saving=true;
+   try{
+    const data=await api.readAgendaPlan(a.id);if(version!==epoch||!area.isConnected)return;
+    const p=data.plan,n=data.present+data.guests;panel.replaceChildren();msg.textContent='';
+    const formats={FRIENDLY:'Dua tim · satu laga',TROFEO:'Tiga tim · trofeo',FOURFEO:'Empat tim · fourfeo',LEAGUE_TABLE:'Liga / semua bertemu'};
+    record(panel,'Peserta yang sah',data.present+' pemain hadir + '+data.guests+' tamu disetujui');
+    record(panel,'Kuota maksimum',String(p.capacity));
+    if(p.plan_teams!=null&&!Object.hasOwn(formats,p.plan_format)){panel.append(node('p','Format existing dipertahankan. Editor kandidat belum mendukung format ini.'));return}
+    const command=async(kind,input)=>{if(saving||leaving||attendanceUnknown)return;saving=true;try{await api.createWorkspaceItem(kind,input);if(version!==epoch||!area.isConnected)return;saving=false;await refresh(selected);if(kind==='agenda-plan')document.getElementById('agenda-plan-'+a.id)?.click()}catch(e){if(version===epoch&&area.isConnected)msg.textContent=['40001','22023','42501','55000','INVALID_INPUT'].includes(e?.message)?'Perubahan ditolak. Muat ulang data dan periksa peserta atau jadwal.':'Belum terkonfirmasi. Ulangi tindakan yang sama.'}finally{saving=false}};
+    if(p.plan_teams!=null){
+     const min=p.plan_teams,target=p.plan_teams*(p.team_preparation?.playersPerTeam??5),enough=n>=min&&n<=100;
+     record(panel,'Rencana tersimpan',p.plan_teams+' tim · '+p.plan_match_count+' laga · '+p.plan_duration_minutes+' menit');
+     panel.append(node('p','Peserta '+n+' · minimum sistem '+min+' · target susunan '+target+'. Kuota maksimum bukan syarat undian.'));
+     if(n<target)panel.append(node('p','Susunan belum mencapai target pemain per tim. Periksa aturan komunitas sebelum melanjutkan.'));
+     const generate=button('Undi tim dan buat pertandingan',()=>{if(window.confirm('Buat pertandingan resmi dari '+n+' peserta sah? Kehadiran akan dikunci dan tamu pending ditolak.'))command('agenda-generate',{agenda:a.id})});
+     generate.disabled=!enough;panel.append(generate);if(!enough)panel.append(node('p',n<min?'Tambahkan peserta hadir hingga minimal '+min+'.':'Jumlah peserta melampaui batas undian sistem (100).'));
+    }
+    if(p.status==='OPEN'){
+     const edit=node('details'),form=node('form');edit.append(node('summary',p.plan_teams==null?'Atur format pertandingan':'Ubah rencana'));
+     if(p.plan_teams==null)edit.open=true;
+     const field=(label,input)=>{const l=node('label',label);l.append(input);form.append(l);return input};
+     const select=(opts,value)=>{const el=node('select');for(const [v,t] of opts){const o=node('option',t);o.value=v;el.append(o)}el.value=String(value);return el};
+     const number=(value,min,max)=>{const el=node('input');el.type='number';el.required=true;el.min=min;el.max=max;el.step=1;el.value=value;return el};
+     const format=field('Format',select(Object.entries(formats),p.plan_format??'FRIENDLY')),teams=field('Jumlah tim',number(p.plan_teams??2,2,Math.min(8,p.capacity))),duration=field('Durasi per laga (menit)',number(p.plan_duration_minutes??20,5,180)),legs=field('Putaran',select([[1,'Satu'],[2,'Dua']],p.plan_legs??1));
+     const club=snapshot.clubs.find(x=>x.id===snapshot.selectedClubId),sport=club?.sport;
+     const options=sport==='FUTSAL'?[5]:[5,6,7,8,9,10,11];
+     const pp=field('Target pemain per tim',select(options.map(x=>[x,x+'v'+x]),p.team_preparation?.playersPerTeam??(options.includes(7)?7:5)));
+     const names=node('div',undefined,'gb-supa-team-labels'),estimate=node('p');let entries=[];const colors=['#db3030','#2864d8','#d9a500','#14804b','#9b4ccd','#e77925','#333333','#888888'];
+     const update=()=>{const fixed={FRIENDLY:2,TROFEO:3,FOURFEO:4}[format.value];if(fixed){teams.value=fixed;legs.value='1'}teams.readOnly=!!fixed;legs.disabled=!!fixed;const count=Number(teams.value);if(!Number.isInteger(count)||count<2||count>8)return;
+      const old=entries.map(x=>({label:x.label.value,color:x.color.value}));names.replaceChildren();entries=Array.from({length:count},(_,i)=>{const row=node('div'),label=node('input'),color=node('input');label.required=true;label.minLength=2;label.maxLength=40;label.setAttribute('aria-label','Nama tim '+(i+1));label.value=old[i]?.label??p.team_preparation?.teams?.[i]?.label??('Tim '+String.fromCharCode(65+i));color.type='color';color.setAttribute('aria-label','Warna tim '+(i+1));color.value=old[i]?.color??p.team_preparation?.teams?.[i]?.color??colors[i];row.append(label,color);names.append(row);return {label,color}});estimate.textContent=count*(count-1)/2*Number(legs.value)+' pertandingan · target '+count*Number(pp.value)+' pemain'};
+     format.onchange=teams.onchange=legs.onchange=pp.onchange=update;form.append(names,estimate);update();const save=node('button','Simpan rencana tim');save.type='submit';form.append(save);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())command('agenda-plan',{agenda:a.id,format:format.value,teams:Number(teams.value),duration:Number(duration.value),legs:Number(legs.value),playersPerTeam:Number(pp.value),labels:entries.map(x=>x.label.value.trim()),colors:entries.map(x=>x.color.value)})};edit.append(form);panel.append(edit);
+    }else if(p.plan_teams==null)panel.append(node('p','Buka kembali agenda untuk menyusun rencana.'));
+   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Rencana tidak tersedia. Segarkan data.'))}finally{saving=false}
+  });load.id='agenda-plan-'+a.id;area.append(load,panel,msg);return area;
+ }
  function agendaControls(a,players){
   const area=node('div'),msg=node('p');msg.setAttribute('role','status');
   let retryInput=null;const retry=button('Ulangi pencatatan yang sama',()=>{if(retryInput)command(retryInput.kind,retryInput.input)});retry.hidden=true;
@@ -394,7 +441,7 @@ async function start(){
     for(const [key,name,count] of [['agenda','Agenda',d.agendas.length],['season','Season',d.seasons.length],['match','Pertandingan',d.fixtures.length]]){const btn=button(name+' '+count,()=>{if(saving||attendanceUnknown)return;scheduleTab=key;render()});btn.setAttribute('aria-pressed',String(scheduleTab===key));tabs.append(btn)}screen.append(tabs);
     if(scheduleTab==='agenda'){
      if(canAdd)screen.append(editorButton('agenda','+ Buat agenda'));
-     screen.append(paged('Agenda',d.agendas,(p,a)=>{record(p,a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status)));if(canAdd)p.append(agendaControls(a,d.players))}));
+     screen.append(paged('Agenda',d.agendas,(p,a)=>{record(p,a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status)));if(canAdd){if(!d.competitions.some(c=>c.agenda_id===a.id))p.append(agendaControls(a,d.players));p.append(agendaCompetition(a))}}));
     }else if(scheduleTab==='season'){
      if(canAdd)screen.append(editorButton('season','+ Buat season'));
      screen.append(paged('Season',d.seasons,(p,s)=>{record(p,s.name,s.starts_on+' – '+s.ends_on+' · '+(s.archived_at?'Arsip':s.cancelled_at?'Dibatalkan':s.registration_open?'Pendaftaran terbuka':'Pendaftaran ditutup'));if(canAdd)p.append(seasonControls(s,d.players,d.competitions))}));

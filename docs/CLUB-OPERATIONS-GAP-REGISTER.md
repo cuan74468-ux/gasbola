@@ -38,3 +38,5 @@ Source: Founder-provided MASTER PRODUCT REQUIREMENTS & USER ACCEPTANCE CONTRACT 
 | M/N/O / UAT-14–16,Q9–10 | 54 migrations, 14 private objects, SQL rollback rehearsals, three authenticated identities | 2 identities, independent restore, freeze, strict permanent import, actual UAT, approval and rollback window; no GAS shutdown yet |
 
 No UAT-01–18 or Q1–10 is declared accepted based solely on synthetic tests. No unresolved rules in R are decided on behalf of Founder or Diki.
+
+Follow-up C5/C6/D1: agenda-scoped plan, eligible participant count, automatic competition generation and linked team/match/results panel implemented on candidate. Actual community minimum, visual formations, guest approval, network recovery and real UAT remain open.
