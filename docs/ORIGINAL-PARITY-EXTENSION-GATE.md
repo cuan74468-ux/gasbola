@@ -3,8 +3,8 @@
 This is a staged, **not installed** database extension. The existing database and public deployment have not been changed.
 
 - Existing RPC bridge covers 73 of 87 original commands, including 3 limited invite/guest commands. This count is NOT runtime readiness.
-- This SQL candidate implements 12 remaining mutations and a narrow read contract: bio, social, club settings, business draft, private setup flag, platform identity edit, official formation, four sparring operations.
-- Two deliberately blocked commands: player-photo visibility (must integrate opt-in Storage authorization and revocation), club suspension/reactivation (existing schema permits ARCHIVED, not SUSPENDED; archive must not be substituted).
+- This SQL candidate implements 14 remaining command handlers, including opt-in photo sharing and reversible club suspension. All 87 source command names now have either existing-RPC mappings or staged extension mappings; this is NOT 100% runtime parity.
+- Photo sharing and suspension require isolated SQL, Storage authorization/revocation and all existing write-path checks before installation. No existing production status or photo access was changed.
 - Private setup flag is NOT complete private workspace parity. Existing draft agenda/season RPCs still enforce APPROVED status. Do not enable the private setup feature until preapproval draft semantics are implemented and verified.
 - Existing original bridge still needs atomic agenda/season+plan creation, read projection for rejected/pending memberships, public guest offer discovery, durable write recovery, all media and other original transport paths. No go-live claim.
 - Source read audit: no regular/demo sparring, club settings/social, profile bio/social in reconciled raw snapshots. Preserve migrated business draft fallback (do not overwrite it with defaults).

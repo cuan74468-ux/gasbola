@@ -6,7 +6,7 @@
 // never from a user-supplied role or a guessed legacy ID.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw','external.result','match.sessionMotm','guest.review','guest.remove','season.clearPlan','club.request','club.join','club.withdraw','club.review','role.request','role.withdraw','role.review','club.invite.rotate','guest.apply','guest.withdraw']);
-const extensionActions=Object.freeze(["profile.bio","profile.social","club.settings","club.social","club.businessDraft","club.setup.enable","formation.save","sparring.create","sparring.challenge","sparring.review","sparring.cancel","platform.club.edit"]);
+const extensionActions=Object.freeze(["profile.bio","profile.social","club.settings","club.social","club.businessDraft","club.setup.enable","formation.save","sparring.create","sparring.challenge","sparring.review","sparring.cancel","platform.club.edit","platform.club.status","member.photoVisibility"]);
 const fail=code=>{throw Error(code)};
 function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
 function id(v){need(typeof v==='string'&&UUID.test(v));return v}
@@ -35,10 +35,16 @@ function compile(p,c){
    if(p.action==='profile.social'){fields(p,['social']);return send(null,null,c.profile.revision,{social:social(p.social)})}
    fields(p,['bio']);const z=plain(p.bio,['age','heightCm','foot','playingStyle','bio']);need(['','LEFT','RIGHT','BOTH'].includes(z.foot));return send(null,null,c.profile.revision,{bio:{age:z.age===null?null:num(z.age,13,100),heightCm:z.heightCm===null?null:num(z.heightCm,100,250),foot:z.foot,playingStyle:str(z.playingStyle,0,100),bio:str(z.bio,0,500)}});
   }
-  if(p.action==='platform.club.edit'){
-   fields(p,['name','city','venue','reason']);need(c.platform===true&&ext.platform===true,'FORBIDDEN');const z=(ext.adminClubs||[]).find(a=>a.id===p.clubId);need(z&&['APPROVED','PENDING'].includes(z.status),'FORBIDDEN');return send(id(z.id),null,z.revision,{name:str(p.name,2,80),city:str(p.city,2,80),venue:str(p.venue,2,80),reason:str(p.reason,3,180)});
+  if(p.action==='platform.club.edit'||p.action==='platform.club.status'){
+   need(c.platform===true&&ext.platform===true,'FORBIDDEN');const z=(ext.adminClubs||[]).find(a=>a.id===p.clubId);need(z,'FORBIDDEN');
+   if(p.action==='platform.club.status'){fields(p,['active','reason']);const active=bool(p.active);need(z.status===(active?'SUSPENDED':'APPROVED'),'INVALID_STATE');return send(id(z.id),null,z.revision,{active,reason:str(p.reason,3,180)})}
+   fields(p,['name','city','venue','reason']);need(['APPROVED','PENDING','SUSPENDED'].includes(z.status),'FORBIDDEN');return send(id(z.id),null,z.revision,{name:str(p.name,2,80),city:str(p.city,2,80),venue:str(p.venue,2,80),reason:str(p.reason,3,180)});
   }
   const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&['APPROVED','PENDING'].includes(cl.status)&&cl.member_status===cl.status,'FORBIDDEN');const club=id(cl.id);
+  if(p.action==='member.photoVisibility'){
+   fields(p,['memberId','visible']);const m=get(c.players,p.memberId,club),own=(c.memberships||[]).find(z=>z.id===cl.membership_id&&z.club_id===club&&z.status==='APPROVED');
+   need(cl.status==='APPROVED'&&own&&m.membership_id===own.id&&m.status==='APPROVED','FORBIDDEN');return send(club,id(m.id),own.revision,{visible:bool(p.visible)});
+  }
   if(p.action==='formation.save'){
    need(cl.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(cl.role),'FORBIDDEN');fields(p,['compId','teamId','points']);const comp=get(c.competitions,p.compId,club),team=get(c.teams,p.teamId,club);need(team.competition_id===comp.id,'FORBIDDEN');const pool=(c.participants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.team_id===team.id&&!z.is_replacement);need(pool.length&&Array.isArray(p.points)&&p.points.length===pool.length&&new Set(p.points.map(z=>z.id)).size===pool.length);
    const points=p.points.map(z=>{plain(z,['id','x','y']);const rows=pool.filter(t=>(t.player_id??t.guest_id)===z.id);need(rows.length===1,'FORBIDDEN');const coordinate=v=>{need(typeof v==='number'&&Number.isFinite(v)&&v>=0&&v<=100);return Math.round(v*10)/10};return {id:id(rows[0].id),x:coordinate(z.x),y:coordinate(z.y)}});

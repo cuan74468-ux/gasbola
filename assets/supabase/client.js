@@ -44,7 +44,12 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  }
  async function readOriginalMedia(kind,subject){
   if(!identityOnly||config.originalReadOnly!==true||!originalScope)throw Error('FORBIDDEN');
-  const scope=originalScope;if(!['PROFILE','CLUB'].includes(kind))return null;
+  const scope=originalScope;if(kind==='MEMBER_PROFILE'){
+   if(!config.originalParityExtensionCandidate||scope.demo) return null;const pref=scope.rows.extension?.photoPreferences?.find(z=>z.playerId===subject&&z.visible===true);if(!pref||!scope.clubs.includes(pref.clubId))return null;
+   const result=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_original_member_photo',{p_club:pref.clubId,p_player:subject})});if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');if(!result?.objectName)return null;if(!/^legacy-regular-[a-f0-9]{64}\\.jpg$/.test(result.objectName))throw Error('INVALID_MEDIA');
+   const file=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(result.objectName)});if(originalScope!==scope||file?.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');return file;
+  }
+  if(!['PROFILE','CLUB'].includes(kind))return null;
   if(scope.demo)return null;const club=kind==='CLUB'?subject:null;if(club&&!scope.clubs.includes(club))throw Error('FORBIDDEN');
   const rows=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_migrated_media',{p_club:club})});
   if(originalScope!==scope||!Array.isArray(rows)||rows.length>160)throw Error('INVALID_WORKSPACE_RESPONSE');
@@ -89,7 +94,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  }
  if(config.originalWriteCandidate===true&&config.originalParityExtensionCandidate===true&&d.demo===false){
   const ext=unwrap(await client.rpc('get_original_extension_state',{}));
-  if(ext?.contract!=='GASBOLA_ORIGINAL_EXTENSION_V1'||ext.userId!==user.id||ext.paymentEnabled!==false||ext.platform!==d.platform||!['clubs','sparring','guestOffers','adminClubs'].every(k=>Array.isArray(ext[k]))||ext.clubs.length>500||ext.sparring.length>1000||ext.guestOffers.length>1000||ext.adminClubs.length>1000||ext.clubs.some(z=>!d.clubs.some(a=>a.id===z.clubId))||ext.sparring.some(z=>!uuid(z.id)||!uuid(z.host_id)||!revision(z.revision))||ext.guestOffers.some(z=>!uuid(z.id)||!uuid(z.club_id)||!Number.isSafeInteger(z.remaining)||z.remaining<0)||(!d.platform&&ext.adminClubs.length)||ext.adminClubs.some(z=>!uuid(z.id)||!revision(z.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
+  if(ext?.contract!=='GASBOLA_ORIGINAL_EXTENSION_V1'||ext.userId!==user.id||ext.paymentEnabled!==false||ext.platform!==d.platform||!['clubs','sparring','guestOffers','adminClubs','photoPreferences'].every(k=>Array.isArray(ext[k]))||ext.clubs.length>500||ext.sparring.length>1000||ext.guestOffers.length>1000||ext.adminClubs.length>1000||ext.photoPreferences.length>5000||ext.photoPreferences.some(z=>!uuid(z.playerId)||!uuid(z.clubId)||typeof z.visible!=='boolean'||!d.clubs.some(a=>a.id===z.clubId)||!d.players.some(p=>p.id===z.playerId&&p.club_id===z.clubId))||ext.clubs.some(z=>!d.clubs.some(a=>a.id===z.clubId))||ext.sparring.some(z=>!uuid(z.id)||!uuid(z.host_id)||!revision(z.revision))||ext.guestOffers.some(z=>!uuid(z.id)||!uuid(z.club_id)||!Number.isSafeInteger(z.remaining)||z.remaining<0)||(!d.platform&&ext.adminClubs.length)||ext.adminClubs.some(z=>!uuid(z.id)||!revision(z.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
   d.extension=ext;d.guestOffers=ext.guestOffers;
  }
  originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
