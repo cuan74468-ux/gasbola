@@ -148,3 +148,68 @@
 
 /* Only the explicitly enabled operational candidate can show this recovery panel. */
 .gb-original-recovery{max-width:1160px;margin:12px auto;padding:12px 16px;border:1px solid #bc8e48;border-radius:8px;background:#fff7e7;color:#362609;font-size:13px;line-height:1.45;box-sizing:border-box}.gb-original-recovery p{margin:6px 0}.gb-original-recovery button{min-height:44px;padding:8px 14px;border:1px solid #74531f;border-radius:6px;background:#74531f;color:#fff;font-weight:700;cursor:pointer}.gb-original-recovery button:disabled{opacity:.65;cursor:wait}html[data-theme=dark] .gb-original-recovery{background:#302719;color:#ffebc7;border-color:#b58b4a}html[data-theme=dark] .gb-original-recovery button{background:#ffe0aa;color:#38280d;border-color:#ffe0aa}@media(max-width:767px){.gb-original-recovery{margin:10px 12px}.gb-original-recovery button{width:100%}}
+
+/* Dashboard reference 2026-12-06. Scoped to approved-club activity home.
+   The existing role checks, data source and action handlers stay unchanged. */
+.brand-app #screen[data-page=home]:has(.gb-dash-club){--dash-canvas:#ecfbf5;--dash-text:#101c18;--dash-muted:#526a60;--dash-line:#cbded5}
+:root[data-theme=dark] .brand-app #screen[data-page=home]:has(.gb-dash-club){--dash-canvas:#141414;--dash-text:#eaf3ec;--dash-muted:#b2c1b7;--dash-line:#3e5146}
+.brand-app #screen[data-page=home] .gb-dash-club{padding:12px 14px;gap:13px;border-radius:13px}
+.brand-app #screen[data-page=home] .gb-dash-crest .avatar{width:42px;height:42px;border-radius:9px;overflow:hidden;box-shadow:0 2px 5px #0e3d2e26}
+.brand-app #screen[data-page=home] .gb-dash-club-text small{font-size:12px;font-weight:500}
+.brand-app #screen[data-page=home] .gb-dash-club-text strong{font-size:17px;line-height:1.25;font-weight:750}
+.brand-app #screen[data-page=home] .gb-dash-active{padding:5px 8px;border-radius:6px;font-size:11px}
+.brand-app #screen[data-page=home] .gb-dash-hero{background-color:#0f3d2e!important;background-image:radial-gradient(ellipse at 0 0,#16715466,transparent 64%),radial-gradient(ellipse at 100% 100%,#071a18b0,transparent 76%)!important;border-radius:15px;border-color:#276b54!important;box-shadow:0 7px 18px #0c302929!important;padding:16px;isolation:isolate}
+.gb-dash-hero::before{inset:6px;border:1px solid #5ecaa775;border-radius:11px;z-index:-1}
+.gb-dash-hero::after{right:-52px;bottom:-68px;width:210px;height:210px;border-color:#83cbb426;box-shadow:0 0 0 24px #8addb409,0 0 0 48px #8addb407}
+.gb-dash-watermark{position:absolute;z-index:-1;right:12px;top:47px;width:min(36%,126px);aspect-ratio:1;opacity:.16;pointer-events:none;display:grid;place-items:center}
+.brand-app #screen[data-page=home] .gb-dash-watermark .avatar{width:100%;height:100%;aspect-ratio:1;border:0;box-shadow:none;background:transparent;color:#a9e9c8;font-size:44px;border-radius:0}
+.gb-dash-watermark .avatar img{width:100%;height:100%;object-fit:contain;display:block}
+.gb-dash-kicker{gap:5px;justify-content:flex-start;align-items:center;letter-spacing:.015em;margin-bottom:8px;font-size:11px}
+.gb-dash-kicker>span:first-child{flex:0 0 auto}
+.gb-dash-hero-club{display:flex;align-items:center;gap:4px;max-width:100%;min-width:0;flex:1;padding:4px 5px;background:#ffffff0e;border-radius:4px;color:#e8fff3;font-size:9px;font-weight:600}
+.gb-dash-hero-club>span:last-child{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;text-transform:uppercase}
+.brand-app #screen[data-page=home] .gb-dash-hero-club .avatar{flex:0 0 14px;width:14px;height:14px;min-width:14px;border:0;border-radius:3px;background:transparent;color:#b9f2d2;font-size:7px}
+.gb-dash-hero-club .avatar img{width:100%;height:100%;object-fit:contain}
+.gb-dash-hero-status{margin-left:auto;flex:none;font-size:10px;font-weight:550;color:#fff;padding:5px 6px;background:#ffffff13}
+.brand-app #screen[data-page=home] .gb-dash-hero h2{font-size:clamp(21px,5.5vw,27px);line-height:1.2;margin:0 0 6px;max-width:100%;letter-spacing:-.015em}
+.brand-app #screen[data-page=home] .gb-dash-hero p.gb-dash-meta{display:flex;align-items:center;gap:6px;color:#f2fff8!important;font-size:13px;line-height:1.4;margin:4px 0}
+.gb-dash-meta svg{width:15px;height:15px;flex:none;color:#a6c9b9}
+.gb-dash-meta span{min-width:0;overflow-wrap:anywhere}
+.gb-dash-rsvp-summary{gap:7px;margin:12px 0 10px;color:#c1e2d2;font-size:12px}
+.gb-dash-dots{gap:4px;max-width:100%}.gb-dash-dots span{width:7px;height:7px;box-shadow:0 0 4px #92ccb536}
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-dash-action{min-height:42px;border-radius:10px;font-size:13px}
+.brand-app #screen[data-page=home] .gb-dash-hero button.gb-dash-primary{background:#087d59!important;color:#fff!important;border-color:#087d59!important}
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-dash-action:not(.gb-dash-primary){background:#103e30!important;border-color:#75bd9b!important}
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-agenda-wa{min-height:42px;border-radius:10px;background:#10382d!important;border-color:#88ae9d!important;font-weight:650;font-size:13px}
+.gb-dash-hero-foot{background:#ffffff13;color:#c5e0d3;border-radius:7px;padding:8px 10px;font-size:11px}
+.brand-app #screen[data-page=home] .gb-dash-metrics h2{font-size:17px;margin-bottom:9px}
+.gb-dash-metric{position:relative;border-radius:12px;min-height:104px;padding:12px;gap:6px}
+.gb-dash-metric small{font-size:12px;font-weight:500;color:var(--dash-text)}
+.gb-dash-metric strong{font-size:18px}
+.gb-dash-metric:has(.gb-dash-ring) strong,.gb-dash-metric:has(.gb-dash-ring)>span{max-width:calc(100% - 41px)}
+.gb-dash-ring{position:absolute;right:10px;bottom:10px;width:43px;height:43px}
+.gb-dash-ring svg{display:block;width:100%;height:100%;transform:rotate(-90deg)}
+.gb-dash-ring circle{fill:none;stroke-width:7;stroke-linecap:round}
+.gb-dash-ring-track{stroke:var(--dash-line)}.gb-dash-ring-value{stroke:#087d59}
+:root[data-theme=dark] .gb-dash-ring-value{stroke:#75dcae}
+@media(max-width:767px){
+ .brand-app #screen[data-page=home]:has(.gb-dash-club){padding:12px 16px 20px}
+ .brand-app #screen[data-page=home] .gb-dash-greeting h1{font-size:clamp(20px,5.6vw,24px);font-weight:760}
+ .brand-app #screen[data-page=home] .gb-dash-greeting p{font-size:13px;margin-top:3px}
+ .brand-app #screen[data-page=home]>.gb-dash-greeting,.brand-app #screen[data-page=home]>.gb-dash-club,.brand-app #screen[data-page=home]>.gb-dash-main-grid{margin-bottom:11px}
+ .gb-dash-metric-track{grid-auto-columns:minmax(136px,38%);gap:10px;padding:1px 1px 7px}
+ .brand-app .app:has(>#screen[data-page=home] .gb-dash-club)>header.site-header{background:#0c211b;color:#d6e4dd;padding-inline:16px;border-color:#183b2e}
+ .brand-app .app:has(>#screen[data-page=home] .gb-dash-club)>header.site-header #signout{background:transparent;color:#c4d4cc;border:0;box-shadow:none;min-width:44px;padding:0}
+ .brand-app #nav.gb-dash-mobile-nav button{color:#15251f}
+ .brand-app #nav.gb-dash-mobile-nav button[aria-current=page]{color:#087d59;background:#ddf5e9;border-top:2px solid #087d59}
+ .brand-app #nav.gb-dash-mobile-nav button[data-tab] svg{width:23px;height:23px}
+ :root[data-theme=dark] .brand-app #nav.gb-dash-mobile-nav button{color:#c5d2ca}
+ :root[data-theme=dark] .brand-app #nav.gb-dash-mobile-nav button[aria-current=page]{background:#254638;color:#98e7bd;border-color:#75dcae}
+}
+@media(max-width:350px){
+ .brand-app #screen[data-page=home]:has(.gb-dash-club){padding-inline:12px}
+ .brand-app #screen[data-page=home] .gb-dash-hero{padding:13px}
+ .gb-dash-hero-club{order:3;flex:0 1 auto;max-width:100%}
+ .gb-dash-kicker{font-size:10px}
+ .brand-app #screen[data-page=home] .gb-dash-club-text strong{font-size:15px}
+}
