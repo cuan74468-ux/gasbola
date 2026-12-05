@@ -1,0 +1,16 @@
+# P0 consolidation checkpoint — 2026-12-05 WIB
+Baseline `cbb9ebdea89b938e6de1e56f388a7cc2ff7eb462`. PR92 and main CI passed 50 steps each; Pages deployment 47537546872 succeeded. This package is repository-only; no production SQL, role, payment, auth configuration or operational write activation.
+
+## Evidence and corrections
+- Supabase migration history: 57 entries, repo previously 56. Restored the exact recorded SQL of 20261205142335 club_jersey_private_storage_slots in the canonical migrations directory, compared byte-equivalent after whitespace and script comment normalization with reviewed source. Do not apply again to this project.
+- Explicit unknown or repeated UAT modes now fail closed rather than silently selecting the legacy backend. Bare app.html remains legacy until authorized cutover.
+- Write candidate Google OAuth returns through the established callback even if direct read-only dashboard callback is configured. No new redirect URL or provider settings. Candidate flag remains disabled.
+- Regression tests guard migration archival, mode selection, candidate callback and inactive write flags.
+
+## Remaining P0 acceptance gates
+- 73 legacy commands map to existing RPCs; 14 require uninstalled extension; separate 16 transport routes are not equivalent to those domain commands. Audit signature, grants, role scope, atomicity and idempotency; no blanket feature toggle.
+- Inspect server-side permissions independently of UI read-only state; existing authenticated RPC grants do not themselves prove write authorization safe.
+- Prove backup and restore, source freeze, identity reconciliation and real owner/member/treasurer/match-admin UAT, including two devices, before controlled cutover.
+- Replace monolithic snapshot incrementally with server-scoped paging, preserve original UX and history.
+- Admin, creative library/CMS, notification and payment/AI service execution remain separate gates. No live activation.
+- GitHub main remains unprotected; require CI on exact candidate before merge. Configure branch protection separately with owner authorization.
