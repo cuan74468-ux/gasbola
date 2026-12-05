@@ -57,7 +57,7 @@ function build({accountRows,demoRows,regularChunks,demoChunks,identities},{requi
  // Do not expose or admit members to a club whose owner has not yet authenticated.
  for(const uid of deferred){
   const account=accounts.find(x=>x.uid===uid),club=regular.state.clubs.find(x=>x.requestedBy===uid);
-  out.push("do $ begin if exists(select 1 from auth.identities where provider='google' and provider_id="+literal(account.subject)+") then raise exception 'DEFERRED_IDENTITY_CHANGED';end if;end $;");
+  out.push("do $$ begin if exists(select 1 from auth.identities where provider='google' and provider_id="+literal(account.subject)+") then raise exception 'DEFERRED_IDENTITY_CHANGED';end if;end $$;");
   out.push("update public.clubs set public_showcase=false where id=md5("+literal('gasbola:regular:club:'+club.id)+")::uuid and admission_mode='CLOSED';");
  }
  for(const [namespace,v] of [['regular',regular],['demo',dm]]){
