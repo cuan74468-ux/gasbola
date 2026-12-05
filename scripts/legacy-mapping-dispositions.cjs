@@ -11,7 +11,7 @@ const reviewed={
  'regular:seasons.entries.date':['ARCHIVE_ONLY','Preserve original enrollment date in raw archive; target season entry has no original enrollment date column. Do not substitute import time.'],
  'regular:seasons.leaguePlan.kind':['ARCHIVE_ONLY','Retain original legacy plan kind; target has plan_format and explicitly mapped plan fields. No invented normalized kind.'],
  'regular:seasons.leaguePlan.name':['ARCHIVE_ONLY','Retain original plan name in archive; do not overwrite season name or create a competition from draft metadata.'],
- 'regular:seasons.squadLogos':['OPEN','Resolve source logo references to authorized destination media objects and verify retrieval.'],
+ 'regular:seasons.squadLogos':['OPEN','All four season squad image uploads match source ETags. Permanent transaction now binds exact source season/slot and authorized club membership; real authenticated retrieval and display remain to verify.'],
  'regular:transform.invite_disabled':['TRANSFORMED','Admission mode CLOSED; no legacy invitation reactivation.'],
  'regular:transform.missing_jersey_colors':['TRANSFORMED','Use explicit neutral fallback colors where absent; preserve source absence and allow owner to edit.'],
  'regular:transform.roster_number_assigned':['TRANSFORMED','Assign stable sequential roster numbers within club; keep original jersey number separate.'],
@@ -27,7 +27,7 @@ const reviewed={
  'demo:business draft':['OPEN','Map demo business draft without activating real payment or exposing demo as regular club.'],
  'demo:finance cycle/dues/cash':['MAPPED','Integrated finance adapter reconciles demo totals in isolated namespace.'],
  'demo:audit/receipts':['MAPPED','Original ordered payloads archived in isolated demo namespace.'],
- 'demo:media':['OPEN','Verify actual media destination and tombstones; original image bytes remain in private backup.'],
+ 'demo:media':['OPEN','Demo source has zero active images and one profile tombstone; no fake image generated. Regular media bindings and separate Drive brand assets still require verification before cutover.'],
  'demo:source competition kind and format':['TRANSFORMED','Preserve arbitrary existing fixtures with CUSTOM representation; original kind remains in exact snapshot. Do not regenerate historical league schedule.'],
  'demo:historical event timestamps and clean sheets':['TRANSFORMED','Source events only contain minute; occurred_at is an estimate from fixture start plus minute. Clean-sheet history not asserted where missing; preserve source absence.'],
  'demo:scheduled fixture played/motm metadata':['TRANSFORMED','Scheduled fixtures must have no asserted played or MOTM values before import; reject nonempty source metadata instead of silently dropping it.']

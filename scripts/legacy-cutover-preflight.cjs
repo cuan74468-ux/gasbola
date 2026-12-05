@@ -42,6 +42,12 @@ function sourceManifest(input){
  const hashes={regular:sha(reg.raw),demo:sha(demo.raw),...Object.fromEntries(Object.entries(tables).map(([k,v])=>[k,hash(v)]))};
  return {fingerprint:hash(hashes),hashes,revisions:{regular:reg.state.rev,demo:demo.state.rev},media:{regular:rm.active,demo:dm.active,driveAssets:assets.length},normalized:{...tables,regularChunks:input.regularChunks.slice(0,21),demoChunks:input.demoChunks.slice(0,21),identities:input.identities}};
 }
+function mediaBindingsSql(s){
+ const rows=s.normalized.regularMedia.slice(1).filter(r=>r[1]||r[2]).map(r=>({key:r[0],base64:r[1]+r[2]}));
+ need(rows.length===s.media.regular,'MEDIA_COUNT_CHANGED');
+ const payload="'"+JSON.stringify(rows).replaceAll("'","''")+"'::jsonb";
+ return "lock table gasbola_private.legacy_media_bindings in share row exclusive mode;\n"+"do $$ begin if exists(select 1 from gasbola_private.legacy_media_bindings) then raise exception 'MEDIA_TARGET_NOT_EMPTY';end if;end $$;\n"+"do $$ declare n integer; begin n:=gasbola_private.bind_regular_legacy_media((select id from gasbola_private.migration_batches where source_namespace='regular'),"+payload+"); if n<>"+rows.length+" then raise exception 'MEDIA_BINDING_COUNT';end if;end $$;\n";
+}
 function exactHashes(a,b){return !!a&&Object.keys(a).length===Object.keys(b).length&&Object.keys(b).every(k=>a[k]===b[k])}
 function assess(input,evidence={}){
  const s=sourceManifest(input);
@@ -49,6 +55,7 @@ function assess(input,evidence={}){
  const r=rehearsal.report,blockers=[];
  const check=(ok,code)=>{if(!ok)blockers.push(code)};
  const complete=r.verifiedAccounts===r.accounts&&r.unresolvedMemberships===0;
+ check(s.media.demo===0,'DEMO_ACTIVE_MEDIA_REVIEW');
  check(complete,'IDENTITY_GATE_INCOMPLETE');
  let strict=null;if(complete)strict=integrated.build(s.normalized,{requireCompleteIdentity:true});
  const backup=evidence.backup??{};
@@ -63,7 +70,7 @@ function assess(input,evidence={}){
  const target=evidence.target??{},versions=target.versions;
  check(typeof target.projectRef==='string'&&/^[a-z0-9]{20}$/.test(target.projectRef)&&target.emptyVerified===true&&Array.isArray(versions)&&versions.length>0&&new Set(versions).size===versions.length&&versions.every(v=>typeof v==='string'&&/^\d{14}$/.test(v)),'TARGET_NOT_VERIFIED');
  check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.uatPassed===true,'UAT_NOT_VERIFIED');
- const plan={sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null};
+ const plan={sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null,mediaBindingSqlSha256:sha(mediaBindingsSql(s))};
  return {plan,planSha256:hash(plan),blockers,report:{...r,importAuthorized:false},rollbackSql:rehearsal.sql};
 }
 function buildPermanent(input,evidence,approval){
@@ -72,13 +79,14 @@ function buildPermanent(input,evidence,approval){
  // Approval must be recorded by operator after review of this exact private plan.
  // Boolean attestations do NOT verify external systems by themselves.
  need(approval?.action==='AUTHORIZE_PERMANENT_IMPORT'&&approval.planSha256===p.planSha256,'OWNER_APPROVAL_REQUIRED');
- const strict=integrated.build(sourceManifest(input).normalized,{requireCompleteIdentity:true});
+ const source=sourceManifest(input),strict=integrated.build(source.normalized,{requireCompleteIdentity:true});
+ const binding=mediaBindingsSql(source);need(sha(binding)===p.plan.mediaBindingSqlSha256,'MEDIA_BINDINGS_CHANGED');
  need(sha(strict.sql)===p.plan.sqlSha256&&strict.sql.endsWith('rollback;'),'REHEARSAL_CHANGED');
  // All existing reconciliation, empty-target and live identity checks stay intact.
  // Verify exact schema migration versions inside the same transaction.
  const list=p.plan.versions.map(v=>"'"+v+"'").join(',');
  const guard="do $$ begin if (select count(*) from supabase_migrations.schema_migrations)<>"+p.plan.versions.length+" or exists(select 1 from supabase_migrations.schema_migrations where version not in ("+list+")) then raise exception 'SCHEMA_VERSION_CHANGED';end if;end $$;";
- const sql=strict.sql.replace('begin;','begin;\n'+guard).slice(0,-'rollback;'.length)+"update gasbola_private.migration_batches set status='RECONCILED' where status='PLANNED';\ncommit;";
+ const sql=strict.sql.replace('begin;','begin;\n'+guard).slice(0,-'rollback;'.length)+binding+"update gasbola_private.migration_batches set status='RECONCILED' where status='PLANNED';\ncommit;";
  return {sql,planSha256:p.planSha256,projectRef:p.plan.targetProject,importAuthorized:true,executed:false};
 }
 module.exports={sourceManifest,assess,buildPermanent};
