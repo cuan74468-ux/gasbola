@@ -1,10 +1,8 @@
-/* Fail closed until an authorized preview origin and Google provider are verified.
- * Only a publishable key may be inserted here, never secret/service_role.
- * Set redirectTo to the exact preview URL, with no query/hash.
- */
+/* Migration preflight only: signed-in identity confirmation; forms disabled until data reconciliation. */
 window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
- enabled:false,
- projectUrl:'https://vtguqdxzexxztocspakr.supabase.co',
- publishableKey:'',
- redirectTo:''
+  "enabled": true,
+  "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
+  "publishableKey": "sb_publishable_X4kPhMV8Qy6iwRLt6_JQqg_W0dHWvNN",
+  "redirectTo": "https://cuan74468-ux.github.io/gasbola/supabase-preview.html",
+  "migrationReadOnly": true
 });
