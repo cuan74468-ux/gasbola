@@ -1,3 +1,7 @@
+# Preserve original account confirmation and isolate legacy invitation regression — 5 Desember 2026 WIB
+
+- Original login confirmation restored (account card, Buka GASBOLA, logout) rather than automatic redirect; only authenticated UAT route is linked. Admin intent explicitly indicates panel not yet connected; no fake admin role. Prior CI 47513364539 passed new bridge unit/auth/browser checks until legacy invitation browser test, which was still calling the new Supabase login with a mocked GAS session. Legacy invitation regression now explicitly selects its original auth mock. This does not establish migrated invitation parity or re-enable legacy invite codes. New CI and actual browser acceptance still pending.
+
 # Verified compatibility compiler rollback and original read contract — 5 Desember 2026 WIB
 
 - Original domain blob matches pinned pre-migration baseline 5ec28ba. Replayed original GBPilot.view privately against preserved exact source for all five verified identities, compared to current authorized normalized read projections: 5/5 match club, player, agenda, season and fixture counts, including Cuan Hoki 14 players/30 fixtures. Counts are not full field, visual, permission or workflow parity; legacy archive stays private and is not a second writable source.
