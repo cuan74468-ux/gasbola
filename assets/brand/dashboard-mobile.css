@@ -39,13 +39,13 @@
 .gb-dash-tools .gb-dash-action svg{width:23px;height:23px;flex:none;color:#a3e9c6}
 .brand-app #screen .gb-dash-empty{font-size:12px;color:var(--dash-muted);padding:12px 0;line-height:1.5;margin:0}
 .brand-app #screen .gb-dash-action:focus-visible,.gb-dash-metric-track:focus-visible{outline:2px solid #159669;outline-offset:2px}
-.brand-app .gb-header-profile[hidden]{display:none!important}
-.brand-app .app>header .gb-header-profile{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;border-radius:50%;color:inherit;background:transparent}
+.brand-app .gb-header-notifications[hidden]{display:none!important}
+.brand-app .app>header .gb-header-notifications{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;border-radius:50%;color:inherit;background:transparent}
 .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dashboard-identity{margin-top:5px}
 @media(max-width:767px){
  .brand-app #screen[data-page=home]:has(.gb-dash-club){padding-inline:12px;min-width:0}
  .brand-app #screen[data-page=home]:has(.gb-dash-club)>.workspace-context{margin-bottom:6px;padding:4px 0 6px;font-size:11px}
- .brand-app .app>header .gb-header-profile{min-width:44px;min-height:44px}
+ .brand-app .app>header .gb-header-notifications{min-width:44px;min-height:44px}
  .brand-app #nav.gb-dash-mobile-nav{background:#fff;border-color:#dce6e1}
  :root[data-theme=dark] .brand-app #nav.gb-dash-mobile-nav{background:#181b19;border-color:#3e5146}
  .brand-app #nav.gb-dash-mobile-nav button{color:#53645d}
@@ -76,7 +76,6 @@
 .brand-app #screen[data-page=home] .gb-dash-hero button.gb-dash-primary{color:#fff!important;background:#087d59!important;border-color:#087d59!important}
 .brand-app #screen[data-page=home] .gb-dash-section-head button.gb-dash-action{background:transparent!important;color:var(--dash-accent)!important;border:0!important;box-shadow:none!important}
 .brand-app #screen[data-page=home] .gb-dash-tools button.gb-dash-action{background:#0f3d2e!important;color:#fff!important;border:1px solid #26674d!important;box-shadow:none!important}
-.brand-app .app>header .gb-header-profile img{width:30px;height:30px;object-fit:cover;border-radius:50%}
 
 /* One active-club context; retain the existing context in the DOM for accessibility and non-home routes. */
 .brand-app #screen[data-page=home]:has(.gb-dash-club)>.workspace-context{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);border:0;white-space:nowrap}
@@ -133,3 +132,13 @@
  .gb-dash-main-grid .gb-dash-metric{min-height:82px;padding:10px;gap:5px}
  .gb-dash-main-grid .gb-dash-hero-actions{max-width:none}
 }
+
+/* Notifications entry: no synthetic unread count and no duplicate profile shortcut. */
+.brand-app .app>header button.gb-header-notifications{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;width:44px;height:44px;padding:0;margin:0;border:0;background:transparent;color:#f2f2f2;box-shadow:none;border-radius:8px}
+.brand-app .app>header button.gb-header-notifications[hidden]{display:none!important}
+.brand-app .app>header button.gb-header-notifications:hover{background:#ffffff12}
+.brand-app .app>header button.gb-header-notifications:focus-visible{outline:2px solid #34d399;outline-offset:2px}
+.brand-app #dialog .gb-notification-empty{display:grid;justify-items:center;text-align:center;gap:10px;padding:24px 12px;color:var(--text-chrome)}
+.gb-notification-empty>svg{width:36px;height:36px;color:var(--text-muted)}
+.brand-app #dialog .gb-notification-empty h3{margin:0;font-size:16px}
+.brand-app #dialog .gb-notification-empty p{max-width:34ch;margin:0;color:var(--text-muted);font-size:13px;line-height:1.6}
