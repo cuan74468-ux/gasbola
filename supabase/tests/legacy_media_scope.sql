@@ -1,0 +1,25 @@
+begin;
+insert into auth.users(id,aud,role,email,is_anonymous) values ('15210000-0000-4000-8000-000000000001','authenticated','authenticated','media-owner@example.invalid',false),('15210000-0000-4000-8000-000000000002','authenticated','authenticated','media-other@example.invalid',false);
+insert into auth.sessions(id,user_id,not_after) values ('25210000-0000-4000-8000-000000000001','15210000-0000-4000-8000-000000000001',now()+interval '1 hour'),('25210000-0000-4000-8000-000000000002','15210000-0000-4000-8000-000000000002',now()+interval '1 hour');
+insert into public.clubs(id,name,sport,status,workspace_kind,admission_mode) values ('35210000-0000-4000-8000-000000000001','Media Scope','FUTSAL','APPROVED','REGULAR','CLOSED');
+insert into public.club_memberships(club_id,user_id,role,status) values ('35210000-0000-4000-8000-000000000001','15210000-0000-4000-8000-000000000001','OWNER','APPROVED');
+insert into gasbola_private.migration_batches(id,source_namespace,source_revision,source_sha256,status) values ('45210000-0000-4000-8000-000000000001','regular',99,repeat('a',64),'RECONCILED');
+insert into gasbola_private.legacy_media_bindings(object_name,batch_id,kind,user_id,content_sha256,bytes,etag) values ('legacy-regular-'||repeat('a',64)||'.jpg','45210000-0000-4000-8000-000000000001','PROFILE','15210000-0000-4000-8000-000000000001',repeat('c',64),100,repeat('d',32)||'-1');
+insert into gasbola_private.legacy_media_bindings(object_name,batch_id,kind,club_id,content_sha256,bytes,etag) values ('legacy-regular-'||repeat('b',64)||'.jpg','45210000-0000-4000-8000-000000000001','CLUB','35210000-0000-4000-8000-000000000001',repeat('c',64),100,repeat('d',32)||'-1');
+set local role authenticated;
+do $$ declare a text:='legacy-regular-'||repeat('a',64)||'.jpg'; b text:='legacy-regular-'||repeat('b',64)||'.jpg'; meta jsonb:=jsonb_build_object('size',100,'mimetype','image/jpeg','eTag',repeat('d',32)||'-1');
+begin
+ perform set_config('request.jwt.claim.sub','15210000-0000-4000-8000-000000000001',true);
+ perform set_config('request.jwt.claims','{"sub":"15210000-0000-4000-8000-000000000001","session_id":"25210000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+ if not gasbola_private.legacy_media_read_allowed(a,meta) or not gasbola_private.legacy_media_read_allowed(b,meta) or gasbola_private.legacy_media_read_allowed(a,meta||'{"size":101}'::jsonb) then raise exception 'MEDIA_OWNER_SCOPE';end if;
+ if jsonb_array_length(public.get_migrated_media('35210000-0000-4000-8000-000000000001'))<>0 then raise exception 'UNUPLOADED_MEDIA';end if;
+ if exists(select 1 from storage.objects where bucket_id='gasbola-media') then raise exception 'UNBOUND_MEDIA_EXPOSED';end if;
+ perform set_config('request.jwt.claim.sub','15210000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims','{"sub":"15210000-0000-4000-8000-000000000002","session_id":"25210000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+ if gasbola_private.legacy_media_read_allowed(a,meta) or gasbola_private.legacy_media_read_allowed(b,meta) then raise exception 'MEDIA_OTHER_SCOPE';end if;
+ begin perform public.get_migrated_media('35210000-0000-4000-8000-000000000001');raise exception 'MEDIA_CROSS_CLUB';exception when insufficient_privilege then null;end;
+ if has_function_privilege('authenticated','gasbola_private.bind_regular_legacy_media(uuid,jsonb)','EXECUTE') or has_function_privilege('anon','public.get_migrated_media(uuid)','EXECUTE') then raise exception 'MEDIA_GRANTS';end if;
+end $$;
+reset role;
+select 'PASS: migrated media scope, no unbound asset exposure' result;
+rollback;
