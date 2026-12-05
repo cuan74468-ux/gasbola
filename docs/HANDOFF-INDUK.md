@@ -8,6 +8,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 **Latest evidence:** five original legacy views match current scoped normalized entity counts; ten compiled legacy command names exercised in real rollback tests; not frontend parity.
 
+**Original normalized read projection:** candidate scoped SQL and original view conversion prepared, 28 final scores and 71 events verified privately. Not installed or routed; complete security and original UI integration.
+
 **Parity-first:** original login callback CI fix and executable command bridge prepared; actual owner roster lifecycle/replay rollback PASS. Compiler not wired to production, all other domain commands and original view projection still required. See STATUS.md.
 
 **Founder correction:** original frontend visual and all workflows are mandatory. Original login shell now uses Supabase auth adapter; candidate workspace not accepted as product. Preserve legacy domain contracts via scoped normalized backend, no raw snapshot in browser, no second database. Full workspace parity remains pending.
