@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Update identitas 5 Des 14:18 WIB:** 4/5 Google identities exact-match; akun legacy Tentang Malam terverifikasi. Satu identitas tersisa; target masih 0 klub. Baca STATUS.md terbaru; catatan 3/5 di bawah adalah historis.
+
 **Checkpoint terbaru:** baca “P0 — pemulihan ADD matchday setelah reload tab” di awal STATUS.md. Kandidat menyimpan request/event ID asli untuk satu ADD matchday per user/club/tab dan menawarkan replay eksplisit; CI baru perlu diverifikasi. Pemulihan antarperangkat, finance dan attendance tetap terbuka. Baca juga “Matchday dari agenda dan latihan pemulihan backup”. Alur kandidat dari pilihan tim hingga koreksi, klasemen dan unduh rekap telah diuji di browser dengan data uji, termasuk drag sentuh pada lebar 360 px. Target memiliki 55 migrasi. Rehearsal pemulihan memakai XLSX asli yang tersimpan dan berakhir ROLLBACK. Dua identitas Google, pemulihan penuh instalasi legacy, recovery antarperangkat, dan penerimaan Diki/Founder masih terbuka. Cocokkan SHA, CI serta runtime sebelum meneruskan.
 
 Ketika sesi baru dimulai, baca dokumen ini, lalu verifikasi sumber aktual. Jangan memulai proyek ulang atau meminta founder menjelaskan visi dari nol. Jangan menyamakan checkpoint tertulis dengan kondisi terkini.

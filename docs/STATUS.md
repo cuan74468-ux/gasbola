@@ -1,3 +1,8 @@
+# Verifikasi identitas Google keempat — 5 Desember 2026 WIB
+
+- Pembacaan ulang sumber auth_accounts (5 akun) dan target auth.users/auth.identities menemukan 4 exact matches pada Google subject/provider_id/sub dan email terkonfirmasi. Akun legacy yang berlabel Tentang Malam cocok tepat satu identitas Google; login target 14:18:49 WIB. Identifikasi memakai akun legacy, bukan nama klub. Satu identitas masih belum cocok. Jangan menyimpan subject/email atau UID asli di repository.
+- Target masih 0 klub: autentikasi bukan impor atau UAT klub. Tidak ada perubahan DB, mapping permanen, pembayaran, freeze atau cutover. Satu identitas tersisa dan gate import/UAT masih wajib.
+
 # P0 — pemulihan ADD matchday setelah reload tab — 5 Desember 2026 WIB
 
 - Readback awal sesi: PR #91 draft, HEAD 91ddfa5e, CI 47492508499 SUCCESS; main 5ec28ba5 Pages 47465168415 SUCCESS tetapi CI 47465169210 FAILURE. Target ACTIVE_HEALTHY, 55 migrasi, 49/49 tabel aplikasi RLS, 3 auth users, 14 objek, 0 klub. Tidak ada perubahan database atau deploy.
