@@ -235,6 +235,17 @@ async function start(){
   const area=node('details'),panel=node('div');area.append(node('summary',c.name+' · klasemen dan statistik'));
   area.append(button('Muat hasil resmi',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat hasil…'));try{const r=await api.readCompetitionResults(c.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren(list('Klasemen',r.standings,x=>[x.ranking+'. '+x.team_label,x.played+' main · '+x.won+' menang · '+x.drawn+' seri · '+x.lost+' kalah · '+x.points+' poin']),list('Statistik pemain (maks. 100)',r.players,x=>[x.display_name,x.played+' main · '+x.goals+' gol · '+x.assists+' assist · '+x.motm+' MOTM']))}catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Hasil resmi tidak tersedia.'))}}),panel);return area;
  }
+ function migratedSetup(){
+  const area=section('Draft persiapan klub'),panel=node('div');
+  area.append(button('Lihat draft lama',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat draft…'));try{
+   const d=await api.readMigratedSetup();if(version!==epoch||!area.isConnected)return;panel.replaceChildren();
+   if(d.sourceRevision===null){panel.append(node('p','Belum ada draft hasil migrasi.'));return}
+   if(d.privateSetup)panel.append(node('p','Persiapan privat klub tetap tersimpan.'));
+   if(d.hasDraft){const choice={UNDECIDED:'Belum ditentukan',DANA:'DANA',EXISTING_QRIS:'QRIS existing',TRANSFER:'Transfer'};record(panel,'Pilihan pembayaran (draft)',choice[d.paymentChoice]);for(const o of d.offers)record(panel,o.title,'Rp '+new Intl.NumberFormat('id-ID').format(o.price));if(!d.offers.length)panel.append(node('p','Belum ada draft penawaran.'))}
+   else panel.append(node('p','Tidak ada draft penawaran.'));
+   panel.append(node('p','Arsip revisi '+d.sourceRevision+' · hanya baca. Tidak mengaktifkan pembayaran atau penawaran.','workflow-note'));
+  }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Draft tidak tersedia atau akses ditolak.'))}}),panel);return area;
+ }
  function render(){
   if(!snapshot||leaving)return;
   const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId),head=section(writable?'Uji migrasi · roster dan agenda':'Uji migrasi · hanya baca');
@@ -246,6 +257,7 @@ async function start(){
   else{
    const context=section(club.name);context.append(node('p',[club.city,club.sport,label(club.status),label(club.role)].filter(Boolean).join(' · ')));screen.append(context);
    if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));
+   if(tab==='home'&&club.role==='OWNER')screen.append(migratedSetup());
    if(tab==='home'){const s=section('Ringkasan klub');for(const [title,count] of [['Pemain',d.players.length],['Season',d.seasons.length],['Agenda',d.agendas.length],['Pertandingan',d.fixtures.length]])record(s,title,String(count));screen.append(s)}
    const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
    if(tab==='team'){screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));if(canAdd){const f=section('Tambah pemain tanpa akun');f.append(createForm('player'));screen.append(f);if(club.role==='OWNER')screen.append(manualControls(d.players))}}

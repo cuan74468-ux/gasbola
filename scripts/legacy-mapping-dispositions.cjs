@@ -1,9 +1,9 @@
 'use strict';
 // A disposition is an engineering finding, not approval or proof of destination parity.
 const reviewed={
- 'regular:clubs.businessDraft':['OPEN','Map the business draft to the actual Business Center. Preserve the original in private raw snapshot; do not activate offers or infer financial approval.'],
+ 'regular:clubs.businessDraft':['OPEN','Owner-only read projection and dashboard display now available from reconciled private snapshot; editable Business Center parity remains open. No activated offer or financial approval.'],
  'regular:clubs.inviteCode':['ARCHIVE_ONLY','Retain privately in source archive; deliberately do not reactivate legacy invitation codes. Generate new invitations only through authorized RPC.'],
- 'regular:clubs.privateSetup':['OPEN','Review pending owner setup values and actual editor compatibility; preserve original without exposing pending workspace to other users.'],
+ 'regular:clubs.privateSetup':['OPEN','Owner-only read projection preserves original privateSetup flag, without granting operational access. Pending setup editor parity remains open.'],
  'regular:days.archiveReason':['ARCHIVE_ONLY','Retain original reason in exact snapshot and history; target agenda row has archived_at but no reason column. Do not synthesize an audit event or actor.'],
  'regular:days.cancelReason':['ARCHIVE_ONLY','Retain original cancellation reason in exact snapshot and history; target agenda status already mapped.'],
  'regular:seasons.archiveReason':['ARCHIVE_ONLY','Retain original reason in exact snapshot and history; target season has archived_at but no reason column.'],
