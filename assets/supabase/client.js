@@ -150,6 +150,43 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   if(!club||club.status!=='APPROVED'||club.member_status!=='APPROVED'||!['OWNER','MATCH_ADMIN'].includes(club.role))throw Error('FORBIDDEN');
   return w;
  }
+ // A single unresolved event ADD per signed-in user/club/tab. Store no names, notes or tokens.
+ const matchJournalMemory=new Map();
+ function matchJournalKey(w){return 'gb.supabase.match-add.v1:'+w.userId+':'+w.club.id}
+ function journalRead(w){
+  const key=matchJournalKey(w),raw=typeof storage?.getItem==='function'?storage.getItem(key):matchJournalMemory.get(key);
+  if(raw==null)return null;
+  let b;try{b=JSON.parse(raw)}catch{throw Error('RECOVERY_UNAVAILABLE')}
+  const keys=['p_club','p_competition','p_fixture','p_revision','p_action','p_kind','p_participant','p_assist','p_minute','p_request','p_event'];
+  if(!b||Object.keys(b).length!==keys.length||!keys.every(k=>Object.hasOwn(b,k))||b.p_club!==w.club.id||!['p_competition','p_fixture','p_participant','p_request','p_event'].every(k=>uuid(b[k]))||!revision(b.p_revision)||b.p_action!=='ADD'||!['GOAL','OWN_GOAL','SAVE'].includes(b.p_kind)||b.p_assist!==null&&(!uuid(b.p_assist)||b.p_assist===b.p_participant||b.p_kind!=='GOAL')||b.p_minute!==null&&(!Number.isInteger(b.p_minute)||b.p_minute<0||b.p_minute>180))throw Error('RECOVERY_UNAVAILABLE');
+  return b;
+ }
+ function journalWrite(w,b){
+  const key=matchJournalKey(w),raw=JSON.stringify(b);
+  if(typeof storage?.setItem==='function'){storage.setItem(key,raw);if(storage.getItem(key)!==raw)throw Error('RECOVERY_UNAVAILABLE')}
+  else matchJournalMemory.set(key,raw);
+ }
+ function journalClear(w){
+  const key=matchJournalKey(w);if(typeof storage?.removeItem==='function')storage.removeItem(key);else matchJournalMemory.delete(key);
+ }
+ function getMatchRecovery(){
+  const w=candidateScope(),b=journalRead(w);
+  return b?{fixture:b.p_fixture,competition:b.p_competition,kind:b.p_kind,request:b.p_request}:null;
+ }
+ async function retryMatchRecovery(){
+  if(workspaceBusy)throw Error('BUSY');
+  const w=candidateScope(),b=journalRead(w);
+  if(!b||!w.fixtures.some(f=>f.id===b.p_fixture&&f.competition_id===b.p_competition))throw Error('RECOVERY_UNAVAILABLE');
+  workspaceBusy=true;
+  try{return await guarded(async user=>{
+   if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');
+   const version=generation,response=await client.rpc('manage_club_matchday',b);
+   if(version===generation&&!response?.error&&response?.data){
+    journalClear(w);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++;
+   }
+   return response;
+  })}finally{workspaceBusy=false}
+ }
  async function readAgendaAttendance(id){
   if(workspaceBusy)throw Error('BUSY');
   const w=candidateScope();
@@ -348,6 +385,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   const w=workspace,club=w?.club;
   if(!club||club.status!=='APPROVED'||club.member_status!=='APPROVED'||!['OWNER','MATCH_ADMIN'].includes(club.role))throw Error('FORBIDDEN');
   if(!input||typeof input!=='object'||Array.isArray(input))throw Error('INVALID_INPUT');
+  if((kind.startsWith('match-')||kind==='fixture-replacement'||kind==='fixture-schedule'||kind==='team-edit')&&journalRead(w))throw Error('MATCH_RECOVERY_REQUIRED');
   const strict=(keys)=>Object.keys(input).length===keys.length&&keys.every(k=>Object.hasOwn(input,k));
   const str=(s,max)=>typeof s==='string'&&s===s.trim()&&s.length>0&&s.length<=max;
   let name,args,entity;
@@ -517,13 +555,16 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    const prev=pending.get(slot);
    if(prev&&prev.key!==key)throw Error('UNRESOLVED_REQUEST');
    const body=prev?.body??{...args,p_request:randomUUID(),...(entity?{[entity]:randomUUID()}: {})};
+   const durableAdd=kind==='match-event'&&args.p_action==='ADD';
+   if(durableAdd){if(journalRead(w))throw Error('MATCH_RECOVERY_REQUIRED');journalWrite(w,body)}
    pending.set(slot,{key,body});
    const response=await client.rpc(name,body);
+   if(durableAdd&&version===generation&&((!response?.error&&response?.data)||['40001','22023','42501','55000'].includes(response?.error?.code)))journalClear(w);
    if(version===generation&&!response?.error&&response?.data&&pending.get(slot)?.body===body){pending.delete(slot);if(!entity||kind==='match-event'||kind==='league-generate'||kind==='agenda-generate'){workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++}}else if(response?.error&&['40001','22023','42501','55000'].includes(response.error.code)&&pending.get(slot)?.body===body){pending.delete(slot);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++}
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

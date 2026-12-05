@@ -1,3 +1,8 @@
+# P0 — pemulihan ADD matchday setelah reload tab — 5 Desember 2026 WIB
+
+- Readback awal sesi: PR #91 draft, HEAD 91ddfa5e, CI 47492508499 SUCCESS; main 5ec28ba5 Pages 47465168415 SUCCESS tetapi CI 47465169210 FAILURE. Target ACTIVE_HEALTHY, 55 migrasi, 49/49 tabel aplikasi RLS, 3 auth users, 14 objek, 0 klub. Tidak ada perubahan database atau deploy.
+- Kandidat menambahkan journal sessionStorage terpisah per user/club untuk satu ADD event yang belum terkonfirmasi; simpan UUID request/event dan payload asli sebelum RPC, blok pencatatan/koreksi/jadwal terkait selama belum terkonfirmasi, serta tombol pemulihan eksplisit setelah refresh. Replay memakai RPC dan revisi asli; keberhasilan terkonfirmasi membersihkan journal. Tidak menyimpan nama, catatan, token, atau payload keuangan. Tes regresi simulasi respons hilang setelah commit dan adapter reload ditambahkan; hasil CI commit baru belum terverifikasi. Ini hanya meliputi tab yang sama, bukan lintas perangkat atau penutupan tab; role dicheck ulang server, journal yang tidak dapat dibaca gagal tertutup. Pemulihan transaksi finance/attendance dan UAT asli masih terbuka. Jangan mengklaim kesiapan produksi.
+
 # Matchday dari agenda dan latihan pemulihan backup — 5 Desember 2026 WIB
 
 - Dari agenda kandidat, pengurus memilih tim lebih dulu saat mencatat gol, assist, gol bunuh diri, atau penyelamatan. Koreksi menyimpan alasan, catatan awal dan ID kejadian yang sama. Menit mengikuti server ketika timer aktif. Setelah finalisasi, anggota klub yang disetujui dapat membuka klasemen, statistik, dan mengunduh rekap teks dari hasil resmi. Pembacaan rekap memeriksa ulang status serta revisi laga. Statistik memakai halaman server dan memeriksa revisi kompetisi. Mode kandidat dan akses kelola tetap mengikuti peran.

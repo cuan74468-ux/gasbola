@@ -294,7 +294,7 @@ async function start(){
   const command=async(kind,extra)=>{
    if(saving||leaving||!snapshot)return;saving=true;const version=epoch,club=selected;
    try{await api.createWorkspaceItem(kind,{fixture:f.id,...extra});if(version!==epoch||leaving)return;saving=false;await refresh(club);if(selected===club&&tab==='schedule'){const next=document.getElementById('match-'+f.id);if(next){next.closest('details').open=true;next.click()}}}
-   catch(e){if(version===epoch&&!leaving)msg.textContent=['40001','22023','42501','55000','INVALID_INPUT'].includes(e?.message)?'Tindakan ditolak atau data berubah. Segarkan data sebelum mencoba lagi.':'Penyimpanan belum terkonfirmasi. Ulangi tindakan yang sama.'}
+   catch(e){if(version===epoch&&!leaving)msg.textContent=['40001','22023','42501','55000','INVALID_INPUT'].includes(e?.message)?'Tindakan ditolak atau data berubah. Segarkan data sebelum mencoba lagi.':e?.message==='MATCH_RECOVERY_REQUIRED'?'Segarkan halaman dan gunakan Pulihkan catatan pertandingan. Jangan mencatat ulang.':'Penyimpanan belum terkonfirmasi. Segarkan halaman; periksa pemulihan dan histori sebelum mencoba lagi.'}
    finally{saving=false}
   };
   const load=button('Muat pertandingan',async()=>{
@@ -527,6 +527,21 @@ async function start(){
   const next=section('Agenda berikutnya');if(upcoming){record(next,upcoming.venue||label(upcoming.kind),date(upcoming.starts_at));next.append(button('Buka jadwal',()=>navigate('schedule')))}else{next.append(node('p','Belum ada agenda mendatang.','muted'),button('Buka jadwal',()=>navigate('schedule')))}
   screen.append(hero,metrics,next);
  }
+ function matchRecoveryPanel(){
+  const area=section('Pulihkan catatan pertandingan'),msg=node('p');msg.setAttribute('role','status');
+  let item;try{item=api.getMatchRecovery()}catch{area.append(node('p','Status pemulihan tidak dapat dibaca. Jangan mencatat ulang; hubungi pengurus.'));return area}
+  if(!item)return null;
+  const fixture=snapshot.fixtures.find(f=>f.id===item.fixture),teams=new Map(snapshot.teams.map(t=>[t.id,t.label]));
+  const matchName=fixture?[teams.get(fixture.home_team_id)||'Tim',teams.get(fixture.away_team_id)||'Tim'].join(' vs '):'Laga tidak tersedia pada daftar saat ini';
+  area.append(node('p',matchName+' · '+({GOAL:'Gol',OWN_GOAL:'Own goal',SAVE:'Save'})[item.kind]),node('p','Respons server belum diterima. Pulihkan dengan ID pencatatan asli agar tidak membuat kejadian ganda.'),node('small','Referensi: '+item.request));
+  const b=button('Periksa dan pulihkan',async()=>{
+   if(saving||leaving||!snapshot||!fixture||!window.confirm('Periksa pencatatan asli. Jika belum tersimpan, server hanya dapat menyimpan pada revisi awal. Lanjutkan?'))return;
+   saving=true;b.disabled=true;const ticket=epoch,club=selected;msg.textContent='Memeriksa transaksi asli…';
+   try{await api.retryMatchRecovery();if(ticket!==epoch||leaving)return;saving=false;await refresh(club)}
+   catch{if(ticket===epoch&&!leaving)msg.textContent='Belum terkonfirmasi. Jangan mencatat ulang. Periksa histori resmi bersama pengurus.'}
+   finally{saving=false;if(b.isConnected)b.disabled=false}
+  });b.disabled=!fixture;area.append(b,msg);return area;
+ }
  function render(){
   attendancePanel=null;clearMedia();if(!snapshot||leaving)return;
   const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId);
@@ -539,6 +554,7 @@ async function start(){
   if(!club){const p=section('Data klub belum tersedia');p.append(node('p','Identitas masuk tidak berarti data lama sudah dipindahkan. Jangan membuat klub pengganti.'));screen.append(p);if(tab==='home')screen.append(folded('Workspace demo',demoPanel()))}
   else{
    const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
+   if(canAdd){const recovery=matchRecoveryPanel();if(recovery)screen.append(recovery)}
    if(tab==='home'){
     overview(d,club);
     if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));

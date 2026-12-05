@@ -6,7 +6,7 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
-**Checkpoint terbaru:** baca “Matchday dari agenda dan latihan pemulihan backup” di awal STATUS.md. Alur kandidat dari pilihan tim hingga koreksi, klasemen dan unduh rekap telah diuji di browser dengan data uji, termasuk drag sentuh pada lebar 360 px. Target memiliki 55 migrasi. Rehearsal pemulihan memakai XLSX asli yang tersimpan dan berakhir ROLLBACK. Dua identitas Google, pemulihan penuh instalasi legacy, recovery antarperangkat, dan penerimaan Diki/Founder masih terbuka. Cocokkan SHA, CI serta runtime sebelum meneruskan.
+**Checkpoint terbaru:** baca “P0 — pemulihan ADD matchday setelah reload tab” di awal STATUS.md. Kandidat menyimpan request/event ID asli untuk satu ADD matchday per user/club/tab dan menawarkan replay eksplisit; CI baru perlu diverifikasi. Pemulihan antarperangkat, finance dan attendance tetap terbuka. Baca juga “Matchday dari agenda dan latihan pemulihan backup”. Alur kandidat dari pilihan tim hingga koreksi, klasemen dan unduh rekap telah diuji di browser dengan data uji, termasuk drag sentuh pada lebar 360 px. Target memiliki 55 migrasi. Rehearsal pemulihan memakai XLSX asli yang tersimpan dan berakhir ROLLBACK. Dua identitas Google, pemulihan penuh instalasi legacy, recovery antarperangkat, dan penerimaan Diki/Founder masih terbuka. Cocokkan SHA, CI serta runtime sebelum meneruskan.
 
 Ketika sesi baru dimulai, baca dokumen ini, lalu verifikasi sumber aktual. Jangan memulai proyek ulang atau meminta founder menjelaskan visi dari nol. Jangan menyamakan checkpoint tertulis dengan kondisi terkini.
 
