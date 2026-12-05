@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Latest gate: 5/5 verified and all five active-session SQL rehearsal PASS, no deferred account.** Original source state unchanged; existing backup has one changed auth last-login timestamp, final fingerprint must be reconciled. Source active, not imported. See STATUS.md.
+
 **Latest gate:** CI 47496079984 PASS; original-data SQL access checks three existing active sessions PASS + rollback; all five branding originals match Storage metadata. Demo session inactive. Source still unfrozen; real browser UAT and explicit exact plan approval remain. See STATUS.md.
 
 **Latest actual rehearsal:** strict deferred owner original rows and 9 media bindings PASS with ROLLBACK. Source rev46/13. Read STATUS.md. No permanent import or cutover.
