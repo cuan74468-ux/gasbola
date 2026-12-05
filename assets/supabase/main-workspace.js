@@ -16,7 +16,9 @@ async function start(){
  const writable=mode==='supabase-uat';
  let api=null,snapshot=null,selected=null,epoch=0,leaving=false,saving=false,tab=routes.has(location.hash.slice(1))?location.hash.slice(1):'home';
  const screen=$('screen'),nav=$('nav'),logout=$('signout');
- const clear=()=>{epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
+ const mediaUrls=new Set();const clearMedia=()=>{for(const url of mediaUrls)URL.revokeObjectURL(url);mediaUrls.clear()};
+ window.addEventListener('pagehide',clearMedia);
+ const clear=()=>{clearMedia();epoch++;snapshot=null;selected=null;screen.replaceChildren();nav.hidden=true;logout.hidden=true};
  function unavailable(message,login=false){clear();const p=section('Ruang kerja GASBOLA');p.append(node('p',message));if(login){const a=node('a','Verifikasi akun Google');a.href='supabase-preview.html';p.append(a)}if(!leaving)p.append(button('Coba lagi',()=>api?refresh(null):location.reload()));screen.append(p)}
  function createForm(kind){
   const form=node('form');form.id=kind==='player'?'gbCandidatePlayer':kind==='season'?'gbCandidateSeason':'gbCandidateAgenda';
@@ -235,6 +237,18 @@ async function start(){
   const area=node('details'),panel=node('div');area.append(node('summary',c.name+' · klasemen dan statistik'));
   area.append(button('Muat hasil resmi',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat hasil…'));try{const r=await api.readCompetitionResults(c.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren(list('Klasemen',r.standings,x=>[x.ranking+'. '+x.team_label,x.played+' main · '+x.won+' menang · '+x.drawn+' seri · '+x.lost+' kalah · '+x.points+' poin']),list('Statistik pemain (maks. 100)',r.players,x=>[x.display_name,x.played+' main · '+x.goals+' gol · '+x.assists+' assist · '+x.motm+' MOTM']))}catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Hasil resmi tidak tersedia.'))}}),panel);return area;
  }
+ function migratedMedia(kind){
+  const area=section(kind==='PROFILE'?'Foto profil lama':'Logo klub dan tim'),panel=node('div');let busy=false;
+  const load=button('Tampilkan gambar tersimpan',async()=>{
+   if(busy||leaving||!snapshot)return;busy=true;load.disabled=true;const version=epoch;panel.replaceChildren(node('p','Memuat gambar…'));
+   const current=()=>version===epoch&&area.isConnected&&!leaving;
+   try{const rows=(await api.readMigratedMedia()).filter(r=>kind==='PROFILE'?r.kind==='PROFILE':r.kind!=='PROFILE');if(!current())return;panel.replaceChildren();
+    if(!rows.length)panel.append(node('p','Belum ada gambar hasil migrasi.'));
+    for(const r of rows){if(!current())return;const blob=await api.downloadMigratedMedia(r.objectName);if(!current())return;const url=URL.createObjectURL(blob);mediaUrls.add(url);const img=node('img');img.src=url;img.alt=r.kind==='PROFILE'?'Foto profil':r.kind==='CLUB'?'Logo klub':'Logo tim '+r.teamSlot;img.width=88;img.height=88;img.style.objectFit='contain';img.style.borderRadius='8px';panel.append(img)}
+   }catch{if(current())panel.replaceChildren(node('p','Gambar belum tersedia atau akses ditolak.'))}
+   finally{busy=false;if(current())load.disabled=false}
+  });area.append(load,panel);return area;
+ }
  function migratedSetup(){
   const area=section('Draft persiapan klub'),panel=node('div');
   area.append(button('Lihat draft lama',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat draft…'));try{
@@ -247,15 +261,15 @@ async function start(){
   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Draft tidak tersedia atau akses ditolak.'))}}),panel);return area;
  }
  function render(){
-  if(!snapshot||leaving)return;
+  clearMedia();if(!snapshot||leaving)return;
   const d=snapshot,club=d.clubs.find(x=>x.id===d.selectedClubId),head=section(writable?'Uji migrasi · roster dan agenda':'Uji migrasi · hanya baca');
-  head.append(node('p',writable?'Kandidat terbatas: roster, agenda, kehadiran dan season tanpa pembayaran. Fitur lainnya belum diaktifkan.':'Data Supabase. Penyimpanan, transaksi, media dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
+  head.append(node('p',writable?'Kandidat terbatas: roster, agenda, kehadiran dan season tanpa pembayaran. Fitur lainnya belum diaktifkan.':'Data Supabase. Media hasil migrasi hanya baca; transaksi dan fitur demo belum diaktifkan melalui jalur ini.','workflow-note'));
   if(d.clubs.length){const sel=node('select');sel.setAttribute('aria-label','Pilih klub');sel.id='gbSupabaseClub';for(const c of d.clubs){const o=node('option',c.name+' · '+label(c.role));o.value=c.id;sel.append(o)}sel.value=d.selectedClubId;sel.onchange=()=>{if(!saving)refresh(sel.value);else sel.value=selected};head.append(sel)}
   head.append(button('Segarkan data',()=>refresh(selected)));
   screen.replaceChildren(node('h1',({home:'Dashboard',team:'Tim',schedule:'Jadwal dan pertandingan',profile:'Profil'})[tab]),head);screen.dataset.page=tab;
   if(!club){const p=section('Data klub belum tersedia');p.append(node('p','Identitas masuk tidak berarti data lama sudah dipindahkan. Jangan membuat klub pengganti.'));screen.append(p)}
   else{
-   const context=section(club.name);context.append(node('p',[club.city,club.sport,label(club.status),label(club.role)].filter(Boolean).join(' · ')));screen.append(context);
+   const context=section(club.name);context.append(node('p',[club.city,club.sport,label(club.status),label(club.role)].filter(Boolean).join(' · ')));screen.append(context);if(tab==='home')screen.append(migratedMedia('CLUB'));
    if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));
    if(tab==='home'&&club.role==='OWNER')screen.append(migratedSetup());
    if(tab==='home'){const s=section('Ringkasan klub');for(const [title,count] of [['Pemain',d.players.length],['Season',d.seasons.length],['Agenda',d.agendas.length],['Pertandingan',d.fixtures.length]])record(s,title,String(count));screen.append(s)}
@@ -272,11 +286,11 @@ async function start(){
     if(tab==='schedule'&&canAdd){const fs=section('Pertandingan');if(!d.fixtures.length)fs.append(node('p','Belum ada pertandingan.'));for(const f of d.fixtures){record(fs,...fixtureFormat(f));fs.append(matchControls(f,teams,club.role==='OWNER'));if(f.status==='SCHEDULED')fs.append(fixtureSchedule(f,d.fixtures,teams))}screen.append(fs);for(const c of d.competitions)screen.append(teamEditor(c),resultControls(c))}else screen.append(list('Pertandingan',d.fixtures,fixtureFormat));
    }
   }
-  if(tab==='profile'){const p=section('Profil akun');if(d.profile)record(p,d.profile.display_name,[d.profile.city,d.profile.position,d.profile.username].filter(Boolean).join(' · '));else p.append(node('p','Profil legacy belum tersedia pada database tujuan.'));screen.append(p)}
+  if(tab==='profile'){screen.append(migratedMedia('PROFILE'));const p=section('Profil akun');if(d.profile)record(p,d.profile.display_name,[d.profile.city,d.profile.position,d.profile.username].filter(Boolean).join(' · '));else p.append(node('p','Profil legacy belum tersedia pada database tujuan.'));screen.append(p)}
   nav.hidden=false;logout.hidden=false;for(const b of nav.querySelectorAll('[data-tab]')){b.hidden=!routes.has(b.dataset.tab);b.setAttribute('aria-current',b.dataset.tab===tab?'page':'false')}
  }
  async function refresh(club){
-  if(leaving||!api||saving)return;const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
+  if(leaving||!api||saving)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
   try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;render()}
   catch(e){if(ticket!==epoch||leaving)return;unavailable(['SESSION_REQUIRED','AUTH_REQUIRED','42501'].includes(e?.message)?'Akun atau akses klub belum tersedia. Periksa kembali identitas Google.':'Data belum dapat dibaca. Tidak ada perpindahan ke server lama.',true)}
  }

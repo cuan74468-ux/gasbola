@@ -42,6 +42,24 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   workspace={userId:result.userId,club:chosen?{id:chosen.id,status:chosen.status,role:chosen.role,member_status:chosen.member_status}:null,agendas:result.agendas.map(a=>({id:a.id,status:a.status,archived_at:a.archived_at,revision:a.revision})),players:result.players.map(p=>({id:p.id,status:p.status,revision:p.revision,position:p.position})),seasons:result.seasons.map(s=>({id:s.id,revision:s.revision,registration_open:s.registration_open,archived_at:s.archived_at,cancelled_at:s.cancelled_at,starts_on:s.starts_on,ends_on:s.ends_on,capacity:s.capacity})),competitions:result.competitions.map(x=>({id:x.id,season_id:x.season_id,revision:x.revision})),fixtures:result.fixtures.map(x=>({id:x.id,competition_id:x.competition_id,revision:x.revision,status:x.status}))};
   return result;
  }
+ async function readMigratedMedia(){
+  const w=workspace;
+  if(!identityOnly||config.workspaceReadOnly!==true||!w)throw Error('FORBIDDEN');
+  const rows=await guarded(user=>{if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_migrated_media',{p_club:w.club?.id??null})});
+  if(workspace!==w)throw Error('WORKSPACE_CHANGED');
+  if(!Array.isArray(rows)||rows.length>160||new Set(rows.map(r=>r?.objectName)).size!==rows.length||rows.some(r=>!r||typeof r.objectName!=='string'||!/^legacy-regular-[a-f0-9]{64}\.jpg$/.test(r.objectName)||!['PROFILE','CLUB','SQUAD'].includes(r.kind)||r.kind==='PROFILE'&&(r.clubId!==null||r.seasonId!==null||r.teamSlot!==null)||r.kind!=='PROFILE'&&(!w.club||r.clubId!==w.club.id)||r.kind==='CLUB'&&(r.seasonId!==null||r.teamSlot!==null)||r.kind==='SQUAD'&&(!w.seasons.some(s=>s.id===r.seasonId)||!Number.isInteger(r.teamSlot)||r.teamSlot<1||r.teamSlot>8)))throw Error('INVALID_WORKSPACE_RESPONSE');
+  return rows.map(r=>({kind:r.kind,objectName:r.objectName,clubId:r.clubId,seasonId:r.seasonId,teamSlot:r.teamSlot}));
+ }
+ async function downloadMigratedMedia(name){
+  const w=workspace;
+  if(typeof name!=='string'||!/^legacy-regular-[a-f0-9]{64}\.jpg$/.test(name))throw Error('INVALID_INPUT');
+  const rows=await readMigratedMedia();
+  if(workspace!==w||!rows.some(r=>r.objectName===name))throw Error('FORBIDDEN');
+  const file=await guarded(user=>{if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(name)});
+  if(workspace!==w)throw Error('WORKSPACE_CHANGED');
+  if(!file||file.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');
+  return file;
+ }
  async function readMigratedSetup(){
   const w=workspace,c=w?.club;
   if(!identityOnly||config.workspaceReadOnly!==true||!c||c.role!=='OWNER'||!((c.status==='PENDING'&&c.member_status==='PENDING')||(c.status==='APPROVED'&&c.member_status==='APPROVED')))throw Error('FORBIDDEN');
@@ -335,7 +353,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readLeaguePlan,readMatch,readCompetitionResults,readTeamEditor,readFormationDrafts,readReplacementOptions,createWorkspaceItem,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readLeaguePlan,readMatch,readCompetitionResults,readTeamEditor,readFormationDrafts,readReplacementOptions,createWorkspaceItem,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
