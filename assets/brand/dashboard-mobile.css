@@ -142,3 +142,6 @@
 .gb-notification-empty>svg{width:36px;height:36px;color:var(--text-muted)}
 .brand-app #dialog .gb-notification-empty h3{margin:0;font-size:16px}
 .brand-app #dialog .gb-notification-empty p{max-width:34ch;margin:0;color:var(--text-muted);font-size:13px;line-height:1.6}
+
+/* Keep schedule sharing as a compact third action; no duplicate agenda card. */
+.brand-app #screen[data-page=home] .gb-dash-hero .gb-agenda-wa{grid-column:1/-1;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:8px 12px;border:1px solid #83b9a1!important;border-radius:8px;background:#174b39!important;color:#fff!important;box-shadow:none!important;text-align:center;font-size:12px;line-height:1.35;white-space:normal}

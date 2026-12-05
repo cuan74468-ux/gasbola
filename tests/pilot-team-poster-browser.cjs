@@ -86,8 +86,11 @@ function fixture() {
     await close();
 
     await nav('Tim');
-    assert.match(await page.locator('.hero .team-id').innerText(), /#1234ABCD/);
-    await button('Poster pemain').click();
+    assert.match(await page.locator('.gb-club-id').innerText(), /#1234ABCD/);
+    const identity=page.locator('[data-club-panel=identity]');
+    assert.equal(await identity.getAttribute('open'),null);
+    await identity.locator('summary').click();
+    await button('Poster pemain',identity).click();
     await image.waitFor();
     assert.match(await image.getAttribute('alt'), /GK · #12 · Kota Contoh · Klub Contoh Utara · Main 1 · Gol 0 · Assist 0 · Save 1 · Own goal 0 · MOTM 0/);
     assert.deepEqual(await image.evaluate(async img => {
@@ -216,6 +219,18 @@ function fixture() {
     assert.equal(await page.evaluate(()=>window.sentFile.name),attrDownload.suggestedFilename());
     await button('Bagikan sebagai teks').click();
     assert.match(await page.locator('#shareText').inputValue(),/Gol: 1/);
+    await close();
+    // Poster generation is read-only and must not depend on identity-edit capability.
+    data.features.clubPlayerIdentity=false;
+    await page.reload();
+    await nav('Tim');
+    await page.locator('#activeClub').selectOption(clubs[0].id);
+    const readOnlyIdentity=page.locator('[data-club-panel=identity]');
+    await readOnlyIdentity.locator('summary').click();
+    assert.equal(await button('Identitas di klub',readOnlyIdentity).count(),0);
+    await button('Poster pemain',readOnlyIdentity).click();
+    await image.waitFor();
+    assert.ok((await image.getAttribute('alt')).includes('Klub Contoh Utara'));
     await close();
     assert.deepEqual(errors, []);
     assert.equal(operations.includes('pilot.mutate'), false);
