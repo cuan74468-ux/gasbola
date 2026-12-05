@@ -65,6 +65,22 @@ async function start(){
    }catch{if(ticket===epoch&&area.isConnected)panel.replaceChildren(node('p','Data pemain berubah atau tidak tersedia. Segarkan data klub.'))}
   }),panel,msg);return area;
  }
+ function formationControls(s,plan){
+  const area=node('details'),panel=node('div'),msg=node('p');area.append(node('summary','Formasi sebelum undian'));msg.setAttribute('role','status');
+  area.append(button('Muat formasi',async()=>{
+   if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat formasi…'));
+   try{const drafts=await api.readFormationDrafts(s.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren();
+    const pp=plan.team_preparation?.playersPerTeam,n=plan.plan_teams;if(!Number.isInteger(pp)||pp<5||pp>11||!Number.isInteger(n)||n<2||n>8)return;
+    for(let slot=1;slot<=n;slot++){const d=drafts.find(x=>x.team_slot===slot),sec=node('details');sec.append(node('summary',plan.team_preparation.teams?.[slot-1]?.label||'Tim '+slot));
+     const form=node('form'),pitch=node('div');pitch.style.cssText='position:relative;aspect-ratio:3/4;background:#167044;border:2px solid white;border-radius:8px;overflow:hidden;max-width:320px;margin:12px auto';
+     const mid=node('div');mid.style.cssText='position:absolute;top:50%;width:100%;border-top:1px solid white;pointer-events:none';pitch.append(mid);
+     form.append(pitch,node('p','Pilih posisi dengan mengubah koordinat 5–95. Formasi disimpan sebagai titik, bukan pemain tertentu.'));
+     const fields=[];for(let i=0;i<pp;i++){const value=d?.points?.[i]??{x:i===0?50:20+(i-1)%3*30,y:i===0?90:65-Math.floor((i-1)/3)*20};const dot=node('span',String(i+1));dot.style.cssText='position:absolute;transform:translate(-50%,-50%);border-radius:50%;background:white;color:#111;min-width:24px;height:24px;display:grid;place-items:center;font-weight:bold';pitch.append(dot);const line=node('div'),x=node('input'),y=node('input');for(const [input,key] of [[x,'x'],[y,'y']]){input.type='number';input.min=5;input.max=95;input.step=1;input.required=true;input.value=value[key];input.setAttribute('aria-label','Posisi '+(i+1)+' '+key)}const redraw=()=>{dot.style.left=Math.max(5,Math.min(95,Number(x.value)))+'%';dot.style.top=Math.max(5,Math.min(95,Number(y.value)))+'%'};x.oninput=redraw;y.oninput=redraw;redraw();line.append(node('span','Posisi '+(i+1)),x,y);form.append(line);fields.push({x,y})}
+     const b=node('button','Simpan formasi');b.type='submit';form.append(b);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())runManagement('formation',{season:s.id,slot,action:'SAVE',points:fields.map(p=>({x:Number(p.x.value),y:Number(p.y.value)}))},msg)};sec.append(form);if(d)sec.append(reasonForm('Kosongkan draft',reason=>runManagement('formation',{season:s.id,slot,action:'CLEAR',reason},msg)));panel.append(sec)
+    }
+   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Formasi tidak tersedia. Segarkan data season.'))}
+  }),panel,msg);return area;
+ }
  function leagueControls(s){
   const area=node('details'),panel=node('div'),msg=node('p');area.append(node('summary','Konfigurasi liga dan undian tim'));msg.setAttribute('role','status');
   area.append(button('Muat konfigurasi liga',async()=>{
@@ -80,7 +96,7 @@ async function start(){
     teams.onchange=refreshNames;legs.onchange=refreshNames;refreshNames();for(const d of plan.plan_days?.length?plan.plan_days:[{}])addDay(d);
     form.append(count,labels,days,button('Tambah hari',()=>addDay()));const submit=node('button','Simpan konfigurasi liga');submit.type='submit';form.append(submit);
     form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())runManagement('league-plan',{season:s.id,teams:Number(teams.value),duration:Number(dur.value),legs:Number(legs.value),playersPerTeam:Number(pp.value),venue:venue.value.trim(),labels:names.map(x=>x.value.trim()),days:dayFields.map(x=>({date:x.d.value,time:x.t.value}))},msg)};
-    panel.append(form);
+    panel.append(form);if(plan.plan_teams!=null&&plan.team_preparation)panel.append(formationControls(s,plan));
     if(plan.plan_teams!=null&&s.registration_open===false){const note=node('p','Undian menggunakan konfigurasi yang sudah tersimpan dan mengunci peserta. Simpan perubahan konfigurasi terlebih dahulu.');panel.append(note,button('Bentuk kompetisi dan jadwal',()=>{if(window.confirm('Bentuk kompetisi dari konfigurasi tersimpan dan kunci peserta?'))runManagement('league-generate',{season:s.id},msg)}))}
     else if(plan.plan_teams!=null)panel.append(node('p','Tutup pendaftaran sebelum membentuk kompetisi.'));
    }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Konfigurasi tidak tersedia. Segarkan data season.'))}
@@ -186,6 +202,19 @@ async function start(){
    }catch{if(version===epoch&&ticket===t&&area.isConnected)panel.replaceChildren(node('p','Pertandingan belum dapat dibaca. Segarkan data klub.'))}
   });load.id='match-'+f.id;area.append(load,panel,msg);return area;
  }
+ function teamEditor(c){
+  const area=node('details'),panel=node('div'),msg=node('p');area.append(node('summary',c.name+' · Kelola tim'));msg.setAttribute('role','status');
+  area.append(button('Muat susunan tim',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat tim…'));
+   try{const d=await api.readTeamEditor(c.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren();
+    const identity=node('form'),fields=[];for(const t of d.teams){const l=node('label','Nama tim '+t.team_slot),name=node('input'),color=node('input');name.required=true;name.minLength=2;name.maxLength=40;name.value=t.label;color.type='color';color.value=t.color;color.setAttribute('aria-label','Warna '+t.label);l.append(name,color);identity.append(l);fields.push({id:t.id,name,color})}
+    const reason=node('input');reason.required=true;reason.minLength=3;reason.maxLength=180;reason.setAttribute('aria-label','Alasan perubahan identitas');const b=node('button','Simpan nama dan warna');b.type='submit';identity.append(reason,b);
+    identity.onsubmit=e=>{e.preventDefault();if(identity.reportValidity())runManagement('team-edit',{competition:c.id,action:'IDENTITY',reason:reason.value.trim(),teams:fields.map(t=>({id:t.id,label:t.name.value.trim(),color:t.color.value}))},msg)};panel.append(identity);
+    const roster=node('form'),choices=[];roster.append(node('p','Pindahkan pemain sebelum pertandingan. Perubahan susunan tim dapat mereset formasi tim terdampak.'));
+    for(const p of d.players.filter(p=>!p.is_replacement)){const l=node('label',p.display_name+' · '+p.position),sel=node('select');for(const t of d.teams){const o=node('option',t.label);o.value=t.id;sel.append(o)}sel.value=p.team_id;l.append(sel);roster.append(l);choices.push({id:p.id,sel})}
+    const r=node('input');r.required=true;r.minLength=3;r.maxLength=180;r.setAttribute('aria-label','Alasan perubahan susunan');const rb=node('button','Simpan susunan tim');rb.type='submit';roster.append(r,rb);roster.onsubmit=e=>{e.preventDefault();if(roster.reportValidity()&&window.confirm('Simpan susunan dan reset formasi tim yang berubah?'))runManagement('team-edit',{competition:c.id,action:'ROSTER',reason:r.value.trim(),teams:d.teams.map(t=>({id:t.id,participant_ids:choices.filter(p=>p.sel.value===t.id).map(p=>p.id)}))},msg)};panel.append(roster);
+   }catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Susunan tidak tersedia. Segarkan data.'))}
+  }),panel,msg);return area;
+ }
  function resultControls(c){
   const area=node('details'),panel=node('div');area.append(node('summary',c.name+' · klasemen dan statistik'));
   area.append(button('Muat hasil resmi',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat hasil…'));try{const r=await api.readCompetitionResults(c.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren(list('Klasemen',r.standings,x=>[x.ranking+'. '+x.team_label,x.played+' main · '+x.won+' menang · '+x.drawn+' seri · '+x.lost+' kalah · '+x.points+' poin']),list('Statistik pemain (maks. 100)',r.players,x=>[x.display_name,x.played+' main · '+x.goals+' gol · '+x.assists+' assist · '+x.motm+' MOTM']))}catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Hasil resmi tidak tersedia.'))}}),panel);return area;
@@ -212,7 +241,7 @@ async function start(){
     else screen.append(list('Agenda',d.agendas,a=>[a.venue||label(a.kind),date(a.starts_at)+' · '+(a.archived_at?'Arsip':label(a.status))]));
     const teams=new Map(d.teams.map(x=>[x.id,x.label])),comps=new Map(d.competitions.map(x=>[x.id,x.name]));
     const fixtureFormat=f=>[(teams.get(f.home_team_id)||'Tim')+' vs '+(teams.get(f.away_team_id)||'Tim'),[comps.get(f.competition_id),date(f.starts_at),f.status==='FINISHED'&&f.home_score!=null&&f.away_score!=null?f.home_score+' – '+f.away_score:label(f.status)].filter(Boolean).join(' · ')];
-    if(tab==='schedule'&&canAdd){const fs=section('Pertandingan');if(!d.fixtures.length)fs.append(node('p','Belum ada pertandingan.'));for(const f of d.fixtures){record(fs,...fixtureFormat(f));fs.append(matchControls(f,teams,club.role==='OWNER'))}screen.append(fs);for(const c of d.competitions)screen.append(resultControls(c))}else screen.append(list('Pertandingan',d.fixtures,fixtureFormat));
+    if(tab==='schedule'&&canAdd){const fs=section('Pertandingan');if(!d.fixtures.length)fs.append(node('p','Belum ada pertandingan.'));for(const f of d.fixtures){record(fs,...fixtureFormat(f));fs.append(matchControls(f,teams,club.role==='OWNER'))}screen.append(fs);for(const c of d.competitions)screen.append(teamEditor(c),resultControls(c))}else screen.append(list('Pertandingan',d.fixtures,fixtureFormat));
    }
   }
   if(tab==='profile'){const p=section('Profil akun');if(d.profile)record(p,d.profile.display_name,[d.profile.city,d.profile.position,d.profile.username].filter(Boolean).join(' · '));else p.append(node('p','Profil legacy belum tersedia pada database tujuan.'));screen.append(p)}

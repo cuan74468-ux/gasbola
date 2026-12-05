@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {create,PROJECT}=require('../assets/supabase/client.js');
+test('team editor preserves all participants and exact competition revision; formation validates parent scope',async()=>{
+ const [club,season,comp,t1,t2,p1,p2]=Array.from({length:7},(_,i)=>'35100000-0000-4000-8000-00000000000'+(i+1));
+ const url='http://127.0.0.1/app.html',calls=[];let linked=true;
+ const snapshot=()=>({contract:'GASBOLA_WORKSPACE_READ_V1',userId:'owner',profile:null,clubs:[{id:club,status:'APPROVED',role:'OWNER',member_status:'APPROVED'}],selectedClubId:club,players:[],agendas:[],seasons:[{id:season,revision:2,registration_open:false}],competitions:linked?[{id:comp,season_id:season,revision:7}]:[],teams:[],fixtures:[],writeEnabled:false,demoEnabled:false,paymentEnabled:false});
+ const mock={auth:{getUser:async()=>({data:{user:{id:'owner'}}})}};
+ mock.from=table=>{const filters={};const q={select:()=>q,eq(k,v){filters[k]=v;return q},order:()=>q,single(){assert.equal(filters.club_id,club);return Promise.resolve({data:table==='club_competitions'?{id:comp,revision:7}:{id:season,revision:2,plan_teams:2,plan_format:'LEAGUE_TABLE',plan_match_count:1,team_preparation:{playersPerTeam:5,teams:[]}}})},limit(){assert.equal(filters.club_id,club);return Promise.resolve({data:table==='competition_teams'?[{id:t1,label:'Tim A'},{id:t2,label:'Tim B'}]:table==='competition_participants'?[{id:p1,team_id:t1,is_replacement:false},{id:p2,team_id:t2,is_replacement:false}]:[]})}};return q};
+ mock.rpc=async(name,args)=>{calls.push([name,args]);return {data:name==='get_workspace_read_snapshot'?snapshot():{ok:true}}};
+ const api=create({sdk:{createClient:()=>mock},config:{enabled:true,projectUrl:PROJECT,publishableKey:'sb_publishable_TEST_ONLY',redirectTo:url,migrationReadOnly:true,workspaceReadOnly:true,workspaceWriteCandidate:true},url,storage:{},randomUUID:()=>p1});
+ await api.readWorkspace(club);const input={competition:comp,action:'ROSTER',reason:'Susun ulang',teams:[{id:t1,participant_ids:[p2]},{id:t2,participant_ids:[p1]}]};
+ await assert.rejects(api.createWorkspaceItem('team-edit',input),/INVALID_INPUT/);await api.readTeamEditor(comp);
+ await assert.rejects(api.createWorkspaceItem('team-edit',{...input,teams:[{id:t1,participant_ids:[p1]},{id:t2,participant_ids:[p1]}]}),/INVALID_INPUT/);
+ await api.createWorkspaceItem('team-edit',input);assert.equal(calls.at(-1)[1].p_revision,7);assert.equal(calls.at(-1)[0],'edit_club_competition_teams');
+ linked=false;await api.readWorkspace(club);await api.readLeaguePlan(season);await api.readFormationDrafts(season);
+ const points=Array.from({length:5},(_,i)=>({x:10+i*10,y:50}));
+ await assert.rejects(api.createWorkspaceItem('formation',{season,slot:1,action:'SAVE',points:points.slice(1)}),/INVALID_INPUT/);
+ await api.createWorkspaceItem('formation',{season,slot:1,action:'SAVE',points});assert.equal(calls.at(-1)[0],'manage_club_formation_draft');assert.equal(calls.at(-1)[1].p_revision,2);
+});
