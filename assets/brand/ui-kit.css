@@ -362,3 +362,18 @@
 .brand-app .gb-sponsor-form{display:grid;gap:14px;min-width:0}.brand-app .gb-sponsor-form textarea{width:100%;max-width:100%;resize:vertical;line-height:1.5}.brand-app .gb-sponsor-preview{padding:16px;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-surface);overflow-wrap:anywhere}.brand-app .gb-sponsor-preview h3{margin:18px 0 4px;font-size:1rem}.brand-app .gb-sponsor-preview p{white-space:pre-wrap}.brand-app .gb-sponsor-preview small{font-weight:700}.brand-app #gbSponsorReview .gb-config-actions{margin-top:16px}
 
 .brand-app #gbSponsorForm[hidden],.brand-app #gbSponsorReview[hidden]{display:none!important}
+
+/* Club jersey assets — independent, non-overlapping cards with transparent contained artwork. */
+.brand-app #screen .gb-jersey-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0;min-width:0}
+.brand-app #screen .gb-jersey-card{display:flex;flex-direction:column;gap:7px;min-width:0;background:var(--bg-surface);color:var(--text-chrome);padding:10px;border:1px solid var(--border-metallic);border-radius:var(--gb-radius,10px);box-shadow:var(--gb-shadow);text-align:center}
+.gb-jersey-art{display:grid;place-items:center;aspect-ratio:4/5;min-width:0;max-height:240px;overflow:hidden;background:var(--bg-elevated);border-radius:7px;padding:8px}
+.gb-jersey-art img{width:100%;height:100%;min-height:0;object-fit:contain;display:block}
+.gb-jersey-art .gb-jersey-placeholder{display:grid;place-items:center;width:100%;height:100%;color:var(--text-muted)}
+.gb-jersey-placeholder svg{width:55%;max-width:85px;height:auto}
+.brand-app #screen .gb-jersey-card h3{font-size:14px;line-height:1.3;font-family:inherit;text-transform:none;letter-spacing:0;margin:0;color:var(--text-chrome)}
+.gb-jersey-color{display:flex;align-items:center;justify-content:center;gap:5px;font-size:10px;color:var(--text-muted)}.gb-jersey-color>span{width:12px;height:12px;border:1px solid var(--border-metallic);border-radius:3px;flex:none}
+.brand-app #screen .gb-jersey-status{font-size:11px;color:var(--text-muted);margin:0;line-height:1.45;overflow-wrap:anywhere}
+.gb-jersey-actions{display:grid;gap:5px;margin-top:auto}
+.brand-app #screen .gb-jersey-card button{width:100%;min-width:0;min-height:44px;font-size:12px;line-height:1.3;margin:0;padding:7px;white-space:normal;border-radius:var(--gb-control-radius,8px);background:var(--bg-surface);color:var(--text-chrome);box-shadow:none}
+.brand-app #screen .gb-jersey-card button[data-jersey-upload]{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action)}
+.brand-app #screen .gb-jersey-card button[data-jersey-delete]{color:var(--gb-error)}

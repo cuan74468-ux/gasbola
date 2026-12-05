@@ -7,5 +7,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "migrationReadOnly": true,
   "workspaceEntry": true,
   "authEntry": true,
-  "directDashboardOAuth": true
+  "directDashboardOAuth": true,
+  "originalJerseyAssets": true
 });
