@@ -84,6 +84,30 @@ do $$ begin
  if not exists(select 1 from gasbola_private.attendance_requests where payload->>'action'='MATCH_EDIT' and result->'previous_event' is not null) then raise exception 'correction audit missing'; end if;
  if has_function_privilege('anon','public.manage_club_matchday(uuid,uuid,uuid,uuid,bigint,text,uuid,text,uuid,uuid,integer,text,text)','EXECUTE') then raise exception 'anon grant'; end if;
 end $$;
+-- Isolate server-minute assertions from the rest of this fixture's history.
+savepoint server_minute;
+update public.match_fixtures set clock_end_at=clock_timestamp()+interval '12 minutes 30 seconds'
+where id=current_setting('test.fixture_id')::uuid;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+do $$
+declare
+ c uuid:='22000000-0000-4000-8000-000000000001';
+ z uuid:='83000000-0000-4000-8000-000000000001';
+ f uuid:=current_setting('test.fixture_id')::uuid;
+ p uuid; ev uuid:=gen_random_uuid(); request_id uuid:=gen_random_uuid(); answer jsonb;
+begin
+ select participant_id into strict p from public.fixture_participants where fixture_id=f order by participant_id limit 1;
+ answer:=public.manage_club_matchday(c,z,f,request_id,9,'ADD',ev,'GOAL',p);
+ if answer#>>'{event,minute}' is distinct from '7' then raise exception 'server minute not derived'; end if;
+ if public.manage_club_matchday(c,z,f,request_id,9,'ADD',ev,'GOAL',p) is distinct from answer then raise exception 'different replay'; end if;
+ answer:=public.manage_club_matchday(c,z,f,gen_random_uuid(),10,'ADD',gen_random_uuid(),'GOAL',p,null,3);
+ if answer#>>'{event,minute}' is distinct from '3' then raise exception 'manual minute overwritten'; end if;
+ perform public.manage_club_matchday(c,z,f,gen_random_uuid(),11,'PAUSE');
+ answer:=public.manage_club_matchday(c,z,f,gen_random_uuid(),12,'ADD',gen_random_uuid(),'GOAL',p);
+ if answer#>>'{event,minute}' is not null then raise exception 'minute invented while stopped'; end if;
+end $$;
+rollback to savepoint server_minute;
 -- Finished fixture cannot be mutated even by owner.
 update public.match_fixtures set status='FINISHED',clock_end_at=null where competition_id='83000000-0000-4000-8000-000000000001';
 set local role authenticated;
