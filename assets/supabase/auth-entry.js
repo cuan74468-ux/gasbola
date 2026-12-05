@@ -3,7 +3,7 @@
  const cfg=window.GASBOLA_SUPABASE_PREVIEW;
  if(cfg?.authEntry!==true)return;
  const $=id=>document.getElementById(id),status=t=>{$('status').textContent=t},project='https://vtguqdxzexxztocspakr.supabase.co';
- const workspace='app.html?uat=read#home';
+ const workspace='app.html?uat=original#home';
  let client=null,busy=false;
  const signedOut=t=>{$('profile').hidden=true;$('google').hidden=false;$('google').disabled=!client;$('googleLabel').textContent='Masuk dengan Google';$('name').textContent='';$('email').textContent='';status(t)};
  function show(user){if(!user?.id||user.is_anonymous||!user.email_confirmed_at){signedOut('Gunakan akun Google yang terverifikasi.');return}

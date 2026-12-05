@@ -8,6 +8,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 **Latest evidence:** five original legacy views match current scoped normalized entity counts; ten compiled legacy command names exercised in real rollback tests; not frontend parity.
 
+**Original login entry:** original account card now targets original renderer UAT; own profile/club media read wired to private Storage, squad logos and member photos pending. Previous renderer mock CI passed; new deployment pending.
+
 **Installed original workspace RPC:** migration 20261205113324 applied, all five post-install SQL reads pass; no production cutover. Original renderer URL requires CI/Pages/browser confirmation.
 
 **Original renderer UAT integration:** explicit `app.html?uat=original` mode connected to read-only scoped RPC and original pilot renderer, writes blocked; pending installation and browser CI. No production switch.
