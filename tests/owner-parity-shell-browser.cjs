@@ -76,15 +76,21 @@ async function checkWorkspaceVisualAlignment(browser,url){
   await page.route('https://script.google.com/macros/s/**',r=>{const req=r.request().postDataJSON();if(req?.action==='pilot.mutate'){writes.push(req.action);return r.fulfill({json:{ok:false,error:'FORBIDDEN'}})}return r.fulfill({json:{ok:true,data:req?.action==='media.get'?{jpeg:null}:data}})});
   for(const route of ['home','team','schedule','profile','creator','members','league','creative','business','finance','settings']){
    await page.goto(url+'/app.html#'+route);await page.reload();
-   await page.locator('#screen[data-page="'+route+'"] .workspace-context').waitFor();
-   const context=page.locator('#screen>.workspace-context>span:first-child');a.match(await context.innerText(),/Creator FC/);
+   const screen=page.locator('#screen[data-page="'+route+'"]');
+   const clubProfile=route==='team';
+   // The club profile provides its own identity and role; the generic context is intentionally hidden.
+   const context=clubProfile?screen.locator('.gb-club-profile .gb-club-identity-copy h1'):screen.locator(':scope>.workspace-context>span:first-child');
+   await context.waitFor({state:'visible'});a.match(await context.innerText(),/Creator FC/);
+   if(clubProfile){a.equal(await screen.locator(':scope>.workspace-context').isVisible(),false);a.equal(await screen.locator('.gb-club-profile').count(),1);a.match(await screen.locator('.gb-club-detail-card').innerText(),/Peran Anda\s+Owner/);a.equal(await screen.locator('.gb-club-verification').isVisible(),true)}
    for(const theme of ['light','dark']){
     await page.evaluate(theme=>document.documentElement.dataset.theme=theme,theme);
-    a.equal(await context.evaluate(e=>getComputedStyle(e,'::before').borderRadius),'50%');
+    if(!clubProfile)a.equal(await context.evaluate(e=>getComputedStyle(e,'::before').borderRadius),'50%');
+    else {a.ok(await screen.locator('.gb-club-emblem').isVisible());a.ok(await screen.locator('.gb-club-profile [data-a=shareClub]').isVisible())}
     for(const width of [320,390,768,1280]){
      await page.setViewportSize({width,height:850});
      a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'Overflow '+route+' '+theme+' '+width);
      const bounds=await context.boundingBox();a.ok(bounds&&bounds.width>0,'Context '+route+' '+theme+' '+width);
+     if(clubProfile){const panel=await screen.locator('.gb-club-profile').boundingBox();a.ok(panel&&panel.width>0&&panel.x>=-1&&panel.x+panel.width<=width+1,'Club identity bounds '+theme+' '+width);a.equal(await screen.locator('.gb-club-stats>div').count(),3);a.equal(await screen.locator(':scope>.workspace-context').isVisible(),false)}
     }
    }
    console.log('WORKSPACE VISUAL ALIGNMENT PASS '+route+' LIGHT/DARK 320–1280');
