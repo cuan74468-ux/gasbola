@@ -1,0 +1,33 @@
+name: Supabase candidate visual evidence
+on:
+  push:
+    branches: [migration/supabase-foundation]
+    paths:
+      - '.github/workflows/candidate-visual.yml'
+      - 'tests/supabase-main-workspace-browser.cjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - name: Capture actual candidate shell with synthetic data
+        run: node tests/supabase-main-workspace-browser.cjs
+        env:
+          GB_CANDIDATE_VISUAL_DIR: ${{ runner.temp }}/gasbola-candidate-visual
+      - name: Upload candidate screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: GASBOLA-candidate-visual
+          path: ${{ runner.temp }}/gasbola-candidate-visual/*.png
+          if-no-files-found: error
+          retention-days: 7

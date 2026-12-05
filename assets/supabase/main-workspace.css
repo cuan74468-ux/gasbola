@@ -1,0 +1,71 @@
+/* Scoped candidate layout. Legacy workspace styles are untouched. */
+#screen.gb-supa-workspace{display:block;min-width:0}
+#screen.gb-supa-workspace .gb-supa-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 8px}
+#screen.gb-supa-workspace .gb-supa-toolbar h1{margin:3px 0 0;font-size:clamp(1.8rem,3vw,2.4rem);line-height:1.05}
+#screen.gb-supa-workspace .gb-supa-kicker{font-size:.66rem;font-weight:800;letter-spacing:.11em;color:var(--text-muted)}
+#screen.gb-supa-workspace .gb-supa-toolbar-controls{display:flex;align-items:center;gap:8px;min-width:0}
+#screen.gb-supa-workspace .gb-supa-toolbar-controls button{width:44px;min-width:44px;min-height:44px;font-size:1.35rem;padding:0}
+#screen.gb-supa-workspace .gb-supa-toolbar-controls select{max-width:210px;margin:0}
+#screen.gb-supa-workspace .gb-supa-status{font-size:.69rem;margin:0 0 14px;color:var(--text-muted)}
+#screen.gb-supa-workspace .gb-supa-hero{position:relative;min-height:220px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;padding:clamp(18px,3vw,36px);margin:0 0 14px;border-radius:14px;overflow:hidden;background:linear-gradient(90deg,rgba(9,18,13,.94),rgba(9,18,13,.58)),url('../gasbola-hero-banner.webp') center/cover no-repeat;color:#fff;isolation:isolate}
+#screen.gb-supa-workspace .gb-supa-hero h2{font-family:"Barlow Condensed",sans-serif;color:white!important;font-size:clamp(2.2rem,5vw,3.8rem);line-height:1;margin:10px 0 8px;overflow-wrap:anywhere}
+#screen.gb-supa-workspace .gb-supa-hero h2:before{display:none}
+#screen.gb-supa-workspace .gb-supa-hero p{color:#fff;font-size:.92rem;max-width:35ch;margin:0 0 10px}
+#screen.gb-supa-workspace .gb-supa-hero small,#screen.gb-supa-workspace .gb-supa-hero .gb-supa-kicker{color:#c9e9d9}
+#screen.gb-supa-workspace .gb-supa-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+#screen.gb-supa-workspace .gb-supa-actions button{width:auto;min-height:44px;color:#fff!important;background:#263b31!important;border:1px solid #9ab6a5;padding:10px 14px}
+#screen.gb-supa-workspace .gb-supa-actions .gb-supa-primary{background:#08794d!important;color:#fff!important;border-color:#08794d}
+#screen.gb-supa-workspace .gb-supa-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:0 0 16px}
+#screen.gb-supa-workspace .gb-supa-metrics>div{background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:12px;padding:14px;min-width:0}
+#screen.gb-supa-workspace .gb-supa-metrics strong{display:block;font-family:"Barlow Condensed",sans-serif;font-size:2rem;line-height:1.1;color:var(--text-chrome)}
+#screen.gb-supa-workspace .gb-supa-metrics span{display:block;font-size:.77rem;color:var(--text-muted);margin-top:5px;overflow-wrap:anywhere}
+#screen.gb-supa-workspace .gb-supa-hub,#screen.gb-supa-workspace .gb-supa-create{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+#screen.gb-supa-workspace .gb-supa-fold{min-width:0;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:12px;margin:0 0 12px;padding:0}
+#screen.gb-supa-workspace .gb-supa-fold>summary{cursor:pointer;min-height:48px;padding:14px;font-size:.9rem;font-weight:750;list-style-position:inside;color:var(--text-chrome)}
+#screen.gb-supa-workspace .gb-supa-fold>.card{border:0;box-shadow:none;margin:0;padding:12px}
+#screen.gb-supa-workspace .gb-supa-fold[open]{grid-column:1/-1}
+#screen.gb-supa-workspace .gb-supa-context{margin:0 0 14px;color:var(--text-muted)}
+#screen.gb-supa-workspace .gb-supa-records{display:grid;gap:10px}
+#screen.gb-supa-workspace .gb-supa-item{padding:10px;border:1px solid var(--border-metallic);border-radius:10px;min-width:0;overflow-wrap:anywhere}
+#screen.gb-supa-workspace .gb-supa-item>.row{margin:0;border:0;padding:4px 0;gap:8px;flex-wrap:wrap}
+#screen.gb-supa-workspace .gb-supa-pagination{display:flex;align-items:center;justify-content:center;gap:10px}
+#screen.gb-supa-workspace .gb-supa-pagination button{width:auto;min-height:44px}
+#screen.gb-supa-workspace form{display:grid;gap:10px;min-width:0}
+#screen.gb-supa-workspace form input:not([type=checkbox]):not([type=radio]),#screen.gb-supa-workspace form select{max-width:100%;min-width:0}
+#screen.gb-supa-workspace form button[type=submit]{background:#08794d!important;color:#fff!important;border-color:#08794d;min-height:44px}
+@media(max-width:650px){#screen.gb-supa-workspace .gb-supa-metrics{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#screen.gb-supa-workspace .gb-supa-hub{grid-template-columns:1fr}#screen.gb-supa-workspace .gb-supa-hero{min-height:240px}#screen.gb-supa-workspace .gb-supa-toolbar-controls select{max-width:130px}#screen.gb-supa-workspace .gb-supa-create{gap:8px}#screen.gb-supa-workspace .gb-supa-create .gb-supa-fold>summary{font-size:.82rem;padding:12px 8px}}
+
+#screen.gb-supa-workspace .gb-supa-schedule-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 16px;padding:4px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:10px}
+#screen.gb-supa-workspace .gb-supa-schedule-tabs button{min-width:0;min-height:44px;padding:8px 3px;font-size:.8rem;white-space:normal;border:0;box-shadow:none}
+#screen.gb-supa-workspace .gb-supa-schedule-tabs button[aria-pressed=true],#screen.gb-supa-workspace .gb-supa-create-button{background:#08794d!important;color:white!important;border-color:#08794d}
+#screen.gb-supa-workspace .gb-supa-create-button{width:auto;min-height:44px;margin:0 0 14px;padding:10px 16px}
+#screen.gb-supa-workspace .gb-supa-attendance-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;padding:10px 0}
+#screen.gb-supa-workspace .gb-supa-attendance-actions{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#screen.gb-supa-workspace .gb-supa-attendance-actions button{min-height:44px;width:100%;margin:0}
+#screen.gb-supa-workspace .gb-supa-attendance-actions [aria-pressed=true][data-attendance=PRESENT]{background:#08794d!important;color:white!important;opacity:1}
+#screen.gb-supa-workspace .gb-supa-attendance-actions [aria-pressed=true][data-attendance=ABSENT]{background:#9b3030!important;color:white!important;opacity:1}
+.brand-app #dialog.gb-supa-config[open] #body{max-width:1120px}
+.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:start;min-width:0;padding:18px;border:1px solid var(--border-metallic);border-radius:10px;background:var(--bg-surface);margin:0}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form label{display:block;min-width:0;margin:0;font-weight:650;line-height:1.5}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form :is(input,select){min-width:0;width:100%;max-width:100%;min-height:46px;margin:6px 0 0;font-size:1rem}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form>:not(label){grid-column:1/-1}
+.brand-app #dialog.gb-supa-config .gb-supa-editor-form button[type=submit]{background:#08794d!important;color:white!important;min-height:48px;border-color:#08794d}
+@media(max-width:650px){.brand-app #dialog.gb-supa-config[open] #body{display:block}.brand-app #dialog.gb-supa-config .gb-config-rail{position:static;margin-bottom:14px}.brand-app #dialog.gb-supa-config[open] .gb-supa-editor-form{grid-template-columns:1fr;padding:14px}#screen.gb-supa-workspace .gb-supa-create-button{width:100%}}
+
+#screen.gb-supa-workspace .gb-supa-attendance-panel{margin-top:12px}#screen.gb-supa-workspace .gb-supa-attendance-panel>input{width:100%;min-height:44px}#screen.gb-supa-workspace .gb-supa-attendance-panel>form{margin-top:12px;padding:12px;border:1px solid var(--border-metallic);border-radius:10px}
+
+#screen.gb-supa-workspace .gb-supa-agenda-flow{margin-top:12px;border-top:1px solid var(--border-metallic);padding-top:10px}#screen.gb-supa-workspace .gb-supa-team-labels{display:grid;gap:6px}#screen.gb-supa-workspace .gb-supa-team-labels>div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:8px;align-items:center}#screen.gb-supa-workspace .gb-supa-team-labels input[type=color]{width:44px;min-height:44px;padding:2px}
+
+/* Shared agenda/season tactile formation editor; coordinates remain accessible. */
+#screen.gb-supa-workspace .gb-supa-pitch{position:relative;aspect-ratio:3/4;width:100%;max-width:360px;box-sizing:border-box;margin:12px auto;background:#17613c;border:2px solid #a9d7b6;border-radius:8px;overflow:hidden;touch-action:pan-y;isolation:isolate}
+#screen.gb-supa-workspace .gb-supa-pitch-markings{position:absolute;inset:5%;border:1px solid #c1e4c8;border-radius:2px;pointer-events:none}
+#screen.gb-supa-workspace .gb-supa-pitch-markings:before{content:'';position:absolute;top:50%;left:0;right:0;border-top:1px solid #c1e4c8}
+#screen.gb-supa-workspace .gb-supa-pitch-markings:after{content:'';position:absolute;top:50%;left:50%;width:29%;aspect-ratio:1;transform:translate(-50%,-50%);border:1px solid #c1e4c8;border-radius:50%}
+#screen.gb-supa-workspace .gb-supa-position{position:absolute;transform:translate(-50%,-50%);width:36px;min-width:36px;height:36px;min-height:36px;display:grid;place-items:center;touch-action:none;user-select:none;border:3px solid #dcebe1;background:#f7fbf8!important;color:#18241b!important;font-weight:800;border-radius:50%;padding:0;margin:0;cursor:grab;box-shadow:0 2px 5px #14332188}
+#screen.gb-supa-workspace .gb-supa-position:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#screen.gb-supa-workspace .gb-supa-coordinate{display:grid;grid-template-columns:minmax(0,1fr) 1fr 1fr;align-items:center;gap:8px}
+#screen.gb-supa-workspace .gb-supa-coordinate input{min-width:0;width:100%}
+#screen.gb-supa-workspace .gb-supa-formation-actions{display:flex;flex-wrap:wrap;gap:8px}
+#screen.gb-supa-workspace .gb-supa-formation-actions button{flex:1;min-height:44px}
+
+#screen .gb-supa-recap{white-space:pre-wrap;overflow-wrap:anywhere;font-family:inherit;line-height:1.5}

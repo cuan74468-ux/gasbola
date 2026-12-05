@@ -1,0 +1,20 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {create,PROJECT}=require('../assets/supabase/client.js');
+test('finance scope, exact ledger actions and retry use the same request',async()=>{
+ const [club,cycle,due,player,entry,request]=Array.from({length:6},(_,i)=>'35100000-0000-4000-8000-00000000000'+(i+1));
+ const url='http://127.0.0.1/app.html',calls=[];let role='OWNER',fail=true;
+ const mock={auth:{getUser:async()=>({data:{user:{id:'owner'}}})}};
+ mock.from=table=>{const q={select:()=>q,eq(k,v){assert.equal(k,'club_id');assert.equal(v,club);return q},order:()=>q,limit(){return Promise.resolve({data:table==='club_dues_cycles'?[{id:cycle,starts_on:'2027-01-01',ends_on:'2027-01-31',fee_idr:10000,goalkeeper_free:false}]:table==='club_dues'?[{id:due,cycle_id:cycle,player_id:player,amount_idr:10000}]:[{id:entry,cycle_id:cycle,due_id:null,direction:'IN',entry_kind:'MANUAL_INCOME',amount_idr:5000,title:'Kas',reversal_of:null}]})}};return q};
+ mock.rpc=async(n,a)=>{calls.push([n,a]);if(n==='get_workspace_read_snapshot')return {data:{contract:'GASBOLA_WORKSPACE_READ_V1',userId:'owner',profile:null,clubs:[{id:club,status:'APPROVED',role,member_status:'APPROVED'}],selectedClubId:club,players:[],agendas:[],seasons:[],competitions:[],teams:[],fixtures:[],writeEnabled:false,demoEnabled:false,paymentEnabled:false}};
+ if(n==='get_club_finance_summary')return {data:{scope:role==='OWNER'?'CLUB':'SELF',cycleId:null,dueCount:1,invoiceIdr:10000,paidIdr:0,unpaidIdr:10000,freeCount:0,cash:role==='OWNER'?{inIdr:5000,outIdr:0,netIdr:5000}:null,clubBalanceIdr:role==='OWNER'?5000:null,ownRecentDues:role==='OWNER'?null:[]}};
+ if(n==='get_club_merchant_workspace')return {data:{provider:'DANA_BISNIS',paymentEnabled:false,commissionConfirmed:false,providerVerified:false}};
+ assert.equal(n,'manage_club_finance');if(fail){fail=false;throw Error('NETWORK')}return {data:{entryId:entry}}};
+ const api=create({sdk:{createClient:()=>mock},config:{enabled:true,projectUrl:PROJECT,publishableKey:'sb_publishable_TEST_ONLY',redirectTo:url,migrationReadOnly:true,workspaceReadOnly:true,workspaceWriteCandidate:true},url,storage:{},randomUUID:()=>request});
+ await api.readWorkspace(club);await assert.rejects(api.saveFinance('PAY_DUE',{due}),/FINANCE_NOT_LOADED/);const d=await api.readFinance();assert.equal(d.dues[0].status,'UNPAID');
+ await assert.rejects(api.saveFinance('EXPENSE',{cycle,amount:5001,title:'Venue'}),/INVALID_INPUT/);
+ await assert.rejects(api.saveFinance('PAY_DUE',{due}),/NETWORK/);const first=calls.at(-1)[1];
+ await assert.rejects(api.saveFinance('INCOME',{cycle,amount:100,title:'Kas'}),/UNRESOLVED_REQUEST/);
+ await api.saveFinance('PAY_DUE',{due});assert.deepEqual(calls.at(-1)[1],first);
+ role='MEMBER';await api.readWorkspace(club);assert.equal((await api.readFinance()).summary.scope,'SELF');await assert.rejects(api.saveFinance('PAY_DUE',{due}),/FORBIDDEN/);
+});

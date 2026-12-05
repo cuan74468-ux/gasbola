@@ -1,0 +1,10 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict');
+const {inventory}=require('../scripts/legacy-media-preflight.cjs');
+const state={rev:1,profiles:[{uid:'u'}],clubs:[{id:'c'}],members:[],seasons:[],days:[],comps:[]};
+const header=['key','part1','part2','updated_at'],at='2026-01-01T00:00:00Z';
+const run=(rows,s=state)=>inventory({namespace:'regular',state:s,rows:[header,...rows],accountIds:['u']});
+test('tombstones preserved as absent, never imported',()=>{const r=run([['PROFILE:u','','',at]]);assert.equal(r.tombstones,1);assert.equal(r.active,0);assert.equal(r.status,'STRUCTURE_PASS');assert.equal(r.importAuthorized,false)});
+test('duplicates, orphan targets and bad JPEG blocked without identifiers',()=>{const r=run([['PROFILE:u','AAAA','',at],['PROFILE:u','','',at],['CLUB:missing','','',at]]);assert.equal(r.issues.INVALID_JPEG,1);assert.equal(r.issues.INVALID_OR_DUPLICATE_KEY,1);assert.equal(r.issues.CLUB_REFERENCE_REVIEW,1);assert.equal(r.status,'REVIEW_REQUIRED');assert.equal(JSON.stringify(r).includes('CLUB:missing'),false)});
+test('required squad logo missing is detected',()=>{const r=run([],{...state,seasons:[{id:'s',clubId:'c',leaguePlan:{n:2},squadLogos:{T1:'abcdefghijklmnop'}}]});assert.equal(r.issues.MISSING_SQUAD_MEDIA,1)});
+test('namespace and schema fail closed',()=>{assert.throws(()=>inventory({namespace:'unknown',state,rows:[header],accountIds:['u']}),/NAMESPACE/);assert.throws(()=>inventory({namespace:'regular',state,rows:[['bad']],accountIds:['u']}),/HEADER/)});

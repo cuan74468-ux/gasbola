@@ -1,0 +1,15 @@
+'use strict';
+const test=require('node:test'),assert=require('node:assert/strict'),{build}=require('../scripts/demo-sports-rehearsal.cjs');
+function sample(){
+ const members=Array.from({length:10},(_,i)=>({id:'p'+i,clubId:'c',uid:i===0?'real-owner':'demo-only-'+i,name:'Player '+i,position:'FW',role:i===0?'OWNER':'MEMBER',status:'APPROVED',jersey:i+1}));
+ const teams=[{id:'t1',label:'One',color:'#123456',players:members.slice(0,5)},{id:'t2',label:'Two',color:'#654321',players:members.slice(5)}];
+ const state={rev:1,profiles:[{uid:'real-owner'}],clubs:[{id:'c',requestedBy:'real-owner',name:'Synthetic demo',sport:'FUTSAL',status:'APPROVED',venue:'Arena'}],members,requests:[],seasons:[{id:'s',clubId:'c',name:'Season',start:'2027-01-01',end:'2027-01-31',cap:10,open:false,entries:[]}],days:[],attendance:[],comps:[{id:'comp',clubId:'c',seasonId:'s',name:'League',duration:20,venue:'Arena',teams,fixtures:[{id:'f1',date:'2027-01-01',time:'18:00',home:'t1',away:'t2',status:'FINISHED',played:members.map(m=>m.id),motm:'p0',events:[{id:'e1',kind:'GOAL',memberId:'p0',teamId:'t1',minute:2}]},{id:'f2',date:'2027-01-02',time:'18:00',home:'t1',away:'t2',status:'SCHEDULED',played:[],events:[{id:'e2',kind:'GOAL',memberId:'p5',teamId:'t2',minute:3}]}]}],cycles:[],dues:[],cash:[],audit:[],receipts:[],sparring:[],guests:[]};
+ return {state,accountRows:[['user_id','google_subject','email','display_name','status'],['real-owner','subject','private@example.invalid','Owner','ACTIVE']],demoRows:[['user_id','enabled','label'],['real-owner',true,'Demo']]};
+}
+function run(x){return build({...x,chunks:[['chunk','json'],...Array.from({length:20},(_,i)=>[i+1,i?'':JSON.stringify(x.state)])]})}
+test('demo namespace preserves finished and unfinished goals without fake auth or membership creation',()=>{const r=run(sample());assert.equal(r.report.counts.match_fixtures,2);assert.equal(r.report.counts.fixture_participants,20);assert.equal(r.report.counts.match_events,2);assert.equal(r.report.finishedGoals,1);assert.equal(r.report.scheduledEvents,1);assert.ok(r.sql.includes("'DEMO','CLOSED',false"));assert.ok(!r.sql.includes('insert into auth.users'));assert.ok(!r.sql.includes('insert into public.club_memberships'));assert.ok(r.sql.endsWith('rollback;'));assert.equal(r.report.importAuthorized,false)});
+test('demo binding must match a real enabled legacy account',()=>{const x=sample();x.demoRows[1][1]=false;assert.throws(()=>run(x),/DEMO_PRINCIPAL/)});
+test('other real identities cannot become simulated roster entries',()=>{const x=sample();x.accountRows.push(['demo-only-1','other','private2@example.invalid','Other','ACTIVE']);assert.throws(()=>run(x),/DEMO_REAL_ACCOUNT_OVERLAP/)});
+test('cross-team goal reference rejected',()=>{const x=sample();x.state.comps[0].fixtures[0].events[0].teamId='t2';assert.throws(()=>run(x),/EVENT_REFERENCE/)});
+
+test('scheduled result metadata cannot be silently discarded',()=>{const x=sample();x.state.comps[0].fixtures[1].played=['p0'];assert.throws(()=>run(x),/SCHEDULED_RESULT_METADATA_REVIEW/)});
