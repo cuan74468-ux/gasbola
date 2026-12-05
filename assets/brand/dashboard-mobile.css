@@ -77,3 +77,25 @@
 .brand-app #screen[data-page=home] .gb-dash-section-head button.gb-dash-action{background:transparent!important;color:var(--dash-accent)!important;border:0!important;box-shadow:none!important}
 .brand-app #screen[data-page=home] .gb-dash-tools button.gb-dash-action{background:#0f3d2e!important;color:#fff!important;border:1px solid #26674d!important;box-shadow:none!important}
 .brand-app .app>header .gb-header-profile img{width:30px;height:30px;object-fit:cover;border-radius:50%}
+
+/* One active-club context; retain the existing context in the DOM for accessibility and non-home routes. */
+.brand-app #screen[data-page=home]:has(.gb-dash-club)>.workspace-context{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);border:0;white-space:nowrap}
+.brand-app #screen[data-page=home]>.gb-dash-season{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--dash-line);border-radius:10px;background:var(--dash-surface);color:var(--dash-text);margin:0 0 12px;min-width:0}
+.gb-dash-season>div{display:grid;gap:4px;min-width:0}.gb-dash-season small{font-size:10px;font-weight:700;color:var(--dash-muted)}.gb-dash-season strong{font-size:14px;overflow-wrap:anywhere}.gb-dash-season span{font-size:11px;color:var(--dash-muted)}
+.brand-app #screen .gb-dash-season button{flex:none;background:transparent!important;border:1px solid var(--dash-line)!important;color:var(--dash-accent)!important;box-shadow:none!important}
+.brand-app #screen .gb-dash-season button span{color:inherit}
+.brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dashboard-identity{box-shadow:none;padding:12px 14px;margin-top:0}
+.brand-app #screen[data-page=home]:has(.gb-dash-club) .gb-dashboard-person>.avatar{width:42px;height:42px}
+.brand-app #screen[data-page=home]:has(.gb-dash-club) .gb-dashboard-person h1{font-size:17px}
+@media(max-width:767px){
+ .brand-app #nav.gb-dash-mobile-nav .gb-nav-label[data-mobile-label]{font-size:0}
+ .brand-app #nav.gb-dash-mobile-nav .gb-nav-label[data-mobile-label]::after{content:attr(data-mobile-label);display:block;font-size:10px;line-height:1.25}
+ .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dashboard-identity{gap:8px}
+ .brand-app #screen[data-page=home]:has(.gb-dash-club) .gb-pride-copy{font-size:12px;line-height:1.4}
+ .brand-app #screen[data-page=home]:has(.gb-dash-club) .gb-pride-actions{gap:6px}
+}
+@media(max-width:350px){.brand-app #nav.gb-dash-mobile-nav .gb-nav-label[data-mobile-label]::after{font-size:9px}}
+@media(min-width:1024px){
+ .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dash-hero{grid-column:1/-1}
+ .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dash-metrics{grid-column:1/-1}
+}
