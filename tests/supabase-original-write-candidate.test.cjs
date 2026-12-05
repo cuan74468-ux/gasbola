@@ -6,7 +6,7 @@ const url='http://127.0.0.1/app.html?uat=original-write';
 const cfg={enabled:true,projectUrl:PROJECT,publishableKey:'sb_publishable_TEST_ONLY',redirectTo:'http://127.0.0.1/app.html',migrationReadOnly:true,workspaceReadOnly:true,originalReadOnly:true};
 function snapshot(demo=false){return {contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo,clubs:[{id:club,role:'OWNER',status:'APPROVED',member_status:'APPROVED',membership_id:member,demo}],profile:{revision:3,username:'old'},players:[{id:player,club_id:club,membership_id:member,status:'APPROVED',revision:2},{id:manual,club_id:club,membership_id:null,status:'APPROVED',revision:7}],agendas:[{id:agenda,club_id:club,revision:5}],seasons:[],attendance:[{agenda_id:agenda,club_id:club,player_id:player,revision:8}]}}
 function memoryStorage(){const values=new Map();return {getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,String(v)),removeItem:k=>values.delete(k)}}
-function harness(enabled=true,d=snapshot(),storage=memoryStorage()){let fail=null,actor=user;const calls=[];const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:d};if(fail){const x=fail;fail=null;if(x==='throw')throw Error('offline');return {error:x}}return {data:{ok:true}}}}}},config:{...cfg,originalWriteCandidate:enabled},url,storage});return {api,calls,storage,fail:x=>fail=x,actor:x=>actor=x}}
+function harness(enabled=true,d=snapshot(),storage=memoryStorage(),receiptEnabled=false){let fail=null,actor=user,receipt=null;const calls=[];const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:d};if(n==='get_original_request_status')return {data:receipt};if(fail){const x=fail;fail=null;if(x==='throw')throw Error('offline');return {error:x}}return {data:{ok:true}}}}}},config:{...cfg,originalWriteCandidate:enabled,originalRequestStatus:receiptEnabled},url,storage});return {api,calls,storage,fail:x=>fail=x,actor:x=>actor=x,receipt:x=>receipt=x}}
 const cmd=(action,epoch,extra={})=>({action,clubId:club,rev:epoch,requestId:req,...extra});
 test('original candidate is explicit and default route cannot write, even with a valid read snapshot',async()=>{const h=harness(false),d=await h.api.readOriginalWorkspace();await a.rejects(h.api.mutateOriginal(cmd('roster.add',d.epoch,{name:'New'})),/MIGRATION_READ_ONLY/);a.equal(h.calls.length,1)});
 test('original candidate resolves canonical rows, uses exact request id, invalidates snapshot after success',async()=>{const h=harness(),d=await h.api.readOriginalWorkspace();await h.api.mutateOriginal(cmd('roster.rename',d.epoch,{memberId:manual,name:'Changed'}));a.deepEqual(h.calls[1],['manage_club_manual_roster',{p_club:club,p_player:manual,p_action:'RENAME',p_expected_revision:7,p_name:'Changed',p_request:req}]);await a.rejects(h.api.mutateOriginal(cmd('roster.add',d.epoch,{name:'New'})),/FORBIDDEN/);const next=await h.api.readOriginalWorkspace();a.ok(next.epoch>d.epoch);await a.rejects(h.api.mutateOriginal(cmd('day.rsvp',d.epoch,{dayId:agenda,status:'PRESENT'})),/STALE/);await h.api.mutateOriginal(cmd('day.rsvp',next.epoch,{dayId:agenda,status:'PRESENT'}));a.equal(h.calls.at(-1)[1].p_player,player);a.equal(h.calls.at(-1)[1].p_expected_revision,8)});
@@ -29,4 +29,24 @@ test('known rollback and confirmed success clear marker, ambiguous SQLSTATE 4000
 });
 test('unavailable recovery storage denies mutation before RPC dispatch',async()=>{
  const h=harness(true,snapshot(),{}),d=await h.api.readOriginalWorkspace();await a.rejects(h.api.mutateOriginal(cmd('roster.add',d.epoch,{name:'New'})),/ORIGINAL_RECOVERY_REQUIRED/);a.equal(h.calls.length,1);
+});
+
+test('receipt recovery is disabled unless explicitly configured; marker remains intact',async()=>{
+ const h=harness();h.storage.setItem('gb.original.pending.v1:'+user,req);await h.api.readOriginalWorkspace();
+ a.equal(h.api.getOriginalRecovery().available,false);await a.rejects(h.api.recoverOriginalRequest(),/MIGRATION_READ_ONLY/);a.equal(h.calls.length,1);
+});
+test('only exact committed server receipt unlocks; unknown, ambiguous, malformed and mismatched receipts never clear or replay',async()=>{
+ const h=harness(true,snapshot(),memoryStorage(),true);h.storage.setItem('gb.original.pending.v1:'+user,req);const v=await h.api.readOriginalWorkspace();
+ const reply=status=>({contract:'GASBOLA_ORIGINAL_REQUEST_STATUS_V1',requestId:req,status});
+ a.equal(h.api.getOriginalRecovery().available,true);
+ for(const status of ['UNKNOWN','AMBIGUOUS']){h.receipt(reply(status));a.equal(await h.api.recoverOriginalRequest(),status);a.equal(h.storage.getItem('gb.original.pending.v1:'+user),req);await a.rejects(h.api.mutateOriginal(cmd('roster.add',v.epoch,{name:'Do not replay'})),/ORIGINAL_RECOVERY_REQUIRED/)}
+ for(const malformed of [{...reply('COMMITTED'),requestId:uuid(99)},{...reply('COMMITTED'),payload:{}},null]){h.receipt(malformed);await a.rejects(h.api.recoverOriginalRequest(),/INVALID_RESPONSE/);a.equal(h.storage.getItem('gb.original.pending.v1:'+user),req)}
+ h.receipt(reply('COMMITTED'));a.equal(await h.api.recoverOriginalRequest(),'COMMITTED');a.equal(h.storage.getItem('gb.original.pending.v1:'+user),null);
+ a.equal(h.calls.filter(x=>x[0]!=='get_original_workspace_rows'&&x[0]!=='get_original_request_status').length,0);
+ await a.rejects(h.api.mutateOriginal(cmd('roster.add',v.epoch,{name:'Old snapshot'})),/FORBIDDEN/);
+ const fresh=await h.api.readOriginalWorkspace();a.equal(h.api.getOriginalRecovery(),null);await h.api.mutateOriginal(cmd('roster.add',fresh.epoch,{name:'New request',requestId:uuid(98)}));
+});
+test('changed account and demo cannot query recovery receipt',async()=>{
+ const h=harness(true,snapshot(),memoryStorage(),true);h.storage.setItem('gb.original.pending.v1:'+user,req);await h.api.readOriginalWorkspace();h.actor(uuid(99));await a.rejects(h.api.recoverOriginalRequest(),/WORKSPACE_CHANGED/);a.equal(h.calls.length,1);a.equal(h.storage.getItem('gb.original.pending.v1:'+user),req);
+ const demo=harness(true,snapshot(true),h.storage,true);await demo.api.readOriginalWorkspace();a.equal(demo.api.getOriginalRecovery(),null);await a.rejects(demo.api.recoverOriginalRequest(),/ORIGINAL_RECOVERY_REQUIRED/);a.equal(demo.calls.length,1);
 });

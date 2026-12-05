@@ -14,7 +14,7 @@ test('existing applied jersey migration is archived exactly once, matching revie
 });
 test('committed config keeps write candidate, extension and external execution disabled',()=>{
  const window={};vm.runInNewContext(read('assets/supabase/preview-config.js'),{window});
- const c=window.GASBOLA_SUPABASE_PREVIEW;a.equal(c.migrationReadOnly,true);a.notEqual(c.originalWriteCandidate,true);a.notEqual(c.originalParityExtensionCandidate,true);
+ const c=window.GASBOLA_SUPABASE_PREVIEW;a.equal(c.migrationReadOnly,true);a.notEqual(c.originalWriteCandidate,true);a.notEqual(c.originalParityExtensionCandidate,true);a.notEqual(c.originalRequestStatus,true);
 });
 
 test('receipt source inventory covers every installed candidate RPC exactly once',()=>{
