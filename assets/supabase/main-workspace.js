@@ -34,6 +34,34 @@ async function start(){
   };
   return form;
  }
+ function reasonForm(title,handler){
+  const form=node('form'),l=node('label','Alasan'),r=node('input');r.required=true;r.minLength=3;r.maxLength=180;l.append(r);const b=node('button',title);b.type='submit';form.append(l,b);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())handler(r.value.trim())};return form;
+ }
+ async function runManagement(kind,input,msg){
+  if(saving||leaving||!snapshot)return;
+  saving=true;const ticket=epoch,club=selected;
+  try{await api.createWorkspaceItem(kind,input);if(ticket!==epoch||leaving)return;saving=false;await refresh(club)}
+  catch(e){if(ticket!==epoch||leaving)return;if(['40001','22023','42501','55000'].includes(e?.message)){msg.textContent='Perubahan ditolak server. Segarkan data sebelum mencoba lagi.'}else msg.textContent='Penyimpanan belum terkonfirmasi. Ulangi tindakan yang sama.'}
+  finally{saving=false}
+ }
+ function manualControls(players){
+  const area=section('Kelola pemain tanpa akun'),panel=node('div'),msg=node('p');msg.setAttribute('role','status');
+  area.append(button('Buka pengelolaan pemain',async()=>{
+   if(saving||leaving||!snapshot)return;const ticket=epoch;panel.replaceChildren(node('p','Memuat pemain…'));
+   try{const ids=new Set(await api.readManualPlayers());if(ticket!==epoch||!area.isConnected)return;panel.replaceChildren();
+    for(const p of players.filter(p=>ids.has(p.id)&&['APPROVED','INACTIVE'].includes(p.status))){
+     const d=node('details');d.append(node('summary',p.display_name+' · '+label(p.status)));
+     const command=(action,extra)=>runManagement('player-manage',{player:p.id,action,...extra},msg);
+     if(p.status==='APPROVED'){
+      const rename=node('form'),n=node('input');n.value=p.display_name;n.required=true;n.maxLength=60;n.setAttribute('aria-label','Nama pemain');const rb=node('button','Simpan nama');rb.type='submit';rename.append(n,rb);rename.onsubmit=e=>{e.preventDefault();if(rename.reportValidity())command('RENAME',{name:n.value.trim()})};d.append(rename);
+      const identity=node('form'),pos=node('select'),jersey=node('input');pos.setAttribute('aria-label','Posisi');for(const v of ['GK','DF','MF','FW']){const o=node('option',v);o.value=v;pos.append(o)}pos.value=p.position;jersey.type='number';jersey.min=1;jersey.max=99;jersey.step=1;jersey.value=p.jersey_number??'';jersey.setAttribute('aria-label','Nomor punggung');const ib=node('button','Simpan posisi dan nomor');ib.type='submit';identity.append(pos,jersey,ib);identity.onsubmit=e=>{e.preventDefault();if(identity.reportValidity())command('IDENTITY',{position:pos.value,jersey:jersey.value===''?null:Number(jersey.value)})};d.append(identity);
+     }
+     d.append(reasonForm(p.status==='APPROVED'?'Nonaktifkan pemain':'Aktifkan kembali pemain',reason=>command(p.status==='APPROVED'?'RETIRE':'REACTIVATE',{reason})));panel.append(d);
+    }
+    if(!panel.children.length)panel.append(node('p','Tidak ada pemain manual yang dapat dikelola.'));
+   }catch{if(ticket===epoch&&area.isConnected)panel.replaceChildren(node('p','Data pemain berubah atau tidak tersedia. Segarkan data klub.'))}
+  }),panel,msg);return area;
+ }
  function agendaControls(a,players){
   const area=node('div'),msg=node('p');msg.setAttribute('role','status');
   let loadTicket=0;
@@ -60,6 +88,8 @@ async function start(){
     }catch{if(ticket===loadTicket&&version===epoch&&area.isConnected)panel.replaceChildren(node('p','Kehadiran tidak tersedia. Pilih agenda lagi.'))}
    });open.id='attendance-'+a.id;area.append(open,panel);
   }
+  const actions=a.archived_at&&a.status==='CANCELLED'?[['RESTORE','Pulihkan dari arsip (tetap dibatalkan)']]:!a.archived_at&&['OPEN','CLOSED','CANCELLED'].includes(a.status)?[...(['OPEN','CLOSED'].includes(a.status)?[['CANCEL','Batalkan agenda']]:[]),['ARCHIVE','Arsipkan agenda']]:[];
+  if(actions.length){const more=node('details');more.append(node('summary','Pengelolaan agenda'));for(const [action,title] of actions)more.append(reasonForm(title,reason=>runManagement('agenda-state',{agenda:a.id,action,reason},msg)));area.append(more)}
   area.append(msg);return area;
  }
  function render(){
@@ -75,7 +105,7 @@ async function start(){
    if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));
    if(tab==='home'){const s=section('Ringkasan klub');for(const [title,count] of [['Pemain',d.players.length],['Season',d.seasons.length],['Agenda',d.agendas.length],['Pertandingan',d.fixtures.length]])record(s,title,String(count));screen.append(s)}
    const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
-   if(tab==='team'){screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));if(canAdd){const f=section('Tambah pemain tanpa akun');f.append(createForm('player'));screen.append(f)}}
+   if(tab==='team'){screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));if(canAdd){const f=section('Tambah pemain tanpa akun');f.append(createForm('player'));screen.append(f);if(club.role==='OWNER')screen.append(manualControls(d.players))}}
    if(tab==='schedule'&&canAdd){const f=section('Buat agenda klub');f.append(createForm('agenda'));screen.append(f)}
    if(tab==='home'||tab==='schedule'){
     screen.append(list('Season',d.seasons,s=>[s.name,s.starts_on+' – '+s.ends_on+' · '+(s.archived_at?'Arsip':s.cancelled_at?'Dibatalkan':s.registration_open?'Pendaftaran terbuka':'Pendaftaran ditutup')]));

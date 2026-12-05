@@ -13,10 +13,10 @@ function unwrap(response){if(!response||response.error)throw Error(response?.err
 function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  if(!configValid(config,url)||typeof sdk?.createClient!=='function')throw Error('PREVIEW_NOT_CONFIGURED');
  const client=sdk.createClient(config.projectUrl,config.publishableKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:true,storageKey:STORAGE_KEY,storage}});
- const pending=new Map();let generation=0,activeUser=null,observedUser,workspace=null,workspaceTicket=0,workspaceBusy=false,attendance=null,attendanceTicket=0;
+ const pending=new Map();let generation=0,activeUser=null,observedUser,workspace=null,workspaceTicket=0,workspaceBusy=false,attendance=null,attendanceTicket=0,manual=null;
  const identityOnly=config.migrationReadOnly===true;
  function requireWorkspace(){if(identityOnly||config.workspaceReadOnly===true)throw Error('MIGRATION_READ_ONLY')}
- function clear(){generation++;activeUser=null;pending.clear();workspace=null;workspaceTicket++;attendance=null;attendanceTicket++}
+ function clear(){generation++;activeUser=null;pending.clear();workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null}
  async function verify(){const version=generation;const {user}=unwrap(await client.auth.getUser())||{};if(version!==generation)throw Error('SESSION_CHANGED');if(!user?.id||user.is_anonymous)throw Error('SESSION_REQUIRED');if(observedUser&&observedUser!==user.id)throw Error('SESSION_CHANGED');if(activeUser&&activeUser!==user.id){generation++;pending.clear();workspace=null;workspaceTicket++}activeUser=user.id;return user}
  async function signedIn(){return verify()}
  async function login(){return unwrap(await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:config.redirectTo,scopes:'openid email profile'}}))}
@@ -30,7 +30,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
  async function readWorkspace(club=null){
   if(!identityOnly||config.workspaceReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');
   if(club!==null&&(typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(club)))throw Error('INVALID_INPUT');
-  const ticket=++workspaceTicket;workspace=null;attendance=null;attendanceTicket++;
+  const ticket=++workspaceTicket;workspace=null;attendance=null;attendanceTicket++;manual=null;
   const result=await guarded(async user=>{
    const response=await client.rpc('get_workspace_read_snapshot',{p_club:club});if(response.error)return response;
    const d=response.data;
@@ -64,6 +64,17 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   attendance={workspace:w,agenda:id,rows:new Map(rows.map(x=>[x.player_id,{status:x.status,revision:x.revision}]))};
   return rows;
  }
+ async function readManualPlayers(){
+  if(workspaceBusy)throw Error('BUSY');
+  const w=candidateScope();if(w.club.role!=='OWNER')throw Error('FORBIDDEN');manual=null;
+  const rows=await guarded(async user=>{
+   if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');
+   return client.from('club_players').select('id,revision').eq('club_id',w.club.id).is('membership_id',null).order('id',{ascending:true}).limit(501);
+  });
+  if(workspace!==w)throw Error('WORKSPACE_CHANGED');
+  if(!Array.isArray(rows)||rows.length>500||new Set(rows.map(x=>x.id)).size!==rows.length||rows.some(x=>!uuid(x.id)||!revision(x.revision)||!w.players.some(p=>p.id===x.id&&p.revision===x.revision)))throw Error('WORKSPACE_CHANGED');
+  manual={workspace:w,ids:new Set(rows.map(x=>x.id))};return [...manual.ids];
+ }
  // Explicit candidate-only commands. Generic RPC and mutation methods remain locked.
  async function createWorkspaceItem(kind,input){
   if(!identityOnly||config.workspaceReadOnly!==true||config.workspaceWriteCandidate!==true)throw Error('WORKSPACE_WRITE_NOT_ENABLED');
@@ -81,10 +92,23 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    const stamp=input.starts;
    if(!strict(['kind','starts','venue','capacity'])||!['TRAINING','INTERNAL_MATCH'].includes(input.kind)||typeof stamp!=='string'||!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(stamp)||!Number.isFinite(Date.parse(stamp+':00+07:00'))||new Date(Date.parse(stamp+':00+07:00')+25200000).toISOString().slice(0,16)!==stamp||!str(input.venue,160)||!Number.isInteger(input.capacity)||input.capacity<2||input.capacity>500)throw Error('INVALID_INPUT');
    name='save_club_agenda';entity='p_agenda';args={p_club:club.id,p_expected_revision:-1,p_kind:input.kind,p_starts_at:stamp+':00+07:00',p_venue:input.venue,p_capacity:input.capacity,p_goalkeeper_capacity:null,p_waitlist_enabled:true,p_player_fee:0,p_goalkeeper_fee:0};
+  }else if(kind==='player-manage'){
+   const p=w.players.find(p=>p.id===input.player),action=input.action;
+   if(club.role!=='OWNER'||manual?.workspace!==w||!manual.ids.has(input.player)||!p||!revision(p.revision))throw Error('FORBIDDEN');
+   args={p_club:club.id,p_player:p.id,p_action:action,p_expected_revision:p.revision};name='manage_club_manual_roster';
+   if(action==='RENAME'){
+    if(p.status!=='APPROVED'||!strict(['player','action','name'])||!str(input.name,60))throw Error('INVALID_INPUT');args.p_name=input.name;
+   }else if(action==='IDENTITY'){
+    if(p.status!=='APPROVED'||!strict(['player','action','position','jersey'])||!['GK','DF','MF','FW'].includes(input.position)||input.jersey!==null&&(!Number.isInteger(input.jersey)||input.jersey<1||input.jersey>99))throw Error('INVALID_INPUT');args.p_position=input.position;args.p_jersey=input.jersey;
+   }else if(['RETIRE','REACTIVATE'].includes(action)){
+    if(!strict(['player','action','reason'])||!str(input.reason,180)||input.reason.length<3||p.status!==(action==='RETIRE'?'APPROVED':'INACTIVE'))throw Error('INVALID_INPUT');args.p_reason=input.reason;
+   }else throw Error('INVALID_INPUT');
   }else if(kind==='agenda-state'){
    const a=w.agendas.find(a=>a.id===input.agenda);
-   if(!strict(['agenda','action'])||!uuid(input.agenda)||!a||a.archived_at||!revision(a.revision)||!((a.status==='OPEN'&&input.action==='CLOSE')||(a.status==='CLOSED'&&input.action==='REOPEN')))throw Error('INVALID_INPUT');
-   name='set_agenda_state';args={p_club:club.id,p_agenda:a.id,p_action:input.action,p_expected_revision:a.revision};
+   const action=input.action,reasonRequired=['CANCEL','ARCHIVE','RESTORE'].includes(action);
+   const validState=a&&((!a.archived_at&&((a.status==='OPEN'&&action==='CLOSE')||(a.status==='CLOSED'&&action==='REOPEN')||(['OPEN','CLOSED'].includes(a.status)&&action==='CANCEL')||(['OPEN','CLOSED','CANCELLED'].includes(a.status)&&action==='ARCHIVE')))||(a.archived_at&&a.status==='CANCELLED'&&action==='RESTORE'));
+   if(!strict(reasonRequired?['agenda','action','reason']:['agenda','action'])||!uuid(input.agenda)||!validState||!revision(a.revision)||reasonRequired&&(!str(input.reason,180)||input.reason.length<3))throw Error('INVALID_INPUT');
+   name='set_agenda_state';args={p_club:club.id,p_agenda:a.id,p_action:action,p_expected_revision:a.revision};if(reasonRequired)args.p_reason=input.reason;
   }else if(kind==='attendance'){
    const a=w.agendas.find(a=>a.id===input.agenda),p=w.players.find(p=>p.id===input.player);
    if(!strict(['agenda','player','status'])||!uuid(input.agenda)||!uuid(input.player)||!a||a.archived_at||a.status!=='OPEN'||!p||p.status!=='APPROVED'||!['PRESENT','ABSENT'].includes(input.status)||attendance?.workspace!==w||attendance.agenda!==a.id)throw Error('INVALID_INPUT');
@@ -99,11 +123,11 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    const body=prev?.body??{...args,p_request:randomUUID(),...(entity?{[entity]:randomUUID()}: {})};
    pending.set(slot,{key,body});
    const response=await client.rpc(name,body);
-   if(version===generation&&!response?.error&&response?.data&&pending.get(slot)?.body===body){pending.delete(slot);if(!entity){workspace=null;workspaceTicket++;attendance=null;attendanceTicket++}}else if(response?.error&&['40001','22023','42501','55000'].includes(response.error.code)&&pending.get(slot)?.body===body){pending.delete(slot);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++}
+   if(version===generation&&!response?.error&&response?.data&&pending.get(slot)?.body===body){pending.delete(slot);if(!entity){workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null}}else if(response?.error&&['40001','22023','42501','55000'].includes(response.error.code)&&pending.get(slot)?.body===body){pending.delete(slot);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null}
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readAgendaAttendance,createWorkspaceItem,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readWorkspace,readAgendaAttendance,readManualPlayers,createWorkspaceItem,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

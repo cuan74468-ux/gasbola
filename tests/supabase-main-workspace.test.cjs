@@ -43,3 +43,18 @@ test('attendance and agenda state use scoped row revisions, never a global revis
  await assert.rejects(api.createWorkspaceItem('attendance',{agenda,player,status:'ABSENT'}),/INVALID_INPUT/);
  await api.createWorkspaceItem('agenda-state',{agenda,action:'REOPEN'});assert.equal(calls[5][1].p_expected_revision,6);
 });
+
+test('manual roster eligibility and retirement plus agenda archival require scoped identity and reason',async()=>{
+ const player='35100000-0000-4000-8000-000000000002',linked='35100000-0000-4000-8000-000000000004',agenda='35100000-0000-4000-8000-000000000003',calls=[];
+ let status='APPROVED',rev=2,agendaStatus='OPEN',archive=null,ar=3;
+ const data=()=>({...snapshot,clubs:[{id:club,status:'APPROVED',role:'OWNER',member_status:'APPROVED'}],players:[{id:player,status,revision:rev},{id:linked,status:'APPROVED',revision:0}],agendas:[{id:agenda,status:agendaStatus,revision:ar,archived_at:archive}]});
+ const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:'owner'}}})},from(table){assert.equal(table,'club_players');const filters={};return {select(cols){assert.equal(cols,'id,revision');return this},eq(k,v){filters[k]=v;return this},is(k,v){filters[k]=v;return this},order(){return this},limit(){assert.deepEqual(filters,{club_id:club,membership_id:null});return Promise.resolve({data:[{id:player,revision:rev}]})}}},rpc:async(name,args)=>{calls.push([name,args]);if(name==='get_workspace_read_snapshot')return {data:data()};if(name==='manage_club_manual_roster'){rev++;if(args.p_action==='RETIRE')status='INACTIVE';if(args.p_action==='REACTIVATE')status='APPROVED'}if(name==='set_agenda_state'){ar++;agendaStatus='CANCELLED';archive=args.p_action==='ARCHIVE'?'2026-12-05':null}return {data:{ok:true}}}}}},config:{...config,workspaceWriteCandidate:true},url,storage:{},randomUUID:()=> 'request'});
+ await api.readWorkspace(club);await assert.rejects(api.createWorkspaceItem('player-manage',{player,action:'RENAME',name:'New'}),/FORBIDDEN/);
+ assert.deepEqual(await api.readManualPlayers(),[player]);await assert.rejects(api.createWorkspaceItem('player-manage',{player:linked,action:'RENAME',name:'New'}),/FORBIDDEN/);
+ await api.createWorkspaceItem('player-manage',{player,action:'RENAME',name:'New'});assert.equal(calls.at(-1)[1].p_expected_revision,2);
+ await api.readWorkspace(club);await api.readManualPlayers();await api.createWorkspaceItem('player-manage',{player,action:'IDENTITY',position:'FW',jersey:9});assert.equal(calls.at(-1)[1].p_jersey,9);
+ await api.readWorkspace(club);await api.readManualPlayers();await assert.rejects(api.createWorkspaceItem('player-manage',{player,action:'RETIRE',reason:'x'}),/INVALID_INPUT/);await api.createWorkspaceItem('player-manage',{player,action:'RETIRE',reason:'Tidak aktif'});
+ await api.readWorkspace(club);await api.readManualPlayers();await api.createWorkspaceItem('player-manage',{player,action:'REACTIVATE',reason:'Kembali aktif'});
+ await api.readWorkspace(club);await assert.rejects(api.createWorkspaceItem('agenda-state',{agenda,action:'ARCHIVE'}),/INVALID_INPUT/);await api.createWorkspaceItem('agenda-state',{agenda,action:'CANCEL',reason:'Cuaca buruk'});
+ await api.readWorkspace(club);await api.createWorkspaceItem('agenda-state',{agenda,action:'ARCHIVE',reason:'Simpan histori'});await api.readWorkspace(club);await api.createWorkspaceItem('agenda-state',{agenda,action:'RESTORE',reason:'Periksa histori'});assert.equal(calls.at(-1)[1].p_action,'RESTORE');
+});
