@@ -1,26 +1,47 @@
-/* Independent first-paint loader: no remote media, no forced delay, no sound. */
-body.brand-app.gb-account-loading{background:#171917;color:#f2f6f2}
-body.brand-app.gb-account-loading .app{display:block!important;max-width:none;width:100%;min-height:100vh;min-height:100dvh;margin:0;padding:0;background:#171917}
-body.brand-app.gb-account-loading .app>:is(header,#nav,#gbSidebarToggle,.site-footer){display:none!important}
-body.brand-app.gb-account-loading .app>#screen{width:100%;max-width:none;margin:0;padding:0;display:block!important}
-.gb-loading-account{box-sizing:border-box;min-height:100vh;min-height:100dvh;padding:24px 16px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;text-align:center;background:#171917;color:#f2f6f2}
-.gb-loading-logo{width:min(196px,70vw);height:auto;object-fit:contain}
-/* Compact cinematic football: CSS motion only, no extra requests or delay. */
-.gb-loading-stage{width:160px;height:148px;position:relative;isolation:isolate}
-.gb-loading-stage::before,.gb-loading-stage::after{content:"";position:absolute;pointer-events:none}
-.gb-loading-stage::before{inset:5px 8px 12px;border:1px solid #8cd5b026;border-top-color:#9ee5bf90;border-bottom-color:transparent;border-radius:50%;transform:rotate(-25deg);animation:gb-loader-orbit 2.2s linear infinite}
-.gb-loading-stage::after{inset:18px 22px 25px;border:1px dashed #a4e9c246;border-right-color:transparent;border-left-color:transparent;border-radius:50%;animation:gb-loader-orbit 3.5s linear infinite reverse}
-.gb-loading-ball{position:absolute;z-index:2;left:36px;bottom:19px;width:88px;height:88px;transform-origin:center bottom;animation:gb-ball-bounce 1.25s infinite}
-.gb-loading-ball svg{display:block;width:100%;height:100%;animation:gb-ball-spin 3.75s linear infinite;filter:drop-shadow(0 4px 8px #07150d75)}
-.gb-loading-shadow{position:absolute;z-index:1;left:43px;bottom:9px;width:74px;height:10px;border-radius:50%;background:#9adbb94a;animation:gb-ball-shadow 1.25s infinite}
-@keyframes gb-ball-bounce{0%,100%{transform:translateY(0) scale(1.035,.965);animation-timing-function:cubic-bezier(.16,.65,.35,1)}50%{transform:translateY(-30px) scale(1,1);animation-timing-function:cubic-bezier(.55,0,.8,.45)}}
-@keyframes gb-ball-spin{to{transform:rotate(360deg)}}
-@keyframes gb-ball-shadow{0%,100%{transform:scaleX(1);opacity:.8}50%{transform:scaleX(.62);opacity:.3}}
-@keyframes gb-loader-orbit{to{transform:rotate(335deg)}}
-.gb-loading-account h1{font-size:clamp(1.65rem,4vw,2.4rem);margin:0 0 8px;line-height:1.1;text-transform:none;color:#f3f8f4}
-.gb-loading-account p{margin:0;color:#bacbc0;font-size:.9rem;line-height:1.5;max-width:360px}
-.gb-loading-help{width:min(100%,360px);min-width:0;display:grid;gap:10px}
+/* GASBOLA Club Boot. First paint is local; no animation controls the load. */
+body.brand-app.gb-account-loading{background:#07140E;color:#eef7f0}
+body.brand-app.gb-account-loading .app{display:block!important;max-width:none;width:100%;min-height:100vh;min-height:100dvh;margin:0;padding:0;background:#07140E}
+body.brand-app.gb-account-loading .app>:is(header,#nav,#gbSidebarToggle,.site-footer,#notice){display:none!important}
+body.brand-app.gb-account-loading .app>#screen{width:100%;max-width:none;min-width:0;margin:0;padding:0;display:block!important}
+.gb-loading-account{box-sizing:border-box;min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:clamp(16px,4vw,32px);background:radial-gradient(ellipse at 50% 35%,#143523 0%,#07140e 56%);color:#eef7f0;overflow:hidden}
+.gb-boot-shell{width:min(100%,420px);min-width:0;display:flex;flex-direction:column;align-items:center;gap:12px;font-family:system-ui,sans-serif}
+.gb-boot-meta{width:100%;display:flex;align-items:center;justify-content:space-between;gap:8px;color:#91b8a2;font:600 10px/1.45 ui-monospace,SFMono-Regular,Consolas,monospace;letter-spacing:.075em;border-bottom:1px solid #274333;padding-bottom:10px}
+.gb-loading-stage{position:relative;isolation:isolate;display:grid;place-items:center;width:clamp(154px,45vw,205px);aspect-ratio:1;margin:4px 0 0}
+.gb-boot-emblem{width:57%;height:auto;object-fit:contain;filter:drop-shadow(0 6px 13px #0008)}
+.gb-boot-orbit{position:absolute;inset:4%;border:1px solid #3a7151;border-top-color:#b1ebc6;border-bottom-color:#234834;border-radius:50%;pointer-events:none}
+.gb-boot-orbit-outer{outline:1px dashed #49765b;outline-offset:7px}
+.gb-boot-orbit-inner{inset:16%;border-style:dashed;border-color:#5f9574;border-left-color:transparent;border-right-color:transparent}
+.gb-boot-orbit-outer::before{content:"";position:absolute;top:calc(50% - 3px);left:-3px;width:6px;height:6px;background:#9be5b6;border-radius:50%;box-shadow:0 0 7px #90e8b6}
+.gb-boot-cross{position:absolute;display:block;background:#51785e;opacity:.85}
+.gb-boot-cross-n,.gb-boot-cross-s{height:10px;width:1px;left:50%}
+.gb-boot-cross-n{top:-4px}.gb-boot-cross-s{bottom:-4px}
+.gb-boot-cross-w,.gb-boot-cross-e{height:1px;width:10px;top:50%}
+.gb-boot-cross-w{left:-4px}.gb-boot-cross-e{right:-4px}
+.gb-loading-logo{width:clamp(124px,44vw,175px);height:auto;object-fit:contain}
+.gb-loading-account .gb-boot-motto{font:600 10px/1.4 ui-monospace,Consolas,monospace;letter-spacing:.16em;color:#a7cbb4;margin:0 0 8px;text-align:center}
+.gb-boot-terminal{width:100%;min-width:0;box-sizing:border-box;padding:15px 16px 16px;border:1px solid #345542;background:#0b1d14;border-radius:9px;box-shadow:0 10px 28px #0003;font-family:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+.gb-boot-terminal-head{display:flex;justify-content:space-between;gap:8px;align-items:center;color:#a6c5b1;font-size:10px;font-weight:600;letter-spacing:.09em;border-bottom:1px solid #284332;padding-bottom:10px}
+.gb-boot-terminal-head i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#83cfa3;margin-right:5px}
+#gbBootLog{list-style:none;padding:12px 0;margin:0;display:grid;gap:10px}
+#gbBootLog li{display:grid;grid-template-columns:70px minmax(0,1fr);align-items:baseline;gap:7px;min-width:0;color:#b5cbbb;font-size:clamp(11px,3.1vw,12px);line-height:1.5;text-align:left;overflow-wrap:anywhere}
+#gbBootLog li .gb-boot-mark{font-weight:700;white-space:nowrap;color:#849e8c}
+#gbBootLog li[data-state=ok] .gb-boot-mark{color:#8ce1ae}
+#gbBootLog li[data-state=busy] .gb-boot-mark{color:#f0d28c}
+#gbBootLog li[data-state=busy]{color:#eef7f0}
+#gbBootProgress{display:block;width:100%;height:5px;border:0;border-radius:3px;overflow:hidden;background:#263f30;color:#80d5a0;accent-color:#80d5a0;appearance:none}
+#gbBootProgress::-webkit-progress-bar{background:#263f30;border-radius:3px}
+#gbBootProgress::-webkit-progress-value{background:#80d5a0;border-radius:3px}
+#gbBootProgress::-moz-progress-bar{background:#80d5a0;border-radius:3px}
+.gb-boot-status{text-align:center;width:100%;padding:3px 0 0}
+.gb-loading-account h1{font-family:system-ui,sans-serif;font-size:clamp(18px,4.8vw,22px);font-weight:680;letter-spacing:-.025em;margin:0 0 5px;line-height:1.25;text-transform:none;color:#eff7f2}
+.gb-loading-account p{margin:0;color:#a9c5b3;font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.gb-loading-help{width:100%;min-width:0;display:grid;gap:10px;text-align:center;border-top:1px solid #2b4938;padding-top:12px}
+.gb-loading-help[hidden]{display:none!important}
 .gb-loading-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.gb-loading-actions>:is(button,a){display:flex;align-items:center;justify-content:center;min-height:48px;width:100%;margin:0;padding:8px;box-sizing:border-box;font-size:.83rem;font-weight:700;border:1px solid #466354;border-radius:6px;background:#29372e;color:#f2f8f3;text-decoration:none;white-space:normal}
-.gb-loading-actions>button{background:#08794d;border-color:#08794d}
-@media(prefers-reduced-motion:reduce){.gb-loading-ball,.gb-loading-ball svg,.gb-loading-shadow,.gb-loading-stage::before,.gb-loading-stage::after{animation:none!important}}
+.gb-loading-actions>:is(button,a){display:flex;align-items:center;justify-content:center;min-height:44px;width:100%;margin:0;padding:8px;box-sizing:border-box;font-size:13px;font-weight:650;border:1px solid #466957;border-radius:6px;background:#193226;color:#eef7f1;text-decoration:none;white-space:normal}
+.gb-loading-actions>button{background:#176239;border-color:#43875e}
+.gb-loading-actions>:is(button,a):focus-visible{outline:2px solid #a9f3c8;outline-offset:3px}
+@media(max-width:360px){.gb-boot-meta{font-size:9px;letter-spacing:.03em}.gb-boot-terminal{padding:12px}.gb-boot-shell{gap:9px}#gbBootLog li{grid-template-columns:66px minmax(0,1fr);gap:6px}}
+@media(max-height:580px){.gb-loading-stage{width:132px}.gb-boot-shell{gap:8px}.gb-loading-account{padding-block:14px}}
+@media(prefers-reduced-motion:no-preference){.gb-boot-orbit-outer{animation:gb-boot-orbit 14s linear infinite}.gb-boot-orbit-inner{animation:gb-boot-orbit 20s linear infinite reverse}@keyframes gb-boot-orbit{to{transform:rotate(360deg)}}}
+@media(prefers-reduced-motion:reduce){.gb-loading-account *,.gb-loading-account *::before,.gb-loading-account *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}

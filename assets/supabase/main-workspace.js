@@ -593,8 +593,8 @@ async function start(){
  }
  let refreshFlight=null,queuedRefresh=null;
  async function readOnce(club){
-  if(leaving||!api||saving||attendanceUnknown)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;screen.replaceChildren(node('p','Memuat data Supabase…'));
-  let stage='READ';try{const d=await api.readWorkspace(club);if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;stage='RENDER';render()}
+  if(leaving||!api||saving||attendanceUnknown)return;clearMedia();const ticket=++epoch;snapshot=null;nav.hidden=true;const booting=document.body.classList.contains('gb-account-loading')&&!!screen.querySelector('.gb-loading-account');if(!booting)screen.replaceChildren(node('p','Memuat data Supabase…'));
+  let stage='READ';try{const d=await api.readWorkspace(club,()=>{if(booting)window.GBAccountLoading?.advance(2)});if(ticket!==epoch||leaving)return;snapshot=d;selected=d.selectedClubId;stage='RENDER';if(booting)window.GBAccountLoading?.advance(3);render()}
   catch(e){if(ticket!==epoch||leaving)return;const err=safeReadError(e,stage);unavailable(err.text,err.login,err.code)}
  }
  function refresh(club){
@@ -614,7 +614,7 @@ async function start(){
   const appCfg={...cfg,redirectTo:location.origin+location.pathname,migrationReadOnly:true,workspaceReadOnly:true,workspaceWriteCandidate:writable};
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=resolve;s.onerror=()=>reject(Error('SDK_UNAVAILABLE'));document.head.append(s)});
   api=window.GasbolaSupabase.create({sdk:window.supabase,config:appCfg,url:location.href,storage:sessionStorage});
-  api.subscribe(event=>{if(leaving)return;clear();if(event==='SIGNED_OUT')unavailable('Sesi berakhir. Verifikasi akun Google kembali.',true);else Promise.resolve().then(()=>refresh(null))});
+  window.GBAccountLoading?.advance(1);api.subscribe(event=>{if(leaving)return;const hadSnapshot=!!snapshot;clear();if(event==='SIGNED_OUT')unavailable(hadSnapshot?'Sesi berakhir. Verifikasi akun Google kembali.':'Masuk dengan Google untuk membuka ruang kerja.',true);else Promise.resolve().then(()=>refresh(null))});
   await refresh(null);
  }catch{unavailable('Koneksi Supabase kandidat belum tersedia. Aplikasi lama tidak dialihkan otomatis.',true)}
  finally{window.GBAccountLoading?.finish();document.body.classList.remove('gb-account-loading')}

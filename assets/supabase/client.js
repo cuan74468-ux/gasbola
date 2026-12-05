@@ -58,7 +58,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   const file=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(match[0].objectName)});
   if(originalScope!==scope||!file||file.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');return file;
  }
- async function readOriginalWorkspace(){if(!identityOnly||config.originalReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');return guarded(async user=>{const r=await client.rpc('get_original_workspace_rows');if(r.error)return r;const d=r.data;if(!d||d.contract!=='GASBOLA_ORIGINAL_ROWS_V1'||d.readOnly!==true||d.userId!==user.id)throw Error('INVALID_WORKSPACE_RESPONSE');if(!Array.isArray(d.clubs))throw Error('INVALID_WORKSPACE_RESPONSE');// Fetch membership revisions separately, never substitute player revision. Only candidate mode reads these.
+ async function readOriginalWorkspace(onVerified){if(!identityOnly||config.originalReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');return guarded(async user=>{try{if(typeof onVerified==='function')onVerified()}catch{}const r=await client.rpc('get_original_workspace_rows');if(r.error)return r;const d=r.data;if(!d||d.contract!=='GASBOLA_ORIGINAL_ROWS_V1'||d.readOnly!==true||d.userId!==user.id)throw Error('INVALID_WORKSPACE_RESPONSE');if(!Array.isArray(d.clubs))throw Error('INVALID_WORKSPACE_RESPONSE');// Fetch membership revisions separately, never substitute player revision. Only candidate mode reads these.
  if(config.originalWriteCandidate===true&&config.originalMembershipRead===true&&d.demo===false){
   const own=unwrap(await client.from('club_memberships').select('id,club_id,role,status,revision').eq('user_id',user.id).limit(501));
   if(!Array.isArray(own)||own.length>500||own.some(m=>!uuid(m.id)||!uuid(m.club_id)||!revision(m.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
@@ -98,11 +98,12 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   d.extension=ext;d.guestOffers=ext.guestOffers;
  }
  originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
- async function readWorkspace(club=null){
+ async function readWorkspace(club=null,onVerified){
   if(!identityOnly||config.workspaceReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');
   if(club!==null&&(typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(club)))throw Error('INVALID_INPUT');
   const ticket=++workspaceTicket;workspace=null;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++;
   const result=await guarded(async user=>{
+   try{if(typeof onVerified==='function')onVerified()}catch{}
    const response=await client.rpc('get_workspace_read_snapshot',{p_club:club});if(response.error)return response;
    const d=response.data;
    if(!d||d.contract!=='GASBOLA_WORKSPACE_READ_V1'||d.userId!==user.id||d.writeEnabled!==false||d.demoEnabled!==false||d.paymentEnabled!==false||!['clubs','players','agendas','seasons','competitions','teams','fixtures'].every(k=>Array.isArray(d[k]))||d.profile&&d.profile.user_id!==user.id||d.selectedClubId!==null&&!d.clubs.some(x=>x.id===d.selectedClubId)||club!==null&&d.selectedClubId!==club||d.selectedClubId===null&&(d.clubs.length!==0||['players','agendas','seasons','competitions','teams','fixtures'].some(k=>d[k].length)))throw Error('INVALID_WORKSPACE_RESPONSE');
