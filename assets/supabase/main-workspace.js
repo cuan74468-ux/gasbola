@@ -237,6 +237,40 @@ async function start(){
   const area=node('details'),panel=node('div');area.append(node('summary',c.name+' · klasemen dan statistik'));
   area.append(button('Muat hasil resmi',async()=>{if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat hasil…'));try{const r=await api.readCompetitionResults(c.id);if(version!==epoch||!area.isConnected)return;panel.replaceChildren(list('Klasemen',r.standings,x=>[x.ranking+'. '+x.team_label,x.played+' main · '+x.won+' menang · '+x.drawn+' seri · '+x.lost+' kalah · '+x.points+' poin']),list('Statistik pemain (maks. 100)',r.players,x=>[x.display_name,x.played+' main · '+x.goals+' gol · '+x.assists+' assist · '+x.motm+' MOTM']))}catch{if(version===epoch&&area.isConnected)panel.replaceChildren(node('p','Hasil resmi tidak tersedia.'))}}),panel);return area;
  }
+ function businessCenter(club){
+  const area=section('Business Center · Kas dan iuran'),panel=node('div'),msg=node('p');msg.setAttribute('role','status');let loading=false;
+  const rp=v=>'Rp '+new Intl.NumberFormat('id-ID').format(v);
+  const load=button('Buka kas dan iuran',async()=>{
+   if(loading||saving||leaving||!snapshot)return;loading=true;load.disabled=true;const version=epoch;
+   const current=()=>version===epoch&&area.isConnected&&!leaving;
+   panel.replaceChildren(node('p','Memuat keuangan…'));msg.textContent='';
+   try{
+    const d=await api.readFinance();if(!current())return;panel.replaceChildren();
+    const s=d.summary;record(panel,'Total iuran',rp(s.invoiceIdr));record(panel,'Sudah diterima',rp(s.paidIdr));record(panel,'Belum diterima',rp(s.unpaidIdr));record(panel,'Iuran gratis',String(s.freeCount));
+    if(s.scope==='SELF'){for(const x of s.ownRecentDues)record(panel,x.starts_on+' – '+x.ends_on,rp(x.amount_idr)+' · '+({PAID:'Lunas',UNPAID:'Belum lunas',FREE:'Gratis'}[x.payment_status]||x.payment_status));return}
+    record(panel,'Saldo kas klub',rp(s.clubBalanceIdr));record(panel,'Kas masuk',rp(s.cash.inIdr));record(panel,'Kas keluar',rp(s.cash.outIdr));
+    const canWrite=writable&&['OWNER','TREASURER'].includes(club.role);
+    const command=async(action,payload,confirmation)=>{
+     if(saving||leaving||!current()||!window.confirm(confirmation))return;saving=true;msg.textContent='Menyimpan catatan…';
+     try{await api.saveFinance(action,payload);if(!current())return;msg.textContent='Catatan tersimpan.';saving=false;await load.onclick()}
+     catch(e){if(current())msg.textContent=['INVALID_INPUT','40001','22023','42501','55000','23505'].includes(e?.message)?'Catatan ditolak. Periksa data dan segarkan.':'Hasil belum terkonfirmasi. Jangan ulangi dengan data berbeda; periksa histori sebelum mencoba lagi.'}
+     finally{saving=false}
+    };
+    const names=new Map(snapshot.players.map(p=>[p.id,p.display_name])),cycleNames=new Map(d.cycles.map(c=>[c.id,c.starts_on+' – '+c.ends_on]));
+    const page=(title,items,renderRow)=>{const details=node('details'),body=node('div');details.append(node('summary',title+' ('+items.length+')'));let i=0;const draw=()=>{body.replaceChildren();for(const item of items.slice(i,i+8))renderRow(body,item);if(!items.length)body.append(node('p','Belum ada data.'));if(items.length>8){const prev=button('Sebelumnya',()=>{i=Math.max(0,i-8);draw()}),next=button('Berikutnya',()=>{i+=8;draw()});prev.disabled=i===0;next.disabled=i+8>=items.length;body.append(prev,node('span',' '+(i/8+1)+' / '+Math.ceil(items.length/8)+' '),next)}};draw();details.append(body);panel.append(details)};
+    page('Periode iuran',d.cycles,(p,x)=>record(p,cycleNames.get(x.id),rp(x.fee_idr)+(x.goalkeeper_free?' · Kiper gratis':'')));
+    page('Tagihan pemain',d.dues,(p,x)=>{record(p,names.get(x.player_id)||'Pemain historis',cycleNames.get(x.cycle_id)+' · '+rp(x.amount_idr)+' · '+({PAID:'Lunas',UNPAID:'Belum lunas',FREE:'Gratis'}[x.status]));if(canWrite&&x.status==='UNPAID')p.append(button('Catat iuran diterima',()=>command('PAY_DUE',{due:x.id},'Konfirmasi uang iuran '+rp(x.amount_idr)+' sudah benar-benar diterima? Ini pencatatan manual, bukan transfer.')))});
+    page('Histori kas',d.entries,(p,x)=>{record(p,x.title,(x.direction==='IN'?'+ ':'− ')+rp(x.amount_idr)+' · '+date(x.recorded_at)+(x.reversed?' · Dikoreksi':''));if(canWrite&&!x.reversed&&x.entry_kind!=='REVERSAL')p.append(reasonForm('Koreksi catatan',reason=>command('REVERSE',{entry:x.id,reason},'Buat jurnal pembalik untuk catatan '+rp(x.amount_idr)+'? Histori asli tetap tersimpan.')))});
+    if(canWrite){
+     const box=node('details');box.append(node('summary','Buat periode iuran'));
+     const form=node('form'),start=node('input'),end=node('input'),fee=node('input'),gk=node('input');start.type=end.type='date';start.required=end.required=true;fee.type='number';fee.min=0;fee.max=10000000;fee.step=1;fee.required=true;gk.type='checkbox';const field=(title,input)=>{const l=node('label',title);l.append(input);form.append(l)};field('Mulai',start);field('Selesai',end);field('Iuran per pemain (Rp)',fee);field('Kiper gratis',gk);const b=node('button','Buat tagihan periode');b.type='submit';form.append(b);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())command('CREATE_CYCLE',{start:start.value,end:end.value,fee:Number(fee.value),goalkeeperFree:gk.checked},'Buat periode dan tagihan untuk anggota klub yang memenuhi syarat?')};box.append(form);panel.append(box);
+     if(d.cycles.length){const cash=node('details');cash.append(node('summary','Catat pemasukan atau pengeluaran'));const form=node('form'),cycle=node('select'),type=node('select'),amount=node('input'),title=node('input');for(const x of d.cycles){const o=node('option',cycleNames.get(x.id));o.value=x.id;cycle.append(o)}for(const [v,n] of [['INCOME','Pemasukan'],['EXPENSE','Pengeluaran']]){const o=node('option',n);o.value=v;type.append(o)}cycle.setAttribute('aria-label','Periode kas');type.setAttribute('aria-label','Jenis catatan kas');amount.type='number';amount.min=1;amount.max=10000000;amount.step=1;amount.required=true;amount.setAttribute('aria-label','Jumlah rupiah');title.required=true;title.maxLength=180;title.setAttribute('aria-label','Keterangan kas');const b=node('button','Simpan catatan kas');b.type='submit';form.append(cycle,type,amount,title,b);form.onsubmit=e=>{e.preventDefault();if(form.reportValidity())command(type.value,{cycle:cycle.value,amount:Number(amount.value),title:title.value.trim()},'Catat '+rp(Number(amount.value))+' sebagai transaksi yang benar-benar terjadi? Tidak ada transfer otomatis.')};cash.append(form);panel.append(cash)}
+    }
+    if(d.merchant){const m=section('DANA Bisnis');record(m,'Status merchant',d.merchant.merchantStatus);record(m,'Status referral',d.merchant.referralStatus);m.append(node('p','Pendaftaran eksternal, verifikasi provider, pembayaran dan komisi belum diaktifkan.'));panel.append(m)}
+   }catch(e){if(current())panel.replaceChildren(node('p',e?.message==='FINANCE_CHANGED'?'Data kas berubah. Muat ulang.':'Data keuangan tidak tersedia atau akses ditolak.'))}
+   finally{loading=false;if(current())load.disabled=false}
+  });area.append(load,panel,msg);return area;
+ }
  function demoPanel(){
   const area=section('Workspace demo'),panel=node('div');let loading=false;
   const load=button('Lihat demo hasil migrasi',async()=>{
@@ -294,6 +328,7 @@ async function start(){
    const context=section(club.name);context.append(node('p',[club.city,club.sport,label(club.status),label(club.role)].filter(Boolean).join(' · ')));screen.append(context);if(tab==='home')screen.append(migratedMedia('CLUB'));
    if(club.status==='PENDING')screen.append(node('p','Klub masih menunggu persetujuan; jadwal resmi belum tersedia.','workflow-note'));
    if(tab==='home'&&club.role==='OWNER')screen.append(migratedSetup());
+   if(tab==='home'&&club.status==='APPROVED'&&club.member_status==='APPROVED')screen.append(businessCenter(club));
    if(tab==='home'){const s=section('Ringkasan klub');for(const [title,count] of [['Pemain',d.players.length],['Season',d.seasons.length],['Agenda',d.agendas.length],['Pertandingan',d.fixtures.length]])record(s,title,String(count));screen.append(s)}
    const canAdd=writable&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role);
    if(tab==='team'){screen.append(list('Daftar pemain',d.players,p=>[p.display_name,[p.position,p.jersey_number==null?'':'No. '+p.jersey_number,label(p.status)].filter(Boolean).join(' · ')]));if(canAdd){const f=section('Tambah pemain tanpa akun');f.append(createForm('player'));screen.append(f);if(club.role==='OWNER')screen.append(manualControls(d.players))}}
