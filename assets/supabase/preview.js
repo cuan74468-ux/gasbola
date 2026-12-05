@@ -1,6 +1,7 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),config=window.GASBOLA_SUPABASE_PREVIEW,apiFactory=window.GasbolaSupabase;
+if(config?.authEntry===true){const target=new URL('auth.html',location.href);const source=new URL(location.href);for(const key of ['code','error','error_code','error_description','recover'])if(source.searchParams.has(key))target.searchParams.set(key,source.searchParams.get(key));location.replace(target.href);return}
 const migrationReadOnly=config?.migrationReadOnly===true;
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const errors={PREVIEW_NOT_CONFIGURED:'Konfigurasi uji belum diaktifkan. Aplikasi live tidak berubah.',SESSION_REQUIRED:'Masuk dengan Google untuk melanjutkan.',SESSION_CHANGED:'Sesi berubah. Muat ulang data Anda.',FORBIDDEN:'Anda tidak memiliki izin untuk tindakan ini.','42501':'Anda tidak memiliki izin untuk tindakan ini.','40001':'Data sudah berubah. Muat ulang sebelum mencoba lagi.',USERNAME_TAKEN:'Username sudah digunakan.',INVALID_INPUT:'Periksa kembali isian Anda.',PROFILE_REQUIRED:'Lengkapi profil terlebih dahulu.',REQUEST_EXISTS:'Pengajuan sudah tersedia.',ACCOUNT_ALREADY_LINKED:'Akun sudah memiliki identitas klub.',INVITE_INVALID:'Kode undangan tidak valid atau sudah dicabut.',CLAIM_INVALID:'Kode klaim tidak valid atau kedaluwarsa.'};

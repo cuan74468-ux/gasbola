@@ -5,5 +5,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "publishableKey": "sb_publishable_X4kPhMV8Qy6iwRLt6_JQqg_W0dHWvNN",
   "redirectTo": "https://cuan74468-ux.github.io/gasbola/supabase-preview.html",
   "migrationReadOnly": true,
-  "workspaceEntry": true
+  "workspaceEntry": true,
+  "authEntry": true
 });

@@ -31,6 +31,7 @@ jobs:
           openssl dgst -sha384 -binary "$sdk_dir/npm-sdk.js" | openssl base64 -A
           printf '\n'
       - run: node tests/supabase-preview-browser.cjs
+      - run: node tests/supabase-auth-entry-browser.cjs
       - run: node tests/supabase-main-workspace-browser.cjs
       - run: node tests/browser-smoke.cjs
       - run: node tests/v3-browser.cjs
