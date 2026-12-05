@@ -1,7 +1,23 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),config=window.GASBOLA_SUPABASE_PREVIEW,apiFactory=window.GasbolaSupabase;
-if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){const target=new URL('auth.html',location.href);const source=new URL(location.href);for(const key of ['code','error','error_code','error_description','recover'])if(source.searchParams.has(key))target.searchParams.set(key,source.searchParams.get(key));location.replace(target.href);return}
+if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
+ const source=new URL(location.href),target=new URL('auth.html',location.href),workspace=config.originalWriteCandidate===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
+ const fail=()=>{target.searchParams.set('error','login_failed');location.replace(target.href)};
+ const finish=async()=>{
+  if(source.searchParams.has('error')||source.searchParams.has('error_code')){fail();return}
+  if(source.searchParams.get('recover')==='1'){target.searchParams.set('switch','1');location.replace(target.href);return}
+  document.getElementById('login').hidden=true;document.getElementById('notice').textContent='Membuka GASBOLA…';
+  try{
+   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=resolve;s.onerror=reject;document.head.append(s)});
+   const adapter=apiFactory.create({sdk:window.supabase,config,url:location.href,storage:sessionStorage});
+   const user=await adapter.signedIn();
+   if(!user?.id||user.is_anonymous||!user.email_confirmed_at){fail();return}
+   location.replace(workspace);
+  }catch{fail()}
+ };
+ finish();return
+}
 const migrationReadOnly=config?.migrationReadOnly===true;
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const errors={PREVIEW_NOT_CONFIGURED:'Konfigurasi uji belum diaktifkan. Aplikasi live tidak berubah.',SESSION_REQUIRED:'Masuk dengan Google untuk melanjutkan.',SESSION_CHANGED:'Sesi berubah. Muat ulang data Anda.',FORBIDDEN:'Anda tidak memiliki izin untuk tindakan ini.','42501':'Anda tidak memiliki izin untuk tindakan ini.','40001':'Data sudah berubah. Muat ulang sebelum mencoba lagi.',USERNAME_TAKEN:'Username sudah digunakan.',INVALID_INPUT:'Periksa kembali isian Anda.',PROFILE_REQUIRED:'Lengkapi profil terlebih dahulu.',REQUEST_EXISTS:'Pengajuan sudah tersedia.',ACCOUNT_ALREADY_LINKED:'Akun sudah memiliki identitas klub.',INVITE_INVALID:'Kode undangan tidak valid atau sudah dicabut.',CLAIM_INVALID:'Kode klaim tidak valid atau kedaluwarsa.'};
