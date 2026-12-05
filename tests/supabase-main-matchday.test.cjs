@@ -19,6 +19,13 @@ test('matchday candidate uses exact fixture revision, participant scope and offi
  api=makeApi();await load();assert.equal(api.getMatchRecovery().request,ev);
  await assert.rejects(api.createWorkspaceItem('match-event',{fixture,action:'ADD',kind:'GOAL',participant:p1,assist:null,minute:1}),/MATCH_RECOVERY_REQUIRED/);
  await api.retryMatchRecovery();assert.deepEqual(calls.at(-1)[1],lostAdd);assert.equal(revision,2);assert.equal(events.length,1);assert.equal(saved.size,0);
+ // A second lost response is recovered without re-instantiating the adapter.
+ lostAdd=null;loseOnce=true;await load();
+ await assert.rejects(api.createWorkspaceItem('match-event',{fixture,action:'ADD',kind:'SAVE',participant:p2,assist:null,minute:2}),/NETWORK/);
+ await api.retryMatchRecovery();assert.equal(saved.size,0);
+ // A new match action must not be blocked by the in-memory pending slot.
+ lostAdd=null;await load();
+ await api.createWorkspaceItem('match-event',{fixture,action:'ADD',kind:'GOAL',participant:p1,assist:null,minute:3});
  await load();
  const correction={fixture,action:'EDIT',event:ev,reason:'Koreksi pencetak',kind:'GOAL',participant:p2,assist:null,minute:1};
  await assert.rejects(api.createWorkspaceItem('match-event',{...correction,event:fixture}),/INVALID_INPUT/);

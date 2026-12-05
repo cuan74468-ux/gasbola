@@ -182,7 +182,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    if(workspace!==w||user.id!==w.userId)throw Error('WORKSPACE_CHANGED');
    const version=generation,response=await client.rpc('manage_club_matchday',b);
    if(version===generation&&!response?.error&&response?.data){
-    journalClear(w);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++;
+    journalClear(w);const slot='main-candidate:'+w.club.id+':match-event:'+b.p_fixture+':';if(pending.get(slot)?.body?.p_request===b.p_request)pending.delete(slot);workspace=null;workspaceTicket++;attendance=null;attendanceTicket++;manual=null;seasonEntries=null;seasonTicket++;leaguePlan=null;agendaPlan=null;match=null;matchTicket++;teamEdit=null;teamTicket++;formation=null;replacement=null;finance=null;financeTicket++;
    }
    return response;
   })}finally{workspaceBusy=false}
