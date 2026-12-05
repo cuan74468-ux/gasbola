@@ -42,7 +42,7 @@ create table gasbola_private.original_member_photo(
  changed_at timestamptz not null default clock_timestamp()
 );
 alter table gasbola_private.original_member_photo enable row level security;
-revoke all on gasbola_private.original_member_photo from public,anon,authenticated;
+revoke all on gasbola_private.original_member_photo from public,anon,authenticated,service_role;
 create table gasbola_private.original_extension_requests(
  actor_id uuid not null references auth.users(id),
  request_id uuid not null, payload jsonb not null, result jsonb,
@@ -52,7 +52,7 @@ alter table gasbola_private.original_profile_extras enable row level security;
 alter table gasbola_private.original_club_extras enable row level security;
 alter table gasbola_private.original_sparring enable row level security;
 alter table gasbola_private.original_extension_requests enable row level security;
-revoke all on gasbola_private.original_profile_extras,gasbola_private.original_club_extras,gasbola_private.original_sparring,gasbola_private.original_extension_requests from public,anon,authenticated;
+revoke all on gasbola_private.original_profile_extras,gasbola_private.original_club_extras,gasbola_private.original_sparring,gasbola_private.original_extension_requests from public,anon,authenticated,service_role;
 
 -- Validate all JSON fields server-side; no permissive arbitrary JSON document writes.
 create function gasbola_private.ext_keys(p jsonb,keys text[]) returns boolean
@@ -262,7 +262,7 @@ create function gasbola_private.original_photo_shared(p_owner uuid) returns bool
   join public.club_memberships viewer on viewer.club_id=c.id and viewer.user_id=auth.uid() and viewer.status='APPROVED'
   where opt.visible)
 $$;
-revoke all on function gasbola_private.original_photo_shared(uuid) from public,anon,authenticated;
+revoke all on function gasbola_private.original_photo_shared(uuid) from public,anon,authenticated,service_role;
 CREATE OR REPLACE FUNCTION gasbola_private.legacy_media_read_allowed(p_name text, p_metadata jsonb)
  RETURNS boolean
  LANGUAGE sql
@@ -291,7 +291,7 @@ begin
  return jsonb_build_object('objectName',found_objects->>0);
 end $$;
 create function public.get_original_member_photo(p_club uuid,p_player uuid) returns jsonb language sql stable security invoker set search_path='' as $$select gasbola_private.original_member_photo_read(p_club,p_player)$$;
-revoke all on function gasbola_private.original_member_photo_read(uuid,uuid),public.get_original_member_photo(uuid,uuid) from public,anon,authenticated;
+revoke all on function gasbola_private.original_member_photo_read(uuid,uuid),public.get_original_member_photo(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function gasbola_private.original_member_photo_read(uuid,uuid),public.get_original_member_photo(uuid,uuid) to authenticated;
 -- Prevent second club creation during suspension.
 CREATE OR REPLACE FUNCTION gasbola_private.request_club(p_club uuid, p_request uuid, p_name text, p_sport text, p_city text, p_venue text, p_format integer, p_caption text, p_primary text, p_secondary text)
@@ -365,6 +365,6 @@ create function public.write_original_extension(p_action text,p_club uuid,p_subj
 returns jsonb language sql security invoker set search_path='' as $$select gasbola_private.original_extension_write(p_action,p_club,p_subject,p_request,p_revision,p_payload)$$;
 create function public.get_original_extension_state()
 returns jsonb language sql stable security invoker set search_path='' as $$select gasbola_private.original_extension_state()$$;
-revoke all on function gasbola_private.ext_keys(jsonb,text[]),gasbola_private.ext_int(jsonb,integer,integer),gasbola_private.ext_text(jsonb,integer,integer),gasbola_private.ext_social(jsonb),gasbola_private.ext_bio(jsonb),gasbola_private.ext_business(jsonb),gasbola_private.ext_settings(jsonb),gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() from public,anon,authenticated;
+revoke all on function gasbola_private.ext_keys(jsonb,text[]),gasbola_private.ext_int(jsonb,integer,integer),gasbola_private.ext_text(jsonb,integer,integer),gasbola_private.ext_social(jsonb),gasbola_private.ext_bio(jsonb),gasbola_private.ext_business(jsonb),gasbola_private.ext_settings(jsonb),gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() from public,anon,authenticated,service_role;
 grant execute on function gasbola_private.original_extension_write(text,uuid,uuid,uuid,bigint,jsonb),gasbola_private.original_extension_state(),public.write_original_extension(text,uuid,uuid,uuid,bigint,jsonb),public.get_original_extension_state() to authenticated;
 commit;
