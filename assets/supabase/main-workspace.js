@@ -71,7 +71,7 @@ async function start(){
    if(saving||leaving||!snapshot)return;const version=epoch;panel.replaceChildren(node('p','Memuat konfigurasi…'));
    try{
     const plan=await api.readLeaguePlan(s.id);if(version!==epoch||!area.isConnected)return;
-    panel.replaceChildren();const form=node('form');
+    panel.replaceChildren();if(plan.plan_teams!=null&&plan.plan_format!=='LEAGUE_TABLE'){panel.append(node('p','Konfigurasi format lama dipertahankan. Editor format ini belum tersedia pada kandidat.'));return}const form=node('form');
     const field=(title,type,value,min,max)=>{const l=node('label',title),i=node('input');i.type=type;i.value=value??'';i.required=true;if(min!==undefined)i.min=min;if(max!==undefined)i.max=max;l.append(i);form.append(l);return i};
     const teams=field('Jumlah tim','number',plan.plan_teams??2,2,8),dur=field('Menit per pertandingan','number',plan.plan_duration_minutes??20,5,180),legs=field('Putaran liga','number',plan.plan_legs??1,1,2),pp=field('Pemain per tim','number',plan.team_preparation?.playersPerTeam??5,5,11),venue=field('Lapangan','text',plan.plan_venue??'');venue.maxLength=80;
     const labels=node('div'),days=node('div'),count=node('p');let names=[],dayFields=[];

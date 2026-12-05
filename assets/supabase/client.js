@@ -98,7 +98,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
    return client.from('club_seasons').select('id,revision,plan_teams,plan_duration_minutes,plan_match_count,plan_format,plan_legs,plan_days,plan_venue,team_preparation').eq('club_id',w.club.id).eq('id',id).single();
   });
   if(workspace!==w||!row||row.id!==id||row.revision!==s.revision)throw Error('WORKSPACE_CHANGED');
-  leaguePlan={workspace:w,id,teams:row.plan_teams,count:row.plan_match_count};return row;
+  leaguePlan={workspace:w,id,teams:row.plan_teams,count:row.plan_match_count,format:row.plan_format,colors:Array.isArray(row.team_preparation?.teams)?row.team_preparation.teams.map(t=>t.color):[]};return row;
  }
  // Explicit candidate-only commands. Generic RPC and mutation methods remain locked.
  async function createWorkspaceItem(kind,input){
@@ -124,6 +124,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
   }else if(kind==='league-plan'||kind==='league-generate'){
    const s=w.seasons.find(s=>s.id===input.season);
    if(!s||!uuid(input.season)||!revision(s.revision)||s.archived_at||s.cancelled_at||w.competitions.some(x=>x.season_id===s.id)||leaguePlan?.workspace!==w||leaguePlan.id!==s.id)throw Error('INVALID_INPUT');
+   if(leaguePlan.teams!=null&&leaguePlan.format!=='LEAGUE_TABLE')throw Error('PLAN_FORMAT_NOT_SUPPORTED');
    if(kind==='league-generate'){
     if(!strict(['season'])||!Number.isInteger(leaguePlan.teams)||!Number.isInteger(leaguePlan.count)||s.registration_open!==false)throw Error('INVALID_INPUT');
     name='generate_club_competition';entity='p_competition';args={p_club:club.id,p_season:s.id,p_agenda:null,p_revision:s.revision};
@@ -135,7 +136,7 @@ function create({sdk,config,url,storage,randomUUID=()=>crypto.randomUUID()}){
     if(days.length>count||new Set(days.map(d=>d?.date)).size!==days.length||days.some(d=>!d||Object.keys(d).length!==2||typeof d.date!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d.date)||!Number.isFinite(Date.parse(d.date+'T00:00:00Z'))||new Date(Date.parse(d.date+'T00:00:00Z')).toISOString().slice(0,10)!==d.date||d.date<s.starts_on||d.date>s.ends_on||typeof d.time!=='string'||!/^([01]\d|2[0-3]):[0-5]\d$/.test(d.time)))throw Error('INVALID_INPUT');
     const sorted=[...days].sort((a,b)=>a.date.localeCompare(b.date));if(sorted.some((d,i)=>{const [h,m]=d.time.split(':').map(Number);return h*60+m+(Math.ceil((i+1)*count/sorted.length)-Math.ceil(i*count/sorted.length))*duration>1440}))throw Error('INVALID_INPUT');
     const colors=['#db3030','#2864d8','#d9a500','#14804b','#9b4ccd','#e77925','#333333','#888888'];
-    name='save_club_season_plan';args={p_club:club.id,p_season:s.id,p_revision:s.revision,p_teams:teams,p_duration:duration,p_count:count,p_format:'LEAGUE_TABLE',p_legs:legs,p_days:sorted,p_venue:venue,p_preparation:{playersPerTeam,teams:input.labels.map((label,i)=>({label,color:colors[i]}))}};
+    name='save_club_season_plan';args={p_club:club.id,p_season:s.id,p_revision:s.revision,p_teams:teams,p_duration:duration,p_count:count,p_format:'LEAGUE_TABLE',p_legs:legs,p_days:sorted,p_venue:venue,p_preparation:{playersPerTeam,teams:input.labels.map((label,i)=>({label,color:/^#[0-9a-f]{6}$/i.test(leaguePlan.colors[i]??'')?leaguePlan.colors[i]:colors[i]}))}};
    }
   }else if(kind==='season-entry'){
    const s=w.seasons.find(s=>s.id===input.season),p=w.players.find(p=>p.id===input.player);
