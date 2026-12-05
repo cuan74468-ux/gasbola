@@ -123,3 +123,27 @@ jobs:
           path: ${{ runner.temp }}/gasbola-studio-qa/*.png
           if-no-files-found: error
           retention-days: 7
+
+  recovery-sql:
+    name: Isolated PostgreSQL receipt recovery
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: isolated_ci_only
+          POSTGRES_DB: gasbola_recovery_ci
+        options: >-
+          --health-cmd "pg_isready -U postgres -d gasbola_recovery_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    steps:
+      - uses: actions/checkout@v4
+      - name: Execute candidate SQL and synthetic authorization checks
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat scripts/original-request-status-ci-fixture.sql scripts/original-request-status-candidate.sql scripts/original-request-status-candidate-test.sql | docker exec -i ${{ job.services.postgres.id }} psql -U postgres -d gasbola_recovery_ci -v ON_ERROR_STOP=1
+          echo 'Isolated PostgreSQL receipt recovery contract passed'

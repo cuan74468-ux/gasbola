@@ -26,3 +26,6 @@ Catalog inspection traced all 31 installed write RPCs through private functions:
 
 ## Explicit recovery adapter and workspace UI
 Candidate adapter now queries only its own persisted UUID, under fresh authenticated scope. Only an exact COMMITTED response unlocks same-tab saving; UNKNOWN, AMBIGUOUS, malformed response, account change and unavailable storage stay blocked. Positive recovery invalidates stale workspace and reloads, never replays. A compact Indonesian recovery panel shows the status check only when `originalRequestStatus` and the write candidate are enabled. Both remain off in committed config. SQL is not installed; tests use synthetic RPC responses. Cross-device recovery, a durable pending-intent registry, and real UAT remain unimplemented.
+
+## Isolated SQL CI gate
+Added a separate PostgreSQL 16 service job with synthetic auth/session and receipt tables matching the observed key contracts. It executes the real candidate SQL and rollback-only authorization/status fixtures; no connection to the active Supabase project or user data. This is not full migrated Supabase integration, performance or production UAT evidence. Check job conclusion before claiming SQL pass.
