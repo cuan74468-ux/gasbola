@@ -78,7 +78,12 @@ function assess(input,evidence={}){
  check(deferred.length===0||!!deferredStrict,'DEFERRED_OWNER_RECOVERY_NOT_VERIFIED');
  let strict=deferredStrict;if(complete)strict=integrated.build(s.normalized,{requireCompleteIdentity:true});
  const backup=evidence.backup??{};
- check(hex(backup.fileSha256)&&exactHashes(backup.hashes,s.hashes)&&backup.restoreVerified===true,'BACKUP_RESTORE_NOT_VERIFIED');
+ const stableAccountHash=hash(s.normalized.accountRows.map(r=>r.slice(0,6)));
+ const uatImport=evidence.stage==='IMPORT_FOR_UAT';
+ // Only volatile legacy last_login_at may differ; all six identity columns and other hashes must match.
+ const backupVariance=uatImport&&backup.lastLoginVarianceReviewed===true&&backup.stableAccountHash===stableAccountHash&&
+  hex(backup.hashes?.accountRows)&&exactHashes({...backup.hashes,accountRows:s.hashes.accountRows},s.hashes);
+ check(hex(backup.fileSha256)&&(exactHashes(backup.hashes,s.hashes)||backupVariance)&&backup.restoreVerified===true,'BACKUP_RESTORE_NOT_VERIFIED');
  check(evidence.frozenSourceFingerprint===s.fingerprint&&evidence.sourceWritesDisabled===true,'SOURCE_FREEZE_NOT_VERIFIED');
  const media=evidence.media??{};
  check(media.sourceFingerprint===s.fingerprint&&media.verified===true&&media.regular===s.media.regular&&media.demo===s.media.demo&&media.driveAssets===s.media.driveAssets&&hex(media.destinationManifestSha256),'MEDIA_DESTINATION_NOT_VERIFIED');
@@ -88,8 +93,10 @@ function assess(input,evidence={}){
  check(Object.keys(reviews).length===reviewKeys.length&&reviewKeys.every(k=>Object.hasOwn(reviews,k)&&typeof reviews[k]==='string'&&reviews[k].trim().length>=12&&reviews[k].length<=1000),'MAPPING_REVIEW_INCOMPLETE');
  const target=evidence.target??{},versions=target.versions;
  check(target.projectRef===TARGET_PROJECT&&target.emptyVerified===true&&Array.isArray(versions)&&versions.length>0&&new Set(versions).size===versions.length&&versions.every(v=>typeof v==='string'&&/^\d{14}$/.test(v)),'TARGET_NOT_VERIFIED');
- check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.uatPassed===true,'UAT_NOT_VERIFIED');
- const plan={deferredOwnerHashes:deferred.map(sha),deferredOwnerRecoveryVerified:deferredValid&&!!deferredStrict,sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null,mediaBindingSqlSha256:sha(mediaBindingsSql(s))};
+ if(uatImport){
+  check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.preImportSqlPassed===true&&evidence.preImportCiPassed===true&&evidence.postImportBrowserUatRequired===true,'PRE_IMPORT_VERIFICATION_INCOMPLETE');
+ }else check(typeof evidence.uatCommit==='string'&&/^[a-f0-9]{40}$/.test(evidence.uatCommit)&&evidence.uatPassed===true,'UAT_NOT_VERIFIED');
+ const plan={stage:uatImport?'IMPORT_FOR_UAT':'STRICT_IMPORT',postImportBrowserUatRequired:uatImport,backupHashes:backup.hashes??null,backupStableAccountHash:backupVariance?stableAccountHash:null,backupLastLoginVarianceReviewed:!!backupVariance,deferredOwnerHashes:deferred.map(sha),deferredOwnerRecoveryVerified:deferredValid&&!!deferredStrict,sourceFingerprint:s.fingerprint,revisions:s.revisions,hashes:s.hashes,media:s.media,backupSha256:backup.fileSha256??null,targetProject:target.projectRef??null,versions:Array.isArray(versions)?[...versions].sort():[],uatCommit:evidence.uatCommit??null,mediaDestinationSha256:media.destinationManifestSha256??null,reviewKeys,mappingFindings,reviews:Object.fromEntries(reviewKeys.filter(k=>Object.hasOwn(reviews,k)).map(k=>[k,reviews[k]])),sqlSha256:strict?sha(strict.sql):null,mediaBindingSqlSha256:sha(mediaBindingsSql(s))};
  plan.permanentSqlSha256=blockers.length===0?sha(permanentSql(strict.sql,mediaBindingsSql(s),plan.versions)):null;
  return {plan,planSha256:hash(plan),blockers,report:{...r,deferredOwnerCount:deferredStrict?.report.deferredOwnerCount??0,importAuthorized:false},rollbackSql:rehearsal.sql};
 }
@@ -98,12 +105,12 @@ function buildPermanent(input,evidence,approval){
  need(p.blockers.length===0,'CUTOVER_BLOCKED:'+p.blockers.join(','));
  // Approval must be recorded by operator after review of this exact private plan.
  // Boolean attestations do NOT verify external systems by themselves.
- need(approval?.action==='AUTHORIZE_PERMANENT_IMPORT'&&approval.planSha256===p.planSha256,'OWNER_APPROVAL_REQUIRED');
+ need(approval?.action===(p.plan.stage==='IMPORT_FOR_UAT'?'AUTHORIZE_IMPORT_FOR_UAT':'AUTHORIZE_PERMANENT_IMPORT')&&approval.planSha256===p.planSha256,'OWNER_APPROVAL_REQUIRED');
  const source=sourceManifest(input),strict=integrated.build(source.normalized,{requireCompleteIdentity:true,deferredOwnerUids:evidence.deferredOwnerUids??[]});
  const binding=mediaBindingsSql(source);need(sha(binding)===p.plan.mediaBindingSqlSha256,'MEDIA_BINDINGS_CHANGED');
  need(sha(strict.sql)===p.plan.sqlSha256&&strict.sql.endsWith('rollback;'),'REHEARSAL_CHANGED');
  const sql=permanentSql(strict.sql,binding,p.plan.versions);
  need(sha(sql)===p.plan.permanentSqlSha256,'APPROVED_SQL_CHANGED');
- return {sql,planSha256:p.planSha256,projectRef:p.plan.targetProject,importAuthorized:true,executed:false};
+ return {sql,planSha256:p.planSha256,projectRef:p.plan.targetProject,stage:p.plan.stage,productionCutoverAuthorized:false,importAuthorized:true,executed:false};
 }
 module.exports={sourceManifest,assess,buildPermanent};

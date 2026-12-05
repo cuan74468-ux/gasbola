@@ -1,3 +1,7 @@
+# UAT import authorization and distinct acceptance gates — 5 Desember 2026 WIB
+
+- Founder explicitly approved IMPORT UAT. Existing source backup reopened: ZIP integrity PASS, exact both raw state hashes, demo entitlement, both media sheets and v3_assets match. Only one auth last_login_at differs; six stable account columns require exact comparison; no identity change. New stage binds reviewed variance, pre-import CI and SQL evidence, freeze and exact digest; real browser UAT remains mandatory AFTER import, no production cutover authority. Legacy default unchanged; read-only UI candidate opt-in app.html?uat=read using existing same-tab OAuth session. CI/deployment pending; target still empty; no actual import or freeze. Existing GAS settings not accessible via connector.
+
 # Five verified identities and active-session rehearsal — 5 Desember 2026 WIB
 
 - All five exact Google identities now verified, including DRY and Cuan Hoki; Cuan Hoki latest login 16:59 WIB. Strict integrated original-data + media binding transaction with 5/5 active existing sessions passed scoped authenticated SQL role/claim checks, including demo entitlement, demo roster/fixtures, three original club memberships, other club access denial and payment disabled. ROLLBACK. No deferred identity exception needed. Original revisions regular 46/demo 13; no unresolved memberships. This is SQL rehearsal, not actual app/browser UAT or permanent import. CI 47496579366 SUCCESS on bf3d9487.

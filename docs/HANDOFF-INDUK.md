@@ -6,6 +6,8 @@ Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; apl
 
 ## 0. Protokol pembukaan dan penutupan sesi (WAJIB)
 
+**Founder authorized UAT import preparation.** Explicit separate UAT-import stage, read-only opt-in candidate, post-import browser acceptance mandatory. Source freeze and exact digest still required. Read STATUS.md.
+
 **Latest gate: 5/5 verified and all five active-session SQL rehearsal PASS, no deferred account.** Original source state unchanged; existing backup has one changed auth last-login timestamp, final fingerprint must be reconciled. Source active, not imported. See STATUS.md.
 
 **Latest gate:** CI 47496079984 PASS; original-data SQL access checks three existing active sessions PASS + rollback; all five branding originals match Storage metadata. Demo session inactive. Source still unfrozen; real browser UAT and explicit exact plan approval remain. See STATUS.md.

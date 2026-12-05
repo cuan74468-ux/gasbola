@@ -51,3 +51,17 @@ test('one missing sole owner can be deferred only after explicit recovery eviden
  e.deferredOwnerUids=['deferred'];s.profiles.push({uid:'deferred',name:'Owner',position:'FW'});x.regularChunks[1][1]=JSON.stringify(s);
  assert.ok(assess(x,e).blockers.includes('IDENTITY_GATE_INCOMPLETE'));
 });
+
+test('UAT import is explicit, does not fabricate browser UAT, and binds reviewed last-login-only variance',()=>{
+ const x=fixture(),e=evidence(x),old=sourceManifest(x);
+ e.stage='IMPORT_FOR_UAT';e.preImportSqlPassed=true;e.preImportCiPassed=true;e.postImportBrowserUatRequired=true;delete e.uatPassed;
+ e.backup.stableAccountHash=require('node:crypto').createHash('sha256').update(JSON.stringify(x.accountRows.map(r=>r.slice(0,6))),'utf8').digest('hex');
+ e.backup.lastLoginVarianceReviewed=true;
+ x.accountRows[1][6]='2026-12-05T00:00:00Z';
+ e.frozenSourceFingerprint=sourceManifest(x).fingerprint;e.media.sourceFingerprint=e.frozenSourceFingerprint;
+ let p=assess(x,e);assert.deepEqual(p.blockers,[]);assert.equal(p.plan.stage,'IMPORT_FOR_UAT');assert.equal(p.plan.backupLastLoginVarianceReviewed,true);
+ assert.throws(()=>buildPermanent(x,e,{action:'AUTHORIZE_PERMANENT_IMPORT',planSha256:p.planSha256}),/OWNER_APPROVAL_REQUIRED/);
+ assert.equal(buildPermanent(x,e,{action:'AUTHORIZE_IMPORT_FOR_UAT',planSha256:p.planSha256}).productionCutoverAuthorized,false);
+ e.postImportBrowserUatRequired=false;assert.ok(assess(x,e).blockers.includes('PRE_IMPORT_VERIFICATION_INCOMPLETE'));
+ e.postImportBrowserUatRequired=true;x.accountRows[1][3]='Changed';assert.ok(assess(x,e).blockers.includes('BACKUP_RESTORE_NOT_VERIFIED'));
+});
