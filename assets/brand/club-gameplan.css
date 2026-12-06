@@ -231,3 +231,18 @@
 .brand-app #screen .gb-reference-score .gb-match-side{width:100%;grid-template-columns:minmax(0,1fr)}
 .brand-app #screen .gb-reference-score .gb-match-side>button{width:100%;max-width:100%;height:44px;min-height:44px;box-sizing:border-box;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:4px}
 .brand-app #screen .card:has(> .gb-matchday-pane):not(:has(> .gb-matchday-pane:not([hidden]))){display:none}
+
+/* Shared official matchday identity and publication */
+.brand-app #screen .gb-matchday-reference{overflow:hidden;min-width:0;color:var(--gb-on-pitch,#fff);background:var(--gb-pitch,#142d22);border-radius:var(--gb-radius,12px)}
+.brand-app #screen .gb-matchday-reference :is(h2,p,small){color:var(--gb-on-pitch,#fff)}
+.brand-app #screen .gb-matchday-status-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.72rem}
+.brand-app #screen .gb-matchday-identity{display:grid;grid-template-columns:58px minmax(0,1fr);align-items:center;gap:10px;margin:12px 0}
+.brand-app #screen .gb-matchday-identity .avatar{width:58px;height:58px;max-width:100%;object-fit:contain;overflow:hidden}
+.brand-app #screen .gb-matchday-identity h2{margin:0;line-height:1.05;overflow-wrap:anywhere}
+.brand-app #screen .gb-matchday-team-chips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+.brand-app #screen .gb-matchday-team-chips .gb-squad-name{max-width:100%;padding:4px 8px;border:1px solid #ffffff40;border-radius:20px;white-space:normal;color:#fff}
+.brand-app #screen .gb-matchday-publication{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px}
+.brand-app #screen .gb-matchday-publication :is(button,a){box-sizing:border-box;min-width:0;width:100%;min-height:44px;margin:0;white-space:normal;text-align:center;display:grid;place-items:center;font-size:.8rem;padding:7px}
+.brand-app #screen .gb-matchday-career{margin:12px 0 0;padding:10px;background:#ffffff13;border:1px solid #ffffff35;border-radius:8px;font-size:.82rem}
+.brand-app #screen .gb-open-mabar-status strong{display:block;margin:8px 0}
+.brand-app #screen .gb-matchday-standings th:first-child,.brand-app #screen .gb-matchday-standings td:first-child{width:2em;text-align:center}

@@ -11,7 +11,7 @@ window.GBPlayerPoster = (() => {
   }
   function rect(g,color,x,y,w,h) { g.fillStyle=color; g.fillRect(x,y,w,h); }
   function description(m) {
-    return [m.name,m.identity,m.scope,m.period,...(m.stats ? labels.map((v,i)=>v+' '+m.stats[i]) : []),...(m.attributes || []).map(a=>a.label+' '+(a.value===null?'Belum ada data':a.value+'% ('+a.count+'/'+a.total+')')),...(m.lines || []).map(r=>r.join(' · '))].filter(Boolean).join(' · ');
+    return [m.name,m.identity,m.scope,m.period,m.recap?.date,...(m.recap?.results||[]).map(x=>x.home+' '+x.score+' '+x.away),...(m.stats ? labels.map((v,i)=>v+' '+m.stats[i]) : []),...(m.attributes || []).map(a=>a.label+' '+(a.value===null?'Belum ada data':a.value+'% ('+a.count+'/'+a.total+')')),...(m.lines || []).map(r=>r.join(' · '))].filter(Boolean).join(' · ');
   }
   async function decode(url) {
     const photo = new Image();
@@ -128,7 +128,15 @@ window.GBPlayerPoster = (() => {
     text(g,'Win: hanya laga dengan identitas tim diketahui. — = belum ada data.',48,1301,984,24,550,muted);
     return exportCard(c,m);
   }
+  function drawMatchday(m,image,fill,adjust){
+    const c=document.createElement('canvas');c.width=W;c.height=H;const g=c.getContext('2d'),r=m.recap;
+    rect(g,ink,0,0,W,H);rect(g,gold,0,0,W,9);text(g,'GASBOLA',48,108,650,48,900,gold);text(g,m.kicker,48,174,700,42,800);text(g,m.name,48,255,image?730:984,68,900);text(g,r.date+' · '+m.scope,48,310,984,30,650);if(image)framed(g,image,820,50,212,215,fill,adjust||defaults());
+    text(g,r.completed+' / '+r.total+' LAGA SELESAI',48,374,984,36,800,gold);
+    r.results.forEach((x,i)=>{const y=420+i*128;rect(g,'#263c30',48,y,984,110);text(g,x.detail,68,y+32,945,26,650,gold);text(g,x.home,68,y+86,365,40,800);g.textAlign='center';text(g,x.score,540,y+85,150,45,900);g.textAlign='right';text(g,x.away,1012,y+86,365,40,800);g.textAlign='left'});
+    rect(g,gold,48,1210,984,3);text(g,'HASIL RESMI · '+r.page+'/'+r.pages,48,1270,984,32,800,gold);text(g,'GASBOLA · Catatan sepak bola nyata',48,1314,984,25,650);return exportCard(c,m);
+  }
   function draw(m, image, fill, adjust) {
+    if(m.recap)return drawMatchday(m,image,fill,adjust);
     if(m.attributes)return drawAttributes(m,image,fill,adjust);
     if(m.period)return drawIssue(m,image,fill,adjust);
     const c=document.createElement('canvas'); c.width=W; c.height=H;
