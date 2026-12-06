@@ -187,3 +187,20 @@ jobs:
           run_sql < "$candidate/test.sql"
           run_sql < "$candidate/rollback.sql"
           echo 'Atomic Internal Game apply/test/rollback/reapply passed'
+      - name: Execute fenced server recovery on isolated PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          container="${{ job.services.postgres.id }}"
+          db=gasbola_atomic_game_ci
+          run_sql() { docker exec -i "$container" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 "$@"; }
+          atomic=supabase/candidates/f01-atomic-internal-game
+          journal=supabase/candidates/f01-server-recovery
+          run_sql < "$atomic/apply.sql"
+          run_sql < "$journal/apply.sql"
+          run_sql < "$journal/test.sql"
+          run_sql < "$journal/rollback.sql"
+          run_sql < "$journal/apply.sql"
+          run_sql < "$journal/test.sql"
+          run_sql < "$journal/rollback.sql"
+          run_sql < "$atomic/rollback.sql"
