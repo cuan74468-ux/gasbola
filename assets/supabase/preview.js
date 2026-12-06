@@ -2,7 +2,7 @@
 (()=>{
 const $=id=>document.getElementById(id),config=window.GASBOLA_SUPABASE_PREVIEW,apiFactory=window.GasbolaSupabase;
 if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
- const source=new URL(location.href),target=new URL('auth.html',location.href),workspace=config.originalWriteCandidate===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
+ const source=new URL(location.href),target=new URL('auth.html',location.href),workspace=window.GASBOLA_RELEASE_GATE?.ready(config)===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
  const fail=()=>{target.searchParams.set('error','login_failed');location.replace(target.href)};
  const finish=async()=>{
   if(source.searchParams.has('error')||source.searchParams.has('error_code')){fail();return}
