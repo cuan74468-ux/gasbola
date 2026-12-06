@@ -384,7 +384,7 @@ test('admin releases only expired never-dispatched visual reservation even when 
  f.env.gbVisualCreditReserve_(f.c,{token:tokens.o,payload:{clubId:f.clubId,jobId:v.id,requestId:'reserve-visual-00001',brief,consent:true}});
  const call=(token=tokens.admin)=>f.env.gbIntegrationOperations_(f.c,{action:'integration.expire',token,payload:{jobId:v.id}});
  a.throws(()=>call(),/ACTION_DENIED/);f.props.GB_AI_RECOVERY_ENABLED='true';a.throws(()=>call(tokens.o),/FORBIDDEN/);a.throws(()=>call(),/INVALID_STATE/);
- const expired=f.read(),j=expired.visualJobs[0];j.createdAt=new Date(Date.now()-600000).toISOString();j.expiresAt=new Date(Date.now()-300000).toISOString();j.updatedAt=j.createdAt;f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),expired);
+ const expired=f.read(),j=expired.visualJobs[0];const expiredAt=Date.now()-600000;j.createdAt=new Date(expiredAt).toISOString();j.expiresAt=new Date(expiredAt+300000).toISOString();j.updatedAt=j.createdAt;f.env.gbpWrite_(f.c,f.ss.getSheetByName('pilot_state_v1'),expired);
  f.props.GB_DOCUMENT_CLUB_ALLOWLIST='';a.equal(f.dispatch(tokens.admin,'admin.view').integrationAdmin.operations.attention.find(x=>x.jobId===v.id).expired,true);
  const before=JSON.stringify(f.data),writes=f.writes;f.fail(true);a.throws(()=>call(),/INJECTED_BATCH_FAILURE/);a.equal(JSON.stringify(f.data),before);f.fail(false);
  a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);a.equal(call().operations.counts.RELEASED,1);a.equal(f.writes,writes+1);
