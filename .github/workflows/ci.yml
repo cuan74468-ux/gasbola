@@ -178,6 +178,7 @@ jobs:
           run_sql < "$candidate/ci-bootstrap.sql"
           for f in supabase/migrations/*.sql; do
             if [[ "$f" == "supabase/migrations/20261206112108_gasbola_f01_atomic_operations_and_receipt_status.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -210,4 +211,11 @@ jobs:
           run_sql < "$journal/apply.sql"
           run_sql < "$journal/test.sql"
           run_sql < "$journal/rollback.sql"
+          cmp "$journal/apply.sql" "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql"
+          cmp "$journal/rollback.sql" "supabase/rollback/20261206115539_gasbola_f01_server_recovery_journal_rollback.sql"
+          run_sql < "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql"
+          run_sql < "$journal/test.sql"
+          node scripts/journal-sporting-positive-ci.cjs | run_sql
+          run_sql < "supabase/rollback/20261206115539_gasbola_f01_server_recovery_journal_rollback.sql"
+          echo 'Applied journal migration and rollback passed'
           run_sql < "$atomic/rollback.sql"

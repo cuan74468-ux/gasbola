@@ -9,7 +9,8 @@ guard='supabase/migrations/20261206110657_gasbola_sporting_member_read_guard.sql
 rollback='supabase/rollback/20261206110657_gasbola_sporting_member_read_guard_rollback.sql'
 run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
 for f in supabase/migrations/*.sql; do
-  if [[ "$f" == "$guard" ]]; then continue; fi
+  # Direct-RPC regressions run before the journal revokes their execute grants.
+  if [[ "$f" == "$guard" || "$f" == "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql" ]]; then continue; fi
   printf 'Replay %s\n' "$f"
   run_sql < "$f"
 done
