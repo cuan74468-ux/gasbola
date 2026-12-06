@@ -28,3 +28,6 @@ Native three-dot disclosure moves fixture maintenance (reschedule, swap, replace
 
 ## Retirement of product match simulation
 Owner relayed Diki's explicit requirement: remove user-facing match simulations. Removed Match Lab, draft activity rehearsal, beta local match sheets, UI entry points, dispatch cases and dedicated CSS. Old tab-only `gb.beta.match.v1.` keys are purged without clearing other session storage. Official planning, real fixtures, tactical boards, official events, test fixtures, and isolated Cuan Hoki demo data remain. Browser regression asserts retired UI absence, selective cleanup, and zero writes before official play. Historical migration rehearsal scripts are developer-only evidence and not a product feature; retained. No database mutation.
+
+## Matchday reference step 3
+Focused agendas gain four panels: Skor & Klasemen, Tim & Jersey, Daftar Hadir, Linimasa Gol. Existing official match actions, standings, roster and attendance are reused; timeline derives only from recorded goals/own goals and labels final vs provisional. Focused completed-session MOTM uses an inline selection restricted to actual played participants, same mutation and authorization; general pages retain prior modal. No change to database or release policy. New navigation regression checks verify no mutations from navigation.

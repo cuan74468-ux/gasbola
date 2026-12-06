@@ -217,3 +217,13 @@
 .brand-app #dialog .gb-reference-add-fixture .gb-fixture-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:8px;margin:12px 0}
 .brand-app #dialog .gb-fixture-pair>label{min-width:0;margin:0}
 .brand-app #dialog .gb-fixture-pair>span{align-self:end;padding:14px 0;font-weight:700;color:var(--text-muted)}
+
+/* Matchday reference: four scoped work panels on a focused agenda. */
+.brand-app #screen .gb-matchday-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
+.brand-app #screen .gb-matchday-tabs button{min-height:48px;margin:0;white-space:normal;overflow-wrap:anywhere;font-size:.83rem}
+.brand-app #screen .gb-matchday-tabs button[aria-pressed=true]{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action)}
+.brand-app #screen .gb-matchday-tabs small{margin-left:4px;font-weight:700}
+.brand-app #screen .gb-matchday-pane[hidden]{display:none!important}
+.brand-app #screen .gb-session-award-form{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;align-items:end;width:100%;min-width:0}
+.brand-app #screen .gb-session-award-form label{min-width:0;margin:0}
+.brand-app #screen .gb-session-award-form button{min-height:44px;margin:0}
