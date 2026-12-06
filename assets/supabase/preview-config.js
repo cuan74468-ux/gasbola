@@ -1,4 +1,4 @@
-/* Committed data import: sign in and enter the read-only Supabase workspace. */
+/* Owner-approved sporting UAT only; not a permanent cutover or payment activation. */
 window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "enabled": true,
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
@@ -8,5 +8,12 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "workspaceEntry": true,
   "authEntry": true,
   "directDashboardOAuth": true,
-  "originalJerseyAssets": true
+  "originalJerseyAssets": true,
+  "originalWriteCandidate": true,
+  "originalMatchdayPilot": true,
+  "originalServerRecoveryCandidate": true,
+  "originalRequestStatus": true,
+  "originalAtomicGameCandidate": true,
+  "originalAtomicEditCandidate": true,
+  "originalAtomicSeasonCandidate": true
 });
