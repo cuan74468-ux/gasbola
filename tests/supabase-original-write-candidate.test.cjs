@@ -112,3 +112,16 @@ test('server journal reserves then executes atomic operation; independent device
  await first.api.mutateOriginal({...payload,rev:fresh.epoch,requestId:uuid(99)});
  a.equal(journal.get(uuid(99)).status,'COMMITTED');a.equal(calls.includes(rpc),false);
 });
+
+test('journal read uses the browser lock, clears only exact terminal marker, then reads current server pending',async()=>{
+ const storage=memoryStorage(),key='gb.original.pending.v1:'+user,other=uuid(98),rpc='create_club_internal_game_atomic',calls=[];storage.setItem(key,req);let locked=false;
+ const status=(requestId,state)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation:rpc});
+ const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{if(n==='get_original_workspace_rows')return {data:snapshot()};a.equal(n,'matchday_recovery_inspect');a.equal(locked,true);calls.push(args.p_request);return {data:args.p_request===req?status(req,'CANCELLED'):status(other,'PENDING')}}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalAtomicGameCandidate:true},url,storage,recoveryLock:async(uid,work)=>{a.equal(uid,user);a.equal(locked,false);locked=true;try{return await work()}finally{locked=false}}});
+ await api.readOriginalWorkspace();a.deepEqual(calls,[req,null]);a.equal(storage.getItem(key),null);a.equal(api.getOriginalRecovery().requestId,other);
+});
+test('sign-out during journal reservation never executes or clears the pending request',async()=>{
+ const storage=memoryStorage(),key='gb.original.pending.v1:'+user,operation='create_club_internal_game_atomic';let api;const calls=[];
+ const status=(id=null,state='NONE',op=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId:id,status:state,operation:op});
+ api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push(n);if(n==='get_original_workspace_rows')return {data:snapshot()};if(n==='matchday_recovery_inspect')return {data:status()};if(n==='matchday_recovery_reserve'){api.clear();return {data:status(args.p_args.p_request,'PENDING',operation)}}throw Error('unexpected RPC '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalAtomicGameCandidate:true},url,storage});
+ const v=await api.readOriginalWorkspace();await a.rejects(api.mutateOriginal(cmd('day.create',v.epoch,{date:'2027-01-02',time:'19:00',venue:'Arena',capacity:20,agendaPlan:{n:2,duration:20,count:1,format:'FRIENDLY',legs:1}})),/SESSION_CHANGED/);a.equal(calls.includes('matchday_recovery_execute'),false);a.equal(storage.getItem(key),req);
+});

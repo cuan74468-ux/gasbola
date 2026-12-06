@@ -35,24 +35,30 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   return data;
  }
  async function inspectJournal(request=null){return journalReply(unwrap(await client.rpc('matchday_recovery_inspect',{p_request:request})))}
- // The server journal is authoritative only for its three fenced operations.
- // An older local-only marker must never be cleared by an unrelated server result.
- async function journalSnapshot(uid){
-  let local;try{local=originalRecoveryRead(uid)}catch{return {blocked:true,requestId:null,available:false}}
-  const latest=await inspectJournal();
-  if(local!==null){
-   const exact=await inspectJournal(local);
-   if(exact.status!=='NONE'&&exact.requestId!==local)throw Error('INVALID_RESPONSE');
-   if(['COMMITTED','FAILED','CANCELLED'].includes(exact.status)){originalRecoveryClear(uid,local);originalUncertain=false;}
-   else return {blocked:true,requestId:local,available:true,cancellable:exact.status==='PENDING',legacy:exact.status==='NONE'};
-  }
-  return latest.status==='PENDING'?{blocked:true,requestId:latest.requestId,available:true,cancellable:true,legacy:false}:null;
+ // Serialize the local marker read/clear with writes in the same browser.
+ // Inspect exact first, then latest; a stale earlier PENDING must not block after cancellation.
+ async function journalSnapshot(uid,version){
+  return recoveryLock(uid,async()=>{
+   const assertSession=()=>{if(activeUser!==uid||generation!==version)throw Error('SESSION_CHANGED')};
+   assertSession();
+   let local;try{local=originalRecoveryRead(uid)}catch{return {blocked:true,requestId:null,available:false}}
+   if(local!==null){
+    const exact=await inspectJournal(local);assertSession();
+    if(exact.status!=='NONE'&&exact.requestId!==local)throw Error('INVALID_RESPONSE');
+    if(['COMMITTED','FAILED','CANCELLED'].includes(exact.status)){originalRecoveryClear(uid,local);originalUncertain=false;}
+    else return {blocked:true,requestId:local,available:true,cancellable:exact.status==='PENDING',legacy:exact.status==='NONE'};
+   }
+   const latest=await inspectJournal();assertSession();
+   return latest.status==='PENDING'?{blocked:true,requestId:latest.requestId,available:true,cancellable:true,legacy:false}:null;
+  });
  }
  async function runJournal(scope,call){
-  const req=call.args.p_request;
-  let reservation;
+  const req=call.args.p_request,version=generation;
+  const assertSession=()=>{if(originalScope!==scope||activeUser!==scope.userId||generation!==version)throw Error('SESSION_CHANGED')};
+  assertSession();let reservation;
   try{reservation=journalReply(unwrap(await client.rpc('matchday_recovery_reserve',{p_rpc:call.name,p_args:call.args})));}
   catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+  assertSession();
   if(reservation.requestId!==req){
    if(reservation.status!=='PENDING'){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
    // The server returned an existing pending request instead of reserving ours.
@@ -66,6 +72,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    try{result=journalReply(unwrap(await client.rpc('matchday_recovery_execute',{p_rpc:call.name,p_args:call.args})));}
    catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
   }
+  assertSession();
   if(result.requestId!==req||result.operation!==call.name||!['COMMITTED','FAILED','CANCELLED'].includes(result.status)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
   originalRecoveryClear(scope.userId,req);originalUncertain=false;
   if(result.status!=='COMMITTED'){originalScope=null;throw Error(result.status==='FAILED'?'MATCHDAY_SAVE_FAILED':'MATCHDAY_SAVE_CANCELLED')}
@@ -82,6 +89,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
     if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');
     return client.rpc(cancel?'matchday_recovery_cancel':'matchday_recovery_inspect',{p_request:marker.requestId});
    });
+   if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED');
    const j=journalReply(result);
    if(j.status==='NONE')return 'UNKNOWN';
    if(j.requestId!==marker.requestId)throw Error('INVALID_RESPONSE');
@@ -204,7 +212,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const file=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(match[0].objectName)});
   if(originalScope!==scope||!file||file.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');return file;
  }
- async function readOriginalWorkspace(onVerified){if(!identityOnly||config.originalReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');return guarded(async user=>{try{if(typeof onVerified==='function')onVerified()}catch{}const r=await client.rpc('get_original_workspace_rows');if(r.error)return r;const d=r.data;if(!d||d.contract!=='GASBOLA_ORIGINAL_ROWS_V1'||d.readOnly!==true||d.userId!==user.id)throw Error('INVALID_WORKSPACE_RESPONSE');if(!Array.isArray(d.clubs))throw Error('INVALID_WORKSPACE_RESPONSE');// Fetch membership revisions separately, never substitute player revision. Only candidate mode reads these.
+ async function readOriginalWorkspace(onVerified){if(!identityOnly||config.originalReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');return guarded(async user=>{const version=generation;try{if(typeof onVerified==='function')onVerified()}catch{}const r=await client.rpc('get_original_workspace_rows');if(r.error)return r;const d=r.data;if(!d||d.contract!=='GASBOLA_ORIGINAL_ROWS_V1'||d.readOnly!==true||d.userId!==user.id)throw Error('INVALID_WORKSPACE_RESPONSE');if(!Array.isArray(d.clubs))throw Error('INVALID_WORKSPACE_RESPONSE');// Fetch membership revisions separately, never substitute player revision. Only candidate mode reads these.
  if(config.originalWriteCandidate===true&&config.originalMembershipRead===true&&d.demo===false){
   const own=unwrap(await client.from('club_memberships').select('id,club_id,role,status,revision').eq('user_id',user.id).limit(501));
   if(!Array.isArray(own)||own.length>500||own.some(m=>!uuid(m.id)||!uuid(m.club_id)||!revision(m.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
@@ -243,7 +251,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(ext?.contract!=='GASBOLA_ORIGINAL_EXTENSION_V1'||ext.userId!==user.id||ext.paymentEnabled!==false||ext.platform!==d.platform||!['clubs','sparring','guestOffers','adminClubs','photoPreferences'].every(k=>Array.isArray(ext[k]))||ext.clubs.length>500||ext.sparring.length>1000||ext.guestOffers.length>1000||ext.adminClubs.length>1000||ext.photoPreferences.length>5000||ext.photoPreferences.some(z=>!uuid(z.playerId)||!uuid(z.clubId)||typeof z.visible!=='boolean'||!d.clubs.some(a=>a.id===z.clubId)||!d.players.some(p=>p.id===z.playerId&&p.club_id===z.clubId))||ext.clubs.some(z=>!d.clubs.some(a=>a.id===z.clubId))||ext.sparring.some(z=>!uuid(z.id)||!uuid(z.host_id)||!revision(z.revision))||ext.guestOffers.some(z=>!uuid(z.id)||!uuid(z.club_id)||!Number.isSafeInteger(z.remaining)||z.remaining<0)||(!d.platform&&ext.adminClubs.length)||ext.adminClubs.some(z=>!uuid(z.id)||!revision(z.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
   d.extension=ext;d.guestOffers=ext.guestOffers;
  }
- const serverRecovery=journalEnabled()&&d.demo===false?await journalSnapshot(user.id):null;
+ const serverRecovery=journalEnabled()&&d.demo===false?await journalSnapshot(user.id,version):null;
+ if(version!==generation||activeUser!==user.id)throw Error('SESSION_CHANGED');
  originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch,serverRecovery};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
  async function readWorkspace(club=null,onVerified){
   if(!identityOnly||config.workspaceReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');
