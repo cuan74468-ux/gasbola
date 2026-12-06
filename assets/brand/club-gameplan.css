@@ -189,3 +189,20 @@
 .brand-app #screen .gb-session-awards .gb-pagination{margin-top:4px}
 @media(max-width:350px){.brand-app #screen .gb-award-row{grid-template-columns:minmax(0,1fr) minmax(0,min(40%,108px))}}
 .brand-app #screen .gb-award-row:not(:has(>button)){grid-template-columns:minmax(0,1fr)}
+
+/* Matchday reference step 1 — official cards, shared across accounts and transports. */
+.brand-app #screen .gb-official-match .gb-reference-score{background:transparent;color:var(--text-chrome);border:0;padding:10px 0;align-items:start;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:8px}
+.brand-app #screen .gb-reference-score .gb-match-side{display:grid;justify-items:center;align-content:start;gap:8px;min-width:0}
+.brand-app #screen .gb-reference-score .gb-squad-name{font-size:.86rem;font-weight:700;gap:7px}
+.brand-app #screen .gb-reference-score .gb-squad-badge{border-radius:50%;width:42px;height:42px}
+.brand-app #screen .gb-reference-score .score{align-self:center;background:#27352f;color:#f7fffb;border:0;border-radius:8px;padding:8px 12px;font-size:clamp(1.5rem,5vw,2rem)}
+.brand-app #screen .gb-reference-score .gb-match-side>button{width:auto;max-width:100%;min-height:40px;margin:0;padding:5px 9px;border-radius:20px;background:transparent;color:var(--text-chrome);border:1px solid var(--border-metallic);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+.brand-app #screen .gb-official-match .gb-match-status[data-status="FINISHED"]{color:#fff;background:#197447;border-radius:6px;padding:4px 7px;font-size:.72rem;font-weight:700}
+.brand-app #dialog:has(.gb-reference-event-form):not(.gb-config-page)>header{background:var(--gb-event-team,#20513e);color:var(--gb-event-on-team,#fff);border-radius:10px 10px 0 0}
+.brand-app #dialog:has(.gb-reference-event-form):not(.gb-config-page)>header :is(h2,#close){color:var(--gb-event-on-team,#fff)}
+.brand-app #dialog .gb-reference-event-form .gb-form-heading{padding:6px 0;margin:0 0 8px}
+.brand-app #dialog .gb-reference-event-form .gb-form-heading small{display:none}
+.brand-app #dialog .gb-reference-event-form .gb-activity{grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:4px}
+.brand-app #dialog .gb-reference-event-form .gb-activity>label>span{font-size:.72rem;min-height:44px;padding:4px 2px}
+.brand-app #dialog .gb-reference-event-form .gb-activity>label>input:checked+span{background:var(--gb-event-team,#20513e);color:var(--gb-event-on-team,#fff);border-color:var(--gb-event-team,#20513e)}
+@media(max-width:390px){.brand-app #screen .gb-reference-score{gap:4px}.brand-app #screen .gb-reference-score .score{padding:7px 8px}.brand-app #dialog .gb-reference-event-form .gb-event-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
