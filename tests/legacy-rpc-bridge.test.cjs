@@ -64,3 +64,12 @@ test('atomic Internal Game candidate maps one request and remains disabled by de
  c.club.role='MATCH_ADMIN';a.equal(compileRaw(p,c,{atomicGame:true}).name,x.name);
  c.club.workspace_kind='DEMO';a.throws(()=>compileRaw(p,c,{atomicGame:true}),/FORBIDDEN/);
 });
+
+test('flexible plan uses empty canonical format and generates competition without false mismatch',()=>{
+ const c=fixture(),prep={playersPerTeam:5,teams:[{label:'Red',color:'#ff0000'},{label:'Blue',color:'#0000ff'}]};
+ c.agendas[0]={...c.agendas[0],kind:'INTERNAL_MATCH',starts_at:'2027-01-02T19:00:00+07:00',venue:'Pitch',plan_teams:2,plan_duration_minutes:20,plan_match_count:3,plan_format:'',plan_legs:1,team_preparation:prep};
+ const save=compile(cmd('plan.configure',{dayId:'agenda-old',preparation:prep}),c);a.equal(save.args.p_format,'');
+ const p=cmd('competition.create',{dayId:'agenda-old',name:'Mabar 02-01-2027',venue:'Pitch',days:[{date:'2027-01-02',time:'19:00'}],n:2,count:3,duration:20,format:'',legs:1});
+ a.equal(compile(p,c).name,'generate_club_competition');a.equal(compile({...p,format:'CUSTOM'},c).name,'generate_club_competition');
+ c.agendas[0].plan_format='TOURNAMENT';a.equal(compile(cmd('plan.configure',{dayId:'agenda-old',preparation:prep}),c).args.p_format,'TOURNAMENT');
+});
