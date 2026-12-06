@@ -31,3 +31,5 @@ Owner relayed Diki's explicit requirement: remove user-facing match simulations.
 
 ## Matchday reference step 3
 Focused agendas gain four panels: Skor & Klasemen, Tim & Jersey, Daftar Hadir, Linimasa Gol. Existing official match actions, standings, roster and attendance are reused; timeline derives only from recorded goals/own goals and labels final vs provisional. Focused completed-session MOTM uses an inline selection restricted to actual played participants, same mutation and authorization; general pages retain prior modal. No change to database or release policy. New navigation regression checks verify no mutations from navigation.
+
+Matchday follow-up: prior regression identified unequal goal button geometry in the official result view. Buttons now use short team-letter captions, full accessible team labels and equal 44px touch targets. External result content remains accessible in the scores panel. Empty unrelated competition cards are hidden. No backend changes.
