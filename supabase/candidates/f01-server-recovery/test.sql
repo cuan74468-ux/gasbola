@@ -39,7 +39,7 @@ BEGIN
  BEGIN PERFORM public.matchday_recovery_reserve('manage_club_finance',args);RAISE EXCEPTION 'FINANCE_ROUTE_ACCEPTED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.matchday_recovery_reserve(rpc,args||'{"extra":true}');RAISE EXCEPTION 'EXTRA_ARG_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  -- Additional roster and attendance routes, including omitted optional values.
- a:=jsonb_build_object('p_club','32100000-0000-4000-8000-000000000001','p_request',gen_random_uuid(),'p_player',gen_random_uuid(),'p_action','CREATE','p_expected_revision',-1,'p_name','Synthetic player','p_position','FW');
+ a:=jsonb_build_object('p_club','32100000-0000-4000-8000-000000000001','p_request',gen_random_uuid(),'p_player',gen_random_uuid(),'p_action','ADD','p_expected_revision',-1,'p_name','Synthetic player','p_position','FW');
  IF public.matchday_recovery_reserve('manage_club_manual_roster',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('manage_club_manual_roster',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'ROSTER_DISPATCH'; END IF;
  a:=jsonb_build_object('p_club','32100000-0000-4000-8000-000000000001','p_request',gen_random_uuid(),'p_agenda',req,'p_player',a->>'p_player','p_status','PRESENT','p_expected_revision',-1,'p_reason','Synthetic attendance');
  IF public.matchday_recovery_reserve('set_agenda_attendance',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('set_agenda_attendance',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'ATTENDANCE_DISPATCH'; END IF;
