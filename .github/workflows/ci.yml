@@ -218,4 +218,11 @@ jobs:
           node scripts/journal-sporting-positive-ci.cjs | run_sql
           run_sql < "supabase/rollback/20261206115539_gasbola_f01_server_recovery_journal_rollback.sql"
           echo 'Applied journal migration and rollback passed'
+          run_sql < "$journal/apply.sql"
+          onboarding=supabase/candidates/canonical-club-onboarding
+          run_sql < "$onboarding/apply.sql"
+          run_sql < "$onboarding/test.sql"
+          run_sql < "$onboarding/rollback.sql"
+          run_sql < "$journal/test.sql"
+          run_sql < "$journal/rollback.sql"
           run_sql < "$atomic/rollback.sql"
