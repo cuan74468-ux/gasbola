@@ -16,6 +16,19 @@ insert into public.club_agendas(id,club_id,kind,starts_at,venue,capacity,status,
 do $$ declare c uuid:='39400000-0000-4000-8000-000000000001'; a uuid:='79400000-0000-4000-8000-000000000001'; owner_id uuid:='19400000-0000-4000-8000-000000000001'; b1 uuid:='19400000-0000-4000-8000-000000000002'; b2 uuid:='19400000-0000-4000-8000-000000000003'; g1 uuid; g2 uuid; o1 uuid; o2 uuid; req uuid:=gen_random_uuid(); r jsonb; pay jsonb;
 begin
  perform set_config('request.jwt.claim.sub',owner_id::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'session_id','29400000-0000-4000-8000-000000000001','is_anonymous',false)::text,true);
+ -- A later migration requires a checked merchant before publishing. Use real
+ -- submit/review functions and a distinct synthetic reviewer; never bypass the binding.
+ insert into auth.users(id,aud,role,email,is_anonymous) values
+ ('19400000-0000-4000-8000-000000000004','authenticated','authenticated','paid-reviewer@example.invalid',false);
+ insert into auth.sessions(id,user_id,not_after) values
+ ('29400000-0000-4000-8000-000000000004','19400000-0000-4000-8000-000000000004',now()+interval '1 hour');
+ insert into gasbola_private.platform_admins(user_id,active) values('19400000-0000-4000-8000-000000000004',true);
+ r:=public.submit_club_merchant(c,gen_random_uuid(),-1,'Synthetic paid merchant','test-paid-merchant-194');
+ perform set_config('request.jwt.claim.sub','19400000-0000-4000-8000-000000000004',true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub','19400000-0000-4000-8000-000000000004','session_id','29400000-0000-4000-8000-000000000004','is_anonymous',false)::text,true);
+ perform gasbola_private.review_club_merchant(c,(r->>'id')::uuid,gen_random_uuid(),'MANUALLY_CHECKED','Synthetic test review');
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'session_id','29400000-0000-4000-8000-000000000001','is_anonymous',false)::text,true);
  perform public.save_paid_mabar_draft(c,a,gen_random_uuid(),0,-1,'Paid Test',25000,1);
  r:=gasbola_private.paid_mabar_transition(c,a,gen_random_uuid(),'PUBLISH','{"draftRevision":0}');if r->>'status'<>'PUBLISHED' then raise exception 'PUBLISH_FAILED';end if;
  perform set_config('request.jwt.claim.sub',b1::text,true);perform set_config('request.jwt.claims',jsonb_build_object('sub',b1,'session_id','29400000-0000-4000-8000-000000000002','is_anonymous',false)::text,true);
