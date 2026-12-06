@@ -14,7 +14,7 @@ SELECT set_config('request.jwt.claims','{"sub":"12100000-0000-4000-8000-00000000
 DO $body$
 DECLARE req uuid:=gen_random_uuid(); cancelled uuid:=gen_random_uuid(); bad uuid:=gen_random_uuid();
  rpc text:='create_club_internal_game_atomic';
- args jsonb:=jsonb_build_object('p_request',req,'p_club','32100000-0000-4000-8000-000000000001','p_starts_at',now()+interval '2 days','p_venue','Private arena','p_capacity',20,'p_goalkeeper_capacity',null,'p_waitlist_enabled',true,'p_player_fee',0,'p_goalkeeper_fee',0,'p_teams',2,'p_duration',20,'p_count',1,'p_format','FRIENDLY','p_legs',1,'p_preparation',null);
+ args jsonb:=jsonb_build_object('p_request',req,'p_club','32100000-0000-4000-8000-000000000001','p_starts_at',((now() AT TIME ZONE 'Asia/Jakarta')::date+2+time '18:00') AT TIME ZONE 'Asia/Jakarta','p_venue','Private arena','p_capacity',20,'p_goalkeeper_capacity',null,'p_waitlist_enabled',true,'p_player_fee',0,'p_goalkeeper_fee',0,'p_teams',2,'p_duration',20,'p_count',1,'p_format','FRIENDLY','p_legs',1,'p_preparation',null);
  a jsonb; result jsonb;
 BEGIN
  IF public.matchday_recovery_inspect(NULL)->>'status'<>'NONE' THEN RAISE EXCEPTION 'INITIAL_STATE'; END IF;
