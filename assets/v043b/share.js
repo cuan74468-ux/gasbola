@@ -26,4 +26,33 @@ function clubShareOutput(caption,demo=false,links=[]){
  const prefix=demo?'[DEMO — DATA FIKTIF]\n\n':'';
  return prefix+body+(demo||!links.length?'':'\n\n'+links.join('\n'));
 }
-const api={targets,mount,supported,clubCaption,clubStyles,clubShareOutput};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
+// Public content types are closed and distinct from private invitations and official publication.
+const publicationKinds=Object.freeze({
+ 'Bagikan hasil':'match-result','Bagikan skor':'match-result','Bagikan jadwal':'agenda',
+ 'Bagikan rekap kompetisi':'competition-recap','Bagikan Open Mabar':'open-mabar',
+ 'Bagikan profil pemain':'player-profile','Bagikan statistik':'player-stats'
+});
+function editorialCaption(kind,source,style='editorial'){
+ const lines=String(source||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+ // Keep complete facts; short form changes layout only, never truncates scores, dates or fees.
+ if(style==='compact')return lines.join('\n');
+ if(lines.length<2)return lines.join('');
+ const first=lines.shift(),heading=kind==='agenda'?'Agenda pertandingan':kind==='match-result'?'':kind==='competition-recap'?'Rekap kompetisi':kind==='open-mabar'?'':kind==='player-profile'?'Profil pemain':kind==='player-stats'?'Catatan performa':kind==='tactics'?'Rencana permainan':'';
+ return [first,heading&&!lines.some(x=>x.toLowerCase()===heading.toLowerCase())?heading:'',lines.join('\n')].filter(Boolean).join('\n\n');
+}
+function posterCaption(model){
+ const name=String(model?.name||'').trim(),context=[model?.scope,model?.city].filter(Boolean).map(String).join(' · ');
+ const heading=String(model?.kicker||'').trim();
+ return [name,heading&&heading!=='GASBOLA'?heading:'',context].filter(Boolean).join('\n\n');
+}
+function protectedCaption(text,demo=false,links=[]){
+ const clean=String(text||'').replace(/^\s*\[DEMO — DATA FIKTIF\]\s*/i,'').trim();
+ return clubShareOutput(clean,demo,links);
+}
+function captionTools(rootNode,field,{variants,active=()=>true,onChange=()=>{},initial='editorial'}){
+ let selected=initial,generated=field.value;rootNode.replaceChildren();
+ const group=document.createElement('div');group.className='gb-caption-style';group.setAttribute('role','group');group.setAttribute('aria-label','Gaya caption');
+ const buttons=Object.keys(variants).map(key=>{const b=document.createElement('button');b.type='button';b.textContent=key==='editorial'?'Redaksional':'Ringkas';b.setAttribute('aria-pressed',String(key===selected));b.onclick=()=>{if(!active()||key===selected)return;if(field.value!==generated&&!confirm('Ganti caption yang sudah Anda edit?'))return;selected=key;generated=variants[key]();field.value=generated;for(const [k,el] of buttons)el.setAttribute('aria-pressed',String(k===selected));onChange()};group.append(b);return [key,b]});
+ const ai=document.createElement('div');ai.className='gb-caption-ai';const btn=document.createElement('button');btn.type='button';btn.disabled=true;btn.textContent='Hasilkan dengan AI';const note=document.createElement('small');note.textContent='Segera hadir';ai.append(btn,note);rootNode.append(group,ai);
+}
+const api={targets,mount,supported,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);

@@ -205,17 +205,17 @@ window.GBPlayerPoster = (() => {
       '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor">'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
       '<div class="gb-adjustments"></div><button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
-      '<label class="gb-caption-label">Caption<textarea class="gb-studio-caption" rows="3" maxlength="600"></textarea></label><p class="bulletin-note">JPG 1080 × 1350 · pengaturan karya berlaku di sesi ini. Periksa izin foto sebelum membagikan.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div></div>';
+      '<div class="gb-poster-caption-tools"></div><label class="gb-caption-label">Caption<textarea class="gb-studio-caption" rows="4" maxlength="600"></textarea></label><p class="bulletin-note">JPG 1080 × 1350 · pengaturan karya berlaku di sesi ini. Periksa izin foto sebelum membagikan.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div></div>';
     const img=root.querySelector('img'), status=root.querySelector('[role=status]'), input=root.querySelector('input[type=file]'),
       fit=root.querySelector('select'), remove=root.querySelector('.remove-pose'), link=root.querySelector('a'),captionField=root.querySelector('.gb-studio-caption');
     img.alt=description(model);link.download=filename;
     let chosen=remembered?.src || '', picture=null, revision=0, pending=false, frame=0, lastSrc='';
-    const shareOptions=root.querySelector('.poster-share-options'),baseCaption=model.name+' · '+(model.kicker||'GASBOLA')+' · GASBOLA';
-    captionField.value=baseCaption;fit.value=remembered?.fit || 'whole';
+    const shareOptions=root.querySelector('.poster-share-options'),baseCaption=GBShare.posterCaption(model);
+    captionField.value=baseCaption;fit.value=remembered?.fit || 'whole';GBShare.captionTools(root.querySelector('.gb-poster-caption-tools'),captionField,{variants:{editorial:()=>baseCaption,compact:()=>baseCaption.split(/\n+/).filter(Boolean).join(' · ')},active:()=>root.isConnected&&active(),onChange:()=>captionField.dispatchEvent(new Event('input'))});
     function current(n){return n===revision && root.isConnected && active();}
     const adjustments=controls(root.querySelector('.gb-adjustments'),remembered?.adjust,()=>schedule());
     const drag=root.querySelector('.gb-drag-mode');drag.disabled=true;drag.onclick=()=>{const on=drag.getAttribute('aria-pressed')!=='true';drag.setAttribute('aria-pressed',String(on));img.classList.toggle('gb-drag-active',on)};adjustments.enable(false);adjustments.drag(img,()=>!!picture&&!pending&&drag.getAttribute('aria-pressed')==='true'&&root.isConnected&&active());
-    function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:(model.demo?'[DEMO — DATA FIKTIF] ':'')+captionField.value,title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
+    function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:GBShare.protectedCaption(captionField.value,model.demo),title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
     function render(n){
       if(!current(n)||pending)return;const adjust=adjustments.value(),src=draw(model,picture,fit.value==='fill',adjust);
       lastSrc=src;img.src=src;img.hidden=false;root.querySelector('.gb-studio-placeholder').hidden=true;link.href=src;link.hidden=false;remove.hidden=!chosen;status.textContent='';

@@ -13,3 +13,7 @@
 .brand-app #dialog .gb-caption-demo{margin:0}
 .gb-caption-composer #shareTargets>p.muted{font-size:11px;line-height:1.4;margin:6px 0}
 @media(min-width:768px){.gb-caption-style{grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* Reusable caption tools in recruitment, posters and publication panels. */
+#gbPublicationTools,#gbRecruitCaptionTools,.gb-poster-caption-tools{display:grid;gap:7px;min-width:0;margin-bottom:6px}
+#gbPublicationTools .gb-caption-style,#gbRecruitCaptionTools .gb-caption-style,.gb-poster-caption-tools .gb-caption-style{grid-template-columns:repeat(2,minmax(0,1fr))}
