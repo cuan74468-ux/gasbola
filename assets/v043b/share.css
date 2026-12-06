@@ -1,2 +1,15 @@
 .share-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}.share-actions>*{min-height:44px;max-width:100%;overflow-wrap:anywhere}.share-preview{width:100%;height:auto;display:block}.poster-share-options{margin-top:8px}.share-actions button:disabled{opacity:.55}
 .social-field{border:1px solid #d4ded4;border-radius:8px;margin:10px 0;padding:8px 12px;min-width:0}.social-field legend{font-weight:650;padding:0 4px}.share-copy-fallback{width:100%;min-height:100px}.share-actions a{overflow-wrap:anywhere}
+/* Club caption composer, scoped to the share panel. */
+.gb-caption-composer{display:grid;gap:9px;min-width:0}
+.gb-caption-style{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.brand-app #dialog .gb-caption-style button{margin:0;min-height:44px;padding:7px 8px;white-space:normal;line-height:1.25;font-size:12px;border-radius:8px}
+.brand-app #dialog .gb-caption-style button[aria-pressed=true]{background:#08794d!important;color:#fff!important;border-color:#08794d!important}
+.gb-caption-ai{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand-app #dialog .gb-caption-ai button{margin:0;min-height:44px;padding:7px 10px;font-size:12px;opacity:.7;box-shadow:none}
+.gb-caption-ai small,.gb-caption-label small,.brand-app #dialog .gb-caption-demo{font-size:11px;color:var(--text-muted)}
+.gb-caption-label{display:flex!important;align-items:center;justify-content:space-between;margin:0!important;font-weight:650}
+.brand-app #dialog .gb-caption-composer #shareText{min-height:172px;max-height:42vh;font:inherit;font-size:13px;line-height:1.5;resize:vertical;margin:0;box-sizing:border-box}
+.brand-app #dialog .gb-caption-demo{margin:0}
+.gb-caption-composer #shareTargets>p.muted{font-size:11px;line-height:1.4;margin:6px 0}
+@media(min-width:768px){.gb-caption-style{grid-template-columns:repeat(4,minmax(0,1fr))}}
