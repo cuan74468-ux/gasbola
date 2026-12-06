@@ -22,7 +22,7 @@ function color(v){need(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v));return v.
 function plain(v,keys){need(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k)),'UNMAPPED_LEGACY_FIELD');return v}
 function fields(p,keys){need(Object.keys(p).every(k=>['action','clubId','rev','requestId',...keys].includes(k)),'UNMAPPED_LEGACY_FIELD')}
 function get(rows,key,club){const found=(rows||[]).filter(r=>r.legacyId===key&&r.club_id===club);need(found.length===1,'FORBIDDEN');return found[0]}
-function compile(p,c){
+function compile(p,c,options={}){
  need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action)||extensionActions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
  const request=id(p.requestId),actor=id(c.userId);
  const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
@@ -194,6 +194,17 @@ function compile(p,c){
  if(p.action==='day.create'||p.action==='day.edit'){
   const create=p.action==='day.create',a=create?null:get(c.agendas,p.dayId,club);
   fields(p,['dayId','date','time','venue','capacity','goalkeeperCap','waitlistEnabled','playerFee','goalkeeperFee','external','agendaPlan','preparation','agendaFormat','agendaTeams','agendaDuration','agendaCount','agendaLegs']);
+  if(create&&p.agendaPlan&&options.atomicGame===true){
+   need(!p.external,'INVALID_INPUT');const q=plain(p.agendaPlan,['n','duration','count','format','legs']);
+   const n=num(q.n,2,8),cap=num(p.capacity,2,100),gk=p.goalkeeperCap??null,fmt=q.format??'';
+   need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+   let preparation=null;
+   if(p.preparation!=null){const z=plain(p.preparation,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n);
+    const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+    need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+   }
+   return out('create_club_internal_game_atomic',{p_club:club,p_starts_at:stamp(p.date,p.time),p_venue:str(p.venue,1,160),p_capacity:cap,p_goalkeeper_capacity:gk===null?null:num(gk,0,cap),p_waitlist_enabled:bool(p.waitlistEnabled??true),p_player_fee:num(p.playerFee??0,0,10000000),p_goalkeeper_fee:num(p.goalkeeperFee??0,0,10000000),p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_preparation:preparation});
+  }
   need(!p.agendaPlan&&!p.preparation,'ATOMIC_PLAN_NOT_MAPPED');need(p.agendaPlan!==null||a?.plan_teams==null,'ATOMIC_PLAN_NOT_MAPPED');
   const ext=p.external===undefined?(a?.kind==='EXTERNAL_MATCH'?{opponent:a.opponent_name,playersPerTeam:a.external_players_per_team}:null):p.external;
   if(ext)plain(ext,['opponent','playersPerTeam']);
@@ -290,12 +301,12 @@ function inventory(domain,frontend){
  return {commands,transport,compiled:commands.filter(a=>actions.includes(a)),extensionCandidate:commands.filter(a=>extensionActions.includes(a)),unmapped:commands.filter(a=>!actions.includes(a)&&!extensionActions.includes(a)),fullParity:false};
 }
 // Raw snapshot only: user-facing IDs are canonical UUIDs, never original GAS IDs.
-function compileSnapshot(p,d,epoch){
+function compileSnapshot(p,d,epoch,options={}){
  need(d?.contract==='GASBOLA_ORIGINAL_ROWS_V1'&&d.readOnly===true&&d.demo===false,'FORBIDDEN');
  need(['clubs','players','agendas','seasons','attendance'].every(k=>Array.isArray(d[k])),'INVALID_WORKSPACE_RESPONSE');
  const clubs=d.clubs.filter(x=>x.id===p.clubId);need(clubs.length<=1,'INTEGRITY');
  const cl=clubs[0], map=rows=>rows.map(x=>({...x,legacyId:x.id}));
- return compile(p,{legacyRev:epoch,userId:d.userId,extension:d.extension,allClubs:d.clubs,ownMemberships:d.ownMemberships||[],ownGuests:d.ownGuests||[],guestOffers:d.guestOffers||[],directory:d.directory||[],platform:d.platform===true,reviewClubs:d.reviewClubs||[],roleRequests:d.roleRequests||[],profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,cycles:map(d.cycles||[]),dues:map(d.dues||[]),cash:map(d.cash||[]),memberships:d.memberships||[],guests:map(d.guests||[]),externalResults:d.externalResults||[],externalPlayers:d.externalPlayers||[],formationDrafts:d.formationDrafts||[],competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]});
+ return compile(p,{legacyRev:epoch,userId:d.userId,extension:d.extension,allClubs:d.clubs,ownMemberships:d.ownMemberships||[],ownGuests:d.ownGuests||[],guestOffers:d.guestOffers||[],directory:d.directory||[],platform:d.platform===true,reviewClubs:d.reviewClubs||[],roleRequests:d.roleRequests||[],profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,cycles:map(d.cycles||[]),dues:map(d.dues||[]),cash:map(d.cash||[]),memberships:d.memberships||[],guests:map(d.guests||[]),externalResults:d.externalResults||[],externalPlayers:d.externalPlayers||[],formationDrafts:d.formationDrafts||[],competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]},options);
 }
 return Object.freeze({compile,compileSnapshot,inventory,actions,extensionActions});
 
