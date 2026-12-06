@@ -486,17 +486,6 @@
 .gb-owner-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .brand-app #dialog .gb-owner-module-grid button{display:flex;align-items:center;gap:8px;text-align:left;min-height:48px;min-width:0;margin:0;white-space:normal}
 .gb-owner-lab-entry{margin-top:14px;padding-top:12px;border-top:1px solid var(--border-metallic)}
-.gb-match-lab{max-width:640px;margin:auto;display:grid;gap:12px}
-.gb-lab-label{font-size:.8rem;font-weight:700;color:var(--text-muted)}
-.gb-lab-score{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;background:#202020;color:#eee;padding:12px;border-radius:6px}
-.gb-lab-score label{color:#eee;margin:0;min-width:0}
-.gb-lab-score input{width:100%;min-width:0;box-sizing:border-box}
-.gb-lab-side{text-align:center;min-width:0}
-.gb-lab-side output,.gb-lab-clock{display:block;font-size:clamp(2rem,8vw,4rem);font-weight:800;font-variant-numeric:tabular-nums;text-align:center}
-.gb-lab-side output{color:#75e0a9}
-.gb-lab-side>div,.gb-lab-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
-.brand-app #dialog .gb-lab-side button,.brand-app #dialog .gb-lab-actions button{min-width:0;margin:0;min-height:44px;white-space:normal}
-.gb-lab-clock{background:var(--bg-elevated);padding:8px}
 @media(max-width:767px){.gb-owner-module-grid:has(>button:nth-child(odd):last-child){grid-template-columns:minmax(0,1fr)}}
 
 /* Creator dashboard: identity, club achievements, distinct work areas. Home only. */
@@ -563,11 +552,11 @@
 .brand-app #screen .gb-match-event-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px;align-items:start}
 .brand-app #screen .gb-match-card .gb-match-primary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
 .brand-app #screen .gb-match-card .gb-match-primary button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:44px}
-.brand-app #screen .gb-match-team-events h4,.brand-app #screen .gb-match-team-events .row,.brand-app #screen .gb-match-team-events .row>div,.brand-app #screen .gb-match-team-events .actions,.brand-app #screen .gb-match-team-events .gb-beta-event-tools{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.brand-app #screen .gb-match-team-events h4,.brand-app #screen .gb-match-team-events .row,.brand-app #screen .gb-match-team-events .row>div,.brand-app #screen .gb-match-team-events .actions{min-width:0;max-width:100%;overflow-wrap:anywhere}
 .brand-app #screen .gb-match-team-events .row{display:flex;flex-direction:column;align-items:stretch;gap:4px;padding:6px 0}
 .brand-app #screen .gb-match-team-events .row>div:first-child{flex:0 1 auto}
-.brand-app #screen .gb-match-team-events .actions,.brand-app #screen .gb-match-team-events .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px}
-.brand-app #screen .gb-match-team-events .actions button,.brand-app #screen .gb-match-team-events .gb-beta-event-tools button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
+.brand-app #screen .gb-match-team-events .actions{display:flex;flex-wrap:wrap;gap:4px}
+.brand-app #screen .gb-match-team-events .actions button{min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere;min-height:44px}
 .brand-app #screen .gb-match-event-groups>section:nth-child(n+3){grid-column:1/-1}
 .brand-app #screen .gb-match-team-events{min-width:0;border-top:1px solid var(--border-metallic);padding-top:8px}
 .brand-app #screen .gb-match-team-events h4{display:flex;align-items:center;gap:6px;font-size:.84rem;margin:0 0 5px}
@@ -593,18 +582,9 @@
 .brand-app #screen .gb-plan-entry{padding:12px;margin:10px 0;border:1px solid var(--border-metallic);border-inline-start:4px solid var(--gb-blue);border-radius:8px;background:var(--bg-elevated);min-width:0}
 .brand-app #screen .gb-plan-entry h4{margin:0 0 6px;font-size:1rem;line-height:1.2}
 .brand-app #screen .gb-plan-entry p{margin:5px 0;overflow-wrap:anywhere}
-.brand-app #screen .gb-optional-rehearsal{margin:8px 0;padding:6px 0}
-.brand-app #screen .gb-optional-rehearsal summary{font-size:.8rem;color:var(--text-muted);cursor:pointer;min-height:44px;align-content:center}
 .brand-app #screen [data-gb-results],.brand-app #screen .card:has(>[data-gb-results]){scroll-margin-top:88px}
 
 /* Tab-local beta scoring, no simulation navigation. */
-.brand-app #screen .gb-beta-label{padding:10px;border-inline-start:3px solid var(--gb-amber);font-size:.8rem;color:var(--text-chrome);background:var(--bg-elevated);overflow-wrap:anywhere}
-.brand-app #screen .gb-beta-goals{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
-.brand-app #screen .gb-beta-goals button{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
-.brand-app #screen .gb-beta-event{display:flex;flex-wrap:wrap;align-items:center;gap:6px;border-top:1px solid var(--border-metallic);padding:6px 0;min-width:0;font-size:.8rem}
-.brand-app #screen .gb-beta-event>div:first-child{flex:1 1 110px;min-width:0;overflow-wrap:anywhere}
-.brand-app #screen .gb-beta-event-tools{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
-.brand-app #screen .gb-beta-event-tools button{min-height:44px;white-space:normal}
 
 /* P0: pair the teams, including narrow phones; avoid inherited section margins. */
 .brand-app #screen .gb-match-card .gb-match-event-groups{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:start;justify-items:stretch;width:100%;min-width:0;box-sizing:border-box}
@@ -612,4 +592,3 @@
 .brand-app #screen .gb-match-card .gb-match-event-groups>.gb-match-team-events:nth-child(1){grid-column:1;grid-row:1}
 .brand-app #screen .gb-match-card .gb-match-event-groups>.gb-match-team-events:nth-child(2){grid-column:2;grid-row:1}
 .brand-app #screen .gb-match-card .gb-match-primary{grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(44px,auto)}
-.brand-app #screen .gb-beta-clock{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px;margin:8px 0}.brand-app #screen .gb-beta-clock strong{font-variant-numeric:tabular-nums;min-width:4em;text-align:center}.brand-app #screen .gb-beta-clock button{min-height:44px;white-space:normal}.brand-app #screen .gb-beta-fixture .gb-match-team-events>button{min-height:44px;white-space:normal;width:100%}
