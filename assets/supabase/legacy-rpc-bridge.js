@@ -22,7 +22,7 @@ function color(v){need(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v));return v.
 function plain(v,keys){need(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k)),'UNMAPPED_LEGACY_FIELD');return v}
 function fields(p,keys){need(Object.keys(p).every(k=>['action','clubId','rev','requestId',...keys].includes(k)),'UNMAPPED_LEGACY_FIELD')}
 function get(rows,key,club){const found=(rows||[]).filter(r=>r.legacyId===key&&r.club_id===club);need(found.length===1,'FORBIDDEN');return found[0]}
-function compile(p,c){
+function compile(p,c,options={}){
  need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action)||extensionActions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
  const request=id(p.requestId),actor=id(c.userId);
  const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
@@ -158,7 +158,7 @@ function compile(p,c){
  }
  if(['season.plan','plan.configure','plan.formation','competition.create'].includes(p.action)){
   const isSeason=Boolean(p.seasonId);need(isSeason!==Boolean(p.dayId));const parent=get(isSeason?c.seasons:c.agendas,isSeason?p.seasonId:p.dayId,club),parentId=id(parent.id),revision=rev(parent.revision);
-  const n=parent.plan_teams,format=v=>{const z=v===''?'CUSTOM':v;need(['CUSTOM','FRIENDLY','TROFEO','FOURFEO','LEAGUE_TABLE'].includes(z));return z};
+  const n=parent.plan_teams,format=v=>{const z=v==='CUSTOM'?'':v;need(['','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(z));return z};
   const cleanDays=days=>{need(Array.isArray(days)&&days.length>=1&&days.length<=120);const v=days.map(d=>{plain(d,['date','time']);stamp(d.date,d.time);return {date:d.date,time:d.time}});need(new Set(v.map(d=>d.date)).size===v.length);return v.sort((a,b)=>a.date.localeCompare(b.date))};
   const prep=(v,count)=>{if(v==null)return null;plain(v,['playersPerTeam','teams']);need(Array.isArray(v.teams)&&v.teams.length===count);const teams=v.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});need(new Set(teams.map(t=>t.label.toLowerCase())).size===teams.length);return {playersPerTeam:num(v.playersPerTeam,5,11),teams}};
   const oldDays=isSeason?parent.plan_days:null;
@@ -180,7 +180,7 @@ function compile(p,c){
    return out('manage_club_formation_draft',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_revision:revision,p_slot:Number(p.teamId.slice(1)),p_action:'SAVE',p_points:points});
   }
   fields(p,['seasonId','dayId','name','venue','kind','days','n','count','duration','format','legs']);
-  need(n!=null,'PLAN_REQUIRED');need(p.n===n&&p.count===existing.count&&p.duration===existing.duration&&format(p.format??'')===existing.format&&(p.legs??1)===existing.legs,'PLAN_MISMATCH');
+  need(n!=null,'PLAN_REQUIRED');need(p.n===n&&p.count===existing.count&&p.duration===existing.duration&&format(p.format??'')===format(existing.format)&&(p.legs??1)===existing.legs,'PLAN_MISMATCH');
   let days,name,venue;if(isSeason){days=cleanDays(oldDays);name=parent.name;venue=parent.plan_venue}else{const local=new Date(Date.parse(parent.starts_at)+25200000).toISOString(),day=local.slice(0,10);days=[{date:day,time:local.slice(11,16)}];name='Mabar '+day.split('-').reverse().join('-');venue=parent.venue}
   need(JSON.stringify(cleanDays(p.days))===JSON.stringify(days)&&p.venue===venue&&(p.name===undefined||p.name===name),'PLAN_MISMATCH');
   return out('generate_club_competition',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_competition:request,p_revision:revision});
@@ -194,6 +194,32 @@ function compile(p,c){
  if(p.action==='day.create'||p.action==='day.edit'){
   const create=p.action==='day.create',a=create?null:get(c.agendas,p.dayId,club);
   fields(p,['dayId','date','time','venue','capacity','goalkeeperCap','waitlistEnabled','playerFee','goalkeeperFee','external','agendaPlan','preparation','agendaFormat','agendaTeams','agendaDuration','agendaCount','agendaLegs']);
+  if(create&&p.agendaPlan&&options.atomicGame===true){
+   need(!p.external,'INVALID_INPUT');const q=plain(p.agendaPlan,['n','duration','count','format','legs']);
+   const n=num(q.n,2,8),cap=num(p.capacity,2,100),gk=p.goalkeeperCap??null,fmt=q.format??'';
+   need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+   let preparation=null;
+   if(p.preparation!=null){const z=plain(p.preparation,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n);
+    const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+    need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+   }
+   return out('create_club_internal_game_atomic',{p_club:club,p_starts_at:stamp(p.date,p.time),p_venue:str(p.venue,1,160),p_capacity:cap,p_goalkeeper_capacity:gk===null?null:num(gk,0,cap),p_waitlist_enabled:bool(p.waitlistEnabled??true),p_player_fee:num(p.playerFee??0,0,10000000),p_goalkeeper_fee:num(p.goalkeeperFee??0,0,10000000),p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_preparation:preparation});
+  }
+  if(!create&&a.kind==='INTERNAL_MATCH'&&p.agendaPlan!==undefined&&options.atomicEdit===true){
+   need(!p.external,'INVALID_INPUT');const cap=num(p.capacity,2,100),gk=p.goalkeeperCap===undefined?a.goalkeeper_capacity??null:p.goalkeeperCap;
+   let plan={p_teams:null,p_duration:null,p_count:null,p_format:null,p_legs:null,p_preparation:null};
+   if(p.agendaPlan!==null){
+    const q=plain(p.agendaPlan,['n','duration','count','format','legs']),n=num(q.n,2,8),fmt=q.format??'';
+    need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+    const z=p.preparation===undefined?a.team_preparation??null:p.preparation;let preparation=null;
+    if(z!=null){plain(z,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n,'DRAFT_RECONCILIATION_REQUIRED');
+     const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+     need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+    }
+    plan={p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_preparation:preparation};
+   }else need(p.preparation==null,'INVALID_INPUT');
+   return out('edit_club_internal_game_atomic',{p_club:club,p_agenda:id(a.id),p_expected_revision:rev(a.revision),p_starts_at:stamp(p.date,p.time),p_venue:str(p.venue,1,160),p_capacity:cap,p_goalkeeper_capacity:gk===null?null:num(gk,0,cap),p_waitlist_enabled:bool(p.waitlistEnabled??a.waitlist_enabled??true),p_player_fee:num(p.playerFee??a.player_fee_idr??0,0,10000000),p_goalkeeper_fee:num(p.goalkeeperFee??a.goalkeeper_fee_idr??0,0,10000000),...plan});
+  }
   need(!p.agendaPlan&&!p.preparation,'ATOMIC_PLAN_NOT_MAPPED');need(p.agendaPlan!==null||a?.plan_teams==null,'ATOMIC_PLAN_NOT_MAPPED');
   const ext=p.external===undefined?(a?.kind==='EXTERNAL_MATCH'?{opponent:a.opponent_name,playersPerTeam:a.external_players_per_team}:null):p.external;
   if(ext)plain(ext,['opponent','playersPerTeam']);
@@ -203,6 +229,23 @@ function compile(p,c){
  if(['season.create','season.edit','season.admission'].includes(p.action)){
   const create=p.action==='season.create',admit=p.action==='season.admission',s=create?null:get(c.seasons,p.seasonId,club);
   fields(p,create?['name','start','end','cap','registrationOpen','admission','leaguePlan','preparation']:admit?['seasonId','admission']:['seasonId','name','start','end','cap','reason']);
+  if(create&&p.leaguePlan&&options.atomicSeason===true){
+   const q=plain(p.leaguePlan,['n','duration','count','format','legs','days','venue','name']);
+   const name=str(p.name,1,100),cap=num(p.cap,2,100),n=num(q.n,2,8),fmt=q.format??'';
+   need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+   need(q.name===undefined||q.name===name,'UNMAPPED_LEGACY_FIELD');
+   need(Array.isArray(q.days)&&q.days.length>=1&&q.days.length<=31);
+   const days=q.days.map(d=>{plain(d,['date','time']);stamp(d.date,d.time);return {date:d.date,time:d.time}}).sort((a,b)=>a.date.localeCompare(b.date));
+   need(new Set(days.map(d=>d.date)).size===days.length);
+   const ad=p.admission===undefined?null:plain(p.admission,['registrationStart','registrationEnd','goalkeeperCap']);
+   const gk=ad?.goalkeeperCap??null;
+   let preparation=null;
+   if(p.preparation!=null){const z=plain(p.preparation,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n);
+    const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+    need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+   }
+   return out('create_club_season_atomic',{p_club:club,p_name:name,p_start:date(p.start),p_end:date(p.end),p_capacity:cap,p_open:bool(p.registrationOpen??true),p_reg_start:ad?date(ad.registrationStart):null,p_reg_end:ad?date(ad.registrationEnd):null,p_gk:gk===null?null:num(gk,0,cap-1),p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_days:days,p_venue:str(q.venue,1,80),p_preparation:preparation});
+  }
   need(!p.leaguePlan&&!p.preparation,'ATOMIC_PLAN_NOT_MAPPED');
   const ad=p.admission===undefined?null:plain(p.admission,['registrationStart','registrationEnd','goalkeeperCap']);
   const cap=num(admit?s.capacity:p.cap,2,100),gk=ad?ad.goalkeeperCap:s?.goalkeeper_capacity??null;
@@ -290,12 +333,12 @@ function inventory(domain,frontend){
  return {commands,transport,compiled:commands.filter(a=>actions.includes(a)),extensionCandidate:commands.filter(a=>extensionActions.includes(a)),unmapped:commands.filter(a=>!actions.includes(a)&&!extensionActions.includes(a)),fullParity:false};
 }
 // Raw snapshot only: user-facing IDs are canonical UUIDs, never original GAS IDs.
-function compileSnapshot(p,d,epoch){
+function compileSnapshot(p,d,epoch,options={}){
  need(d?.contract==='GASBOLA_ORIGINAL_ROWS_V1'&&d.readOnly===true&&d.demo===false,'FORBIDDEN');
  need(['clubs','players','agendas','seasons','attendance'].every(k=>Array.isArray(d[k])),'INVALID_WORKSPACE_RESPONSE');
  const clubs=d.clubs.filter(x=>x.id===p.clubId);need(clubs.length<=1,'INTEGRITY');
  const cl=clubs[0], map=rows=>rows.map(x=>({...x,legacyId:x.id}));
- return compile(p,{legacyRev:epoch,userId:d.userId,extension:d.extension,allClubs:d.clubs,ownMemberships:d.ownMemberships||[],ownGuests:d.ownGuests||[],guestOffers:d.guestOffers||[],directory:d.directory||[],platform:d.platform===true,reviewClubs:d.reviewClubs||[],roleRequests:d.roleRequests||[],profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,cycles:map(d.cycles||[]),dues:map(d.dues||[]),cash:map(d.cash||[]),memberships:d.memberships||[],guests:map(d.guests||[]),externalResults:d.externalResults||[],externalPlayers:d.externalPlayers||[],formationDrafts:d.formationDrafts||[],competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]});
+ return compile(p,{legacyRev:epoch,userId:d.userId,extension:d.extension,allClubs:d.clubs,ownMemberships:d.ownMemberships||[],ownGuests:d.ownGuests||[],guestOffers:d.guestOffers||[],directory:d.directory||[],platform:d.platform===true,reviewClubs:d.reviewClubs||[],roleRequests:d.roleRequests||[],profile:d.profile?{...d.profile,user_id:d.userId}:null,club:cl?{...cl,legacyId:cl.id,workspace_kind:cl.demo===false?'REGULAR':'DEMO'}:null,players:map(d.players),agendas:map(d.agendas),seasons:map(d.seasons),attendance:d.attendance,cycles:map(d.cycles||[]),dues:map(d.dues||[]),cash:map(d.cash||[]),memberships:d.memberships||[],guests:map(d.guests||[]),externalResults:d.externalResults||[],externalPlayers:d.externalPlayers||[],formationDrafts:d.formationDrafts||[],competitions:map(d.competitions||[]),teams:map(d.teams||[]),fixtures:map(d.fixtures||[]),events:map(d.events||[]),participants:d.participants||[],fixtureParticipants:d.fixtureParticipants||[]},options);
 }
 return Object.freeze({compile,compileSnapshot,inventory,actions,extensionActions});
 

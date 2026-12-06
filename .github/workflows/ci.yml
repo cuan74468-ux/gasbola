@@ -166,3 +166,24 @@ jobs:
       - name: Sporting member guard, rollback and SQL regressions (isolated database)
         shell: bash
         run: bash scripts/sporting-member-guard-ci.sh ${{ job.services.postgres.id }}
+      - name: Execute atomic Internal Game candidate on isolated PostgreSQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          container="${{ job.services.postgres.id }}"
+          db=gasbola_atomic_game_ci
+          docker exec "$container" createdb -U postgres "$db"
+          run_sql() { docker exec -i "$container" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 "$@"; }
+          candidate=supabase/candidates/f01-atomic-internal-game
+          run_sql < "$candidate/ci-bootstrap.sql"
+          for f in supabase/migrations/*.sql; do
+            echo "Replay $f"
+            run_sql < "$f"
+          done
+          run_sql < "$candidate/apply.sql"
+          run_sql < "$candidate/test.sql"
+          run_sql < "$candidate/rollback.sql"
+          run_sql < "$candidate/apply.sql"
+          run_sql < "$candidate/test.sql"
+          run_sql < "$candidate/rollback.sql"
+          echo 'Atomic Internal Game apply/test/rollback/reapply passed'
