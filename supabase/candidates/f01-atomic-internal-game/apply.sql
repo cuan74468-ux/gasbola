@@ -85,7 +85,7 @@ GRANT EXECUTE ON FUNCTION public.create_club_internal_game_atomic(uuid,timestamp
 CREATE FUNCTION gasbola_private.create_season_atomic(p_club uuid,p_request uuid,p_name text,p_start date,p_end date,p_capacity integer,
  p_open boolean,p_reg_start date,p_reg_end date,p_gk integer,p_teams integer,p_duration integer,
  p_count integer,p_format text,p_legs integer,p_days jsonb,p_venue text,p_preparation jsonb)
-RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE actor uuid:=auth.uid(); prior gasbola_private.attendance_requests%ROWTYPE;
  payload jsonb; core_result jsonb; plan_result jsonb; outcome jsonb;
  fmt text:=CASE WHEN p_format='CUSTOM' THEN '' ELSE p_format END;
@@ -120,15 +120,15 @@ BEGIN
  outcome:=core_result||plan_result;
  UPDATE gasbola_private.attendance_requests SET result=outcome WHERE actor_id=actor AND request_id=p_request;
  RETURN outcome;
-END $;
+END $$;
 REVOKE ALL ON FUNCTION gasbola_private.create_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.create_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb) TO authenticated;
 CREATE FUNCTION public.create_club_season_atomic(p_club uuid,p_request uuid,p_name text,p_start date,p_end date,p_capacity integer,
  p_open boolean,p_reg_start date,p_reg_end date,p_gk integer,p_teams integer,p_duration integer,
  p_count integer,p_format text,p_legs integer,p_days jsonb,p_venue text,p_preparation jsonb)
-RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $
+RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$
  SELECT gasbola_private.create_season_atomic(p_club,p_request,p_name,p_start,p_end,p_capacity,p_open,p_reg_start,p_reg_end,p_gk,p_teams,p_duration,p_count,p_format,p_legs,p_days,p_venue,p_preparation);
-$;
+$$;
 REVOKE ALL ON FUNCTION public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb) TO authenticated;
 COMMIT;

@@ -75,7 +75,7 @@ DO $$ BEGIN
 END $$;
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
-DO $
+DO $$
 DECLARE c uuid:='22000000-0000-4000-8000-000000000001'; b uuid:='22000000-0000-4000-8000-000000000002';
  req uuid:='62000000-0000-4000-8000-000000000001'; bad uuid:='62000000-0000-4000-8000-000000000002';
  adm uuid:='62000000-0000-4000-8000-000000000003';
@@ -106,9 +106,9 @@ BEGIN
   RAISE EXCEPTION 'MEMBER_WRITE_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000003',true);
  PERFORM public.create_club_season_atomic(c,adm,'Admin',d,d+7,20,false,NULL,NULL,NULL,2,20,2,'CUSTOM',1,days,'Arena',prep);
-END $;
+END $$;
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM public.club_seasons)<>2 OR
     (SELECT count(*) FROM gasbola_private.attendance_requests)<>12 OR
     EXISTS(SELECT 1 FROM public.club_seasons WHERE id='62000000-0000-4000-8000-000000000002') OR
@@ -117,7 +117,7 @@ DO $ BEGIN
  THEN RAISE EXCEPTION 'ATOMIC_SEASON_DATABASE_INVARIANT_FAILED'; END IF;
  IF has_function_privilege('anon','public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb)','EXECUTE')
  OR has_function_privilege('service_role','public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'UNEXPECTED_EXECUTE_GRANTED'; END IF;
-END $;
+END $$;
 SELECT 'ATOMIC_SEASON_PASS' AS result;
 ROLLBACK;
 SELECT 'ATOMIC_INTERNAL_GAME_PASS' AS result;
