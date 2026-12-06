@@ -177,6 +177,7 @@ jobs:
           candidate=supabase/candidates/f01-atomic-internal-game
           run_sql < "$candidate/ci-bootstrap.sql"
           for f in supabase/migrations/*.sql; do
+            if [[ "$f" == "supabase/migrations/20261206112108_gasbola_f01_atomic_operations_and_receipt_status.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -187,6 +188,11 @@ jobs:
           run_sql < "$candidate/test.sql"
           run_sql < "$candidate/rollback.sql"
           echo 'Atomic Internal Game apply/test/rollback/reapply passed'
+          run_sql < "supabase/migrations/20261206112108_gasbola_f01_atomic_operations_and_receipt_status.sql"
+          run_sql < "$candidate/test.sql"
+          run_sql < "supabase/rollback/20261206112108_gasbola_f01_atomic_operations_and_receipt_status_rollback.sql"
+          run_sql -At -c "SELECT to_regprocedure('public.get_original_request_status(uuid)') IS NULL AND to_regprocedure('gasbola_private.original_request_status(uuid)') IS NULL" | grep -qx t
+          echo 'Applied F-01 migration and combined rollback passed'
       - name: Execute fenced server recovery on isolated PostgreSQL
         shell: bash
         run: |
