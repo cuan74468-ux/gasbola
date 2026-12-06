@@ -51,3 +51,16 @@ test('staged extension is explicitly gated, maps official formation by canonical
 
 test('last two staged commands enforce explicit self consent and platform admin role',()=>{const c=fixture();c.extension={contract:'GASBOLA_ORIGINAL_EXTENSION_V1',userId:c.userId,paymentEnabled:false,platform:false,adminClubs:[]};c.club.membership_id=uuid(8);c.players[0].membership_id=uuid(8);c.memberships=[{id:uuid(8),club_id:uuid(2),status:'APPROVED',role:'OWNER',revision:31}];const p=compile(cmd('member.photoVisibility',{memberId:'member-old',visible:true}),c);a.equal(p.args.p_subject,uuid(3));a.equal(p.args.p_revision,31);c.club.membership_id=uuid(9);a.throws(()=>compile(cmd('member.photoVisibility',{memberId:'member-old',visible:true}),c),/FORBIDDEN/);a.throws(()=>compile(cmd('platform.club.status',{active:false,reason:'Pemeriksaan'}),c),/FORBIDDEN/);c.platform=true;c.extension.platform=true;c.extension.adminClubs=[{id:'club-old',status:'APPROVED',revision:17},{id:uuid(2),status:'APPROVED',revision:18}];const z=compile(cmd('platform.club.status',{clubId:uuid(2),active:false,reason:'Pemeriksaan'}),c);a.equal(z.args.p_club,uuid(2));a.equal(z.args.p_revision,18);a.equal(z.args.p_payload.active,false);});
 test('all 87 original commands have explicit core or staged coverage without claiming runtime parity',()=>{const i=inventory(fs.readFileSync('pilot/domain.js','utf8'),fs.readFileSync('assets/v043b/pilot.js','utf8'));a.equal(i.commands.length,87);a.equal(i.compiled.length,73);a.equal(i.extensionCandidate.length,14);a.deepEqual(i.unmapped,[]);a.equal(i.fullParity,false)});
+
+test('atomic Internal Game candidate maps one request and remains disabled by default',()=>{
+ const c=fixture(), p=cmd('day.create',{date:'2027-01-02',time:'19:00',venue:'Pitch',capacity:20,agendaPlan:{n:2,duration:20,count:1,format:'FRIENDLY',legs:1},preparation:{playersPerTeam:5,teams:[{label:'Merah',color:'#FF0000'},{label:'Biru',color:'#0000ff'}]}});
+ a.throws(()=>compileRaw(p,c),/ATOMIC_PLAN_NOT_MAPPED/);
+ const x=compileRaw(p,c,{atomicGame:true});
+ a.equal(x.name,'create_club_internal_game_atomic');
+ a.deepEqual(x.args,{p_club:uuid(2),p_starts_at:'2027-01-02T19:00:00+07:00',p_venue:'Pitch',p_capacity:20,p_goalkeeper_capacity:null,p_waitlist_enabled:true,p_player_fee:0,p_goalkeeper_fee:0,p_teams:2,p_duration:20,p_count:1,p_format:'FRIENDLY',p_legs:1,p_preparation:{playersPerTeam:5,teams:[{label:'Merah',color:'#ff0000'},{label:'Biru',color:'#0000ff'}]},p_request:uuid(5)});
+ a.throws(()=>compileRaw({...p,external:{opponent:'Other',playersPerTeam:5}},c,{atomicGame:true}),/INVALID_INPUT/);
+ a.throws(()=>compileRaw({...p,action:'day.edit',dayId:'agenda-old'},c,{atomicGame:true}),/ATOMIC_PLAN_NOT_MAPPED/);
+ c.club.role='MEMBER';a.throws(()=>compileRaw(p,c,{atomicGame:true}),/FORBIDDEN/);
+ c.club.role='MATCH_ADMIN';a.equal(compileRaw(p,c,{atomicGame:true}).name,x.name);
+ c.club.workspace_kind='DEMO';a.throws(()=>compileRaw(p,c,{atomicGame:true}),/FORBIDDEN/);
+});
