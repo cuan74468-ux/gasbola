@@ -12,9 +12,9 @@ test('existing applied jersey migration is archived exactly once, matching revie
  a.deepEqual(names,['20261205142335_club_jersey_private_storage_slots.sql']);
  a.equal(read('supabase/migrations/20261205142335_club_jersey_private_storage_slots.sql').trim(),read('scripts/club-jersey-storage-policy.sql').replace(/^--[^\n]*\n/,'').trim());
 });
-test('committed config enables only fenced sporting UAT while keeping extension and external execution disabled',()=>{
+test('committed config enables fenced sporting and onboarding routes while keeping extension and external execution disabled',()=>{
  const window={};vm.runInNewContext(read('assets/supabase/preview-config.js'),{window});vm.runInNewContext(read('assets/supabase/release-policy.js'),{window});
- const c=window.GASBOLA_SUPABASE_PREVIEW;a.equal(c.migrationReadOnly,true);a.equal(window.GASBOLA_RELEASE_GATE.ready(c),true);a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,false);a.notEqual(c.originalParityExtensionCandidate,true);a.notEqual(c.workspaceWriteCandidate,true);a.notEqual(c.paymentEnabled,true);
+ const c=window.GASBOLA_SUPABASE_PREVIEW;a.equal(c.migrationReadOnly,true);a.equal(window.GASBOLA_RELEASE_GATE.ready(c),true);a.equal(c.originalOnboardingCandidate,true);a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,false);a.notEqual(c.originalParityExtensionCandidate,true);a.notEqual(c.workspaceWriteCandidate,true);a.notEqual(c.paymentEnabled,true);
 });
 
 test('receipt source inventory covers every installed candidate RPC exactly once',()=>{

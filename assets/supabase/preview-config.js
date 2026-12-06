@@ -1,4 +1,4 @@
-/* Owner-approved sporting UAT only; not a permanent cutover or payment activation. */
+/* Owner-approved sporting and club onboarding operation; not a permanent cutover or payment activation. */
 window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "enabled": true,
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
@@ -15,5 +15,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalRequestStatus": true,
   "originalAtomicGameCandidate": true,
   "originalAtomicEditCandidate": true,
-  "originalAtomicSeasonCandidate": true
+  "originalAtomicSeasonCandidate": true,
+  "originalOnboardingCandidate": true
 });
