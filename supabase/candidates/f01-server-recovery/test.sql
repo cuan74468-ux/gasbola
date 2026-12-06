@@ -38,6 +38,13 @@ BEGIN
  IF public.matchday_recovery_reserve('create_club_season_atomic',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('create_club_season_atomic',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'SEASON_DISPATCH'; END IF;
  BEGIN PERFORM public.matchday_recovery_reserve('manage_club_finance',args);RAISE EXCEPTION 'FINANCE_ROUTE_ACCEPTED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.matchday_recovery_reserve(rpc,args||'{"extra":true}');RAISE EXCEPTION 'EXTRA_ARG_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ -- Additional roster and attendance routes, including omitted optional values.
+ a:=jsonb_build_object('p_club','32100000-0000-4000-8000-000000000001','p_request',gen_random_uuid(),'p_player',gen_random_uuid(),'p_action','CREATE','p_expected_revision',-1,'p_name','Synthetic player','p_position','FW');
+ IF public.matchday_recovery_reserve('manage_club_manual_roster',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('manage_club_manual_roster',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'ROSTER_DISPATCH'; END IF;
+ a:=jsonb_build_object('p_club','32100000-0000-4000-8000-000000000001','p_request',gen_random_uuid(),'p_agenda',req,'p_player',a->>'p_player','p_status','PRESENT','p_expected_revision',-1,'p_reason','Synthetic attendance');
+ IF public.matchday_recovery_reserve('set_agenda_attendance',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('set_agenda_attendance',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'ATTENDANCE_DISPATCH'; END IF;
+ a:=jsonb_build_object('p_request',gen_random_uuid(),'p_revision',-1,'p_name','Recovery Owner','p_city','Test','p_position','FW');
+ IF public.matchday_recovery_reserve('save_my_profile',a)->>'status'<>'PENDING' OR public.matchday_recovery_execute('save_my_profile',a)->>'status'<>'COMMITTED' THEN RAISE EXCEPTION 'PROFILE_DISPATCH'; END IF;
  PERFORM set_config('request.jwt.claim.sub','12100000-0000-4000-8000-000000000002',true);
  PERFORM set_config('request.jwt.claims','{"sub":"12100000-0000-4000-8000-000000000002","session_id":"22100000-0000-4000-8000-000000000003","is_anonymous":false}',true);
  IF public.matchday_recovery_inspect(req)->>'status'<>'NONE' OR public.matchday_recovery_cancel(req)->>'status'<>'NONE' THEN RAISE EXCEPTION 'CROSS_ACTOR'; END IF;
@@ -45,7 +52,7 @@ BEGIN
 END $body$;
 RESET ROLE;
 DO $body$ BEGIN
- IF (SELECT count(*) FROM public.club_agendas)<>1 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='COMMITTED')<>3 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='CANCELLED')<>1 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='FAILED')<>1 OR (SELECT count(*) FROM gasbola_private.attendance_requests)<>7 OR (SELECT count(*) FROM public.club_seasons)<>1 OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE venue='Updated arena' AND revision=2) THEN RAISE EXCEPTION 'RECOVERY_INVARIANT'; END IF;
+ IF (SELECT count(*) FROM public.club_agendas)<>1 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='COMMITTED')<>6 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='CANCELLED')<>1 OR (SELECT count(*) FROM gasbola_private.matchday_recovery_journal WHERE status='FAILED')<>1 OR (SELECT count(*) FROM gasbola_private.attendance_requests)<>9 OR (SELECT count(*) FROM gasbola_private.identity_requests)<>1 OR (SELECT count(*) FROM public.club_seasons)<>1 OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE venue='Updated arena' AND revision=2) THEN RAISE EXCEPTION 'RECOVERY_INVARIANT'; END IF;
  IF has_function_privilege('anon','public.matchday_recovery_inspect(uuid)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.matchday_recovery_journal','SELECT') OR has_function_privilege('authenticated','public.create_club_internal_game_atomic(uuid,timestamptz,text,integer,integer,boolean,integer,integer,integer,integer,integer,text,integer,jsonb,uuid)','EXECUTE') THEN RAISE EXCEPTION 'UNSAFE_GRANT'; END IF;
 END $body$;
 ROLLBACK;
