@@ -185,6 +185,9 @@ async function checkCreatorFoundation(browser,url){
  console.log('BUSINESS 8 PROGRAMS / SCOPED DRAFT CRUD / PAYMENT PLAN / NO FINANCIAL MUTATION PASS');
 
  await page.reload();await page.getByRole('heading',{name:'Bisnis klub',exact:true}).waitFor();a.ok(await page.getByText('Iuran', {exact:false}).count()||await page.getByText('Membership', {exact:false}).count());await page.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Dashboard',exact:true}).click();await page.getByRole('button',{name:'Pengaturan klub',exact:true}).click();await page.getByRole('button',{name:'Atur statistik karier',exact:true}).click();await dialog.locator('[name=countCareerGoals]').uncheck();await dialog.getByRole('button',{name:'Simpan',exact:true}).click();await dialog.waitFor({state:'hidden'});a.equal(s.clubs[0].careerDefaults.goals,false);
+ // Synthetic season must remain editable irrespective of the CI execution date.
+ // Only Date is fixed; browser timers continue normally.
+ await page.clock.setFixedTime(new Date('2026-12-04T06:00:00Z'));
  run(s,owner,'season.create',{clubId,name:'Draft league',start:'2026-12-03',end:'2026-12-05',cap:14,leaguePlan:{venue:'Pitch',n:2,count:2,duration:12,days:[{date:'2026-12-03',time:'19:00'}]}});
  const seasonId=s.seasons[0].id;
  run(s,owner,'plan.configure',{clubId,seasonId,preparation:{playersPerTeam:7,teams:[{label:'Merah',color:'#ff0000'},{label:'Putih',color:'#eeeeee'}]}});

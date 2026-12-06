@@ -40,6 +40,16 @@ jobs:
         run: node tests/supabase-main-workspace-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/supabase-original-workspace-browser.cjs
+        env:
+          GB_DASHBOARD_QA: ${{ runner.temp }}/gasbola-dashboard-qa
+      - name: Bukti visual dashboard reference
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dashboard-reference-responsive
+          path: ${{ runner.temp }}/gasbola-dashboard-qa/*.png
+          if-no-files-found: error
+          retention-days: 7
       - run: node tests/browser-smoke.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/v3-browser.cjs
