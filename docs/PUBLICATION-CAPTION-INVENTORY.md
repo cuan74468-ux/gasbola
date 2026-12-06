@@ -10,7 +10,7 @@ Scope: current original workspace and legacy shared renderer. Editorial captions
 | Recruitment | Editable caption; selected agenda/season and existing demo target restrictions retained |
 | Player/club poster, recruitment poster, bulletin, performance card | Existing image editor receives shared caption styles and future AI affordance |
 | Dashboard direct WhatsApp shortcut | Existing explicit fast action preserved; use agenda share composer for editing |
-| Formation/tactical image export | Existing image share and consent warning retained; caption tooling still pending |
+| Formation/tactical image export | Editable caption and shared style controls added to existing image share; consent warning retained |
 | Private invitations | Remain restricted WhatsApp/native share; no AI or public distribution |
 | Sponsor proposal, business offers | Existing document/offer workflows retained; editorial publication templates and real order/publish gates pending |
 | CMS | Existing review/publish authorization retained; no automatic publication |
