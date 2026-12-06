@@ -28,6 +28,71 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function profile(){requireWorkspace();return guarded(user=>client.from('profiles').select('user_id,display_name,city,position,jersey_number,username,revision').eq('user_id',user.id).maybeSingle())}
  async function clubRows(table,club){requireWorkspace();const fields={club_agendas:'id,kind,starts_at,venue,capacity,status,revision,opponent_name,archived_at',club_players:'id,display_name,player_number,jersey_number,position,status,revision'};if(!fields[table]||typeof club!=='string'||!club)throw Error('INVALID_INPUT');return guarded(()=>client.from(table).select(fields[table]).eq('club_id',club).order(table==='club_agendas'?'starts_at':'player_number',{ascending:table!=='club_agendas'}).limit(100))}
  let originalScope=null,originalEpoch=0,originalBusy=false,originalUncertain=false;
+ const journalNames=new Set(['create_club_internal_game_atomic','create_club_season_atomic','edit_club_internal_game_atomic']);
+ const journalEnabled=()=>config.originalWriteCandidate===true&&config.originalMatchdayPilot===true&&config.originalServerRecoveryCandidate===true;
+ function journalReply(data){
+  if(!data||Object.keys(data).sort().join(',')!=='contract,operation,requestId,status'||data.contract!=='GASBOLA_MATCHDAY_RECOVERY_V1'||!['NONE','PENDING','COMMITTED','FAILED','CANCELLED'].includes(data.status)||(data.status==='NONE'?(data.requestId!==null||data.operation!==null):(!uuid(data.requestId)||!journalNames.has(data.operation))))throw Error('INVALID_RESPONSE');
+  return data;
+ }
+ async function inspectJournal(request=null){return journalReply(unwrap(await client.rpc('matchday_recovery_inspect',{p_request:request})))}
+ // The server journal is authoritative only for its three fenced operations.
+ // An older local-only marker must never be cleared by an unrelated server result.
+ async function journalSnapshot(uid){
+  let local;try{local=originalRecoveryRead(uid)}catch{return {blocked:true,requestId:null,available:false}}
+  const latest=await inspectJournal();
+  if(local!==null){
+   const exact=await inspectJournal(local);
+   if(exact.status!=='NONE'&&exact.requestId!==local)throw Error('INVALID_RESPONSE');
+   if(['COMMITTED','FAILED','CANCELLED'].includes(exact.status)){originalRecoveryClear(uid,local);originalUncertain=false;}
+   else return {blocked:true,requestId:local,available:true,cancellable:exact.status==='PENDING',legacy:exact.status==='NONE'};
+  }
+  return latest.status==='PENDING'?{blocked:true,requestId:latest.requestId,available:true,cancellable:true,legacy:false}:null;
+ }
+ async function runJournal(scope,call){
+  const req=call.args.p_request;
+  let reservation;
+  try{reservation=journalReply(unwrap(await client.rpc('matchday_recovery_reserve',{p_rpc:call.name,p_args:call.args})));}
+  catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+  if(reservation.requestId!==req){
+   if(reservation.status!=='PENDING'){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+   // The server returned an existing pending request instead of reserving ours.
+   originalRecoveryClear(scope.userId,req);
+   scope.serverRecovery={blocked:true,requestId:reservation.requestId,available:true,cancellable:true,legacy:false};
+   throw Error('ORIGINAL_RECOVERY_REQUIRED');
+  }
+  if(reservation.operation!==call.name){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+  let result=reservation;
+  if(result.status==='PENDING'){
+   try{result=journalReply(unwrap(await client.rpc('matchday_recovery_execute',{p_rpc:call.name,p_args:call.args})));}
+   catch{originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+  }
+  if(result.requestId!==req||result.operation!==call.name||!['COMMITTED','FAILED','CANCELLED'].includes(result.status)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+  originalRecoveryClear(scope.userId,req);originalUncertain=false;
+  if(result.status!=='COMMITTED'){originalScope=null;throw Error(result.status==='FAILED'?'MATCHDAY_SAVE_FAILED':'MATCHDAY_SAVE_CANCELLED')}
+  return {data:result};
+ }
+ async function recoverServerJournal(cancel=false){
+  if(!journalEnabled()||originalBusy)throw Error(originalBusy?'BUSY':'MIGRATION_READ_ONLY');
+  const scope=originalScope,marker=getOriginalRecovery();
+  if(!scope||scope.demo||!marker?.available||!uuid(marker.requestId))throw Error('ORIGINAL_RECOVERY_REQUIRED');
+  if(cancel&&!marker.cancellable)throw Error('ORIGINAL_RECOVERY_REQUIRED');
+  originalBusy=true;
+  try{return await recoveryLock(scope.userId,async()=>{
+   const result=await guarded(async user=>{
+    if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');
+    return client.rpc(cancel?'matchday_recovery_cancel':'matchday_recovery_inspect',{p_request:marker.requestId});
+   });
+   const j=journalReply(result);
+   if(j.status==='NONE')return 'UNKNOWN';
+   if(j.requestId!==marker.requestId)throw Error('INVALID_RESPONSE');
+   if(['COMMITTED','CANCELLED','FAILED'].includes(j.status)){
+    const local=originalRecoveryRead(scope.userId);if(local===j.requestId)originalRecoveryClear(scope.userId,local);
+    originalUncertain=false;originalScope=null;
+   }else scope.serverRecovery={blocked:true,requestId:j.requestId,available:true,cancellable:true,legacy:false};
+   return j.status;
+  })}finally{originalBusy=false}
+ }
+
  // Browser-persistent request UUID is separate from same-tab authentication.
  // Never persist payloads or tokens. Legacy same-tab markers remain blockers.
  const originalRecoveryKey=uid=>'gb.original.pending.v1:'+uid;
@@ -60,11 +125,13 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
   const scope=originalScope;if(!scope||scope.demo||!scope.rows||!globalThis.GasbolaLegacyBridge)throw Error('FORBIDDEN');
   if(!originalMatchdayActions.has(payload?.action))throw Error('MATCHDAY_PILOT_SCOPE');
-  if(originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');
+  if(scope.serverRecovery?.blocked||originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');
   const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch,{atomicGame:config.originalAtomicGameCandidate===true,atomicSeason:config.originalAtomicSeasonCandidate===true,atomicEdit:config.originalAtomicEditCandidate===true});if(!originalWriteNames.has(call.name)&&!(call.name==='create_club_internal_game_atomic'&&config.originalAtomicGameCandidate===true)&&!(call.name==='create_club_season_atomic'&&config.originalAtomicSeasonCandidate===true)&&!(call.name==='edit_club_internal_game_atomic'&&config.originalAtomicEditCandidate===true)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
+  if(journalEnabled()&&!journalNames.has(call.name))throw Error('MATCHDAY_JOURNAL_SCOPE');
   originalBusy=true;try{
    const result=await guarded(async user=>recoveryLock(user.id,async()=>{if(originalScope!==scope||user.id!==scope.userId||activeUser!==user.id)throw Error('WORKSPACE_CHANGED');
     const request=call.args.p_request;originalRecoveryMark(user.id,request);
+    if(journalEnabled())return runJournal(scope,call);
     let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(response.error){const code=response.error.code,msg=response.error.message;if(!code||code==='40003'||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
@@ -79,11 +146,14 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  function getOriginalRecovery(){
   const s=originalScope;
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||!s||s.demo)return null;
+  if(journalEnabled()&&s.serverRecovery?.blocked)return {pending:true,available:s.serverRecovery.available,requestId:s.serverRecovery.requestId,cancellable:s.serverRecovery.cancellable===true,server:true,legacy:s.serverRecovery.legacy===true};
   let request;try{request=originalRecoveryRead(s.userId)}catch{return {pending:true,available:false}}
   if(request===null&&!originalUncertain)return null;
-  return {pending:true,available:config.originalRequestStatus===true&&uuid(request),requestId:uuid(request)?request:null};
+  return {pending:true,available:(journalEnabled()||config.originalRequestStatus===true)&&uuid(request),requestId:uuid(request)?request:null,server:journalEnabled(),cancellable:false};
  }
+ async function cancelOriginalRequest(){return recoverServerJournal(true)}
  async function recoverOriginalRequest(){
+  if(journalEnabled()&&!getOriginalRecovery()?.legacy)return recoverServerJournal(false);
   if(config.originalRequestStatus!==true)throw Error('MIGRATION_READ_ONLY');
   if(originalBusy)throw Error('BUSY');
   const scope=originalScope,marker=getOriginalRecovery();
@@ -173,7 +243,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(ext?.contract!=='GASBOLA_ORIGINAL_EXTENSION_V1'||ext.userId!==user.id||ext.paymentEnabled!==false||ext.platform!==d.platform||!['clubs','sparring','guestOffers','adminClubs','photoPreferences'].every(k=>Array.isArray(ext[k]))||ext.clubs.length>500||ext.sparring.length>1000||ext.guestOffers.length>1000||ext.adminClubs.length>1000||ext.photoPreferences.length>5000||ext.photoPreferences.some(z=>!uuid(z.playerId)||!uuid(z.clubId)||typeof z.visible!=='boolean'||!d.clubs.some(a=>a.id===z.clubId)||!d.players.some(p=>p.id===z.playerId&&p.club_id===z.clubId))||ext.clubs.some(z=>!d.clubs.some(a=>a.id===z.clubId))||ext.sparring.some(z=>!uuid(z.id)||!uuid(z.host_id)||!revision(z.revision))||ext.guestOffers.some(z=>!uuid(z.id)||!uuid(z.club_id)||!Number.isSafeInteger(z.remaining)||z.remaining<0)||(!d.platform&&ext.adminClubs.length)||ext.adminClubs.some(z=>!uuid(z.id)||!revision(z.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');
   d.extension=ext;d.guestOffers=ext.guestOffers;
  }
- originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
+ const serverRecovery=journalEnabled()&&d.demo===false?await journalSnapshot(user.id):null;
+ originalScope={userId:user.id,demo:d.demo===true,clubs:d.clubs.map(c=>c.id),rows:JSON.parse(JSON.stringify(d)),epoch:++originalEpoch,serverRecovery};return {data:{rows:d,epoch:originalScope.epoch,actor:{id:user.id,name:user.user_metadata?.full_name||user.user_metadata?.name||'Akun Google'}}}})}
  async function readWorkspace(club=null,onVerified){
   if(!identityOnly||config.workspaceReadOnly!==true)throw Error('WORKSPACE_READ_NOT_ENABLED');
   if(club!==null&&(typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(club)))throw Error('INVALID_INPUT');
@@ -712,7 +783,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
