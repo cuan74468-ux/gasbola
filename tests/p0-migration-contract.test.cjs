@@ -1,7 +1,7 @@
 'use strict';
 const test=require('node:test'),a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const root=path.resolve(__dirname,'..'),read=p=>fs.readFileSync(path.join(root,p),'utf8');
-function route(query,stored={}){const window={},redirects=[],rewrites=[],location={href:'https://example.invalid/gasbola/app.html'+query,replace:x=>redirects.push(x)},sessionStorage={getItem:k=>stored[k]||null},history={replaceState:(_s,_t,url)=>rewrites.push(url)};vm.runInNewContext(read('assets/supabase/app-config.js'),{window,location,URL,URLSearchParams,sessionStorage,history});return {mode:window.GASBOLA_APP_BACKEND.mode,redirects,rewrites}}
+function route(query,stored={},cutover=false){const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:cutover}},redirects=[],rewrites=[],location={href:'https://example.invalid/gasbola/app.html'+query,replace:x=>redirects.push(x)},sessionStorage={getItem:k=>stored[k]||null},history={replaceState:(_s,_t,url)=>rewrites.push(url)};vm.runInNewContext(read('assets/supabase/app-config.js'),{window,location,URL,URLSearchParams,sessionStorage,history});return {mode:window.GASBOLA_APP_BACKEND.mode,redirects,rewrites}}
 test('explicit UAT routing fails closed on unknown or duplicate mode, not legacy fallback',()=>{
  for(const q of ['?uat=','?uat=unknown','?uat=original&uat=read','?uat=original&uat=original'])a.equal(route(q).mode,'invalid-uat');
  a.equal(route('').mode,'legacy');a.equal(route('?uat=read').mode,'supabase-read');a.equal(route('?uat=original').mode,'supabase-original-read');a.equal(route('?uat=original-write').mode,'supabase-original-write-candidate');
@@ -31,3 +31,6 @@ test('receipt source inventory covers every installed candidate RPC exactly once
 });
 
 test('old bare app links keep the Supabase account on its verified read-only path, including both session markers',()=>{const sb={'gb.supabase.preview.auth.v1':'marker'},legacy={'gb.auth.session.v1':'marker'};a.equal(route('#team',legacy).mode,'legacy');for(const stored of [sb,{...legacy,...sb}]){const x=route('#team',stored);a.equal(x.mode,'supabase-original-read');a.deepEqual(x.rewrites,['https://example.invalid/gasbola/app.html?uat=original#team']);a.equal(route('?uat=unknown',stored).mode,'invalid-uat');a.equal(route('?uat=read',stored).mode,'supabase-read')}a.equal(route('?uat=original-write',sb).mode,'supabase-original-write-candidate')});
+
+test('single backend cutover policy sends bare links to Supabase even without a session and never falls back to GAS',()=>{for(const stored of [{},{'gb.auth.session.v1':'old-session'},{'gb.supabase.preview.auth.v1':'marker'}]){const x=route('#team',stored,true);a.equal(x.mode,'supabase-original-read');a.deepEqual(x.rewrites,['https://example.invalid/gasbola/app.html?uat=original#team']);a.equal(route('?uat=invalid',stored,true).mode,'invalid-uat')}});
+test('single backend release policy remains disabled until cutover approval',()=>{const window={};vm.runInNewContext(read('assets/supabase/release-policy.js'),{window});a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,false)});

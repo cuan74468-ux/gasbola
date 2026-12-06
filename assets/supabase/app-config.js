@@ -2,7 +2,8 @@
  * This is routing only; the adapter still verifies identity and authorization with the server. */
 (()=>{const u=new URL(location.href),v=u.searchParams.getAll('uat');let hasSupabaseSession=false;
  try{hasSupabaseSession=typeof sessionStorage!=='undefined'&&!!sessionStorage.getItem('gb.supabase.preview.auth.v1')}catch{}
- const mode=v.length===1&&v[0]==='original-write'?'supabase-original-write-candidate':v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-read':v.length===0?(hasSupabaseSession?'supabase-original-read':'legacy'):'invalid-uat';
+ const cutover=window.GASBOLA_RELEASE_POLICY?.supabaseOnly===true;
+ const mode=v.length===1&&v[0]==='original-write'?'supabase-original-write-candidate':v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-read':v.length===0?(cutover||hasSupabaseSession?'supabase-original-read':'legacy'):'invalid-uat';
  window.GASBOLA_APP_BACKEND=Object.freeze({mode});
  if(mode==='supabase-original-read'||mode==='supabase-original-write-candidate'){
   const fragment=new URLSearchParams(u.hash.slice(1));
