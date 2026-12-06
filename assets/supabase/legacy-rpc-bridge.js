@@ -214,6 +214,23 @@ function compile(p,c,options={}){
  if(['season.create','season.edit','season.admission'].includes(p.action)){
   const create=p.action==='season.create',admit=p.action==='season.admission',s=create?null:get(c.seasons,p.seasonId,club);
   fields(p,create?['name','start','end','cap','registrationOpen','admission','leaguePlan','preparation']:admit?['seasonId','admission']:['seasonId','name','start','end','cap','reason']);
+  if(create&&p.leaguePlan&&options.atomicSeason===true){
+   const q=plain(p.leaguePlan,['n','duration','count','format','legs','days','venue','name']);
+   const name=str(p.name,1,100),cap=num(p.cap,2,100),n=num(q.n,2,8),fmt=q.format??'';
+   need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+   need(q.name===undefined||q.name===name,'UNMAPPED_LEGACY_FIELD');
+   need(Array.isArray(q.days)&&q.days.length>=1&&q.days.length<=31);
+   const days=q.days.map(d=>{plain(d,['date','time']);stamp(d.date,d.time);return {date:d.date,time:d.time}}).sort((a,b)=>a.date.localeCompare(b.date));
+   need(new Set(days.map(d=>d.date)).size===days.length);
+   const ad=p.admission===undefined?null:plain(p.admission,['registrationStart','registrationEnd','goalkeeperCap']);
+   const gk=ad?.goalkeeperCap??null;
+   let preparation=null;
+   if(p.preparation!=null){const z=plain(p.preparation,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n);
+    const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+    need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+   }
+   return out('create_club_season_atomic',{p_club:club,p_name:name,p_start:date(p.start),p_end:date(p.end),p_capacity:cap,p_open:bool(p.registrationOpen??true),p_reg_start:ad?date(ad.registrationStart):null,p_reg_end:ad?date(ad.registrationEnd):null,p_gk:gk===null?null:num(gk,0,cap-1),p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_days:days,p_venue:str(q.venue,1,80),p_preparation:preparation});
+  }
   need(!p.leaguePlan&&!p.preparation,'ATOMIC_PLAN_NOT_MAPPED');
   const ad=p.admission===undefined?null:plain(p.admission,['registrationStart','registrationEnd','goalkeeperCap']);
   const cap=num(admit?s.capacity:p.cap,2,100),gk=ad?ad.goalkeeperCap:s?.goalkeeper_capacity??null;

@@ -73,3 +73,14 @@ test('flexible plan uses empty canonical format and generates competition withou
  a.equal(compile(p,c).name,'generate_club_competition');a.equal(compile({...p,format:'CUSTOM'},c).name,'generate_club_competition');
  c.agendas[0].plan_format='TOURNAMENT';a.equal(compile(cmd('plan.configure',{dayId:'agenda-old',preparation:prep}),c).args.p_format,'TOURNAMENT');
 });
+
+test('season creation with league plan uses one gated atomic command',()=>{
+ const c=fixture(),p=cmd('season.create',{name:'Liga',start:'2027-01-02',end:'2027-01-30',cap:20,registrationOpen:true,admission:{registrationStart:'2027-01-02',registrationEnd:'2027-01-04',goalkeeperCap:2},leaguePlan:{n:2,duration:20,count:1,format:'FRIENDLY',legs:1,days:[{date:'2027-01-03',time:'19:00'}],venue:'Arena'}});
+ a.throws(()=>compileRaw(p,c),/ATOMIC_PLAN_NOT_MAPPED/);
+ const x=compileRaw(p,c,{atomicSeason:true});
+ a.equal(x.name,'create_club_season_atomic');a.equal(x.args.p_request,uuid(5));a.equal(x.args.p_club,uuid(2));a.equal(x.args.p_gk,2);a.equal(x.args.p_format,'FRIENDLY');a.deepEqual(x.args.p_days,p.leaguePlan.days);
+ a.throws(()=>compileRaw({...p,leaguePlan:{...p.leaguePlan,days:[...p.leaguePlan.days,...p.leaguePlan.days]}},c,{atomicSeason:true}));
+ c.club.role='MEMBER';a.throws(()=>compileRaw(p,c,{atomicSeason:true}),/FORBIDDEN/);
+ c.club.role='MATCH_ADMIN';a.equal(compileRaw(p,c,{atomicSeason:true}).name,x.name);
+ c.club.workspace_kind='DEMO';a.throws(()=>compileRaw(p,c,{atomicSeason:true}),/FORBIDDEN/);
+});

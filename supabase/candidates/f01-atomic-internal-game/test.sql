@@ -73,5 +73,51 @@ DO $$ BEGIN
   RAISE EXCEPTION 'ANON_EXECUTE_GRANTED';
  END IF;
 END $$;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+DO $
+DECLARE c uuid:='22000000-0000-4000-8000-000000000001'; b uuid:='22000000-0000-4000-8000-000000000002';
+ req uuid:='62000000-0000-4000-8000-000000000001'; bad uuid:='62000000-0000-4000-8000-000000000002';
+ adm uuid:='62000000-0000-4000-8000-000000000003';
+ d date:=(now() AT TIME ZONE 'Asia/Jakarta')::date+1;
+ days jsonb:=jsonb_build_array(jsonb_build_object('date',d,'time','18:00'));
+ prep jsonb:='{"playersPerTeam":5,"teams":[{"label":"Merah","color":"#ff0000"},{"label":"Biru","color":"#0000ff"}]}';
+ result jsonb;
+BEGIN
+ result:=public.create_club_season_atomic(c,req,'Liga',d,d+7,20,true,d,d+3,2,2,20,1,'FRIENDLY',1,days,'Arena',prep);
+ IF result->>'season_id' IS DISTINCT FROM req::text OR result->>'revision' IS DISTINCT FROM '1'
+ OR result->'days' IS DISTINCT FROM days OR result->'preparation' IS DISTINCT FROM prep THEN RAISE EXCEPTION 'SEASON_RESULT_MISMATCH'; END IF;
+ IF public.create_club_season_atomic(c,req,'Liga',d,d+7,20,true,d,d+3,2,2,20,1,'FRIENDLY',1,days,'Arena',prep)
+ IS DISTINCT FROM result THEN RAISE EXCEPTION 'SEASON_REPLAY_MISMATCH'; END IF;
+ BEGIN
+  PERFORM public.create_club_season_atomic(c,req,'Liga',d,d+7,20,true,d,d+3,2,2,21,1,'FRIENDLY',1,days,'Arena',prep);
+  RAISE EXCEPTION 'CONFLICT_ACCEPTED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_CONFLICT' THEN RAISE; END IF; END;
+ BEGIN
+  PERFORM public.create_club_season_atomic(c,bad,'Invalid',d,d+7,20,false,NULL,NULL,NULL,2,20,2,'FRIENDLY',1,days,'Arena',prep);
+  RAISE EXCEPTION 'INVALID_PLAN_ACCEPTED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'FORMAT_INVALID' THEN RAISE; END IF; END;
+ BEGIN
+  PERFORM public.create_club_season_atomic(b,gen_random_uuid(),'Other',d,d+7,20,false,NULL,NULL,NULL,2,20,1,'FRIENDLY',1,days,'Arena',prep);
+  RAISE EXCEPTION 'CROSS_TENANT_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000002',true);
+ BEGIN
+  PERFORM public.create_club_season_atomic(c,gen_random_uuid(),'Member',d,d+7,20,false,NULL,NULL,NULL,2,20,1,'FRIENDLY',1,days,'Arena',prep);
+  RAISE EXCEPTION 'MEMBER_WRITE_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000003',true);
+ PERFORM public.create_club_season_atomic(c,adm,'Admin',d,d+7,20,false,NULL,NULL,NULL,2,20,2,'CUSTOM',1,days,'Arena',prep);
+END $;
+RESET ROLE;
+DO $ BEGIN
+ IF (SELECT count(*) FROM public.club_seasons)<>2 OR
+    (SELECT count(*) FROM gasbola_private.attendance_requests)<>12 OR
+    EXISTS(SELECT 1 FROM public.club_seasons WHERE id='62000000-0000-4000-8000-000000000002') OR
+    EXISTS(SELECT 1 FROM gasbola_private.attendance_requests WHERE request_id='62000000-0000-4000-8000-000000000002') OR
+    EXISTS(SELECT 1 FROM public.club_seasons WHERE plan_teams IS DISTINCT FROM 2 OR revision IS DISTINCT FROM 1)
+ THEN RAISE EXCEPTION 'ATOMIC_SEASON_DATABASE_INVARIANT_FAILED'; END IF;
+ IF has_function_privilege('anon','public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb)','EXECUTE')
+ OR has_function_privilege('service_role','public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'UNEXPECTED_EXECUTE_GRANTED'; END IF;
+END $;
+SELECT 'ATOMIC_SEASON_PASS' AS result;
 ROLLBACK;
 SELECT 'ATOMIC_INTERNAL_GAME_PASS' AS result;
