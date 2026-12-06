@@ -35,7 +35,7 @@ async function checkStudioDraft(browser,url,state,club){
   await page.goto(url+'/app.html');
   await page.getByRole('button',{name:'Kelola klub saya',exact:true}).waitFor();
   if(imageDir)await page.screenshot({path:path.join(imageDir,'01-dashboard-klub.png'),animations:'disabled'});
-  await page.getByRole('button',{name:/Konten & promosi/}).click();
+  await page.locator('.gb-dash-module[data-a=creatorRoute][data-id=creative]').click();
   await page.getByRole('button',{name:'Tulis pengumuman dengan AI'}).click();
   await page.getByLabel('Catatan untuk pengumuman').fill('Latihan Sabtu sore.');
   await page.getByRole('button',{name:'Buat draf teks'}).click();a.equal(sent.length,0);
