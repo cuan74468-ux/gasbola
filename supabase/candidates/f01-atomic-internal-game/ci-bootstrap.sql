@@ -3,7 +3,7 @@
 -- This is NOT the Supabase Auth or Storage server implementation.
 CREATE SCHEMA auth;
 CREATE SCHEMA storage;
-CREATE TABLE auth.users(id uuid PRIMARY KEY,aud text,role text,email text,is_anonymous boolean NOT NULL DEFAULT false);
+CREATE TABLE auth.users(id uuid PRIMARY KEY,aud text,role text,email text,email_confirmed_at timestamptz,is_anonymous boolean NOT NULL DEFAULT false);
 CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid NOT NULL REFERENCES auth.users(id),not_after timestamptz);
 CREATE TABLE auth.identities(id uuid PRIMARY KEY DEFAULT gen_random_uuid(),provider_id text NOT NULL,user_id uuid NOT NULL REFERENCES auth.users(id),identity_data jsonb NOT NULL,provider text NOT NULL,UNIQUE(provider_id,provider));
 CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE SET search_path='' AS $$ SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid $$;
