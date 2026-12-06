@@ -179,6 +179,7 @@ jobs:
           for f in supabase/migrations/*.sql; do
             if [[ "$f" == "supabase/migrations/20261206112108_gasbola_f01_atomic_operations_and_receipt_status.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261206133741_gasbola_canonical_club_onboarding.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -220,9 +221,11 @@ jobs:
           echo 'Applied journal migration and rollback passed'
           run_sql < "$journal/apply.sql"
           onboarding=supabase/candidates/canonical-club-onboarding
-          run_sql < "$onboarding/apply.sql"
+          cmp "$onboarding/apply.sql" "supabase/migrations/20261206133741_gasbola_canonical_club_onboarding.sql"
+          cmp "$onboarding/rollback.sql" "supabase/rollback/20261206133741_gasbola_canonical_club_onboarding_rollback.sql"
+          run_sql < "supabase/migrations/20261206133741_gasbola_canonical_club_onboarding.sql"
           run_sql < "$onboarding/test.sql"
-          run_sql < "$onboarding/rollback.sql"
+          run_sql < "supabase/rollback/20261206133741_gasbola_canonical_club_onboarding_rollback.sql"
           run_sql < "$journal/test.sql"
           run_sql < "$journal/rollback.sql"
           run_sql < "$atomic/rollback.sql"
