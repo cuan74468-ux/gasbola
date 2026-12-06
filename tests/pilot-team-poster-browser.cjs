@@ -86,7 +86,16 @@ function fixture() {
     await close();
 
     await nav('Tim');
-    assert.match(await page.locator('.gb-club-id').innerText(), /#1234ABCD/);
+    // The reference layout separates the visible team ID from its copy action.
+    assert.match(await page.locator('.gb-club-code').innerText(), /#1234ABCD/);
+    await button('Salin ID tim',page.locator('.gb-club-hub-heading')).click();
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '#1234ABCD');
+    const picker=page.locator('.gb-club-switch-card select#activeClub');
+    assert.equal(await picker.count(),1);
+    await picker.selectOption(clubs[1].id);
+    assert.match(await page.locator('.gb-club-switch-card h1').innerText(), /Selatan/);
+    await picker.selectOption(clubs[0].id);
+    assert.match(await page.locator('.gb-club-code').innerText(), /#1234ABCD/);
     const identity=page.locator('[data-club-panel=identity]');
     assert.equal(await identity.getAttribute('open'),null);
     await identity.locator('summary').click();
