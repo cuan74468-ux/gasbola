@@ -1425,7 +1425,7 @@ function bindAttendance(id,root,inline){
    if(!present())notice(failure);
   }finally{
    saving=false;busy=false;
-   if(sameScope()&&root.isConnected){sync();render()}else if(!leaving&&state)render();
+   if(sameScope()&&root.isConnected){sync();if(inline&&uncertain){notice(failure)}else{if(inline&&failure==='Tersimpan')notice('Kehadiran tersimpan');render()}}else if(!leaving&&state)render();
   }
  }
  root.addEventListener('change',e=>{
