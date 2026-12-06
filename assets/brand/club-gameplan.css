@@ -250,3 +250,8 @@
 
 .brand-app #screen .gb-matchday-context-actions{margin-top:10px}
 .brand-app #screen .gb-matchday-context-actions button{min-height:44px;width:100%}
+
+.brand-app #screen #gbMatchdayAttendance .gb-attendance-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;align-items:center;gap:8px;min-height:48px}
+.brand-app #screen #gbMatchdayAttendance .gb-attendance-person{min-width:0;overflow-wrap:anywhere}
+.brand-app #screen #gbMatchdayAttendance .gb-attendance-person small{display:block}
+.brand-app #screen .gb-matchday-next{margin-top:12px}.brand-app #screen .gb-matchday-next button{width:100%;min-height:44px}
