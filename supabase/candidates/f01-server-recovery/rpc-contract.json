@@ -1,0 +1,1172 @@
+{
+  "verified": "2026-12-06",
+  "scope": "candidate exact live public wrapper signatures; not runtime authorization",
+  "rpcs": [
+    {
+      "name": "add_manual_player_to_club_season",
+      "priv": "add_manual_player_to_season",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_name",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_position",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": false
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,bigint,text,text,text"
+    },
+    {
+      "name": "edit_club_competition_teams",
+      "priv": "edit_competition_teams",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_teams",
+          "type": "jsonb",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": false
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,text,jsonb,text"
+    },
+    {
+      "name": "edit_club_fixture_schedule",
+      "priv": "edit_fixture_schedule",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_fixture",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_start",
+          "type": "timestamp with time zone",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_other",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_home",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_away",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,text,uuid,timestamp with time zone,uuid,uuid,uuid,text"
+    },
+    {
+      "name": "finalize_club_match",
+      "priv": "finalize_match",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_fixture",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_played",
+          "type": "uuid[]",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_motm",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_keepers",
+          "type": "uuid[]",
+          "optional": true,
+          "val": []
+        },
+        {
+          "key": "p_goals",
+          "type": "boolean",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_assists",
+          "type": "boolean",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,bigint,text,uuid[],uuid,uuid[],boolean,boolean,text"
+    },
+    {
+      "name": "generate_club_competition",
+      "priv": "generate_competition",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,uuid,bigint"
+    },
+    {
+      "name": "manage_club_fixture_replacement",
+      "priv": "manage_fixture_replacement",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_fixture",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_original",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,uuid,bigint,text,uuid,text"
+    },
+    {
+      "name": "manage_club_formation_draft",
+      "priv": "manage_formation_draft",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_slot",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_points",
+          "type": "jsonb",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,bigint,integer,text,jsonb,text"
+    },
+    {
+      "name": "manage_club_manual_roster",
+      "priv": "manage_manual_roster",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_expected_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_name",
+          "type": "text",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_position",
+          "type": "text",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_jersey",
+          "type": "integer",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,text,bigint,text,text,integer,uuid,text"
+    },
+    {
+      "name": "manage_club_matchday",
+      "priv": "manage_matchday",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_fixture",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_event",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_kind",
+          "type": "text",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_participant",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_assist",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_minute",
+          "type": "integer",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_note",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,bigint,text,uuid,text,uuid,uuid,integer,text,text"
+    },
+    {
+      "name": "manage_club_season_absence",
+      "priv": "manage_season_absence",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_replacement",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,bigint,text,uuid,text"
+    },
+    {
+      "name": "manage_club_season_entry",
+      "priv": "manage_season_entry",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,uuid,text,bigint,text"
+    },
+    {
+      "name": "record_club_external_match",
+      "priv": "record_external_match",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_for",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_against",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_players",
+          "type": "jsonb",
+          "optional": false
+        },
+        {
+          "key": "p_motm",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_clean_sheet",
+          "type": "uuid",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_goals",
+          "type": "boolean",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_assists",
+          "type": "boolean",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,integer,integer,jsonb,uuid,uuid,boolean,boolean,text"
+    },
+    {
+      "name": "save_club_agenda",
+      "priv": "save_agenda",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_expected_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_kind",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_starts_at",
+          "type": "timestamp with time zone",
+          "optional": false
+        },
+        {
+          "key": "p_venue",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_capacity",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_goalkeeper_capacity",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_waitlist_enabled",
+          "type": "boolean",
+          "optional": false
+        },
+        {
+          "key": "p_player_fee",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_goalkeeper_fee",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_opponent",
+          "type": "text",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_external_players",
+          "type": "integer",
+          "optional": true,
+          "val": null
+        }
+      ],
+      "sig": "uuid,uuid,bigint,uuid,text,timestamp with time zone,text,integer,integer,boolean,integer,integer,text,integer"
+    },
+    {
+      "name": "save_club_agenda_plan",
+      "priv": "save_agenda_plan",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_expected_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_teams",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_duration",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_count",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_format",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_legs",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_preparation",
+          "type": "jsonb",
+          "optional": true,
+          "val": null
+        }
+      ],
+      "sig": "uuid,uuid,bigint,uuid,integer,integer,integer,text,integer,jsonb"
+    },
+    {
+      "name": "save_club_season",
+      "priv": "save_season",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_name",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_start",
+          "type": "date",
+          "optional": false
+        },
+        {
+          "key": "p_end",
+          "type": "date",
+          "optional": false
+        },
+        {
+          "key": "p_capacity",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_open",
+          "type": "boolean",
+          "optional": false
+        },
+        {
+          "key": "p_reg_start",
+          "type": "date",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reg_end",
+          "type": "date",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_gk",
+          "type": "integer",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,text,date,date,integer,boolean,date,date,integer,text"
+    },
+    {
+      "name": "save_club_season_plan",
+      "priv": "save_season_plan",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_teams",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_duration",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_count",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_format",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_legs",
+          "type": "integer",
+          "optional": false
+        },
+        {
+          "key": "p_days",
+          "type": "jsonb",
+          "optional": false
+        },
+        {
+          "key": "p_venue",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_preparation",
+          "type": "jsonb",
+          "optional": true,
+          "val": null
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,integer,integer,integer,text,integer,jsonb,text,jsonb"
+    },
+    {
+      "name": "save_my_profile",
+      "priv": "save_own_profile",
+      "fields": [
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_name",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_city",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_position",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_jersey",
+          "type": "integer",
+          "optional": true,
+          "val": null
+        },
+        {
+          "key": "p_username",
+          "type": "text",
+          "optional": true,
+          "val": null
+        }
+      ],
+      "sig": "uuid,bigint,text,text,text,integer,text"
+    },
+    {
+      "name": "set_agenda_attendance",
+      "priv": "set_attendance",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_player",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_status",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_expected_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,text,bigint,uuid,text"
+    },
+    {
+      "name": "set_agenda_state",
+      "priv": "set_agenda_state",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_agenda",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_expected_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,text,bigint,uuid,text"
+    },
+    {
+      "name": "set_club_season_state",
+      "priv": "set_season_state",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_season",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_action",
+          "type": "text",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,uuid,bigint,text,text"
+    },
+    {
+      "name": "set_club_session_motm",
+      "priv": "set_session_motm",
+      "fields": [
+        {
+          "key": "p_club",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_competition",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_date",
+          "type": "date",
+          "optional": false
+        },
+        {
+          "key": "p_participant",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_request",
+          "type": "uuid",
+          "optional": false
+        },
+        {
+          "key": "p_revision",
+          "type": "bigint",
+          "optional": false
+        },
+        {
+          "key": "p_reason",
+          "type": "text",
+          "optional": true,
+          "val": ""
+        }
+      ],
+      "sig": "uuid,uuid,date,uuid,uuid,bigint,text"
+    }
+  ]
+}
