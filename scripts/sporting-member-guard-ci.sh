@@ -5,8 +5,8 @@ container="${1:?CI service container ID required}"
 db=gasbola_sporting_guard_ci
 docker exec "$container" createdb -U postgres "$db"
 run_sql() { docker exec -i "$container" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 "$@"; }
-guard='supabase/migrations/20261206083200_gasbola_sporting_member_read_guard.sql'
-rollback='supabase/rollback/20261206083200_gasbola_sporting_member_read_guard_rollback.sql'
+guard='supabase/migrations/20261206110657_gasbola_sporting_member_read_guard.sql'
+rollback='supabase/rollback/20261206110657_gasbola_sporting_member_read_guard_rollback.sql'
 run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
 for f in supabase/migrations/*.sql; do
   if [[ "$f" == "$guard" ]]; then continue; fi
