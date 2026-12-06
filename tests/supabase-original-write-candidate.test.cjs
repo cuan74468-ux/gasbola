@@ -125,3 +125,14 @@ test('sign-out during journal reservation never executes or clears the pending r
  api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push(n);if(n==='get_original_workspace_rows')return {data:snapshot()};if(n==='matchday_recovery_inspect')return {data:status()};if(n==='matchday_recovery_reserve'){api.clear();return {data:status(args.p_args.p_request,'PENDING',operation)}}throw Error('unexpected RPC '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalAtomicGameCandidate:true},url,storage});
  const v=await api.readOriginalWorkspace();await a.rejects(api.mutateOriginal(cmd('day.create',v.epoch,{date:'2027-01-02',time:'19:00',venue:'Arena',capacity:20,agendaPlan:{n:2,duration:20,count:1,format:'FRIENDLY',legs:1}})),/SESSION_CHANGED/);a.equal(calls.includes('matchday_recovery_execute'),false);a.equal(storage.getItem(key),req);
 });
+
+test('club creation uses the same journal only after the explicit onboarding gate; demo cannot create',async()=>{
+ const p={name:'Klub baru',city:'City',venue:'Arena',sport:'FUTSAL',defaultPlayersPerTeam:5};
+ for(const [enabled,demo] of [[false,false],[true,true],[true,false]]){
+  const d={...snapshot(demo),clubs:[],players:[],agendas:[],attendance:[]},calls=[],storage=memoryStorage();
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:d};if(n==='matchday_recovery_inspect')return {data:{contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId:null,status:'NONE',operation:null}};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:{contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId:args.p_args.p_request,status:n.endsWith('reserve')?'PENDING':'COMMITTED',operation:args.p_rpc}};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalOnboardingCandidate:enabled},url,storage});
+  const v=await api.readOriginalWorkspace(),command=cmd('club.request',v.epoch,{...p,clubId:''});
+  if(!enabled||demo){await a.rejects(api.mutateOriginal(command),/MATCHDAY_PILOT_SCOPE|FORBIDDEN/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false);continue}
+  await api.mutateOriginal(command);const writes=calls.filter(x=>x[0].startsWith('matchday_recovery_')&&x[0]!=='matchday_recovery_inspect');a.deepEqual(writes.map(x=>x[0]),['matchday_recovery_reserve','matchday_recovery_execute']);a.equal(writes[0][1].p_rpc,'request_my_club');a.equal(writes[0][1].p_args.p_club,req);a.deepEqual(writes[0][1],writes[1][1]);
+ }
+});

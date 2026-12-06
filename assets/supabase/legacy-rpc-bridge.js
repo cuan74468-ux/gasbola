@@ -5,7 +5,7 @@
 // Revisions and UUIDs must come from the verified canonical read projection,
 // never from a user-supplied role or a guessed legacy ID.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw','external.result','match.sessionMotm','guest.review','guest.remove','season.clearPlan','club.request','club.join','club.withdraw','club.review','role.request','role.withdraw','role.review','club.invite.rotate','guest.apply','guest.withdraw']);
+const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.admission','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw','external.result','match.sessionMotm','guest.review','guest.remove','season.clearPlan','club.request','club.join','club.withdraw','club.review','role.request','role.withdraw','role.review','club.invite.rotate','guest.apply','guest.withdraw']);
 const extensionActions=Object.freeze(["profile.bio","profile.social","club.settings","club.social","club.businessDraft","club.setup.enable","formation.save","sparring.create","sparring.challenge","sparring.review","sparring.cancel","platform.club.edit","platform.club.status","member.photoVisibility"]);
 const fail=code=>{throw Error(code)};
 function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
@@ -94,7 +94,16 @@ function compile(p,c,options={}){
   fields(p,['reason']);const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.role==='OWNER'&&cl.status==='PENDING'&&cl.member_status==='PENDING','FORBIDDEN');
   return out('manage_club_identity',{p_club:id(cl.id),p_revision:rev(cl.revision),p_action:'WITHDRAW',p_reason:str(p.reason,3,180)});
  }
+ if(p.action==='club.edit'){
+  const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.role==='OWNER'&&['APPROVED','PENDING'].includes(cl.status)&&cl.member_status===cl.status,'FORBIDDEN');const club=id(cl.id);
+  fields(p,['name','city','venue','caption','jerseyPrimary','jerseySecondary','defaultPlayersPerTeam','publicShowcase']);
+  return out('manage_club_identity',{p_club:club,p_revision:rev(cl.revision),p_action:'EDIT',p_name:str(p.name,2,80),p_city:str(p.city,2,80),p_venue:str(p.venue,2,80),p_format:num(p.defaultPlayersPerTeam??cl.default_players_per_team,5,11),p_caption:str(p.caption??cl.caption??'',0,180),p_primary:color(p.jerseyPrimary??cl.jersey_primary),p_secondary:color(p.jerseySecondary??cl.jersey_secondary),p_showcase:bool(p.publicShowcase??cl.public_showcase),p_capacity:num(cl.roster_capacity,1,100),p_reason:'Edit profil klub'});
+ }
+ if(p.action==='member.withdraw'){
+  fields(p,['memberId','reason']);const cl=c.club;need(cl&&cl.workspace_kind==='REGULAR'&&cl.status==='APPROVED'&&cl.member_status==='PENDING'&&cl.role==='MEMBER','FORBIDDEN');const club=id(cl.id);const player=get(c.players,p.memberId,club);const target=(c.ownMemberships||[]).find(m=>m.id===cl.membership_id&&m.club_id===club&&m.status==='PENDING'&&m.role==='MEMBER');need(target&&player.membership_id===target.id,'FORBIDDEN');return out('manage_club_membership',{p_club:club,p_member:id(target.id),p_expected_revision:rev(target.revision),p_action:'WITHDRAW',p_reason:str(p.reason??'Batalkan pengajuan anggota',3,180)});
+ }
  const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED','FORBIDDEN');const club=id(cl.id);
+ if(p.action==='club.admission'){fields(p,['mode']);need(cl.role==='OWNER'&&['OPEN','CLOSED'].includes(p.mode),'FORBIDDEN');return out('manage_club_membership',{p_club:club,p_action:'CONFIGURE',p_expected_revision:rev(cl.revision),p_mode:p.mode})}
  const match=['OWNER','MATCH_ADMIN'].includes(cl.role);
  if(p.action==='club.invite.rotate'){fields(p,[]);need(cl.role==='OWNER'&&['OPEN','INVITE'].includes(cl.admission_mode),'FORBIDDEN');return out('rotate_club_invite',{p_club:club,p_revision:rev(cl.revision),p_mode:cl.admission_mode})}
  if(p.action==='role.request'||p.action==='role.withdraw'){
@@ -185,11 +194,8 @@ function compile(p,c,options={}){
   need(JSON.stringify(cleanDays(p.days))===JSON.stringify(days)&&p.venue===venue&&(p.name===undefined||p.name===name),'PLAN_MISMATCH');
   return out('generate_club_competition',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_competition:request,p_revision:revision});
  }
- if(p.action==='club.edit'||p.action==='club.careerDefaults'){
-  need(cl.role==='OWNER','FORBIDDEN');
-  if(p.action==='club.careerDefaults'){fields(p,['counting']);const k=plain(p.counting,['goals','assists']);return out('set_club_career_defaults',{p_club:club,p_revision:rev(cl.revision),p_goals:bool(k.goals),p_assists:bool(k.assists)})}
-  fields(p,['name','city','venue','caption','jerseyPrimary','jerseySecondary','defaultPlayersPerTeam','publicShowcase']);
-  return out('manage_club_identity',{p_club:club,p_revision:rev(cl.revision),p_action:'EDIT',p_name:str(p.name,2,80),p_city:str(p.city,2,80),p_venue:str(p.venue,2,80),p_format:num(p.defaultPlayersPerTeam??cl.default_players_per_team,5,11),p_caption:str(p.caption??cl.caption??'',0,180),p_primary:color(p.jerseyPrimary??cl.jersey_primary),p_secondary:color(p.jerseySecondary??cl.jersey_secondary),p_showcase:bool(p.publicShowcase??cl.public_showcase),p_capacity:num(cl.roster_capacity,1,100),p_reason:'Edit profil klub'});
+ if(p.action==='club.careerDefaults'){
+  need(cl.role==='OWNER','FORBIDDEN');fields(p,['counting']);const k=plain(p.counting,['goals','assists']);return out('set_club_career_defaults',{p_club:club,p_revision:rev(cl.revision),p_goals:bool(k.goals),p_assists:bool(k.assists)});
  }
  if(p.action==='day.create'||p.action==='day.edit'){
   const create=p.action==='day.create',a=create?null:get(c.agendas,p.dayId,club);
