@@ -80,3 +80,35 @@ test('matchday pilot never dispatches finance, platform, sponsor, guest or unsup
  }
  a.equal(h.calls.length,1);
 });
+test('server journal reserves then executes atomic operation; independent device can inspect and cancel pending request',async()=>{
+ const rpc='create_club_internal_game_atomic',journal=new Map(),calls=[];
+ let disconnect=false;
+ const status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+ function device(){
+  const storage=memoryStorage();
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push(n);
+   if(n==='get_original_workspace_rows')return {data:snapshot()};
+   if(n==='matchday_recovery_inspect')return {data:args.p_request?journal.get(args.p_request)||status():[...journal.values()].find(j=>j.status==='PENDING')||status()};
+   const id=args?.p_args?.p_request||args?.p_request;
+   if(n==='matchday_recovery_reserve'){const pending=[...journal.values()].find(j=>j.status==='PENDING');if(pending)return {data:pending};const j=status(id,'PENDING',rpc);journal.set(id,j);return {data:j}}
+   if(n==='matchday_recovery_execute'){if(disconnect)throw Error('offline');const j=status(id,'COMMITTED',rpc);journal.set(id,j);return {data:j}}
+   if(n==='matchday_recovery_cancel'){const j=status(id,'CANCELLED',rpc);journal.set(id,j);return {data:j}}
+   throw Error('unexpected RPC '+n);
+  }}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalAtomicGameCandidate:true},url,storage});
+  return {api,storage};
+ }
+ const first=device(),v=await first.api.readOriginalWorkspace();
+ const payload=cmd('day.create',v.epoch,{date:'2027-01-02',time:'19:00',venue:'Arena',capacity:20,agendaPlan:{n:2,duration:20,count:1,format:'FRIENDLY',legs:1}});
+ disconnect=true;
+ await a.rejects(first.api.mutateOriginal(payload),/ORIGINAL_RECOVERY_REQUIRED/);
+ a.equal(journal.get(req).status,'PENDING');a.equal(first.storage.getItem('gb.original.pending.v1:'+user),req);
+ const second=device(),w=await second.api.readOriginalWorkspace();
+ a.equal(second.storage.getItem('gb.original.pending.v1:'+user),null);
+ a.equal(second.api.getOriginalRecovery().requestId,req);a.equal(second.api.getOriginalRecovery().cancellable,true);
+ await a.rejects(second.api.mutateOriginal({...payload,rev:w.epoch,requestId:uuid(99)}),/ORIGINAL_RECOVERY_REQUIRED/);
+ a.equal(await second.api.cancelOriginalRequest(),'CANCELLED');
+ const fresh=await first.api.readOriginalWorkspace();a.equal(first.api.getOriginalRecovery(),null);
+ disconnect=false;
+ await first.api.mutateOriginal({...payload,rev:fresh.epoch,requestId:uuid(99)});
+ a.equal(journal.get(uuid(99)).status,'COMMITTED');a.equal(calls.includes(rpc),false);
+});

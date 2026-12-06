@@ -31,9 +31,12 @@
    check.onclick=async()=>{if(closed||check.disabled)return;check.disabled=true;msg.textContent='Memeriksa catatan server…';try{
     const status=await a.recoverOriginalRequest();if(closed)return;
     if(status==='COMMITTED'){msg.textContent='Transaksi telah tersimpan. Memuat ulang data…';location.reload();return}
+    if(['FAILED','CANCELLED'].includes(status)){msg.textContent='Transaksi tidak disimpan. Memuat ulang data…';location.reload();return}
+    if(status==='PENDING'){msg.textContent='Transaksi masih tertunda di server. Muat ulang halaman untuk melihat pilihan pembatalan.';return}
     msg.textContent=status==='AMBIGUOUS'?'Catatan perlu diperiksa pengelola. Jangan ulangi transaksi.':'Status belum diketahui. Jangan ulangi transaksi.';
    }catch{if(!closed)msg.textContent='Status belum dapat diverifikasi. Coba periksa kembali atau hubungi pengelola.'}finally{if(!closed)check.disabled=false}};
    panel.append(check);
+   if(marker.cancellable){const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Batalkan penyimpanan tertunda';cancel.onclick=async()=>{if(closed||cancel.disabled||!window.confirm('Batalkan penyimpanan yang masih tertunda? Perubahan yang sudah tersimpan tidak akan dihapus.'))return;cancel.disabled=true;check.disabled=true;try{const status=await a.cancelOriginalRequest();if(closed)return;if(['CANCELLED','FAILED','COMMITTED'].includes(status)){msg.textContent=status==='COMMITTED'?'Perubahan ternyata sudah tersimpan.':'Penyimpanan tertunda telah dibatalkan.';location.reload();return}msg.textContent='Status belum dapat dipastikan. Jangan ulangi penyimpanan.'}catch{if(!closed)msg.textContent='Pembatalan belum terverifikasi. Periksa kembali.'}finally{if(!closed){cancel.disabled=false;check.disabled=false}}};panel.append(cancel);}
   }else{msg.textContent='Status belum dapat dipastikan. Hubungi pengelola sebelum melakukan penyimpanan baru.'}
   screen.before(panel);
  }
