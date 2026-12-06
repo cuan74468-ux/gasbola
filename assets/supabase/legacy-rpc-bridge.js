@@ -205,6 +205,21 @@ function compile(p,c,options={}){
    }
    return out('create_club_internal_game_atomic',{p_club:club,p_starts_at:stamp(p.date,p.time),p_venue:str(p.venue,1,160),p_capacity:cap,p_goalkeeper_capacity:gk===null?null:num(gk,0,cap),p_waitlist_enabled:bool(p.waitlistEnabled??true),p_player_fee:num(p.playerFee??0,0,10000000),p_goalkeeper_fee:num(p.goalkeeperFee??0,0,10000000),p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_preparation:preparation});
   }
+  if(!create&&a.kind==='INTERNAL_MATCH'&&p.agendaPlan!==undefined&&options.atomicEdit===true){
+   need(!p.external,'INVALID_INPUT');const cap=num(p.capacity,2,100),gk=p.goalkeeperCap===undefined?a.goalkeeper_capacity??null:p.goalkeeperCap;
+   let plan={p_teams:null,p_duration:null,p_count:null,p_format:null,p_legs:null,p_preparation:null};
+   if(p.agendaPlan!==null){
+    const q=plain(p.agendaPlan,['n','duration','count','format','legs']),n=num(q.n,2,8),fmt=q.format??'';
+    need(n<=cap&&['','CUSTOM','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(fmt));
+    const z=p.preparation===undefined?a.team_preparation??null:p.preparation;let preparation=null;
+    if(z!=null){plain(z,['playersPerTeam','teams']);need(Array.isArray(z.teams)&&z.teams.length===n,'DRAFT_RECONCILIATION_REQUIRED');
+     const teams=z.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});
+     need(new Set(teams.map(t=>t.label.toLowerCase())).size===n);preparation={playersPerTeam:num(z.playersPerTeam,5,11),teams};
+    }
+    plan={p_teams:n,p_duration:num(q.duration,5,180),p_count:num(q.count,1,120),p_format:fmt,p_legs:num(q.legs??1,1,2),p_preparation:preparation};
+   }else need(p.preparation==null,'INVALID_INPUT');
+   return out('edit_club_internal_game_atomic',{p_club:club,p_agenda:id(a.id),p_expected_revision:rev(a.revision),p_starts_at:stamp(p.date,p.time),p_venue:str(p.venue,1,160),p_capacity:cap,p_goalkeeper_capacity:gk===null?null:num(gk,0,cap),p_waitlist_enabled:bool(p.waitlistEnabled??a.waitlist_enabled??true),p_player_fee:num(p.playerFee??a.player_fee_idr??0,0,10000000),p_goalkeeper_fee:num(p.goalkeeperFee??a.goalkeeper_fee_idr??0,0,10000000),...plan});
+  }
   need(!p.agendaPlan&&!p.preparation,'ATOMIC_PLAN_NOT_MAPPED');need(p.agendaPlan!==null||a?.plan_teams==null,'ATOMIC_PLAN_NOT_MAPPED');
   const ext=p.external===undefined?(a?.kind==='EXTERNAL_MATCH'?{opponent:a.opponent_name,playersPerTeam:a.external_players_per_team}:null):p.external;
   if(ext)plain(ext,['opponent','playersPerTeam']);

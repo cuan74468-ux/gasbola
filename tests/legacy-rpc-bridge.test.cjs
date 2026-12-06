@@ -84,3 +84,15 @@ test('season creation with league plan uses one gated atomic command',()=>{
  c.club.role='MATCH_ADMIN';a.equal(compileRaw(p,c,{atomicSeason:true}).name,x.name);
  c.club.workspace_kind='DEMO';a.throws(()=>compileRaw(p,c,{atomicSeason:true}),/FORBIDDEN/);
 });
+
+test('planned internal agenda edit preserves preparation and uses atomic revision',()=>{
+ const c=fixture(),prep={playersPerTeam:5,teams:[{label:'Red',color:'#ff0000'},{label:'Blue',color:'#0000ff'}]};
+ c.agendas[0]={...c.agendas[0],kind:'INTERNAL_MATCH',plan_teams:2,team_preparation:prep,player_fee_idr:5000,waitlist_enabled:false};
+ const p=cmd('day.edit',{dayId:'agenda-old',date:'2027-01-02',time:'19:00',venue:'Arena',capacity:12,agendaPlan:{n:2,duration:15,count:1,format:'FRIENDLY',legs:1}});
+ a.throws(()=>compileRaw(p,c),/ATOMIC_PLAN_NOT_MAPPED/);
+ const x=compileRaw(p,c,{atomicEdit:true});
+ a.equal(x.name,'edit_club_internal_game_atomic');a.equal(x.args.p_expected_revision,9);a.equal(x.args.p_agenda,uuid(4));a.equal(x.args.p_player_fee,5000);a.equal(x.args.p_waitlist_enabled,false);a.deepEqual(x.args.p_preparation,prep);
+ a.throws(()=>compileRaw({...p,agendaPlan:{...p.agendaPlan,n:3}},c,{atomicEdit:true}),/DRAFT_RECONCILIATION_REQUIRED/);
+ a.equal(compileRaw({...p,agendaPlan:null},c,{atomicEdit:true}).args.p_teams,null);
+ c.club.role='MEMBER';a.throws(()=>compileRaw(p,c,{atomicEdit:true}),/FORBIDDEN/);
+});

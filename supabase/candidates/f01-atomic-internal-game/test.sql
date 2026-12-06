@@ -119,5 +119,50 @@ DO $$ BEGIN
  OR has_function_privilege('service_role','public.create_club_season_atomic(uuid,uuid,text,date,date,integer,boolean,date,date,integer,integer,integer,integer,text,integer,jsonb,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'UNEXPECTED_EXECUTE_GRANTED'; END IF;
 END $$;
 SELECT 'ATOMIC_SEASON_PASS' AS result;
+-- Edit the first synthetic agenda from the earlier creation test.
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+DO $$
+DECLARE c uuid:='22000000-0000-4000-8000-000000000001'; ag uuid:='52000000-0000-4000-8000-000000000001';
+ req uuid:='72000000-0000-4000-8000-000000000001'; bad uuid:='72000000-0000-4000-8000-000000000002';
+ t timestamptz:=((now() AT TIME ZONE 'Asia/Jakarta')::date+1+time '23:00') AT TIME ZONE 'Asia/Jakarta';
+ prep jsonb:='{"playersPerTeam":5,"teams":[{"label":"Merah","color":"#ff0000"},{"label":"Biru","color":"#0000ff"}]}'; result jsonb;
+BEGIN
+ result:=public.edit_club_internal_game_atomic(c,ag,1,req,t,'Arena revised',12,NULL,true,1000,0,2,15,1,'FRIENDLY',1,prep);
+ IF result->>'revision' IS DISTINCT FROM '2' OR result->>'capacity' IS DISTINCT FROM '12' OR result->'preparation' IS DISTINCT FROM prep THEN RAISE EXCEPTION 'EDIT_RESULT_MISMATCH'; END IF;
+ IF public.edit_club_internal_game_atomic(c,ag,1,req,t,'Arena revised',12,NULL,true,1000,0,2,15,1,'FRIENDLY',1,prep) IS DISTINCT FROM result THEN RAISE EXCEPTION 'EDIT_REPLAY_MISMATCH'; END IF;
+ BEGIN
+  PERFORM public.edit_club_internal_game_atomic(c,ag,2,bad,t,'Never saved',12,NULL,true,1000,0,2,15,2,'FRIENDLY',1,prep);
+  RAISE EXCEPTION 'INVALID_EDIT_ACCEPTED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'FORMAT_INVALID' THEN RAISE; END IF; END;
+ BEGIN
+  PERFORM public.edit_club_internal_game_atomic(c,ag,1,gen_random_uuid(),t,'Stale',12,NULL,true,1000,0,2,15,1,'FRIENDLY',1,prep);
+  RAISE EXCEPTION 'STALE_EDIT_ACCEPTED';
+ EXCEPTION WHEN serialization_failure THEN IF SQLERRM<>'STALE' THEN RAISE; END IF; END;
+ PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000002',true);
+ BEGIN
+  PERFORM public.edit_club_internal_game_atomic(c,ag,2,gen_random_uuid(),t,'Denied',12,NULL,true,0,0,NULL,NULL,NULL,NULL,NULL,NULL);
+  RAISE EXCEPTION 'MEMBER_EDIT_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+RESET ROLE;
+INSERT INTO public.formation_drafts(club_id,agenda_id,team_slot,points) VALUES
+ ('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000001',1,'[{"x":10,"y":10}]');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+DO $$ BEGIN
+ BEGIN
+  PERFORM public.edit_club_internal_game_atomic('22000000-0000-4000-8000-000000000001','52000000-0000-4000-8000-000000000001',2,gen_random_uuid(),((now() AT TIME ZONE 'Asia/Jakarta')::date+1+time '19:00') AT TIME ZONE 'Asia/Jakarta','Clear',12,NULL,true,0,0,NULL,NULL,NULL,NULL,NULL,NULL);
+  RAISE EXCEPTION 'DRAFT_REMOVAL_ACCEPTED'; EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'DRAFT_RECONCILIATION_REQUIRED' THEN RAISE; END IF; END;
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id='52000000-0000-4000-8000-000000000001' AND revision=2 AND venue='Arena revised' AND plan_match_count=1 AND capacity=12)
+ OR (SELECT count(*) FROM gasbola_private.attendance_requests)<>13
+ OR (SELECT count(*) FROM public.formation_drafts)<>1
+ OR EXISTS(SELECT 1 FROM gasbola_private.attendance_requests WHERE request_id='72000000-0000-4000-8000-000000000002')
+ OR has_function_privilege('anon','public.edit_club_internal_game_atomic(uuid,uuid,bigint,uuid,timestamptz,text,integer,integer,boolean,integer,integer,integer,integer,integer,text,integer,jsonb)','EXECUTE')
+ THEN RAISE EXCEPTION 'EDIT_DATABASE_INVARIANT_FAILED'; END IF;
+END $$;
+SELECT 'ATOMIC_INTERNAL_GAME_EDIT_PASS' AS result;
 ROLLBACK;
 SELECT 'ATOMIC_INTERNAL_GAME_PASS' AS result;
