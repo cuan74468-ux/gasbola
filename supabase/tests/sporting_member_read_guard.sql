@@ -58,7 +58,7 @@ $seed$;
 DO $preflight$
 DECLARE t text; side text; n bigint;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    FOREACH side IN ARRAY ARRAY['A','B'] LOOP
      EXECUTE format('SELECT count(*) FROM public.%I WHERE club_id=$1',t) INTO n USING md5('rls-club-'||side)::uuid;
      IF n=0 THEN RAISE EXCEPTION 'EMPTY_FIXTURE % %',t,side; END IF;
@@ -82,7 +82,7 @@ BEGIN
    uid:=CASE WHEN actor='missing-uid' THEN NULL WHEN actor='anonymous-auth' THEN md5('rls-owner-A')::uuid ELSE md5('rls-'||actor)::uuid END;
    PERFORM set_config('request.jwt.claim.sub',coalesce(uid::text,''),true);
    PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',uid,'role','authenticated','is_anonymous',actor='anonymous-auth')::text,true);
-   FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+   FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
      FOREACH side IN ARRAY ARRAY['A','B'] LOOP
        EXECUTE format('SELECT count(*) FROM public.%I WHERE club_id=$1',t) INTO n USING md5('rls-club-'||side)::uuid;
        IF (own=side AND n=0) OR (own IS DISTINCT FROM side AND n<>0) THEN
@@ -109,7 +109,7 @@ SAVEPOINT negative_authenticated;
 DO $drop_guard$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('DROP POLICY gb_sporting_approved_member_guard ON public.%I',t);
  END LOOP;
 END;
@@ -120,7 +120,7 @@ SELECT set_config('request.jwt.claims',jsonb_build_object('sub',md5('rls-owner-B
 DO $negative$
 DECLARE t text; n bigint;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('SELECT count(*) FROM public.%I WHERE club_id=$1',t) INTO n USING md5('rls-club-A')::uuid;
    IF n=0 THEN RAISE EXCEPTION 'NEGATIVE_CONTROL_NOT_SENSITIVE %',t; END IF;
  END LOOP;
@@ -138,7 +138,7 @@ RESET ROLE;
 DO $anon_setup$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('GRANT SELECT ON public.%I TO anon',t);
    EXECUTE format('CREATE POLICY zz_temp_anon_allow ON public.%I FOR SELECT TO anon USING (true)',t);
  END LOOP;
@@ -148,7 +148,7 @@ SAVEPOINT negative_anon;
 DO $drop_anon$
 DECLARE t text;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('DROP POLICY gb_sporting_anon_deny ON public.%I',t);
  END LOOP;
 END;
@@ -159,7 +159,7 @@ SELECT set_config('request.jwt.claims','{"role":"anon"}',true);
 DO $anon_negative$
 DECLARE t text; n bigint;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('SELECT count(*) FROM public.%I',t) INTO n;
    IF n=0 THEN RAISE EXCEPTION 'ANON_NEGATIVE_NOT_SENSITIVE %',t; END IF;
  END LOOP;
@@ -173,7 +173,7 @@ SELECT set_config('request.jwt.claims','{"role":"anon"}',true);
 DO $anon_test$
 DECLARE t text; n bigint;
 BEGIN
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    EXECUTE format('SELECT count(*) FROM public.%I',t) INTO n;
    IF n<>0 THEN RAISE EXCEPTION 'ANON_READ_FAIL %',t; END IF;
  END LOOP;

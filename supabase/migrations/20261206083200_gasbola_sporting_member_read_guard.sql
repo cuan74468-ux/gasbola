@@ -27,7 +27,7 @@ BEGIN
  IF NOT has_schema_privilege('authenticated','gasbola_private','USAGE') THEN
    RAISE EXCEPTION 'Expected authenticated schema USAGE missing';
  END IF;
- FOREACH t IN ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
+ FOREACH t IN ARRAY ARRAY['club_seasons','club_agendas','season_entries','agenda_attendance','club_competitions','competition_teams','competition_participants','match_fixtures','fixture_participants','match_events','formation_drafts','external_match_results','fixture_replacements','competition_session_motm','external_match_players'] LOOP
    original_policy := t || CASE WHEN t IN ('fixture_replacements','competition_session_motm','external_match_players') THEN '_member_read' ELSE '_read' END;
    IF NOT EXISTS (
      SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
