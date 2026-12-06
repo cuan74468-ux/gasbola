@@ -247,9 +247,6 @@
 .brand-app #screen .gb-open-mabar-status strong{display:block;margin:8px 0}
 .brand-app #screen .gb-matchday-standings th:first-child,.brand-app #screen .gb-matchday-standings td:first-child{width:2em;text-align:center}
 
-.brand-app #screen .gb-matchday-setup-entry{margin-top:12px}
-.brand-app #screen .gb-matchday-setup-entry button{width:100%;min-height:44px}
-.brand-app #dialog .gb-matchday-setup-item{padding:12px 0;border-bottom:1px solid var(--border-metallic)}
-.brand-app #dialog .gb-matchday-setup-item h3{margin:0 0 6px}
-.brand-app #dialog .gb-matchday-setup-actions{display:grid;gap:8px}
-.brand-app #dialog .gb-matchday-setup-actions button{width:100%;min-height:44px;white-space:normal}
+
+.brand-app #screen .gb-matchday-context-actions{margin-top:10px}
+.brand-app #screen .gb-matchday-context-actions button{min-height:44px;width:100%}
