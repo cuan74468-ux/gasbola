@@ -206,3 +206,18 @@
 .brand-app #dialog .gb-reference-event-form .gb-activity>label>span{font-size:.72rem;min-height:44px;padding:4px 2px}
 .brand-app #dialog .gb-reference-event-form .gb-activity>label>input:checked+span{background:var(--gb-event-team,#20513e);color:var(--gb-event-on-team,#fff);border-color:var(--gb-event-team,#20513e)}
 @media(max-width:390px){.brand-app #screen .gb-reference-score{gap:4px}.brand-app #screen .gb-reference-score .score{padding:7px 8px}.brand-app #dialog .gb-reference-event-form .gb-event-meta{grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}}
+
+/* Step 2: compact native disclosure; no overlay clipping or duplicate actions. */
+.brand-app #screen .gb-official-match .gb-match-card-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.brand-app #screen .gb-official-match .gb-match-card-head>strong{margin-right:auto}
+.brand-app #screen .gb-match-options{position:relative;flex:none;min-width:44px;margin:0;border:0;padding:0}
+.brand-app #screen .gb-match-options[open]{flex-basis:100%;display:grid;justify-items:end}
+.brand-app #screen .gb-match-options>summary{display:grid;place-items:center;list-style:none;width:44px;min-height:44px;padding:0;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-elevated);color:var(--text-chrome);font-size:1.5rem;cursor:pointer}
+.brand-app #screen .gb-match-options>summary::-webkit-details-marker{display:none}
+.brand-app #screen .gb-match-option-list{display:grid;gap:6px;width:100%;margin-top:6px;padding:8px;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-elevated);box-sizing:border-box}
+.brand-app #screen .gb-match-option-list>button{min-height:44px;text-align:left;width:100%;margin:0;white-space:normal}
+.brand-app #screen .gb-match-option-list>[data-a=removeFixture]{color:var(--gb-error)}
+.brand-app #screen .gb-reference-score .gb-match-side>button{width:100%;max-width:130px;min-height:44px}
+.brand-app #dialog .gb-reference-add-fixture .gb-fixture-pair{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:8px;margin:12px 0}
+.brand-app #dialog .gb-fixture-pair>label{min-width:0;margin:0}
+.brand-app #dialog .gb-fixture-pair>span{align-self:end;padding:14px 0;font-weight:700;color:var(--text-muted)}
