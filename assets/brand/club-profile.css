@@ -65,3 +65,45 @@
 @media(min-width:1200px){.gb-club-overview-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 
 .gb-club-overview-panel>summary:focus-visible{outline:2px solid var(--brand-emerald-dark);outline-offset:-3px;border-radius:8px}.gb-club-panel-copy small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
+
+/* Club hub reference: dark cover/switcher block, circular crest and compact management panel. */
+.brand-app #screen[data-page=team]:has(.gb-club-hub){padding-top:10px}
+.brand-app #screen .gb-club-hub{gap:0}
+.gb-club-hub .gb-club-hero{--club-cover-h:clamp(128px,36vw,250px);--club-medal:92px;--club-inset:12px;position:relative;display:grid;gap:0;margin:0;background:#0b201b;border-radius:14px 14px 0 0;isolation:isolate}
+.gb-club-hub .gb-club-cover{height:var(--club-cover-h);border-radius:14px;position:relative}
+.gb-club-hub .gb-club-cover::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 45%,#071d16a6);pointer-events:none}
+.gb-club-cover-title{position:absolute;z-index:1;right:12px;bottom:10px;left:calc(var(--club-inset) + var(--club-medal) + 10px);font-size:clamp(18px,4.6vw,26px);font-weight:750;color:#fff;line-height:1.2;text-shadow:0 1px 4px #0008}
+.brand-app #screen .gb-club-hub .gb-club-emblem{left:var(--club-inset);top:calc(var(--club-cover-h) - 14px);bottom:auto;width:var(--club-medal);height:var(--club-medal);border:4px solid #c5cecb;border-radius:50%;box-shadow:0 4px 10px #0005;background:#10392b;padding:3px}
+.brand-app #screen .gb-club-hub .gb-club-emblem .avatar{width:100%!important;height:100%!important;border-radius:50%!important;background:#0f3d2e;overflow:hidden}
+.gb-club-hub .gb-club-emblem .avatar img{object-fit:contain}
+.gb-club-switch-row{min-height:72px;padding:8px 12px 12px calc(var(--club-inset) + var(--club-medal) + 10px);display:flex;align-items:center;box-sizing:border-box}
+.gb-club-switch-card{display:flex;gap:7px;align-items:center;position:relative;min-width:0;width:100%;min-height:48px;padding:7px 9px;background:#fff;color:#142c23;border-radius:9px;box-sizing:border-box}
+.gb-club-switch-card .gb-club-identity-copy{flex:1;min-width:0;gap:3px;padding:0}
+.gb-club-switch-card small{font-size:10px;line-height:1.15;color:#587066}
+.brand-app #screen .gb-club-switch-card .gb-club-identity-copy h1{font-size:clamp(12px,3.6vw,18px);grid-row:auto;line-height:1.2;color:#142c23;margin:0;font-weight:750}
+.gb-club-switch-crest{flex:none}
+.brand-app #screen .gb-club-switch-crest .avatar{display:grid;place-items:center;width:30px!important;height:30px!important;border-radius:50%!important;background:#123e30;color:#fff;font-size:11px;padding:0;border:0;overflow:hidden}
+.gb-club-switch-crest img{width:100%;height:100%;object-fit:contain}
+.gb-club-switch-card>svg{width:18px;height:18px;flex:none}
+.brand-app #screen .gb-club-switch-card select{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;margin:0}
+.gb-club-switch-card:focus-within{outline:2px solid #70d8ac;outline-offset:3px}
+.gb-club-hub-body{min-width:0;display:grid;gap:10px;padding:24px 2px 0}
+.gb-club-hub-heading{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.brand-app #screen .gb-club-hub-heading h2{margin:0;font-size:clamp(18px,4.8vw,26px);font-weight:780;line-height:1.25;color:var(--text-chrome);text-transform:none}
+.brand-app #screen .gb-club-hub-heading .gb-club-id button{border:1px solid var(--border-metallic)!important;border-radius:8px;text-decoration:none;padding:6px 9px;min-height:44px;font-size:12px;white-space:nowrap}
+.gb-club-hub-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:11px;color:var(--text-muted)}
+.gb-club-hub .gb-club-stats{border:0;gap:7px}
+.gb-club-hub .gb-club-stats>div{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;justify-content:center;justify-items:start;align-items:center;gap:3px 5px;border:1px solid var(--border-metallic);border-radius:10px;background:var(--bg-surface);padding:9px 7px}
+.gb-club-hub .gb-club-stats>div svg{width:19px;height:19px;grid-row:1;color:var(--text-chrome)}
+.gb-club-hub .gb-club-stats strong{font-size:20px;line-height:1.2}
+.gb-club-hub .gb-club-stats span{grid-column:1/-1;justify-self:center;font-size:10px}
+.gb-club-hub .gb-club-primary-actions{max-width:none;margin:0}
+.brand-app #screen .gb-club-hub .gb-club-primary-actions button{border-radius:12px;min-height:48px}
+.gb-club-service{display:grid;gap:7px;min-width:0}
+.gb-club-service[hidden]{display:none}
+.brand-app #screen .gb-club-service :is(.workflow-note,.gb-pilot-context,.demo-strip,.gb-owner-access){margin:0;min-width:0}
+.brand-app #screen .gb-club-service .workflow-note{font-size:12px;line-height:1.45;padding:10px 12px}
+.brand-app #screen .gb-club-service .gb-pilot-context{font-size:12px}
+.brand-app #screen .gb-club-service .gb-owner-access-button{width:100%;text-align:left}
+@media(max-width:360px){.gb-club-hub .gb-club-hero{--club-medal:76px;--club-inset:8px}.gb-club-switch-row{padding-right:8px;min-height:64px}.gb-club-switch-crest{display:none}.gb-club-hub .gb-club-stats>div{padding:8px 5px}.gb-club-hub .gb-club-stats strong{font-size:18px}}
+@media(min-width:768px){.gb-club-hub .gb-club-hero{--club-medal:118px;--club-inset:20px}.gb-club-switch-row{min-height:100px;padding-right:20px}.gb-club-switch-card{max-width:520px;min-height:60px}.gb-club-hub-body{padding:24px 8px 0}.gb-club-hub .gb-club-stats>div{padding:14px 12px}.gb-club-hub .gb-club-stats strong{font-size:24px}.gb-club-hub .gb-club-primary-actions{max-width:620px}}
