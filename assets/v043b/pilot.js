@@ -548,7 +548,7 @@ function pilotContext(){
 }
 function agendaShareLink(d){
  if(!d||d.clubId!==cid||privateSetupActive()||d.archivedAt||d.status==='CANCELLED')return '';
- const destination=new URL(originalMode?'app.html?uat=original-write#schedule':'app.html',location.href).href;
+ const destination=new URL(originalMode?(dashboardWritable()?'app.html?uat=original-write#schedule':'app.html?uat=original#schedule'):'app.html',location.href).href;
  const text=(state.demo===true?'[DEMO — DATA FIKTIF]\n':'')+club().name+'\nJadwal main: '+d.date+' · '+d.time+' WIB\nLapangan: '+d.venue+(d.playerFee!==undefined?'\nBiaya pemain: '+money(d.playerFee)+' · Kiper: '+money(d.goalkeeperFee??d.playerFee):'')+(state.demo===true?'':'\n'+(originalMode?'Lihat agenda melalui GASBOLA: ':'Konfirmasi melalui GASBOLA: ')+destination);
  return '<a class="share-link gb-agenda-wa" href="https://wa.me/?text='+E(encodeURIComponent(text))+'" target="_blank" rel="noopener noreferrer">Bagikan ke WhatsApp</a>';
 }
