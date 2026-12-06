@@ -158,7 +158,7 @@ function compile(p,c,options={}){
  }
  if(['season.plan','plan.configure','plan.formation','competition.create'].includes(p.action)){
   const isSeason=Boolean(p.seasonId);need(isSeason!==Boolean(p.dayId));const parent=get(isSeason?c.seasons:c.agendas,isSeason?p.seasonId:p.dayId,club),parentId=id(parent.id),revision=rev(parent.revision);
-  const n=parent.plan_teams,format=v=>{const z=v===''?'CUSTOM':v;need(['CUSTOM','FRIENDLY','TROFEO','FOURFEO','LEAGUE_TABLE'].includes(z));return z};
+  const n=parent.plan_teams,format=v=>{const z=v==='CUSTOM'?'':v;need(['','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(z));return z};
   const cleanDays=days=>{need(Array.isArray(days)&&days.length>=1&&days.length<=120);const v=days.map(d=>{plain(d,['date','time']);stamp(d.date,d.time);return {date:d.date,time:d.time}});need(new Set(v.map(d=>d.date)).size===v.length);return v.sort((a,b)=>a.date.localeCompare(b.date))};
   const prep=(v,count)=>{if(v==null)return null;plain(v,['playersPerTeam','teams']);need(Array.isArray(v.teams)&&v.teams.length===count);const teams=v.teams.map(t=>{plain(t,['label','color']);return {label:str(t.label,2,40),color:color(t.color)}});need(new Set(teams.map(t=>t.label.toLowerCase())).size===teams.length);return {playersPerTeam:num(v.playersPerTeam,5,11),teams}};
   const oldDays=isSeason?parent.plan_days:null;
@@ -180,7 +180,7 @@ function compile(p,c,options={}){
    return out('manage_club_formation_draft',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_revision:revision,p_slot:Number(p.teamId.slice(1)),p_action:'SAVE',p_points:points});
   }
   fields(p,['seasonId','dayId','name','venue','kind','days','n','count','duration','format','legs']);
-  need(n!=null,'PLAN_REQUIRED');need(p.n===n&&p.count===existing.count&&p.duration===existing.duration&&format(p.format??'')===existing.format&&(p.legs??1)===existing.legs,'PLAN_MISMATCH');
+  need(n!=null,'PLAN_REQUIRED');need(p.n===n&&p.count===existing.count&&p.duration===existing.duration&&format(p.format??'')===format(existing.format)&&(p.legs??1)===existing.legs,'PLAN_MISMATCH');
   let days,name,venue;if(isSeason){days=cleanDays(oldDays);name=parent.name;venue=parent.plan_venue}else{const local=new Date(Date.parse(parent.starts_at)+25200000).toISOString(),day=local.slice(0,10);days=[{date:day,time:local.slice(11,16)}];name='Mabar '+day.split('-').reverse().join('-');venue=parent.venue}
   need(JSON.stringify(cleanDays(p.days))===JSON.stringify(days)&&p.venue===venue&&(p.name===undefined||p.name===name),'PLAN_MISMATCH');
   return out('generate_club_competition',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_competition:request,p_revision:revision});
