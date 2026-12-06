@@ -19,5 +19,5 @@ test('canonical release requires all independent flags, no partial activation',(
 });
 test('live policy is intentionally off; every entrypoint loads identical gate before use',()=>{
  const window={};vm.runInNewContext(read('release-policy.js'),{window});a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,false);
- for(const file of ['app.html','auth.html','supabase-preview.html']){const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');a.ok(html.indexOf('release-policy.js?v=canonical-gate1')>=0);a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf('preview-config.js?v=canonical-gate1'));if(file==='app.html')a.ok(html.indexOf('preview-config.js?v=canonical-gate1')<html.indexOf('app-config.js?v=canonical-gate1'));}
+ for(const file of ['app.html','auth.html','supabase-preview.html']){const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');a.ok(html.indexOf('release-policy.js?v=canonical-gate1')>=0);a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf('preview-config.js?v=matchday-uat1'));if(file==='app.html')a.ok(html.indexOf('preview-config.js?v=matchday-uat1')<html.indexOf('app-config.js?v=canonical-gate1'));}
 });

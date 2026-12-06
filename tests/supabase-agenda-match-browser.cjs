@@ -1,6 +1,9 @@
 'use strict';
 const assert=require('node:assert/strict');
 const fs=require('node:fs/promises');
+// Explicit historical transport fixture: production never enables these routes.
+// Keep its positive regression independent of the canonical journal feature flags.
+const legacyPreviewConfig=JSON.stringify({enabled:true,projectUrl:'https://vtguqdxzexxztocspakr.supabase.co',publishableKey:'sb_publishable_TEST_ONLY',migrationReadOnly:true,workspaceEntry:true,authEntry:true,originalServerRecoveryCandidate:false});
 
 // Real app shell and adapter. Only the upstream service and club data are simulated.
 function installSportsService(role){
@@ -56,6 +59,7 @@ module.exports=async function checkAgendaMatch(browser,base){
   const page=await browser.newPage({viewport:{width:360,height:800},isMobile:true,hasTouch:true});
   page.setDefaultTimeout(7000);const errors=[];page.on('pageerror',err=>errors.push(err.message));
   await page.route('https://script.google.com/**',r=>{errors.push('Unexpected GAS');return r.abort()});
+  await page.route('**/assets/supabase/preview-config.js*',r=>r.fulfill({contentType:'application/javascript',body:'window.GASBOLA_SUPABASE_PREVIEW='+legacyPreviewConfig}));
   await page.route('**/assets/supabase/app-config.js*',r=>r.fulfill({contentType:'application/javascript',body:"window.GASBOLA_APP_BACKEND={mode:'supabase-uat'}"}));
   await page.addInitScript(installSportsService,role);
   await page.goto(base+'/app.html#schedule');const screen=page.locator('#screen');
