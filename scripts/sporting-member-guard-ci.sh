@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# NEW | Run exclusively against the PostgreSQL service container created by CI.
+set -euo pipefail
+container="${1:?CI service container ID required}"
+db=gasbola_sporting_guard_ci
+docker exec "$container" createdb -U postgres "$db"
+run_sql() { docker exec -i "$container" psql -X -U postgres -d "$db" -v ON_ERROR_STOP=1 "$@"; }
+guard='supabase/migrations/20261206083200_gasbola_sporting_member_read_guard.sql'
+rollback='supabase/rollback/20261206083200_gasbola_sporting_member_read_guard_rollback.sql'
+run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
+for f in supabase/migrations/*.sql; do
+  if [[ "$f" == "$guard" ]]; then continue; fi
+  printf 'Replay %s\n' "$f"
+  run_sql < "$f"
+done
+# Deterministic catalog snapshot verifies rollback restores policy definitions,
+# grants and helper absence, not merely that DROP statements succeeded.
+snapshot() {
+  run_sql -At -c "select row_to_json(p)::text from pg_policies p order by schemaname,tablename,policyname; select n.nspname||'.'||c.relname||':'||coalesce(c.relacl::text,'') from pg_class c join pg_namespace n on n.oid=c.relnamespace where n.nspname in ('public','gasbola_private','storage') order by 1; select coalesce(to_regprocedure('gasbola_private.is_approved_member(uuid)')::text,'ABSENT');"
+}
+before="$(mktemp)"; after="$(mktemp)"
+trap 'rm -f "$before" "$after"' EXIT
+snapshot > "$before"
+run_sql < "$guard"
+run_sql < 'supabase/tests/sporting_member_read_guard.sql'
+run_sql < "$rollback"
+snapshot > "$after"
+diff -u "$before" "$after"
+echo 'PASS exact policy and ACL rollback'
+run_sql < "$guard"
+# Existing SQL tests are unmodified; fail visibly on any regression.
+failed=0
+for f in supabase/tests/*.sql; do
+  printf 'Regression %s\n' "$f"
+  if ! run_sql < "$f"; then failed=1; printf 'FAILED %s\n' "$f"; fi
+done
+test "$failed" = 0
+echo 'PASS isolated sporting guard and SQL regression suite'
