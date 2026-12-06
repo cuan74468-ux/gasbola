@@ -1,13 +1,13 @@
-/* Preserve explicit mode. A Supabase session marker selects its own renderer on old bare links.
+/* Canonical shared workspace: historical read URLs select the original renderer.
  * This is routing only; the adapter still verifies identity and authorization with the server. */
 (()=>{const u=new URL(location.href),v=u.searchParams.getAll('uat');let hasSupabaseSession=false;
  try{hasSupabaseSession=typeof sessionStorage!=='undefined'&&!!sessionStorage.getItem('gb.supabase.preview.auth.v1')}catch{}
  const cutover=window.GASBOLA_RELEASE_POLICY?.supabaseOnly===true;
- const mode=v.length===1&&v[0]==='original-write'?'supabase-original-write-candidate':v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-read':v.length===0?(cutover||hasSupabaseSession?'supabase-original-read':'legacy'):'invalid-uat';
+ const mode=v.length===1&&v[0]==='original-write'?'supabase-original-write-candidate':v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-original-read':v.length===0?(cutover||hasSupabaseSession?'supabase-original-read':'legacy'):'invalid-uat';
  window.GASBOLA_APP_BACKEND=Object.freeze({mode});
  if(mode==='supabase-original-read'||mode==='supabase-original-write-candidate'){
   const fragment=new URLSearchParams(u.hash.slice(1));
   if(u.searchParams.has('error')||u.searchParams.has('error_code')||fragment.has('error')||fragment.has('error_code')){location.replace('auth.html?error=login_failed');return}
-  if(!v.length){u.searchParams.set('uat','original');try{history.replaceState(null,'',u.href)}catch{}}
+  if(!v.length||v[0]==='read'){u.searchParams.set('uat','original');try{history.replaceState(null,'',u.href)}catch{}}
  }
 })();
