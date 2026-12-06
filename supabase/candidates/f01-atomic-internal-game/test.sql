@@ -1,0 +1,77 @@
+-- Isolated empty PostgreSQL/Supabase fixture only; apply existing migrations and candidate first.
+BEGIN;
+DO $$ BEGIN
+ IF EXISTS(SELECT 1 FROM public.clubs) OR EXISTS(SELECT 1 FROM auth.users) THEN
+  RAISE EXCEPTION 'TEST_TARGET_NOT_EMPTY';
+ END IF;
+END $$;
+INSERT INTO auth.users(id,aud,role,email) VALUES
+ ('12000000-0000-4000-8000-000000000001','authenticated','authenticated','atomic-owner@example.invalid'),
+ ('12000000-0000-4000-8000-000000000002','authenticated','authenticated','atomic-member@example.invalid'),
+ ('12000000-0000-4000-8000-000000000003','authenticated','authenticated','atomic-admin@example.invalid');
+INSERT INTO public.clubs(id,name,sport,status) VALUES
+ ('22000000-0000-4000-8000-000000000001','Atomic A','FUTSAL','APPROVED'),
+ ('22000000-0000-4000-8000-000000000002','Atomic B','FUTSAL','APPROVED');
+INSERT INTO public.club_memberships(club_id,user_id,role,status) VALUES
+ ('22000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000001','OWNER','APPROVED'),
+ ('22000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000002','MEMBER','APPROVED'),
+ ('22000000-0000-4000-8000-000000000001','12000000-0000-4000-8000-000000000003','MATCH_ADMIN','APPROVED');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+DO $$
+DECLARE
+ c uuid:='22000000-0000-4000-8000-000000000001';
+ b uuid:='22000000-0000-4000-8000-000000000002';
+ req uuid:='52000000-0000-4000-8000-000000000001';
+ bad uuid:='52000000-0000-4000-8000-000000000002';
+ adm uuid:='52000000-0000-4000-8000-000000000003';
+ t timestamptz:=((now() AT TIME ZONE 'Asia/Jakarta')::date+1+time '18:00') AT TIME ZONE 'Asia/Jakarta';
+ prep jsonb:='{"playersPerTeam":5,"teams":[{"label":"Merah","color":"#ff0000"},{"label":"Biru","color":"#0000ff"}]}';
+ result jsonb;
+BEGIN
+ result:=public.create_club_internal_game_atomic(req,t,'Arena',20,NULL,true,0,0,2,20,1,'FRIENDLY',1,prep,c);
+ IF result->>'agenda_id' IS DISTINCT FROM req::text OR result->>'revision' IS DISTINCT FROM '1'
+ OR result->>'teams' IS DISTINCT FROM '2' OR result->'preparation' IS DISTINCT FROM prep THEN
+  RAISE EXCEPTION 'ATOMIC_RESULT_MISMATCH';
+ END IF;
+ IF public.create_club_internal_game_atomic(req,t,'Arena',20,NULL,true,0,0,2,20,1,'FRIENDLY',1,prep,c)
+ IS DISTINCT FROM result THEN RAISE EXCEPTION 'REPLAY_MISMATCH'; END IF;
+ BEGIN
+  PERFORM public.create_club_internal_game_atomic(req,t,'Arena',20,NULL,true,0,0,2,21,1,'FRIENDLY',1,prep,c);
+  RAISE EXCEPTION 'CONFLICT_ACCEPTED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_CONFLICT' THEN RAISE; END IF;
+ END;
+ BEGIN
+  PERFORM public.create_club_internal_game_atomic(bad,t,'Arena',20,NULL,true,0,0,2,20,2,'FRIENDLY',1,prep,c);
+  RAISE EXCEPTION 'INVALID_PLAN_ACCEPTED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'FORMAT_INVALID' THEN RAISE; END IF;
+ END;
+ BEGIN
+  PERFORM public.create_club_internal_game_atomic(gen_random_uuid(),t,'Arena',20,NULL,true,0,0,2,20,1,'FRIENDLY',1,prep,b);
+  RAISE EXCEPTION 'CROSS_TENANT_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000002',true);
+ BEGIN
+  PERFORM public.create_club_internal_game_atomic(gen_random_uuid(),t,'Arena',20,NULL,true,0,0,2,20,1,'FRIENDLY',1,prep,c);
+  RAISE EXCEPTION 'MEMBER_WRITE_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN NULL;
+ END;
+ PERFORM set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000003',true);
+ PERFORM public.create_club_internal_game_atomic(adm,t,'Arena',20,NULL,true,0,0,2,20,1,'FRIENDLY',1,prep,c);
+END $$;
+RESET ROLE;
+DO $$ BEGIN
+ IF (SELECT count(*) FROM public.club_agendas)<>2 OR
+    (SELECT count(*) FROM gasbola_private.attendance_requests)<>6 OR
+    EXISTS(SELECT 1 FROM public.club_agendas WHERE id='52000000-0000-4000-8000-000000000002') OR
+    EXISTS(SELECT 1 FROM gasbola_private.attendance_requests WHERE request_id='52000000-0000-4000-8000-000000000002') OR
+    EXISTS(SELECT 1 FROM public.club_agendas WHERE plan_teams IS DISTINCT FROM 2 OR revision IS DISTINCT FROM 1) THEN
+  RAISE EXCEPTION 'ATOMIC_DATABASE_INVARIANT_FAILED';
+ END IF;
+ IF has_function_privilege('anon','public.create_club_internal_game_atomic(uuid,timestamptz,text,integer,integer,boolean,integer,integer,integer,integer,integer,text,integer,jsonb,uuid)','EXECUTE') THEN
+  RAISE EXCEPTION 'ANON_EXECUTE_GRANTED';
+ END IF;
+END $$;
+ROLLBACK;
+SELECT 'ATOMIC_INTERNAL_GAME_PASS' AS result;
