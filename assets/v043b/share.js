@@ -43,7 +43,7 @@ function editorialCaption(kind,source,style='editorial'){
 function posterCaption(model){
  const name=String(model?.name||'').trim(),context=[model?.scope,model?.city].filter(Boolean).map(String).join(' · ');
  const heading=String(model?.kicker||'').trim();
- return [name,heading&&heading!=='GASBOLA'?heading:'',context].filter(Boolean).join('\n\n');
+ return [name,heading&&heading!=='GASBOLA'?heading:'',context,model?.recap?.date,...(model?.recap?.results||[]).map(x=>x.home+' '+x.score+' '+x.away)].filter(Boolean).join('\n\n');
 }
 function protectedCaption(text,demo=false,links=[]){
  const clean=String(text||'').replace(/^\s*\[DEMO — DATA FIKTIF\]\s*/i,'').trim();
