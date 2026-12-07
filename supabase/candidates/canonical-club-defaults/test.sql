@@ -8,7 +8,7 @@ INSERT INTO auth.sessions(id,user_id,not_after) VALUES
 ('29500000-0000-4000-8000-000000000002','19500000-0000-4000-8000-000000000002',now()+interval '1 hour'),
 ('29500000-0000-4000-8000-000000000003','19500000-0000-4000-8000-000000000003',now()+interval '1 hour');
 INSERT INTO public.clubs(id,name,sport,status,workspace_kind,admission_mode,roster_capacity) VALUES
-('39500000-0000-4000-8000-000000000001','Defaults host','FUTSAL','APPROVED','REGULAR','INVITE_ONLY',50),
+('39500000-0000-4000-8000-000000000001','Defaults host','FUTSAL','APPROVED','REGULAR','INVITE',50),
 ('39500000-0000-4000-8000-000000000002','Other host','FUTSAL','APPROVED','REGULAR','CLOSED',30);
 INSERT INTO public.club_memberships(id,club_id,user_id,role,status) VALUES
 ('49500000-0000-4000-8000-000000000001','39500000-0000-4000-8000-000000000001','19500000-0000-4000-8000-000000000001','OWNER','APPROVED'),
@@ -44,7 +44,7 @@ DO $$ BEGIN IF jsonb_array_length(public.get_canonical_club_defaults()->'clubs')
 END $$;
 RESET ROLE;
 DO $$ BEGIN
- IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id='39500000-0000-4000-8000-000000000001' AND admission_mode='INVITE_ONLY' AND roster_capacity=50 AND revision=1) OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id='59500000-0000-4000-8000-000000000001' AND capacity=10 AND revision=0) THEN RAISE EXCEPTION 'EXISTING_DATA_CHANGED';END IF;
+ IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id='39500000-0000-4000-8000-000000000001' AND admission_mode='INVITE' AND roster_capacity=50 AND revision=1) OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id='59500000-0000-4000-8000-000000000001' AND capacity=10 AND revision=0) THEN RAISE EXCEPTION 'EXISTING_DATA_CHANGED';END IF;
  IF has_function_privilege('authenticated','gasbola_private.save_canonical_club_defaults(uuid,uuid,bigint,jsonb)','EXECUTE') OR has_function_privilege('anon','public.get_canonical_club_defaults()','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.canonical_club_defaults','SELECT') THEN RAISE EXCEPTION 'DEFAULTS_ACL';END IF;
 END $$;
 SELECT 'CANONICAL_CLUB_DEFAULTS_PASS' result;
