@@ -20,8 +20,10 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{con
  await broken.route('**/assets/supabase/preview-config.js*',r=>r.abort());
  await broken.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'fixture-legacy-only',expiresAt:Date.now()+60000})));
  await broken.goto(base+'/auth.html');await broken.getByText('Layanan masuk belum tersedia.',{exact:false}).waitFor();assert.equal(await broken.locator('#google').isDisabled(),true);
- await broken.goto(base+'/app.html');await broken.locator('#screen').getByText('Konfigurasi backend tidak tersedia.',{exact:false}).waitFor();
- await broken.route('**/assets/supabase/app-config.js*',r=>r.abort());await broken.goto(base+'/app.html');await broken.locator('#screen').getByText('Tidak ada perpindahan otomatis',{exact:false}).waitFor();
- await broken.goto(base+'/supabase-preview.html');await broken.getByText('Konfigurasi backend tidak tersedia.',{exact:false}).waitFor();assert.equal(await broken.locator('#google').isDisabled(),true);await broken.close();
+ await broken.goto(base+'/app.html');await broken.locator('#screen').filter({hasText:'Konfigurasi backend tidak tersedia.'}).waitFor();
+ await broken.route('**/assets/supabase/app-config.js*',r=>r.abort());await broken.goto(base+'/app.html');await broken.locator('#screen').filter({hasText:'Tidak ada perpindahan otomatis'}).waitFor();
+ await broken.goto(base+'/supabase-preview.html');await broken.getByText('Konfigurasi backend tidak tersedia.',{exact:false}).waitFor();assert.equal(await broken.locator('#google').isDisabled(),true);
+ await broken.goto(base+'/ruang-pengelola-8e51c9a6d0f34b72.html');await broken.getByText('Ruang pengelola lama tidak tersedia.',{exact:false}).waitFor();assert.equal(await broken.locator('#workspace').isHidden(),true);
+ await broken.goto(base+'/index.html');await broken.waitForLoadState('load');await broken.close();
  assert.equal(gas,0);console.log('PASS: direct dashboard OAuth, isolated write candidate callback, session skip, account switch and cancellation');
  }finally{await b.close();server.close()}})().catch(e=>{console.error(e);server.close();process.exitCode=1});

@@ -68,3 +68,18 @@ test('missing app router cannot initialize the legacy renderer',()=>{
   a.match(screen.textContent,/Tidak ada perpindahan otomatis/);
  }
 });
+
+test('public CMS and legacy operator never use GAS after canonical cutover or policy loss',()=>{
+ for(const window of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_RELEASE_GATE:{ready:()=>true}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}}]){
+  let calls=0;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/public-cms.js'),'utf8'),{window,fetch(){calls++;throw Error('Unexpected GAS request')}});
+  const elements=Object.fromEntries(['workspace','actions','gate','status'].map(id=>[id,{hidden:false,textContent:''}]));
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/admin.js'),'utf8'),{window,document:{getElementById:id=>elements[id]},fetch(){calls++;throw Error('Unexpected GAS request')}});
+  a.equal(calls,0);a.equal(elements.workspace.hidden,true);a.equal(elements.actions.hidden,true);a.match(elements.status.textContent,/Ruang pengelola lama tidak tersedia/);
+ }
+ for(const [file,script] of [['index.html','public-cms.js'],['ruang-pengelola-8e51c9a6d0f34b72.html','admin.js']]){
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')>=0);
+  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf(script));
+ }
+});
