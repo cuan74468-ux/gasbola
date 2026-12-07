@@ -2,18 +2,25 @@
 (function(root){'use strict';
 const need=(v)=>{if(!v)throw Error('INVALID_RESPONSE')};
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
-const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const plain=x=>!!(x&&typeof x==='object'&&!Array.isArray(x));
 const validCatalog=x=>plain(x)&&Array.isArray(x.skills)&&x.skills.length===32&&x.pilotOnly===true&&new Set(x.skills.map(s=>s.id)).size===32&&x.skills.every(s=>plain(s)&&typeof s.id==='string'&&/^[a-zA-Z.]{3,80}$/.test(s.id)&&typeof s.label==='string'&&s.label.length<=120&&['TEXT','IMAGE','VIDEO'].includes(s.capability)&&['SELF','CLUB','OWNER','FINANCE'].includes(s.scope)&&['TEXT_PILOT_CANDIDATE','BLOCKED_PENDING_ADAPTER'].includes(s.execution)&&Array.isArray(s.fields)&&s.fields.length<=20&&s.fields.every(f=>plain(f)&&typeof f.key==='string'&&/^[a-zA-Z][a-zA-Z0-9]{0,59}$/.test(f.key)&&Number.isInteger(f.max)&&f.max>=1&&f.max<=6000&&typeof f.required==='boolean'));
 const validQuote=x=>plain(x)&&x.estimatedOnly===true&&x.actualBillingVerified===false&&x.reviewRequired===true&&plain(x.quote)&&Object.keys(x.quote).sort().join(',')==='estimatedIdr,inputDigest,model,policyRevision,provider,providerRevision'&&/^[a-f0-9]{64}$/.test(x.quote.inputDigest)&&Number.isSafeInteger(x.quote.estimatedIdr)&&x.quote.estimatedIdr>0&&Number.isSafeInteger(x.quote.policyRevision)&&Number.isSafeInteger(x.quote.providerRevision)&&typeof x.quote.provider==='string'&&typeof x.quote.model==='string';
 const validStatus=(x,id,skill,club)=>plain(x)&&((x.status==='NOT_FOUND'&&Object.keys(x).length===1)||(x.requestId===id&&x.task===skill&&x.clubId===club&&x.actualBillingVerified===false&&x.reviewRequired===true&&['RESERVED','RUNNING','UNKNOWN','SUCCEEDED'].includes(x.status)&&(x.status==='SUCCEEDED'?plain(x.output)&&x.output.task===skill&&x.output.reviewRequired===true&&plain(x.output.sections)&&Object.keys(x.output.sections).length<=20&&Object.values(x.output.sections).every(v=>typeof v==='string'&&v.length<=12000):x.output===null)));
-function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName}){
+function transferable(task,sections){
+ if(!plain(sections))return null;
+ if(task==='media.caption')return typeof sections.caption==='string'?{caption:sections.caption}:null;
+ if(task==='identity.playerBio')return typeof sections.bio==='string'?{bio:sections.bio}:null;
+ if(task==='sponsor.proposal'&&['objectives','benefits','deliverables','terms','nextSteps'].every(k=>typeof sections[k]==='string'))return {purpose:sections.objectives,benefits:sections.benefits,deliverables:sections.deliverables,terms:[sections.terms,sections.nextSteps].filter(Boolean).join('\n\n')};
+ return null;
+}
+function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null}){
  need(validCatalog(catalog));host.replaceChildren();
  const el=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
  const button=(label,parent,fn)=>{const b=el('button',label,parent);b.type='button';b.onclick=fn;return b};
  const heading=el('h3','Studio produksi AI'),intro=el('p','Pilih kebutuhan, isi brief, periksa estimasi dan tinjau hasil. Uji terbatas Super Admin.');
  const label=el('label','Kebutuhan');const pick=el('select',undefined,label);
  for(const s of catalog.skills){const o=el('option',s.label+(s.execution==='BLOCKED_PENDING_ADAPTER'?' · belum tersedia':''),pick);o.value=s.id}
- if(catalog.skills.some(s=>s.id===task))pick.value=task;
+ if(catalog.skills.some(s=>s.id===task))pick.value=task;if(onApply)pick.disabled=true;if(onBack)button('Kembali ke editor',host,()=>{if(active()&&!busy&&(!pending||confirm('Pekerjaan belum selesai. Simpan ID pekerjaan untuk pemulihan. Kembali?')))onBack()});
  const fields=el('section'),status=el('p');status.setAttribute('role','status');
  const recovery=el('details');el('summary','Pulihkan pekerjaan sebelumnya',recovery);
  const recoveryLabel=el('label','ID pekerjaan (pilih kebutuhan dan klub yang sama)',recovery);const recoveryId=el('input',undefined,recoveryLabel);recoveryId.type='text';recoveryId.maxLength=36;recoveryId.autocomplete='off';
@@ -25,7 +32,7 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
  const showStatus=(r,id,s,c)=>{
   need(validStatus(r,id,s,c));
   if(!active())return;
-  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';result.replaceChildren();const t=el('textarea',undefined,result);t.rows=10;t.setAttribute('aria-label','Edit hasil AI');t.value=Object.values(r.output.sections).join('\n\n');button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(t.value);status.textContent='Hasil disalin.'}catch{t.select();status.textContent='Pilih dan salin teks secara manual.'}});pending=null;pick.disabled=false}
+  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';result.replaceChildren();const editors={};for(const [k,v] of Object.entries(r.output.sections)){const l=el('label',labels[k]||k,result);const t=el('textarea',undefined,l);t.rows=4;t.value=v;editors[k]=t}const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(values&&onApply(values)===false)status.textContent='Hasil melebihi batas isian editor. Ringkas dahulu sebelum menggunakan.'});pending=null;pick.disabled=!!onApply}
   else status.textContent=r.status==='NOT_FOUND'?'Pekerjaan belum ditemukan. Jangan ulangi produksi sebelum status dipastikan.':r.status==='UNKNOWN'?'Status biaya/hasil belum pasti. Jangan ulangi produksi.':'Pekerjaan tercatat. Periksa kembali status tanpa membuat pekerjaan baru.';
  };
  function render(){
@@ -34,7 +41,7 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
   const c=s.scope==='SELF'?null:clubId;
   if(s.execution!=='TEXT_PILOT_CANDIDATE'||s.capability!=='TEXT'||s.scope!=='SELF'&&!uuid(c)){el('p','Fasilitas ini belum tersedia untuk produksi. Gunakan alur manual di workspace.',fields);return}
   const form=el('form',undefined,fields);const inputs={};
-  for(const f of s.fields){const l=el('label',(labels[f.key]||f.key.replace(/([A-Z])/g,' $1'))+(f.required?' *':''),form);const t=el('textarea',undefined,l);t.rows=f.max>200?3:2;t.maxLength=f.max;t.required=f.required;t.value=f.key==='displayName'?profileName.slice(0,f.max):f.key==='name'?clubName.slice(0,f.max):'';inputs[f.key]=t}
+  for(const f of s.fields){const l=el('label',(labels[f.key]||f.key.replace(/([A-Z])/g,' $1'))+(f.required?' *':''),form);const t=el('textarea',undefined,l);t.rows=f.max>200?3:2;t.maxLength=f.max;t.required=f.required;t.value=typeof initial[f.key]==='string'&&s.id===task?initial[f.key].slice(0,f.max):f.key==='displayName'?profileName.slice(0,f.max):f.key==='name'?clubName.slice(0,f.max):'';inputs[f.key]=t}
   const consent=el('label','Saya setuju mengirim brief ini ke penyedia AI; tanpa data pribadi atau internal yang tidak diizinkan.',form);const check=el('input',undefined,consent);check.type='checkbox';check.required=true;
   const quoteBtn=el('button','Periksa estimasi',form);quoteBtn.type='submit';quoteBtn.className='primary';
   form.onsubmit=async e=>{
@@ -48,5 +55,5 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
  }
  pick.onchange=render;render();
 }
-const api=Object.freeze({mount,validCatalog,validQuote,validStatus});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
+const api=Object.freeze({mount,validCatalog,validQuote,validStatus,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
 })(globalThis);

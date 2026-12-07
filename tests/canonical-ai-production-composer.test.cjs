@@ -18,3 +18,11 @@ test('quote and persisted output are distinct contracts and recovery is task sco
  a.equal(P.validStatus({...r,output:null},id,task,null),false);
  a.equal(P.validStatus({status:'NOT_FOUND'},id,task,null),true);
 });
+
+test('contextual apply maps only editable fields, never sponsor amount or participant data',()=>{
+ a.deepEqual(P.transferable('media.caption',{caption:'Caption',headline:'Headline',cta:'CTA'}),{caption:'Caption'});
+ a.deepEqual(P.transferable('identity.playerBio',{bio:'Bio',headline:'Title',age:'99'}),{bio:'Bio'});
+ a.deepEqual(P.transferable('sponsor.proposal',{objectives:'Purpose',benefits:'Benefits',deliverables:'Deliverables',terms:'Terms',nextSteps:'Next',value:'999'}),{purpose:'Purpose',benefits:'Benefits',deliverables:'Deliverables',terms:'Terms\n\nNext'});
+ a.equal(P.transferable('finance.summary',{total:'0'}),null);
+ a.equal(P.validStatus(null,'id','task',null),false);
+});
