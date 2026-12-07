@@ -10,7 +10,7 @@ rollback='supabase/rollback/20261206110657_gasbola_sporting_member_read_guard_ro
 run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
 for f in supabase/migrations/*.sql; do
   # Direct-RPC regressions run before the journal revokes their execute grants.
-  if [[ "$f" == "$guard" || "$f" == "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql" || "$f" == "supabase/migrations/20261206133741_gasbola_canonical_club_onboarding.sql" || "$f" == "supabase/migrations/20261206145600_gasbola_go_live_demo_guard.sql" ]]; then continue; fi
+  if [[ "$f" == "$guard" || "$f" == "supabase/migrations/20261206115539_gasbola_f01_server_recovery_journal.sql" || "$f" == "supabase/migrations/20261206133741_gasbola_canonical_club_onboarding.sql" || "$f" == "supabase/migrations/20261206145600_gasbola_go_live_demo_guard.sql" || "$f" == "supabase/migrations/20261206230919_gasbola_go_live_direct_write_guard.sql" ]]; then continue; fi
   printf 'Replay %s\n' "$f"
   run_sql < "$f"
 done
