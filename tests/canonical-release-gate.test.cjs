@@ -23,7 +23,7 @@ test('live policy is intentionally off; every entrypoint loads identical gate be
  for(const file of ['app.html','auth.html','supabase-preview.html']){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
   a.ok(policy>=0);a.ok(config&&config.index>policy);if(version===null)version=config[1];a.equal(config[1],version,'all entrypoints must use the same config cache version');
-  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate2')>config.index);
+  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate3')>config.index);
  }
 });
 
@@ -40,4 +40,31 @@ test('canonical auth fails closed when Supabase auth config is absent or disable
 test('legacy auth does not overwrite the configured Supabase auth entry',()=>{
  const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
  for(const supabaseOnly of [false,true]) vm.runInNewContext(source,{window:{GASBOLA_RELEASE_POLICY:{supabaseOnly},GASBOLA_SUPABASE_PREVIEW:{authEntry:true}}});
+});
+
+test('app routing refuses missing policy, configuration or readiness gate',()=>{
+ for(const missing of ['GASBOLA_RELEASE_POLICY','GASBOLA_SUPABASE_PREVIEW','GASBOLA_RELEASE_GATE']){
+  for(const search of ['', '?uat=original-write','?uat=read']){
+   const window={GASBOLA_SUPABASE_PREVIEW:enabled},ctx=vm.createContext({window,URL,URLSearchParams,location:{href:'https://example.invalid/app.html'+search},sessionStorage:{getItem:()=>null}});
+   vm.runInContext(read('release-policy.js'),ctx);delete window[missing];
+   vm.runInContext(read('app-config.js'),ctx);
+   a.equal(window.GASBOLA_APP_BACKEND.mode,'invalid-config',missing+search);
+  }
+ }
+});
+test('missing configuration never authorizes legacy login',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const window of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_SUPABASE_PREVIEW:{authEntry:false}},{GASBOLA_SUPABASE_PREVIEW:{authEntry:false},GASBOLA_RELEASE_GATE:{ready:()=>false}}]){
+  const elements={google:{disabled:false},status:{textContent:''}};
+  vm.runInNewContext(source,{window,document:{getElementById:id=>elements[id]}});
+  a.equal(elements.google.disabled,true);a.equal(elements.google.onclick,undefined);
+ }
+});
+test('missing app router cannot initialize the legacy renderer',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v043b/pilot.js'),'utf8');
+ for(const window of [{},{GASBOLA_APP_BACKEND:{mode:'legacy'}},{GASBOLA_APP_BACKEND:{mode:'legacy'},GASBOLA_RELEASE_POLICY:{supabaseOnly:true}}]){
+  const screen={textContent:''};
+  vm.runInNewContext(source,{window,document:{body:{classList:{remove(){}}},getElementById:id=>id==='screen'?screen:null}});
+  a.match(screen.textContent,/Tidak ada perpindahan otomatis/);
+ }
 });
