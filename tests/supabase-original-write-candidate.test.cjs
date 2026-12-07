@@ -215,3 +215,22 @@ test('canonical biography uses own identity revision and never dispatches a dire
   a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
  }
 });
+
+test('canonical social profiles reject foreign scope and private-link leaks and fence owner writes',async()=>{
+ const links=[{platform:'INSTAGRAM',url:'https://instagram.com/clubtest',visible:true},{platform:'YOUTUBE',url:'https://youtube.com/@privatechannel',visible:false}];
+ for(const variant of ['owner','own-profile','member','demo','disabled','foreign','foreign-player','wrong-actor','private-club-leak','private-player-leak','unsafe-url','clear']){
+  const data=snapshot(variant==='demo');data.clubs[0].revision=4;data.clubs[0].role=['member','private-club-leak','private-player-leak'].includes(variant)?'MEMBER':'OWNER';
+  const calls=[],storage=memoryStorage(),status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const result={contract:'GASBOLA_SOCIAL_V1',userId:variant==='wrong-actor'?uuid(99):user,own:links,clubs:[{clubId:variant==='foreign'?uuid(98):club,links:variant==='member'?links.slice(0,1):links}],players:[{clubId:club,playerId:variant==='foreign-player'?uuid(97):player,links:variant==='private-player-leak'?links:links.slice(0,1)}]};
+  if(variant==='private-player-leak')result.clubs[0].links=links.slice(0,1);
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:structuredClone(data)};if(n==='get_canonical_social')return {data:result};if(n==='matchday_recovery_inspect')return {data:status()};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:status(args.p_args.p_request,n.endsWith('reserve')?'PENDING':'COMMITTED',args.p_rpc)};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalSocialCandidate:variant!=='disabled'},url,storage});
+  if(['foreign','foreign-player','wrong-actor','private-club-leak','private-player-leak'].includes(variant)){await a.rejects(api.readOriginalWorkspace(),/INVALID_WORKSPACE_RESPONSE/);continue}
+  const v=await api.readOriginalWorkspace(),own=variant==='own-profile',selected=variant==='clear'?[]:variant==='unsafe-url'?[{platform:'INSTAGRAM',url:'https://instagram.com.evil.test/user',visible:true}]:links;
+  const p=cmd(own?'profile.social':'club.social',v.epoch,{clubId:own?'':club,social:selected});
+  if(['owner','own-profile','clear'].includes(variant)){
+   a.deepEqual(v.rows.socialState,result);await api.mutateOriginal(p);
+   const w=calls.filter(x=>['matchday_recovery_reserve','matchday_recovery_execute'].includes(x[0]));a.equal(w.length,2);a.equal(w[0][1].p_rpc,'save_canonical_social');a.deepEqual(w[0][1],w[1][1]);a.deepEqual(w[0][1].p_args,{p_request:req,p_revision:own?3:4,p_club:own?null:club,p_links:selected});
+  }else{await a.rejects(api.mutateOriginal(p),/FORBIDDEN|MATCHDAY_PILOT_SCOPE|INVALID_INPUT|UNMAPPED_LEGACY_FIELD/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false)}
+  a.equal(calls.some(x=>x[0]==='save_canonical_social'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
+ }
+});
