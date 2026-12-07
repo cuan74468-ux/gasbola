@@ -35,12 +35,12 @@ body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display
 .brand-app #dialog.gb-config-page #form .error:empty{display:none}
 .gb-config-actions{position:sticky;bottom:0;z-index:5;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:12px;background:var(--bg-surface,#1e1e1e);border:1px solid var(--border-metallic,#52695b);border-radius:7px;box-shadow:0 -3px 12px #0002}
 .brand-app #dialog.gb-config-page .gb-config-actions>button{min-height:48px;width:100%;margin:0;padding:8px;font-weight:750;white-space:normal;overflow-wrap:anywhere;border-radius:6px}
-.brand-app #dialog.gb-config-page .gb-config-actions>button.primary{background:#08794d;border-color:#08794d;color:#fff}
+.brand-app #dialog.gb-config-page .gb-config-actions>button.primary{background:var(--gb-action);border-color:var(--gb-action);color:var(--gb-action-text)}
 @media(max-width:767px){.brand-app #dialog.gb-config-page>header{grid-template-columns:minmax(82px,.7fr) minmax(0,1.3fr) 44px;gap:6px;padding:9px}.gb-config-brand span{font-size:.48rem;letter-spacing:0}.brand-app #dialog.gb-config-page #title{font-size:1.15rem}.brand-app #dialog.gb-config-page #body:has(>.gb-config-rail){grid-template-columns:minmax(0,1fr);gap:12px}.gb-config-rail{position:static;grid-template-columns:1fr 1fr;padding:12px;gap:6px}.gb-config-eyebrow,.gb-config-rail h3,.gb-config-rail p{grid-column:1/-1}.gb-config-fieldmark{padding:6px}.gb-config-fieldmark svg{max-height:64px}.gb-config-live{font-size:.72rem;gap:4px}.brand-app #dialog.gb-config-page #form,.brand-app #dialog.gb-config-page #form .gb-config-section{grid-template-columns:minmax(0,1fr)}.gb-config-actions{padding:8px 8px calc(8px + env(safe-area-inset-bottom,0px))}}
 
 /* Neutral chrome; green is reserved for the pitch and active actions. */
 .brand-app #dialog.gb-config-page>header{background:var(--gb-chrome);border-color:var(--gb-chrome-line)}
-.brand-app #dialog.gb-config-page #close{background:#282828;border-color:#393939}
+/* Close control inherits the shared configuration header contract above. */
 .gb-config-rail{background:var(--gb-chrome);border-color:var(--gb-chrome-line);border-inline-start:3px solid #10b981}
 .gb-config-live dd{font-variant-numeric:tabular-nums}
-.gb-config-actions{box-shadow:none;border-radius:6px}
+.gb-config-actions{box-shadow:none;border-radius:var(--gb-panel-radius)}

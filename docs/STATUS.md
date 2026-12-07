@@ -618,3 +618,7 @@ Consolidated creative cards into a common six-module workspace for design, publi
 ## Shared visual contract — 2026-12-07
 
 Founder requested removal of inconsistent visual surfaces. Consolidated common studio colors and panel tokens into theme.css, replaced scattered duplicate values across quick poster/photo, multilayer, AI and profile workspaces, aligned configuration chrome and caption field radius, and strengthened common component contract while preserving theme preference, semantic team colors, controls and export pixels. Browser test covers actual multilayer stage/control contrast in both themes and overflow. Prior CI 47784557227 passed; new visual acceptance and deployment pending. No database, auth, payment or provider changes.
+
+## Cross-workspace visual consistency — 2026-12-07
+
+Static audit of shared shell, route surfaces, theme, UI controls, editor and config styles identified competing desktop/mobile panel radius and padding, button/input metrics and misleading GAME PLAN header on unrelated full-page tools. Consolidated base declarations into existing theme tokens, removed duplicate heading and close styling, and set full-page context label from current route without changing access or actions. Canonical browser tests now compare computed heading/card styles as well as structure for nine routes on matching regular/demo fixtures and verify creative dialog context. This is not a full live visual acceptance; exact new CI, actual account UAT and deployment still require verification. No new CSS file, backend, billing, or provider changes.

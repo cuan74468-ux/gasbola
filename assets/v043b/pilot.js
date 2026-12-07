@@ -20,6 +20,7 @@ function presentPanel(page){
  if(page&&!wasPage)configOrigin={focus:document.activeElement,scroll:window.scrollY,tab};
  if(!page)configOrigin=null;
  d.classList.toggle('gb-config-page',page);
+ const section=d.querySelector('.gb-config-brand span');if(section){const labels={home:'WORKSPACE',team:'CLUB',schedule:'MATCHDAY',profile:'PLAYER',creator:'CLUB MANAGEMENT',members:'MEMBERS',league:'COMPETITION',creative:'CREATIVE STUDIO',business:'BUSINESS',finance:'FINANCE',settings:'SETTINGS','club-setup':'CLUB SETUP'};section.textContent=labels[tab]||'WORKSPACE';}
  if(!d.open){if(page)d.show();else d.showModal()}
  if(page){window.scrollTo(0,0);$('title').setAttribute('tabindex','-1');$('title').focus({preventScroll:true})}
 }

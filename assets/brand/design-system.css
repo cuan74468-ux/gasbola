@@ -34,8 +34,8 @@
 @media(prefers-reduced-motion:reduce){:is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-preview,.brand-offline) :is(button,a,input,textarea,select){transition:none!important}}
 
 /* Workspace contract for app surfaces. Do not override team/event semantic colors or artwork pixels. */
-.brand-app #screen>.card>h2,.brand-app #screen>.football-section>h2{font-weight:800;font-size:clamp(16px,2vw,20px);letter-spacing:-.025em}
-.brand-app #screen>.card,.brand-app #screen>.football-section,.brand-app #screen .gb-creative-module,.brand-app #screen .gb-pro-panel{border-radius:var(--gb-panel-radius)}
+.brand-app #screen>.card>h2,.brand-app #screen>.football-section>h2{font-weight:800;font-size:var(--gb-section-title-size);letter-spacing:-.025em}
+.brand-app #screen>:is(.card,.football-section,.football-issue,.cms-published),.brand-app #screen .gb-creative-module,.brand-app #screen .gb-pro-panel{border-radius:var(--gb-panel-radius)}
 .brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output){background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-panel-radius)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage){background:var(--gb-studio-stage);color:var(--gb-studio-ink);border-color:var(--gb-studio-line)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-studio-hint,.gb-layer-hint,#posterStatus,.gb-pro-editor-bar,.gb-layer-stagebar){color:var(--gb-studio-muted)}

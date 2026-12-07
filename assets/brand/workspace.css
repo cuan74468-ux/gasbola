@@ -110,7 +110,7 @@
     bottom:20px;left:auto;right:20px;transform:none;width:min(460px,calc(100% - 40px));
   }
   .brand-app #screen > .workspace-context {font-size:.86rem}
-  .brand-app #screen > h1 {font-size:clamp(1.6rem,2.5vw,2rem)}
+  /* Page-heading size is defined once in the shared workspace contract below. */
   .brand-app #screen > .subtabs {flex-wrap:wrap;overflow:visible}
   .brand-app #screen > .schedule-tabs {grid-template-columns:repeat(auto-fit,minmax(100px,1fr))}
   .brand-app #screen .row > div:first-child {min-width:0}
@@ -146,8 +146,8 @@
     grid-column:1/-1;min-width:0;margin-block:0;
   }
   .brand-app #screen:is([data-page=home],[data-page=profile],[data-page=team]) > :is(.card,.football-section,.football-issue,.cms-published) {
-    grid-column:auto;align-self:stretch;padding:18px;border:1px solid var(--border-metallic);
-    border-radius:14px;background:var(--bg-surface);
+    grid-column:auto;align-self:stretch;padding:var(--gb-panel-pad);border:1px solid var(--border-metallic);
+    border-radius:var(--gb-panel-radius);background:var(--bg-surface);
   }
   .brand-app #screen[data-page=team] > .card {grid-column:1/-1}
   .brand-app #screen > .football-hero {max-width:none}
@@ -155,7 +155,7 @@
   .brand-app #screen > .football-hero .player-stage .avatar {min-height:240px;max-height:320px}
   .brand-app #screen > .football-hero .player-stage .avatar img {max-height:320px}
   .brand-app #screen > .football-hero .club-stage .avatar {width:110px;height:110px}
-  .brand-app #screen[data-page=schedule] > .card {padding:20px}
+  .brand-app #screen[data-page=schedule] > .card {padding:var(--gb-panel-pad)}
   .brand-app #screen[data-page=schedule] .competition-preparation .prep-fixture {flex-direction:row;justify-content:space-between;align-items:center}
   .brand-app #screen[data-page=schedule] .league-block {padding-block:16px}
   .brand-app #screen[data-page=schedule] .league-block .competition-preparation {max-width:none}
@@ -173,8 +173,8 @@
   font-size:.88rem;line-height:1.5;
 }
 .brand-app #screen > h1 {
-  font-size:clamp(1.35rem,2.2vw,1.75rem);font-weight:750;letter-spacing:-.035em;
-  margin-block:0 12px;line-height:1.2;
+  font-size:var(--gb-page-title-size);font-weight:800;letter-spacing:-.035em;
+  margin-block:0 var(--gb-panel-gap);line-height:1.2;
 }
 .brand-app #screen > .workspace-context {
   margin:0 0 8px;padding-bottom:10px;border-bottom:1px solid var(--border-metallic);
@@ -266,8 +266,8 @@
 .brand-app #screen > .football-club .club-stage h2 {font-size:1.3rem;text-transform:none;margin:0 0 5px}
 .brand-app #screen > .football-club .club-stage .avatar {width:72px;height:72px;background:var(--bg-elevated);color:var(--text-chrome);border:1px solid var(--border-metallic)}
 .brand-app #screen > .football-club .club-stage p {margin:3px 0;color:var(--text-muted)}
-.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published) {border-radius:9px;padding:14px;box-shadow:none}
-.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published)>h2 {font-size:1rem;letter-spacing:-.015em;margin:0 0 8px}
+.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published) {border-radius:var(--gb-panel-radius);padding:var(--gb-panel-pad);box-shadow:none;min-width:0}
+.brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published)>h2 {font-size:var(--gb-section-title-size);font-weight:800;letter-spacing:-.025em;margin:0 0 8px}
 .brand-app #screen > :is(.card,.football-section,.football-issue,.cms-published)>p {font-size:.82rem;line-height:1.5}
 .brand-app #screen :is(.row,.readiness-row) {border-radius:0}
 .brand-app #screen .cms-workspace {border-radius:9px}
