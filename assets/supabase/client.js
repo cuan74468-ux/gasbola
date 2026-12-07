@@ -202,6 +202,22 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   })}finally{originalBusy=false}
  }
  // Two fixed, private jersey slots per approved regular club. Separate from general UAT writes.
+ async function integrationControl(input=null){
+  const scope=originalScope;
+  if(config.originalIntegrationControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   if(input===null){
+    const d=unwrap(await client.rpc('get_integration_control'));
+    if(d?.contract!=='GASBOLA_INTEGRATION_CONTROL_V1'||d.userId!==user.id||d.executionEnabled!==false||d.paymentEnabled!==false||!Array.isArray(d.providers)||d.providers.length!==13||d.providers.some(p=>p.executionEnabled!==false||p.credentialStatus!=='NOT_VERIFIED'||!revision(p.revision)||typeof p.id!=='string'))throw Error('INVALID_WORKSPACE_RESPONSE');
+    return {data:d};
+   }
+   if(!input||Object.keys(input).sort().join(',')!=='budget,calls,model,provider,request,revision'||!uuid(input.request)||!revision(input.revision)||typeof input.provider!=='string'||typeof input.model!=='string'||!Number.isSafeInteger(input.calls)||!Number.isSafeInteger(input.budget))throw Error('INVALID_INPUT');
+   const d=unwrap(await client.rpc('save_integration_policy',{p_provider:input.provider,p_revision:input.revision,p_request:input.request,p_model:input.model,p_calls:input.calls,p_budget:input.budget}));
+   if(d?.id!==input.provider||d.revision!==input.revision+1||d.executionEnabled!==false)throw Error('INVALID_RESPONSE');
+   return {data:d};
+  });
+ }
  async function originalJersey(club,slot,operation,blob=null){
   const scope=originalScope;
   if(!identityOnly||config.originalReadOnly!==true||config.originalJerseyAssets!==true||!scope||scope.demo||!['primary','secondary'].includes(slot)||!['read','save','remove'].includes(operation)||typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(club))throw Error('FORBIDDEN');
@@ -814,7 +830,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
