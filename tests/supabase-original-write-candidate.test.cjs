@@ -153,3 +153,15 @@ test('guarded invite is explicitly gated, owner-only and never journals the one-
   a.equal(calls.filter(x=>x[0]==='rotate_club_invite').length,['success','offline','stale','invalid'].includes(variant)?1:0);
  }
 });
+
+test('manual finance uses fenced journal, denies demo and member, and is gated off by default',async()=>{
+ for(const variant of ['disabled','demo','member','owner','treasurer']){
+  const data=snapshot(variant==='demo');Object.assign(data.clubs[0],{revision:4,role:variant==='member'?'MEMBER':variant==='treasurer'?'TREASURER':'OWNER'});data.cycles=[];data.dues=[];data.cash=[];
+  const calls=[],storage=memoryStorage(),key='gb.original.pending.v1:'+user;
+  const status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data};if(n==='matchday_recovery_inspect')return {data:status()};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:status(args.p_args.p_request,n.endsWith('reserve')?'PENDING':'COMMITTED',args.p_rpc)};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalFinanceCandidate:variant!=='disabled'},url,storage});
+  const v=await api.readOriginalWorkspace(),command=cmd('cycle.create',v.epoch,{start:'2027-01-01',end:'2027-01-31',fee:20000,gkFree:true});
+  if(['owner','treasurer'].includes(variant)){await api.mutateOriginal(command);const writes=calls.filter(x=>['matchday_recovery_reserve','matchday_recovery_execute'].includes(x[0]));a.equal(writes.length,2);a.equal(writes[0][1].p_rpc,'manage_club_finance');a.equal(writes[0][1].p_args.p_action,'CREATE_CYCLE');a.deepEqual(writes[0][1],writes[1][1])}else{await a.rejects(api.mutateOriginal(command),/MATCHDAY_PILOT_SCOPE|FORBIDDEN/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false)}
+  a.equal(calls.some(x=>x[0]==='manage_club_finance'),false);a.equal(storage.getItem(key),null);
+ }
+});

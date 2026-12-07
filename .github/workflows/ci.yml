@@ -238,6 +238,12 @@ jobs:
           run_sql < "supabase/migrations/20261206230919_gasbola_go_live_direct_write_guard.sql"
           run_sql < "$direct_guard/test.sql"
           run_sql < supabase/candidates/canonical-invitation/test.sql
+          run_sql < supabase/tests/club_finance_manual_ledger.sql
+          finance=supabase/candidates/canonical-finance-journal
+          run_sql < "$finance/apply.sql"
+          run_sql < "$finance/test.sql"
+          run_sql < "$finance/rollback.sql"
+          run_sql < supabase/tests/club_finance_manual_ledger.sql
           run_sql < "supabase/rollback/20261206230919_gasbola_go_live_direct_write_guard_rollback.sql"
           run_sql < "supabase/migrations/20261206230919_gasbola_go_live_direct_write_guard.sql"
           run_sql < "$direct_guard/test.sql"
