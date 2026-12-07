@@ -651,3 +651,7 @@ Execution sequence: SYS-01/02/03/04 with real-account acceptance; SYS-05/06 and 
 ## P0 identity and unsupported business action correction — 2026-12-07
 
 Removed fabricated default forward position in canonical projection, require an explicit selection on profile/guest forms, and gate legacy-only business draft writes before rendering or invoking them in canonical workspace. Existing drafts remain readable; this is not implementation of canonical business draft persistence. CI 47786711042 failed strict 44px MOTM button geometry (43.9999389px at 320px); raised target to 45px, leaving test threshold unchanged. Added identity regression test. New CI and deployment not yet verified; SYS findings remain open pending acceptance. No database mutation or charge.
+
+## SYS-02/04 capability projection consolidation — 2026-12-07
+
+Moved canonical feature overlay into one pure projection contract, with explicit local editor, unsupported media/business persistence and platform integration/AI access capabilities. Platform controls now require regular writable workspace and server-projected platform entitlement; no provider policy or access changed. Profile/logo editor remains usable for local JPEG export, but server save/remove disabled until a dedicated authenticated storage contract exists; jersey storage remains separate and unchanged. Added capability and browser regression tests. This resolves misleading controls, not missing server persistence or full parity. No database mutation, payment activation or routing cutover; CI pending.
