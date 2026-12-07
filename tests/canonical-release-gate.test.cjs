@@ -83,3 +83,17 @@ test('public CMS and legacy operator never use GAS after canonical cutover or po
   a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf(script));
  }
 });
+
+test('legacy endpoint is not initialized without explicit legacy policy and gate',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth-config.js'),'utf8');
+ for(const w of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_RELEASE_GATE:{ready:()=>true}}]){
+  const window={...w,GASBOLA_AUTH_ENDPOINT:'stale-fixture'};
+  vm.runInNewContext(source,{window});a.equal(window.GASBOLA_AUTH_ENDPOINT,undefined);
+ }
+ const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
+ vm.runInNewContext(source,{window});a.match(window.GASBOLA_AUTH_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\//);
+ for(const file of ['app.html','auth.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
+  a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
+ }
+});
