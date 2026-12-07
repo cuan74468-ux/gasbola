@@ -237,7 +237,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload'];
+  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');

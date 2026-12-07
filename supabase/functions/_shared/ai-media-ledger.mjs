@@ -6,6 +6,7 @@ const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTIN
 const plain=x=>!!(x&&typeof x==='object'&&!Array.isArray(x));
 export function mediaLedger(rpc,{actor,requestId,sessionId,clubId,task,version,capability,inputDigest,mode,model,resolution}){
  need(typeof rpc==='function'&&uuid(actor)&&uuid(requestId)&&uuid(sessionId)&&(clubId===null||uuid(clubId))&&typeof task==='string'&&typeof version==='string'&&sha(inputDigest)&&['IMAGE','VIDEO'].includes(capability));
+ let importLease=null;
  const scope=x=>need(x?.actor===actor&&x.requestId===requestId,'FORBIDDEN');
  const transition=async(action,data)=>rpc('transition_ai_media_job',{p_actor:actor,p_request:requestId,p_action:action,p_data:data},true);
  const state=async(action,data,expected)=>{const r=await transition(action,data);need(plain(r)&&r.state===expected&&r.actualBillingVerified===false);return r};
@@ -23,8 +24,8 @@ export function mediaLedger(rpc,{actor,requestId,sessionId,clubId,task,version,c
   },
   async recordProviderJob(x){scope(x);need(typeof x.providerJobId==='string'&&/^job_[A-Za-z0-9_-]{4,120}$/.test(x.providerJobId));return state('RECEIPT',{providerJobId:x.providerJobId},'PENDING')},
   async uncertain(x){scope(x);return state('UNKNOWN',{},'UNKNOWN')},
-  async importClaim(x){scope(x);const r=await transition('IMPORT_CLAIM',{});need(plain(r));if(r.admitted===false){need(states.includes(r.state));return r}need(r.admitted===true&&r.actor===actor&&r.requestId===requestId&&r.capability===capability&&typeof r.providerJobId==='string'&&/^job_[A-Za-z0-9_-]{4,120}$/.test(r.providerJobId));return r},
-  async deferImport(x){scope(x);need(['PENDING','PROCESSING','PROVIDER_FAILED'].includes(x.state));return state('IMPORT_DEFER',{state:x.state},x.state)},
-  async commitImport(x){scope(x);need(sha(x.digest)&&Number.isSafeInteger(x.bytes)&&x.bytes>=12&&x.bytes<=8388608);const ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4'})[x.mime];need(ext&&(capability==='VIDEO'?ext==='mp4':ext!=='mp4')&&x.path==='ai-private/'+actor+'/'+requestId+'/'+x.digest+'.'+ext);return state('IMPORT_COMMIT',{path:x.path,digest:x.digest,mime:x.mime,bytes:x.bytes},'IMPORTED')}
+  async importClaim(x){scope(x);const lease=crypto.randomUUID();const r=await transition('IMPORT_CLAIM',{sessionId,lease});need(plain(r));if(r.admitted===false){need(states.includes(r.state));return r}need(r.admitted===true&&r.actor===actor&&r.requestId===requestId&&r.capability===capability&&typeof r.providerJobId==='string'&&/^job_[A-Za-z0-9_-]{4,120}$/.test(r.providerJobId)&&r.lease===lease);importLease=lease;return r},
+  async deferImport(x){scope(x);need(['PENDING','PROCESSING','PROVIDER_FAILED'].includes(x.state));need(uuid(importLease));return state('IMPORT_DEFER',{state:x.state,lease:importLease},x.state)},
+  async commitImport(x){scope(x);need(sha(x.digest)&&Number.isSafeInteger(x.bytes)&&x.bytes>=12&&x.bytes<=8388608);const ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4'})[x.mime];need(ext&&(capability==='VIDEO'?ext==='mp4':ext!=='mp4')&&x.path==='ai-private/'+actor+'/'+requestId+'/'+x.digest+'.'+ext);need(uuid(importLease));return state('IMPORT_COMMIT',{path:x.path,digest:x.digest,mime:x.mime,bytes:x.bytes,lease:importLease},'IMPORTED')}
  });
 }

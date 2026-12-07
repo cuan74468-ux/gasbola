@@ -114,6 +114,8 @@ CREATE TABLE gasbola_private.ai_media_jobs(
  state text NOT NULL CHECK(state IN ('RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED')),
  provider_job_id text UNIQUE CHECK(provider_job_id ~ '^job_[A-Za-z0-9_-]{4,120}$'),
  storage_path text,asset_digest text,asset_mime text,asset_bytes integer,
+ import_lease uuid,import_session uuid,import_expires_at timestamptz,
+ CHECK((state='IMPORTING' AND import_lease IS NOT NULL AND import_session IS NOT NULL AND import_expires_at IS NOT NULL) OR (state<>'IMPORTING' AND import_lease IS NULL AND import_session IS NULL AND import_expires_at IS NULL)),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(actor_id,request_id),
  CHECK((state IN ('RESERVED','SUBMITTING','UNKNOWN') AND provider_job_id IS NULL) OR (state IN ('PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED') AND provider_job_id IS NOT NULL)),
@@ -325,7 +327,7 @@ BEGIN
 END $media_claim$;
 -- Only trusted worker can settle a receipt, claim an import, defer or commit verified metadata.
 CREATE FUNCTION public.transition_ai_media_job(p_actor uuid,p_request uuid,p_action text,p_data jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $media_transition$
-DECLARE j gasbola_private.ai_media_jobs%ROWTYPE; next_state text; receipt text; extension text; digest text; path text; mime text; n integer;
+DECLARE j gasbola_private.ai_media_jobs%ROWTYPE; next_state text; receipt text; extension text; digest text; path text; mime text; n integer; sess uuid; lease uuid;
 BEGIN
  IF current_setting('role',true) IS DISTINCT FROM 'service_role' OR jsonb_typeof(p_data) IS DISTINCT FROM 'object' OR octet_length(p_data::text)>2048 THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=p_actor AND request_id=p_request FOR UPDATE;
@@ -335,19 +337,22 @@ BEGIN
   UPDATE gasbola_private.ai_media_jobs SET state='PENDING',provider_job_id=receipt,updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;next_state:='PENDING';
  ELSIF p_action='UNKNOWN' AND p_data='{}'::jsonb AND j.state='SUBMITTING' THEN
   UPDATE gasbola_private.ai_media_jobs SET state='UNKNOWN',updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;next_state:='UNKNOWN';
- ELSIF p_action='IMPORT_CLAIM' AND p_data='{}'::jsonb THEN
-  IF NOT gasbola_private.ai_media_scope(j.actor_id,j.session_id,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
-  IF j.state NOT IN ('PENDING','PROCESSING') THEN RETURN jsonb_build_object('admitted',false,'state',j.state);END IF;
-  UPDATE gasbola_private.ai_media_jobs SET state='IMPORTING',updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
-  RETURN jsonb_build_object('admitted',true,'actor',j.actor_id,'requestId',j.request_id,'providerJobId',j.provider_job_id,'capability',j.capability);
- ELSIF p_action='IMPORT_DEFER' AND j.state='IMPORTING' AND p_data ? 'state' AND p_data-'state'='{}'::jsonb AND p_data->>'state' IN ('PENDING','PROCESSING','PROVIDER_FAILED') THEN
-  next_state:=p_data->>'state';UPDATE gasbola_private.ai_media_jobs SET state=next_state,updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
- ELSIF p_action='IMPORT_COMMIT' AND j.state='IMPORTING' AND p_data ?& ARRAY['path','digest','mime','bytes'] AND p_data-ARRAY['path','digest','mime','bytes']='{}'::jsonb THEN
+ ELSIF p_action='IMPORT_CLAIM' AND p_data ?& ARRAY['sessionId','lease'] AND p_data-ARRAY['sessionId','lease']='{}'::jsonb THEN
+  sess:=(p_data->>'sessionId')::uuid;lease:=(p_data->>'lease')::uuid;
+  IF sess IS NULL OR lease IS NULL OR NOT gasbola_private.ai_media_scope(j.actor_id,sess,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+  IF j.state NOT IN ('PENDING','PROCESSING') AND NOT(j.state='IMPORTING' AND j.import_expires_at<=clock_timestamp()) THEN RETURN jsonb_build_object('admitted',false,'state',j.state);END IF;
+  UPDATE gasbola_private.ai_media_jobs SET state='IMPORTING',import_lease=lease,import_session=sess,import_expires_at=clock_timestamp()+interval '5 minutes',updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
+  RETURN jsonb_build_object('admitted',true,'actor',j.actor_id,'requestId',j.request_id,'providerJobId',j.provider_job_id,'capability',j.capability,'lease',lease);
+ ELSIF p_action='IMPORT_DEFER' AND j.state='IMPORTING' AND p_data ?& ARRAY['state','lease'] AND p_data-ARRAY['state','lease']='{}'::jsonb AND p_data->>'state' IN ('PENDING','PROCESSING','PROVIDER_FAILED') THEN
+  IF j.import_lease IS DISTINCT FROM (p_data->>'lease')::uuid OR j.import_expires_at<=clock_timestamp() OR NOT gasbola_private.ai_media_scope(j.actor_id,j.import_session,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+  next_state:=p_data->>'state';UPDATE gasbola_private.ai_media_jobs SET state=next_state,import_lease=null,import_session=null,import_expires_at=null,updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
+ ELSIF p_action='IMPORT_COMMIT' AND j.state='IMPORTING' AND p_data ?& ARRAY['path','digest','mime','bytes','lease'] AND p_data-ARRAY['path','digest','mime','bytes','lease']='{}'::jsonb THEN
+  IF j.import_lease IS DISTINCT FROM (p_data->>'lease')::uuid OR j.import_expires_at<=clock_timestamp() OR NOT gasbola_private.ai_media_scope(j.actor_id,j.import_session,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
   digest:=p_data->>'digest';path:=p_data->>'path';mime:=p_data->>'mime';
   IF digest IS NULL OR digest !~ '^[a-f0-9]{64}$' OR jsonb_typeof(p_data->'bytes') IS DISTINCT FROM 'number' OR (p_data->>'bytes') !~ '^[0-9]{1,7}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
   n:=(p_data->>'bytes')::integer;extension:=CASE WHEN j.capability='IMAGE' AND mime='image/png' THEN 'png' WHEN j.capability='IMAGE' AND mime='image/jpeg' THEN 'jpg' WHEN j.capability='IMAGE' AND mime='image/webp' THEN 'webp' WHEN j.capability='VIDEO' AND mime='video/mp4' THEN 'mp4' END;
   IF extension IS NULL OR n NOT BETWEEN 12 AND 8388608 OR path IS DISTINCT FROM ('ai-private/'||p_actor::text||'/'||p_request::text||'/'||digest||'.'||extension) THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
-  UPDATE gasbola_private.ai_media_jobs SET state='IMPORTED',storage_path=path,asset_digest=digest,asset_mime=mime,asset_bytes=n,updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;next_state:='IMPORTED';
+  UPDATE gasbola_private.ai_media_jobs SET state='IMPORTED',import_lease=null,import_session=null,import_expires_at=null,storage_path=path,asset_digest=digest,asset_mime=mime,asset_bytes=n,updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;next_state:='IMPORTED';
  ELSE RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023';END IF;
  RETURN jsonb_build_object('state',next_state,'actualBillingVerified',false);
 END $media_transition$;
@@ -378,21 +383,21 @@ BEGIN
  SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_request;
  IF NOT FOUND THEN RETURN jsonb_build_object('state','NOT_FOUND');END IF;
  IF NOT gasbola_private.ai_media_scope(actor,sess,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
- RETURN jsonb_build_object('state',j.state,'requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'capability',j.capability,'estimatedIdr',j.estimated_idr,'canImport',j.session_id=sess AND j.state IN ('PENDING','PROCESSING'),'assetReady',j.state='IMPORTED','reviewRequired',true,'actualBillingVerified',false);
+ RETURN jsonb_build_object('state',j.state,'requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'capability',j.capability,'estimatedIdr',j.estimated_idr,'canImport',(j.state IN ('PENDING','PROCESSING') OR (j.state='IMPORTING' AND j.import_expires_at<=clock_timestamp())),'assetReady',j.state='IMPORTED','reviewRequired',true,'actualBillingVerified',false);
 END $media_status$;
 CREATE FUNCTION public.get_ai_media_job(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $media_status_public$ SELECT gasbola_private.ai_media_status(p_request) $media_status_public$;
 -- Only server, after user-scoped read, can obtain the immutable context required by the ledger bridge.
-CREATE FUNCTION public.get_ai_media_worker_context(p_actor uuid,p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_context$
+CREATE FUNCTION public.get_ai_media_worker_context(p_actor uuid,p_request uuid,p_session uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_context$
 DECLARE j gasbola_private.ai_media_jobs%ROWTYPE;
 BEGIN
  IF current_setting('role',true) IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=p_actor AND request_id=p_request;
- IF NOT FOUND OR NOT gasbola_private.ai_media_scope(j.actor_id,j.session_id,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
- RETURN jsonb_build_object('actor',j.actor_id,'requestId',j.request_id,'sessionId',j.session_id,'clubId',j.club_id,'task',j.task_id,'version',j.skill_version,'capability',j.capability,'inputDigest',j.input_digest,'mode',j.mode,'model',j.model_id,'resolution',j.resolution);
+ IF NOT FOUND OR NOT gasbola_private.ai_media_scope(j.actor_id,p_session,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('actor',j.actor_id,'requestId',j.request_id,'sessionId',p_session,'clubId',j.club_id,'task',j.task_id,'version',j.skill_version,'capability',j.capability,'inputDigest',j.input_digest,'mode',j.mode,'model',j.model_id,'resolution',j.resolution);
 END $media_context$;
-REVOKE ALL ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid),public.get_ai_media_worker_context(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+REVOKE ALL ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid),public.get_ai_media_worker_context(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid) TO authenticated;
-GRANT EXECUTE ON FUNCTION public.get_ai_media_worker_context(uuid,uuid) TO service_role;
+GRANT EXECUTE ON FUNCTION public.get_ai_media_worker_context(uuid,uuid,uuid) TO service_role;
 
 
 CREATE FUNCTION gasbola_private.ai_media_asset(p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $asset_read$
@@ -405,6 +410,28 @@ END $asset_read$;
 CREATE FUNCTION public.get_my_ai_media_asset(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $asset_public$ SELECT gasbola_private.ai_media_asset(p_request) $asset_public$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_media_asset(uuid),public.get_my_ai_media_asset(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_asset(uuid),public.get_my_ai_media_asset(uuid) TO authenticated;
+
+
+CREATE FUNCTION gasbola_private.ai_media_resume_scope(p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $resume_scope$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; j gasbola_private.ai_media_jobs%ROWTYPE;
+BEGIN
+ SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_request;
+ IF NOT FOUND OR NOT gasbola_private.ai_media_scope(actor,sess,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('actor',actor,'requestId',j.request_id,'sessionId',sess);
+END $resume_scope$;
+CREATE FUNCTION public.get_ai_media_resume_scope(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $resume_public$ SELECT gasbola_private.ai_media_resume_scope(p_request) $resume_public$;
+CREATE FUNCTION gasbola_private.ai_media_history(p_task text,p_club uuid,p_limit integer) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_history$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; jobs jsonb;
+BEGIN
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 20 OR NOT gasbola_private.ai_media_scope(actor,sess,p_task,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'state',j.state,'estimatedIdr',j.estimated_idr,'createdAt',j.created_at) ORDER BY j.created_at DESC,j.request_id DESC),'[]'::jsonb) INTO jobs
+ FROM (SELECT * FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND task_id=p_task AND club_id IS NOT DISTINCT FROM p_club ORDER BY created_at DESC,request_id DESC LIMIT p_limit) j;
+ RETURN jsonb_build_object('jobs',jobs,'actualBillingVerified',false);
+END $media_history$;
+CREATE FUNCTION public.list_my_ai_media_jobs(p_task text,p_club uuid,p_limit integer) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $media_history_public$ SELECT gasbola_private.ai_media_history(p_task,p_club,p_limit) $media_history_public$;
+CREATE INDEX ai_media_jobs_history_idx ON gasbola_private.ai_media_jobs(actor_id,task_id,club_id,created_at DESC,request_id DESC);
+REVOKE ALL ON FUNCTION gasbola_private.ai_media_resume_scope(uuid),public.get_ai_media_resume_scope(uuid),gasbola_private.ai_media_history(text,uuid,integer),public.list_my_ai_media_jobs(text,uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_resume_scope(uuid),public.get_ai_media_resume_scope(uuid),gasbola_private.ai_media_history(text,uuid,integer),public.list_my_ai_media_jobs(text,uuid,integer) TO authenticated;
 
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');

@@ -78,24 +78,43 @@ END $media_off$;
 RESET ROLE;
 UPDATE gasbola_private.ai_media_policy SET enabled=true,daily_budget_idr=50,revision=1 WHERE singleton;
 SET LOCAL ROLE service_role;
-DO $media_test$ DECLARE actor uuid:='19800000-0000-4000-8000-000000000001'; sess uuid:='29800000-0000-4000-8000-000000000001'; req uuid:='69800000-0000-4000-8000-000000000003'; h text:=repeat('d',64); q jsonb; asset text; BEGIN
+DO $media_test$ DECLARE actor uuid:='19800000-0000-4000-8000-000000000001'; sess uuid:='29800000-0000-4000-8000-000000000001'; req uuid:='69800000-0000-4000-8000-000000000003'; h text:=repeat('d',64); q jsonb; asset text; lease uuid:=gen_random_uuid(); old_lease uuid; BEGIN
  q:=public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50);
  IF q->>'state'<>'RESERVED' OR public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50)->>'replayed'<>'true' THEN RAISE EXCEPTION 'MEDIA_RESERVE';END IF;
  BEGIN PERFORM public.reserve_ai_media_job(actor,sess,gen_random_uuid(),'identity.photo',null,h,3,1,50);RAISE EXCEPTION 'MEDIA_BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  q:=public.claim_ai_media_job(actor,req,h);
  IF q->>'admitted'<>'true' OR q->>'mode'<>'EDIT_IMAGE' OR public.claim_ai_media_job(actor,req,h)->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_CLAIM';END IF;
  PERFORM public.transition_ai_media_job(actor,req,'RECEIPT','{"providerJobId":"job_test1234"}');
- q:=public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}');
- IF q->>'providerJobId'<>'job_test1234' OR public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}')->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_IMPORT_CLAIM';END IF;
- PERFORM public.transition_ai_media_job(actor,req,'IMPORT_DEFER','{"state":"PROCESSING"}');
- PERFORM public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}');
- BEGIN PERFORM public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path','https://example.invalid','digest',h,'mime','image/png','bytes',12));RAISE EXCEPTION 'MEDIA_PATH_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ q:=public.transition_ai_media_job(actor,req,'IMPORT_CLAIM',jsonb_build_object('sessionId',sess,'lease',lease));
+ IF q->>'providerJobId'<>'job_test1234' OR public.transition_ai_media_job(actor,req,'IMPORT_CLAIM',jsonb_build_object('sessionId',sess,'lease',lease))->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_IMPORT_CLAIM';END IF;
+ PERFORM public.transition_ai_media_job(actor,req,'IMPORT_DEFER',jsonb_build_object('state','PROCESSING','lease',lease));
+ old_lease:=lease;lease:=gen_random_uuid();
+ PERFORM public.transition_ai_media_job(actor,req,'IMPORT_CLAIM',jsonb_build_object('sessionId',sess,'lease',lease));
+ BEGIN PERFORM public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path','https://example.invalid','digest',h,'mime','image/png','bytes',12,'lease',lease));RAISE EXCEPTION 'MEDIA_PATH_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  asset:='ai-private/'||actor||'/'||req||'/'||h||'.png';
- IF public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path',asset,'digest',h,'mime','image/png','bytes',12))->>'state'<>'IMPORTED' THEN RAISE EXCEPTION 'MEDIA_COMMIT';END IF;
+ BEGIN PERFORM public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path',asset,'digest',h,'mime','image/png','bytes',12,'lease',old_lease));RAISE EXCEPTION 'STALE_IMPORT_LEASE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path',asset,'digest',h,'mime','image/png','bytes',12,'lease',lease))->>'state'<>'IMPORTED' THEN RAISE EXCEPTION 'MEDIA_COMMIT';END IF;
 END $media_test$;
 RESET ROLE;
 DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_media_job(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('service_role','gasbola_private.ai_media_jobs','UPDATE') THEN RAISE EXCEPTION 'MEDIA_ACL';END IF;END $media_acl$;
 
+
+-- Recovery across a different valid session does not recreate a paid request.
+INSERT INTO auth.sessions(id,user_id,not_after) VALUES('29800000-0000-4000-8000-000000000003','19800000-0000-4000-8000-000000000001',now()+interval '1 hour');
+UPDATE gasbola_private.ai_media_jobs SET state='IMPORTING',storage_path=null,asset_digest=null,asset_mime=null,asset_bytes=null,import_lease=gen_random_uuid(),import_session='29800000-0000-4000-8000-000000000001',import_expires_at=now()-interval '1 minute' WHERE request_id='69800000-0000-4000-8000-000000000003';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000001","session_id":"29800000-0000-4000-8000-000000000003","is_anonymous":false}',true);
+DO $resume_test$ DECLARE j uuid:='69800000-0000-4000-8000-000000000003'; h jsonb; BEGIN
+ IF public.get_ai_media_job(j)->>'canImport'<>'true' OR public.get_ai_media_resume_scope(j)->>'sessionId'<>'29800000-0000-4000-8000-000000000003' THEN RAISE EXCEPTION 'MEDIA_RESUME';END IF;
+ h:=public.list_my_ai_media_jobs('identity.photo',null,20);
+ IF jsonb_array_length(h->'jobs')<>1 OR h->'jobs'->0 ? 'providerJobId' OR h->'jobs'->0 ? 'path' THEN RAISE EXCEPTION 'MEDIA_HISTORY';END IF;
+END $resume_test$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $lease_reclaim$ DECLARE a uuid:='19800000-0000-4000-8000-000000000001'; j uuid:='69800000-0000-4000-8000-000000000003'; s uuid:='29800000-0000-4000-8000-000000000003'; l uuid:=gen_random_uuid(); BEGIN
+ IF public.get_ai_media_worker_context(a,j,s)->>'sessionId'<>s::text OR public.transition_ai_media_job(a,j,'IMPORT_CLAIM',jsonb_build_object('sessionId',s,'lease',l))->>'admitted'<>'true' THEN RAISE EXCEPTION 'MEDIA_RECLAIM';END IF;
+END $lease_reclaim$;
+RESET ROLE;
 UPDATE gasbola_private.platform_admins SET active=false WHERE user_id='19800000-0000-4000-8000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $history_revoked$ BEGIN BEGIN PERFORM public.list_my_ai_gateway_jobs('identity.playerBio',null,20);RAISE EXCEPTION 'HISTORY_REVOKED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $history_revoked$;

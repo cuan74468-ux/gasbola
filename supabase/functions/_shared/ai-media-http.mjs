@@ -9,11 +9,17 @@ const allowed=['identity.logo','identity.jersey','recruitment.poster','media.pos
 const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED'];
 const checkStatus=(x,requestId)=>{
  if(exact(x,['state'])&&x.state==='NOT_FOUND')return x;
- need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&typeof x.task==='string'&&(x.clubId===null||id(x.clubId))&&['IMAGE','VIDEO'].includes(x.capability)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&x.assetReady===(x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
+ need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&typeof x.task==='string'&&(x.clubId===null||id(x.clubId))&&['IMAGE','VIDEO'].includes(x.capability)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&x.assetReady===(x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
  return x;
 };
 export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  const own=async requestId=>checkStatus(await rpc('get_ai_media_job',{p_request:requestId}),requestId);
+ if(body.op==='mediaHistory'){
+  need(exact(body,['op','task','clubId'])&&typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
+  const h=await rpc('list_my_ai_media_jobs',{p_task:body.task,p_club:body.clubId,p_limit:20});
+  need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>exact(j,['requestId','task','clubId','state','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&states.includes(j.state)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
+  return h;
+ }
  if(body.op==='mediaDownload'){
   need(exact(body,['op','requestId'])&&id(body.requestId));
   const current=await own(body.requestId);
@@ -31,8 +37,10 @@ export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
   if(body.op==='mediaStatus'||current.state==='NOT_FOUND'||!current.canImport)return current;
   // Import never re-submits production; it remains available after a paid kill switch.
   need(env.get('GASBOLA_AI_MEDIA_IMPORT_ENABLED')==='true','AI_EXECUTION_DISABLED');
-  const c=await rpc('get_ai_media_worker_context',{p_actor:user.id,p_request:body.requestId},true);
-  need(c?.actor===user.id&&c.requestId===body.requestId&&c.task===current.task&&c.clubId===current.clubId&&c.capability===current.capability,'FORBIDDEN');
+  const resume=await rpc('get_ai_media_resume_scope',{p_request:body.requestId});
+  need(resume?.actor===user.id&&resume.requestId===body.requestId&&id(resume.sessionId),'FORBIDDEN');
+  const c=await rpc('get_ai_media_worker_context',{p_actor:user.id,p_request:body.requestId,p_session:resume.sessionId},true);
+  need(c?.actor===user.id&&c.requestId===body.requestId&&c.task===current.task&&c.clubId===current.clubId&&c.capability===current.capability&&c.sessionId===resume.sessionId,'FORBIDDEN');
   const ledger=mediaLedger(rpc,c),store=privateMediaStore(env,fetcher,c);
   await store.checkReady();
   await importMediaResult({actor:user.id,requestId:body.requestId,ledger,env,fetcher,store});

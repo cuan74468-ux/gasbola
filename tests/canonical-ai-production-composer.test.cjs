@@ -38,3 +38,8 @@ test('media UI validates quote, own status and short-lived scoped download',()=>
  const d={requestId:id,expiresIn:60,reviewRequired:true,url:'https://vtguqdxzexxztocspakr.supabase.co/storage/v1/object/sign/gasbola-ai-private/ai-private/'+actor+'/'+id+'/'+digest+'.png?token=fake.test&download=gasbola-'+id+'.png'};
  a.equal(P.validDownload(d,id),true);a.equal(P.validDownload({...d,url:d.url.replace('supabase.co','example.org')},id),false);a.equal(P.validDownload({...d,expiresIn:600},id),false);
 });
+
+test('media history is private, scoped and metadata-only',()=>{
+ const id='69800000-0000-4000-8000-000000000001',task='identity.logo',club='39800000-0000-4000-8000-000000000001',j={requestId:id,task,clubId:club,state:'IMPORTED',estimatedIdr:50,createdAt:'2026-12-07T06:00:00Z'};
+ const h={jobs:[j],actualBillingVerified:false};a.equal(P.validMediaHistory(h,task,club),true);a.equal(P.validMediaHistory(h,task,null),false);a.equal(P.validMediaHistory({...h,jobs:[{...j,providerJobId:'job_secret'}]},task,club),false);a.equal(P.validMediaHistory({...h,jobs:[j,j]},task,club),false);
+});

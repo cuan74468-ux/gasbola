@@ -58,7 +58,7 @@ export function handler(env,fetcher=fetch){
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
-   if(['mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
+   if(['mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(exact(body,['op','requestId'])&&body.op==='status'){
     need(id(body.requestId));return json(await ownStatus(body.requestId));
    }
