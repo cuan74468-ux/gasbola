@@ -921,9 +921,9 @@ function finance() {
     dueFilter === 'FREE' ? d.amount === 0 : !d.paid && d.amount > 0));
   const bills = visible.map(d => row(mname(d.memberId), money(d.amount) + ' · ' + dueLabel(d),
     writable&&!d.paid && d.amount > 0 ? btn('Lunas','pay',d.id) :
-      writable&&d.paid && feature('clubOps') ? btn('Koreksi','reverseDue',d.id) : ''));
-  const missing = (writable?approved():[]).filter(m => !m.playerOnly && !dues.some(d => d.memberId === m.id))
-    .map(m => row(m.name, 'Belum ada tagihan', btn('Tambah tagihan','addDue',m.id)));
+      writable&&d.paid && d.amount > 0 && feature('clubOps') ? btn('Koreksi','reverseDue',d.id) : ''));
+  const missing = writable ? approved().filter(m => !m.playerOnly && !dues.some(d => d.memberId === m.id))
+    .map(m => row(m.name, 'Belum ada tagihan', btn('Tambah tagihan','addDue',m.id))) : [];
   return overview + card('Daftar iuran', tabButtons([['ALL','Semua'],['UNPAID','Belum lunas'],['PAID','Lunas'],
     ['FREE','Gratis']],dueFilter,'dueFilter') + (pageList(bills.concat(dueFilter==='ALL'?missing:[])) || empty('Tidak ada tagihan yang sesuai.'))) +
     card('Riwayat kas periode ini', pageList(ledger.slice().reverse().map(entry => row(entry.title,
