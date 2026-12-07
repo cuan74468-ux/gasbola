@@ -1,0 +1,10 @@
+BEGIN;
+DO $check$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.integration_policy_audit) THEN RAISE EXCEPTION 'INTEGRATION_POLICY_HISTORY_EXISTS_DISABLE_UI_AND_REPAIR_FORWARD';END IF;END $check$;
+DROP FUNCTION public.save_integration_policy(text,bigint,uuid,text,integer,integer);
+DROP FUNCTION public.get_integration_control();
+DROP FUNCTION gasbola_private.integration_control_save(text,bigint,uuid,text,integer,integer);
+DROP FUNCTION gasbola_private.integration_control_read();
+DROP FUNCTION gasbola_private.integration_admin_actor();
+DROP TABLE gasbola_private.integration_policy_audit;
+DROP TABLE gasbola_private.integration_provider_policy;
+COMMIT;
