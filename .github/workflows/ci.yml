@@ -185,6 +185,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207020915_gasbola_canonical_finance_journal.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207023738_gasbola_canonical_open_mabar_journal.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207033608_gasbola_canonical_integration_control.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -258,7 +259,9 @@ jobs:
           run_sql < supabase/migrations/20261207023738_gasbola_canonical_open_mabar_journal.sql
           run_sql < "$guest/test.sql"
           defaults=supabase/candidates/canonical-club-defaults
-          run_sql < "$defaults/apply.sql"
+          cmp "$defaults/apply.sql" supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql
+          cmp "$defaults/rollback.sql" supabase/rollback/20261207034725_gasbola_canonical_club_defaults_rollback.sql
+          run_sql < supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql
           run_sql < "$defaults/test.sql"
           bio=supabase/candidates/canonical-player-bio
           run_sql < "$bio/apply.sql"
