@@ -169,8 +169,11 @@ function fixture() {
     await acceptPhoto.setInputFiles({name:'pose.jpg',mimeType:'image/jpeg',buffer:portraitBuffer});
     await button('Lepas foto pilihan').waitFor();
     const full=await image.getAttribute('src');
-    await page.locator('#editionImage select').selectOption('fill');
-    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);const beforeAdjust=await image.getAttribute('src');await page.getByRole('slider',{name:'Zoom foto'}).fill('160');await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,beforeAdjust);await page.getByRole('button',{name:'Putar 90°',exact:true}).click();await link.waitFor();await page.getByRole('button',{name:'Reset posisi',exact:true}).click();await link.waitFor();await page.locator('.gb-studio-caption').fill('Karya pemain contoh');assert.equal(await page.locator('.gb-studio-caption').inputValue(),'Karya pemain contoh');assert.equal(await page.locator('#screen .player-stage .avatar img').getAttribute('src'),'data:image/jpeg;base64,'+photo);
+    await page.locator('.gb-preview-scale').selectOption('75');
+    assert.equal(await page.locator('.gb-studio-art').evaluate(x=>x.style.getPropertyValue('--gb-preview-scale')),'75%');
+    await page.locator('.gb-preview-scale').selectOption('100');
+    await page.locator('#editionImage .bulletin-editor select').selectOption('fill');
+    await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,full);const beforeAdjust=await image.getAttribute('src');await page.getByRole('slider',{name:'Zoom foto'}).fill('160');await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,beforeAdjust);await button('Urungkan foto').click();await page.waitForFunction(old=>document.querySelector('.player-poster').src===old,beforeAdjust);await button('Ulangi foto').click();await page.waitForFunction(old=>document.querySelector('.player-poster').src!==old,beforeAdjust);await page.getByRole('button',{name:'Putar 90°',exact:true}).click();await link.waitFor();await page.getByRole('button',{name:'Reset posisi',exact:true}).click();await link.waitFor();await page.locator('.gb-studio-caption').fill('Karya pemain contoh');assert.equal(await page.locator('.gb-studio-caption').inputValue(),'Karya pemain contoh');assert.equal(await page.locator('#screen .player-stage .avatar img').getAttribute('src'),'data:image/jpeg;base64,'+photo);
     await acceptPhoto.setInputFiles({name:'rusak.jpg',mimeType:'image/jpeg',buffer:Buffer.from('rusak')});
     await page.getByText('Isi berkas tidak terbaca sebagai foto.').waitFor();
     assert.equal(await link.isVisible(),true);
