@@ -300,6 +300,29 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(operation==='save'){if(!valid(blob))throw Error('INVALID_MEDIA');await run(b=>b.upload(key,blob,{upsert:true,contentType:'image/webp',cacheControl:'0'}));check();const saved=await read();if(!saved||saved.size!==blob.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');const x=new Uint8Array(await blob.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());if(x.some((v,i)=>v!==y[i]))throw Error('MEDIA_SAVE_NOT_VERIFIED');check();return saved}
   await run(b=>b.remove([key]));check();if(await read())throw Error('MEDIA_DELETE_NOT_VERIFIED');return null;
  }
+ function identityMediaScope(kind,subject,write=false){
+  const scope=originalScope;
+  if(!identityOnly||config.originalReadOnly!==true||config.originalIdentityMediaCandidate!==true||!scope||scope.demo||!['PROFILE','CLUB'].includes(kind)||write&&config.originalWriteCandidate!==true)throw Error('FORBIDDEN');
+  const club=kind==='CLUB'?subject:null;
+  if(kind==='PROFILE'&&subject||kind==='CLUB'&&!uuid(club))throw Error('INVALID_INPUT');
+  if(club){const m=scope.rows.clubs.find(x=>x.id===club&&x.demo===false&&((x.status==='APPROVED'&&x.member_status==='APPROVED')||(!write&&x.status==='PENDING'&&x.member_status==='PENDING'&&x.role==='OWNER')));if(!m||write&&m.role!=='OWNER')throw Error('FORBIDDEN')}
+  return {scope,club,target:club||scope.userId};
+ }
+ function validateIdentityMedia(row,kind,target){if(!row||row.contract!=='GASBOLA_IDENTITY_MEDIA_V1'||row.kind!==kind||row.subjectId!==target||!revision(row.revision)||row.jpeg!==null&&(typeof row.jpeg!=='string'||row.jpeg.length<28||row.jpeg.length>53336||!/^[A-Za-z0-9+/]+={0,2}$/.test(row.jpeg))||row.revision===0&&row.jpeg!==null)throw Error('INVALID_MEDIA');return {revision:row.revision,jpeg:row.jpeg}}
+ async function identityMediaState(kind,subject){
+  const {scope,club,target}=identityMediaScope(kind,subject);
+  const row=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_identity_media',{p_kind:kind,p_club:club})});
+  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');const result=validateIdentityMedia(row,kind,target);
+  if(result.revision===0){const old=await readOriginalMedia(kind,subject);if(old){let binary='';for(const x of new Uint8Array(await old.arrayBuffer()))binary+=String.fromCharCode(x);result.jpeg=btoa(binary)}}
+  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');return result;
+ }
+ async function identityMediaWrite(kind,subject,expected,jpeg){
+  const {scope,club,target}=identityMediaScope(kind,subject,true);
+  if(!revision(expected)||expected>=2147483647||jpeg!==null&&(typeof jpeg!=='string'||jpeg.length<28||jpeg.length>53336||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)))throw Error('INVALID_INPUT');
+  const row=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('save_identity_media',{p_kind:kind,p_club:club,p_revision:expected,p_jpeg:jpeg})});
+  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');const result=validateIdentityMedia(row,kind,target);
+  if(result.revision!==expected+1||result.jpeg!==jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');return result;
+ }
  async function readOriginalMedia(kind,subject){
   if(!identityOnly||config.originalReadOnly!==true||!originalScope)throw Error('FORBIDDEN');
   const scope=originalScope;if(kind==='MEMBER_PROFILE'){
@@ -922,7 +945,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

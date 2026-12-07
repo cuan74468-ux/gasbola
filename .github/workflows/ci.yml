@@ -292,6 +292,10 @@ jobs:
           run_sql < "$access/apply.sql"
           run_sql < "$access/test.sql"
           run_sql < "$access/rollback.sql"
+          media=supabase/candidates/canonical-identity-media
+          run_sql < "$media/apply.sql"
+          run_sql < "$media/test.sql"
+          run_sql < "$media/rollback.sql"
           run_sql < "$integration/rollback.sql"
           run_sql < "$social/test.sql"
           run_sql < supabase/rollback/20261207074316_gasbola_canonical_social_profiles_rollback.sql
