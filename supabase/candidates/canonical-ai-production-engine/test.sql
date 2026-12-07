@@ -37,6 +37,22 @@ DO $media_control_test$ DECLARE d jsonb; r jsonb; req uuid:=gen_random_uuid(); B
 END $media_control_test$;
 ROLLBACK TO SAVEPOINT media_draft;
 RELEASE SAVEPOINT media_draft;
+SAVEPOINT credit_admin;
+DO $credit_admin$ DECLARE r jsonb; d jsonb; req uuid:=gen_random_uuid(); BEGIN
+ r:=public.save_ai_gateway_control(req,2,'{"kind":"CREDIT_PRICE","task":"identity.playerBio","units":20}');
+ IF r->>'revision'<>'3' OR public.save_ai_gateway_control(req,2,'{"kind":"CREDIT_PRICE","task":"identity.playerBio","units":20}') IS DISTINCT FROM r THEN RAISE EXCEPTION 'CREDIT_PRICE_REPLAY';END IF;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),3,'{"kind":"CREDIT_PRICE","task":"identity.photo","units":20}');RAISE EXCEPTION 'CREDIT_BLOCKED_PRICE';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),3,'{"kind":"CREDIT_GRANT","units":1001}');RAISE EXCEPTION 'CREDIT_GRANT_LIMIT';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),3,'{"kind":"CREDIT_GRANT","units":20,"recipient":"19800000-0000-4000-8000-000000000002"}');RAISE EXCEPTION 'CREDIT_OTHER_GRANT';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ req:=gen_random_uuid();
+ r:=public.save_ai_gateway_control(req,3,'{"kind":"CREDIT_GRANT","units":80}');
+ IF r->>'revision'<>'4' OR public.save_ai_gateway_control(req,3,'{"kind":"CREDIT_GRANT","units":80}') IS DISTINCT FROM r THEN RAISE EXCEPTION 'CREDIT_GRANT_REPLAY';END IF;
+ d:=public.get_my_ai_promo_credit();
+ IF d->>'available'<>'80' OR d->>'enabled'<>'false' OR d->>'globalEnabled'<>'false' OR d->>'revision'<>'4' OR jsonb_array_length(d->'events')<>1 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(d->'prices') p WHERE p->>'task'='identity.playerBio' AND p->>'units'='20') THEN RAISE EXCEPTION 'CREDIT_ADMIN_READ';END IF;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),4,'{"kind":"CREDIT_ENABLE"}');RAISE EXCEPTION 'CREDIT_ENABLE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+END $credit_admin$;
+ROLLBACK TO SAVEPOINT credit_admin;
+RELEASE SAVEPOINT credit_admin;
 RESET ROLE;
 UPDATE gasbola_private.integration_provider_policy SET model_id='deepseek-v4-flash',daily_calls=2,daily_budget_idr=100,revision=1 WHERE provider_id='AIPORT_TEXT';
 UPDATE gasbola_private.ai_execution_policy SET enabled=true,provider_id='AIPORT_TEXT',daily_budget_idr=100,estimated_idr_per_call=50,user_daily_calls=2,revision=3 WHERE singleton;

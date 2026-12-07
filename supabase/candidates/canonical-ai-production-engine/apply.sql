@@ -236,7 +236,7 @@ BEGIN
 END $body$;
 CREATE FUNCTION public.get_ai_gateway_control() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_control_read() $body$;
 CREATE FUNCTION gasbola_private.ai_gateway_control_save(p_request uuid,p_revision bigint,p_change jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
-DECLARE actor uuid:=gasbola_private.integration_admin_actor(); g gasbola_private.ai_execution_policy%ROWTYPE; prior gasbola_private.ai_policy_audit%ROWTYPE; k text; ks text[]; cost integer; tokens integer; daily integer; calls integer; provider text; model text; task text; result jsonb; media_cfg gasbola_private.ai_media_policy%ROWTYPE; media_mode text; media_resolution text;
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); g gasbola_private.ai_execution_policy%ROWTYPE; prior gasbola_private.ai_policy_audit%ROWTYPE; k text; ks text[]; cost integer; tokens integer; daily integer; calls integer; provider text; model text; task text; result jsonb; media_cfg gasbola_private.ai_media_policy%ROWTYPE; media_mode text; media_resolution text; credit_enabled boolean; promo_today bigint;
 BEGIN
  IF p_request IS NULL OR p_revision IS NULL OR p_revision<0 OR jsonb_typeof(p_change) IS DISTINCT FROM 'object' OR octet_length(p_change::text)>2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
  PERFORM 1 FROM gasbola_private.platform_admins WHERE user_id=actor AND active FOR SHARE;
@@ -264,6 +264,27 @@ BEGIN
    provider:=p_change->>'provider';daily:=(p_change->>'dailyBudgetIdr')::integer;cost:=(p_change->>'maxEstimatedIdr')::integer;calls:=(p_change->>'userDailyCalls')::integer;tokens:=(p_change->>'maxTokens')::integer;
    IF provider NOT IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT','AIPORT_TEXT') OR daily NOT BETWEEN 1 AND 1000000 OR cost NOT BETWEEN 1 AND daily OR calls NOT BETWEEN 1 AND 20 OR tokens NOT BETWEEN 64 AND 2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
    UPDATE gasbola_private.ai_execution_policy SET provider_id=provider,daily_budget_idr=daily,estimated_idr_per_call=cost,user_daily_calls=calls,max_tokens=tokens,revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
+  ELSIF p_change->>'kind' IN ('CREDIT_PRICE','CREDIT_GRANT') THEN
+   -- Global policy lock precedes credit policy/account locks, like reservation.
+   SELECT enabled INTO credit_enabled FROM gasbola_private.ai_credit_policy WHERE singleton FOR UPDATE;
+   IF credit_enabled IS DISTINCT FROM false THEN RAISE EXCEPTION 'DISABLE_BEFORE_EDIT' USING ERRCODE='42501';END IF;
+   IF p_change->>'kind'='CREDIT_PRICE' THEN
+    ks:=ARRAY['kind','task','units'];
+    IF NOT(p_change ?& ks) OR p_change-ks<>'{}'::jsonb OR jsonb_typeof(p_change->'task') IS DISTINCT FROM 'string' OR jsonb_typeof(p_change->'units') IS DISTINCT FROM 'number' OR (p_change->>'units') !~ '^[0-9]{1,6}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+    task:=p_change->>'task';cost:=(p_change->>'units')::integer;
+    IF cost NOT BETWEEN 1 AND 100000 OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_skill_catalog s WHERE s.task_id=task AND (s.execution_state='TEXT_PILOT_CANDIDATE' OR s.task_id IN ('identity.logo','identity.jersey','recruitment.poster','media.poster','media.video'))) THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+    INSERT INTO gasbola_private.ai_credit_price(task_id,units) VALUES(task,cost) ON CONFLICT(task_id) DO UPDATE SET units=excluded.units;
+   ELSE
+    -- Self-only, noncash pilot allocation; no recipient field or top-up endpoint.
+    ks:=ARRAY['kind','units'];
+    IF NOT(p_change ?& ks) OR p_change-ks<>'{}'::jsonb OR jsonb_typeof(p_change->'units') IS DISTINCT FROM 'number' OR (p_change->>'units') !~ '^[0-9]{1,4}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+    cost:=(p_change->>'units')::integer;
+    IF cost NOT BETWEEN 1 AND 1000 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+    SELECT coalesce(sum(units),0) INTO promo_today FROM gasbola_private.ai_credit_event WHERE actor_id=actor AND modality='PROMOTION' AND kind='GRANT' AND created_at>=date_trunc('day',clock_timestamp() AT TIME ZONE 'UTC') AT TIME ZONE 'UTC';
+    IF promo_today+cost>10000 THEN RAISE EXCEPTION 'AI_CREDIT_GRANT_LIMIT' USING ERRCODE='42501';END IF;
+    PERFORM gasbola_private.ai_credit_post(actor,'PROMOTION',p_request,'GRANT',cost);
+   END IF;
+   UPDATE gasbola_private.ai_execution_policy SET revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
   ELSIF p_change->>'kind'='MEDIA_GLOBAL' THEN
    SELECT * INTO media_cfg FROM gasbola_private.ai_media_policy WHERE singleton FOR UPDATE;
    IF media_cfg.enabled OR g.provider_id IS DISTINCT FROM 'AIPORT_TEXT' THEN RAISE EXCEPTION 'DISABLE_BEFORE_EDIT' USING ERRCODE='42501';END IF;
@@ -625,14 +646,16 @@ BEGIN
 END $credit_trigger$;
 CREATE TRIGGER ai_credit_text_job AFTER INSERT OR UPDATE OF status ON gasbola_private.ai_gateway_jobs FOR EACH ROW EXECUTE FUNCTION gasbola_private.ai_credit_job_trigger();
 CREATE TRIGGER ai_credit_media_job AFTER INSERT OR UPDATE OF state ON gasbola_private.ai_media_jobs FOR EACH ROW EXECUTE FUNCTION gasbola_private.ai_credit_job_trigger();
--- Own-admin read only. Promotional issuance and activation remain offline deployment decisions.
+-- Own-admin read; draft price and bounded self-promotion use the audited control save. Activation remains offline.
 CREATE FUNCTION gasbola_private.ai_credit_read() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $credit_read$
-DECLARE actor uuid:=gasbola_private.integration_admin_actor(); a gasbola_private.ai_credit_account%ROWTYPE; e jsonb; enabled boolean;
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); a gasbola_private.ai_credit_account%ROWTYPE; e jsonb; enabled boolean; g gasbola_private.ai_execution_policy%ROWTYPE; prices jsonb;
 BEGIN
  SELECT * INTO a FROM gasbola_private.ai_credit_account WHERE actor_id=actor;
  SELECT p.enabled INTO enabled FROM gasbola_private.ai_credit_policy p WHERE singleton;
+ SELECT * INTO g FROM gasbola_private.ai_execution_policy WHERE singleton;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('task',s.task_id,'units',p.units) ORDER BY s.task_id),'[]'::jsonb) INTO prices FROM gasbola_private.ai_skill_catalog s LEFT JOIN gasbola_private.ai_credit_price p ON p.task_id=s.task_id WHERE s.execution_state='TEXT_PILOT_CANDIDATE' OR s.task_id IN ('identity.logo','identity.jersey','recruitment.poster','media.poster','media.video');
  SELECT coalesce(jsonb_agg(jsonb_build_object('modality',j.modality,'requestId',j.request_id,'kind',j.kind,'units',j.units,'createdAt',j.created_at) ORDER BY j.created_at DESC,j.request_id DESC,j.kind),'[]'::jsonb) INTO e FROM (SELECT * FROM gasbola_private.ai_credit_event WHERE actor_id=actor ORDER BY created_at DESC,request_id DESC,kind LIMIT 40) j;
- RETURN jsonb_build_object('contract','GASBOLA_PROMO_CREDIT_V1','actor',actor,'enabled',enabled,'available',coalesce(a.available,0),'held',coalesce(a.held,0),'spent',coalesce(a.spent,0),'events',e,'cashValue',false,'paymentsEnabled',false);
+ RETURN jsonb_build_object('contract','GASBOLA_PROMO_CREDIT_V1','actor',actor,'enabled',enabled,'available',coalesce(a.available,0),'held',coalesce(a.held,0),'spent',coalesce(a.spent,0),'events',e,'revision',g.revision,'globalEnabled',g.enabled,'prices',prices,'cashValue',false,'paymentsEnabled',false);
 END $credit_read$;
 CREATE FUNCTION public.get_my_ai_promo_credit() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $credit_public$ SELECT gasbola_private.ai_credit_read() $credit_public$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_credit_post(uuid,text,uuid,text,integer),gasbola_private.ai_credit_job_trigger(),gasbola_private.ai_credit_read(),public.get_my_ai_promo_credit() FROM PUBLIC,anon,authenticated,service_role;
