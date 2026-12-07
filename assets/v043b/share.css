@@ -17,3 +17,10 @@
 /* Reusable caption tools in recruitment, posters and publication panels. */
 #gbPublicationTools,#gbRecruitCaptionTools,.gb-poster-caption-tools{display:grid;gap:7px;min-width:0;margin-bottom:6px}
 #gbPublicationTools .gb-caption-style,#gbRecruitCaptionTools .gb-caption-style,.gb-poster-caption-tools .gb-caption-style{grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Publication composer, editorial hierarchy and legible controls. */
+.brand-app #dialog .gb-caption-composer{gap:12px}
+.brand-app #dialog .gb-caption-composer #shareText{min-height:190px;line-height:1.65;padding:12px;border-radius:10px}
+.brand-app #dialog .gb-caption-composer .gb-caption-style{padding:4px;background:var(--bg-elevated);border:1px solid var(--border-metallic);border-radius:10px}
+.brand-app #dialog .gb-caption-composer .gb-caption-style button{border:0;box-shadow:none}
+.brand-app #dialog .gb-caption-composer .gb-caption-ai button:disabled{opacity:.48}

@@ -81,3 +81,38 @@
 
 /* Empty identity remains compact; a loaded photograph enables the full hero. */
 .brand-app #screen > .football-hero .player-stage .avatar:not(:has(>img)){aspect-ratio:1;object-fit:contain;max-height:84px}
+
+/* Production workstation — the same actual poster, bulletin and attributes renderer. */
+.brand-app #dialog .gb-production-workspace{gap:12px;grid-template-columns:minmax(0,1.35fr) minmax(280px,.8fr);align-items:start}
+.brand-app #dialog .gb-production-workspace .gb-studio-stage{background:#121a17;color:#eaf2ed;border:1px solid #33483e;padding:12px;border-radius:14px;gap:8px;min-width:0;position:sticky;top:8px}
+.gb-production-head{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px}
+.gb-production-brand{font-size:10px;letter-spacing:.14em;font-weight:850;color:#bfe878}
+.gb-production-format{font-size:10px;color:#cfddd4;font-variant-numeric:tabular-nums}
+.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar{color:#c2d0c7;font-size:11px;flex-wrap:nowrap}
+.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar label{font-size:11px;color:#c2d0c7}
+.brand-app #dialog .gb-production-workspace .gb-preview-scale{background:#28362e;color:#f4f7f3;border:1px solid #4b6053;min-height:34px}
+.gb-production-workspace .gb-pro-art-scroll{background:#090e0b;border:1px solid #304237;border-radius:8px;padding:8px}
+.brand-app #dialog .gb-production-workspace .gb-studio-art{max-width:540px;box-shadow:0 7px 20px #0007}
+.brand-app #dialog .gb-production-workspace .gb-studio-hint{font-size:10px;color:#c0cfc6;line-height:1.35}
+.gb-production-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
+.brand-app #dialog .gb-production-actions :is(button,.gb-studio-upload,.poster-download){display:flex;justify-content:center;align-items:center;text-align:center;width:100%;min-width:0;min-height:42px;margin:0;padding:7px 4px;box-sizing:border-box;font-size:11px;font-weight:750;line-height:1.25;white-space:normal;border-radius:7px;background:#28362e;color:#ecf4ee;border:1px solid #4b6053}
+.brand-app #dialog .gb-production-actions .gb-studio-upload{position:relative;overflow:hidden;cursor:pointer}
+.brand-app #dialog .gb-production-actions .gb-studio-upload input{position:absolute;inset:0;opacity:0;min-height:0;width:100%;height:100%;padding:0;cursor:pointer}
+.brand-app #dialog .gb-production-actions .poster-download{background:#bfe878;border-color:#bfe878;color:#132214;text-decoration:none}
+.brand-app #dialog .gb-production-actions .poster-download[hidden]{display:none!important}
+.brand-app #dialog .gb-production-actions .gb-drag-mode[aria-pressed=true]{background:#42674e;color:#fff}
+.brand-app #dialog .gb-production-workspace .gb-studio-tools{padding:12px;gap:10px}
+.gb-production-tabs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--bg-elevated);border:1px solid var(--border-metallic);border-radius:10px}
+.brand-app #dialog .gb-production-tabs button{margin:0;min-height:42px;white-space:normal;font-size:12px;padding:7px 5px;border:0;background:transparent;color:var(--text-chrome);box-shadow:none}
+.brand-app #dialog .gb-production-tabs button[aria-pressed=true]{background:#1e6245;color:#fff;border-radius:7px}
+.gb-production-photo,.gb-production-publish{display:grid;gap:10px;min-width:0}
+.gb-production-photo h3,.gb-production-publish h3{font-size:14px;margin:0}
+.gb-production-workspace[data-workspace-tab=photo] .gb-production-publish,.gb-production-workspace[data-workspace-tab=publish] .gb-production-photo{display:none}
+.brand-app #dialog .gb-production-workspace .gb-photo-sliders{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.brand-app #dialog .gb-production-workspace .gb-photo-sliders label{min-width:0;font-size:11px;line-height:1.3}
+.brand-app #dialog .gb-production-workspace .gb-photo-sliders input[type=range]{min-height:34px}
+.brand-app #dialog .gb-production-workspace .gb-photo-actions{grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.brand-app #dialog .gb-production-workspace .gb-photo-actions button{font-size:11px}
+.brand-app #dialog .gb-production-workspace .gb-caption-label{display:grid!important;gap:5px}
+.brand-app #dialog .gb-production-workspace .gb-studio-caption{min-height:110px}
+@media(max-width:767px){.brand-app #dialog .gb-production-workspace{grid-template-columns:minmax(0,1fr);gap:8px}.brand-app #dialog .gb-production-workspace .gb-studio-stage{position:static;padding:8px;gap:6px}.brand-app #dialog .gb-production-workspace .gb-studio-art{width:var(--gb-preview-scale,100%);max-width:min(100%,340px)}.brand-app #dialog .gb-production-workspace .gb-studio-art.gb-preview-zoomed{max-width:none}.gb-production-workspace .gb-pro-art-scroll{padding:5px}.brand-app #dialog .gb-production-workspace .gb-studio-tools{padding:8px}.gb-production-photo,.gb-production-publish{gap:8px}}

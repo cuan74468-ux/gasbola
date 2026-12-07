@@ -586,3 +586,7 @@ Contextual brief/skill and results/review panels retain server locked prompts, r
 ## Creative Studio precision interaction — 2026-12-07
 
 Added corner resize with rotated geometry, proportional images, rotation handle, optional smart guides against artboard and visible layer bounds, keyboard undo/redo and responsive controls. Selection decorations remain preview-only; existing validation, asset limits, project format and demo watermark retained. Source-level geometry checks performed; CI and live device UAT still required. No database, provider, billing, paid dependency or routing changes.
+
+## Mobile production workspace and profile readability — 2026-12-07
+
+Reviewed founder's six mobile screenshots. Existing poster, bulletin and attribute screens used the independent GBPlayerPoster editor, not the multilayer studio. Revised the actual shared editor with canvas-first dark stage, grouped image/drag/export controls, compact composition controls and distinct caption/publication mode; maintained original renderer and data/privacy guards. Fixed contrast in career metrics and compacted profile actions. Cache versions updated. No provider or database activation; full browser CI and live UAT remain required. This is not a claim that the two editors have been unified.
