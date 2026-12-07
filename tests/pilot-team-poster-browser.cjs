@@ -238,6 +238,16 @@ function fixture() {
     // Multilayer editor uses the same real-like account path and never mutates the backend.
     await button('Buka Creative Studio').click();
     const studio=page.locator('#gbCreativeDesign');await studio.locator('canvas').waitFor();
+    for(const theme of ['light','dark']){
+      await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+      const metrics=await studio.evaluate(root=>{
+        const rgb=s=>(s.match(/[\d.]+/g)||[]).slice(0,3).map(Number),L=s=>rgb(s).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0),ratio=(a,b)=>(Math.max(L(a),L(b))+.05)/(Math.min(L(a),L(b))+.05);
+        const stage=root.querySelector('.gb-layer-stage'),bar=root.querySelector('.gb-layer-stagebar'),select=bar.querySelector('select'),panel=root.querySelector('.gb-layer-inspector'),style=e=>getComputedStyle(e);
+        return {stage:ratio(style(bar).color,style(stage).backgroundColor),select:ratio(style(select).color,style(select).backgroundColor),panel:ratio(style(panel).color,style(panel).backgroundColor),overflow:document.documentElement.scrollWidth>innerWidth+1};
+      });
+      assert.ok(metrics.stage>=4.5&&metrics.select>=4.5&&metrics.panel>=4.5,JSON.stringify(metrics));assert.equal(metrics.overflow,false);
+    }
+    await page.evaluate(()=>document.documentElement.dataset.theme='light');
     assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1350]);
     const count=await studio.locator('[data-layer]').count();
     await studio.locator('[data-do=text]').click();

@@ -32,3 +32,19 @@
 .brand-offline h1{font-size:24px;margin:0 0 16px}.brand-offline h2{font-size:19px;margin:0 0 10px}.brand-offline p{line-height:1.6;font-size:14px;margin:0 0 18px;color:var(--text-muted)}
 .brand-offline a{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;background:var(--gb-action);color:var(--gb-action-text);border-radius:var(--gb-control-radius);text-decoration:none}
 @media(prefers-reduced-motion:reduce){:is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-preview,.brand-offline) :is(button,a,input,textarea,select){transition:none!important}}
+
+/* Workspace contract for app surfaces. Do not override team/event semantic colors or artwork pixels. */
+.brand-app #screen>.card>h2,.brand-app #screen>.football-section>h2{font-weight:800;font-size:clamp(16px,2vw,20px);letter-spacing:-.025em}
+.brand-app #screen>.card,.brand-app #screen>.football-section,.brand-app #screen .gb-creative-module,.brand-app #screen .gb-pro-panel{border-radius:var(--gb-panel-radius)}
+.brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output){background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-panel-radius)}
+.brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage){background:var(--gb-studio-stage);color:var(--gb-studio-ink);border-color:var(--gb-studio-line)}
+.brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-studio-hint,.gb-layer-hint,#posterStatus,.gb-pro-editor-bar,.gb-layer-stagebar){color:var(--gb-studio-muted)}
+.brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) label{color:var(--gb-studio-muted)}
+.brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) select{background:var(--gb-studio-control);color:var(--gb-studio-ink);border-color:var(--gb-studio-control-line);color-scheme:dark}
+.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top,.gb-creator-hero){background:var(--gb-studio-hero);color:var(--gb-studio-ink);border-color:var(--gb-studio-line)}
+.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) :is(h2,h3){color:var(--gb-studio-ink)}
+.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) p{color:var(--gb-studio-muted)}
+.brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output,.gb-caption-composer) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),textarea,select){background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-control-radius);min-width:0}
+.brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output,.gb-caption-composer) :is(label,small):not(.gb-studio-upload){color:var(--text-muted)}
+.brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:not(#close){font-family:inherit;min-height:44px;font-weight:700;box-shadow:none;border-radius:var(--gb-control-radius)}
+.brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:disabled{cursor:not-allowed}

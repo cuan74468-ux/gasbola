@@ -1,12 +1,12 @@
 /* Content studio: actual export preview, local tools, no external editor dependencies. */
 .brand-app #dialog .gb-content-studio,.brand-app #dialog .gb-media-studio{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(270px,.8fr);gap:20px;align-items:start;min-width:0}
-.gb-studio-stage{position:sticky;top:105px;display:grid;justify-items:center;gap:6px;min-width:0;background:var(--bg-elevated);border:1px solid var(--border-metallic);border-radius:6px;padding:12px}
+.gb-studio-stage{position:sticky;top:105px;display:grid;justify-items:center;gap:6px;min-width:0;background:var(--gb-studio-stage);color:var(--gb-studio-ink);border:1px solid var(--gb-studio-line);border-radius:var(--gb-panel-radius);padding:12px}
 .gb-studio-art{width:100%;max-width:540px;min-width:0}
 .brand-app #dialog .gb-studio-art .player-poster{display:block;width:100%;height:auto;max-height:none;max-width:100%;aspect-ratio:4/5;object-fit:contain;margin:0;box-shadow:0 6px 18px #0003;border-radius:2px;touch-action:none;cursor:grab;user-select:none}
 .gb-studio-art .player-poster:active,#mediaPreview:active{cursor:grabbing}
-.gb-studio-hint{font-size:.75rem;text-align:center;margin:0}
+.gb-studio-hint{font-size:.75rem;text-align:center;margin:0;color:var(--gb-studio-muted)}
 .gb-studio-stage #posterStatus:empty{display:none}
-.gb-studio-tools{min-width:0;display:grid;gap:12px;padding:12px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:6px}
+.gb-studio-tools{min-width:0;display:grid;gap:var(--gb-panel-gap);padding:var(--gb-panel-pad);background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius)}
 .gb-studio-tools h3{margin:0}
 .gb-studio-tools .bulletin-editor{border:0;padding:0;margin:0;display:grid;gap:10px}
 .gb-studio-tools label,.gb-photo-controls label{display:block;margin:0;min-width:0}
@@ -84,21 +84,21 @@
 
 /* Production workstation — the same actual poster, bulletin and attributes renderer. */
 .brand-app #dialog .gb-production-workspace{gap:12px;grid-template-columns:minmax(0,1.35fr) minmax(280px,.8fr);align-items:start}
-.brand-app #dialog .gb-production-workspace .gb-studio-stage{background:#121a17;color:#eaf2ed;border:1px solid #33483e;padding:12px;border-radius:14px;gap:8px;min-width:0;position:sticky;top:8px}
+.brand-app #dialog .gb-production-workspace .gb-studio-stage{background:var(--gb-studio-stage);color:var(--gb-studio-ink);border:1px solid var(--gb-studio-line);padding:12px;border-radius:14px;gap:8px;min-width:0;position:sticky;top:8px}
 .gb-production-head{display:flex;justify-content:space-between;align-items:center;width:100%;gap:8px}
-.gb-production-brand{font-size:10px;letter-spacing:.14em;font-weight:850;color:#bfe878}
+.gb-production-brand{font-size:10px;letter-spacing:.14em;font-weight:850;color:var(--gb-studio-accent)}
 .gb-production-format{font-size:10px;color:#cfddd4;font-variant-numeric:tabular-nums}
-.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar{color:#c2d0c7;font-size:11px;flex-wrap:nowrap}
-.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar label{font-size:11px;color:#c2d0c7}
-.brand-app #dialog .gb-production-workspace .gb-preview-scale{background:#28362e;color:#f4f7f3;border:1px solid #4b6053;min-height:34px}
-.gb-production-workspace .gb-pro-art-scroll{background:#090e0b;border:1px solid #304237;border-radius:8px;padding:8px}
+.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar{color:var(--gb-studio-muted);font-size:11px;flex-wrap:nowrap}
+.brand-app #dialog .gb-production-workspace .gb-pro-editor-bar label{font-size:11px;color:var(--gb-studio-muted)}
+.brand-app #dialog .gb-production-workspace .gb-preview-scale{background:var(--gb-studio-control);color:#f4f7f3;border:1px solid var(--gb-studio-control-line);min-height:34px}
+.gb-production-workspace .gb-pro-art-scroll{background:var(--gb-studio-well);border:1px solid var(--gb-studio-line);border-radius:8px;padding:8px}
 .brand-app #dialog .gb-production-workspace .gb-studio-art{max-width:540px;box-shadow:0 7px 20px #0007}
 .brand-app #dialog .gb-production-workspace .gb-studio-hint{font-size:10px;color:#c0cfc6;line-height:1.35}
 .gb-production-actions{width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;align-items:stretch}
-.brand-app #dialog .gb-production-actions :is(button,.gb-studio-upload,.poster-download){display:flex;justify-content:center;align-items:center;text-align:center;width:100%;min-width:0;min-height:42px;margin:0;padding:7px 4px;box-sizing:border-box;font-size:11px;font-weight:750;line-height:1.25;white-space:normal;border-radius:7px;background:#28362e;color:#ecf4ee;border:1px solid #4b6053}
+.brand-app #dialog .gb-production-actions :is(button,.gb-studio-upload,.poster-download){display:flex;justify-content:center;align-items:center;text-align:center;width:100%;min-width:0;min-height:42px;margin:0;padding:7px 4px;box-sizing:border-box;font-size:11px;font-weight:750;line-height:1.25;white-space:normal;border-radius:7px;background:var(--gb-studio-control);color:#ecf4ee;border:1px solid var(--gb-studio-control-line)}
 .brand-app #dialog .gb-production-actions .gb-studio-upload{position:relative;overflow:hidden;cursor:pointer}
 .brand-app #dialog .gb-production-actions .gb-studio-upload input{position:absolute;inset:0;opacity:0;min-height:0;width:100%;height:100%;padding:0;cursor:pointer}
-.brand-app #dialog .gb-production-actions .poster-download{background:#bfe878;border-color:#bfe878;color:#132214;text-decoration:none}
+.brand-app #dialog .gb-production-actions .poster-download{background:var(--gb-studio-accent);border-color:var(--gb-studio-accent);color:#132214;text-decoration:none}
 .brand-app #dialog .gb-production-actions .poster-download[hidden]{display:none!important}
 .brand-app #dialog .gb-production-actions .gb-drag-mode[aria-pressed=true]{background:#42674e;color:#fff}
 .brand-app #dialog .gb-production-workspace .gb-studio-tools{padding:12px;gap:10px}
@@ -120,15 +120,15 @@
 .brand-app #dialog .gb-production-design{width:100%;min-height:44px;margin:0;background:#1e6245;color:#fff;border:1px solid #54886b;font-weight:750;border-radius:8px}
 
 /* Shared creative workspace, responsive without account-specific visual forks. */
-.brand-app #screen[data-page=creative] .gb-creative-command{padding:clamp(18px,3vw,32px);border-radius:16px;grid-template-columns:minmax(0,1fr) minmax(64px,112px);gap:16px;background:#12231b;border:1px solid #354f40;border-top:3px solid #bfe878}
+.brand-app #screen[data-page=creative] .gb-creative-command{padding:clamp(18px,3vw,32px);border-radius:16px;grid-template-columns:minmax(0,1fr) minmax(64px,112px);gap:16px;background:var(--gb-studio-hero);border:1px solid #354f40;border-top:3px solid var(--gb-studio-accent)}
 .brand-app #screen[data-page=creative] .gb-creative-command::before{background:#264735;opacity:.65;width:45%}
-.brand-app #screen[data-page=creative] .gb-creative-command small{color:#bfe878;font-size:10px;letter-spacing:.13em;font-weight:800}
+.brand-app #screen[data-page=creative] .gb-creative-command small{color:var(--gb-studio-accent);font-size:10px;letter-spacing:.13em;font-weight:800}
 .brand-app #screen[data-page=creative] .gb-creative-command h2{font-size:clamp(26px,4.6vw,46px);line-height:1.05;letter-spacing:-.035em;margin:8px 0}
 .brand-app #screen[data-page=creative] .gb-creative-command p{font-size:13px;color:#d0dfd5;line-height:1.55;max-width:46ch}
 .gb-creative-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .gb-creative-tags span{font-size:10px;color:#e1eee4;border:1px solid #496553;padding:5px 8px;border-radius:5px;line-height:1.2}
 .gb-creative-launch{grid-column:1/-1}
-.brand-app #screen .gb-creative-launch button{width:100%;max-width:320px;min-height:46px;margin:0;background:#bfe878!important;color:#17271a!important;border:1px solid #bfe878!important;border-radius:8px;font-weight:800}
+.brand-app #screen .gb-creative-launch button{width:100%;max-width:320px;min-height:46px;margin:0;background:var(--gb-studio-accent)!important;color:#17271a!important;border:1px solid var(--gb-studio-accent)!important;border-radius:8px;font-weight:800}
 .gb-creative-catalog{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 .brand-app #screen .gb-creative-module{display:flex;flex-direction:column;gap:8px;padding:clamp(12px,2vw,19px);background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:12px;min-width:0}
 .gb-creative-module-head{display:flex;align-items:center;justify-content:space-between;gap:8px}

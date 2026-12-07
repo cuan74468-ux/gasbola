@@ -614,3 +614,7 @@ Follow-up: CI 47782963760 exposed a legacy poster browser fixture with an authen
 ## Shared creative command workspace — 2026-12-07
 
 Consolidated creative cards into a common six-module workspace for design, publishing, recruitment, tactics, assets and AI. Retains role and demo isolation, explicit unavailable actions and local editor. Missing-profile media uses known membership identity or leaves unknown. Added common module count and overflow tests. No provider, billing, database or global routing changes. CI and live UAT pending.
+
+## Shared visual contract — 2026-12-07
+
+Founder requested removal of inconsistent visual surfaces. Consolidated common studio colors and panel tokens into theme.css, replaced scattered duplicate values across quick poster/photo, multilayer, AI and profile workspaces, aligned configuration chrome and caption field radius, and strengthened common component contract while preserving theme preference, semantic team colors, controls and export pixels. Browser test covers actual multilayer stage/control contrast in both themes and overflow. Prior CI 47784557227 passed; new visual acceptance and deployment pending. No database, auth, payment or provider changes.

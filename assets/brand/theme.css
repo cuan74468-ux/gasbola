@@ -34,3 +34,6 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :root[data-theme=dark] .brand-app .football-hero:before{opacity:.5}
 :root[data-theme=dark] .brand-public .stage-glow{background:radial-gradient(ellipse at 50% 66%,#ffffff0c,transparent 67%)}
 :root[data-theme=dark] .brand-public .hero-media{background:var(--bg-surface)}
+
+/* Shared professional surfaces: fixed artwork surround, theme-aware editing controls. */
+:root{--gb-studio-stage:#171e1b;--gb-studio-well:#101713;--gb-studio-line:#35483d;--gb-studio-ink:#f3f7f4;--gb-studio-muted:#c4d2c9;--gb-studio-accent:#bfe878;--gb-studio-on-accent:#172719;--gb-studio-hero:#172522;--gb-studio-control:#28362e;--gb-studio-control-line:#50665a;--gb-panel-radius:12px;--gb-panel-gap:12px;--gb-panel-pad:clamp(12px,2vw,20px)}

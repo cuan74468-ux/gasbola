@@ -4,12 +4,12 @@ body.brand-app:has(#dialog.gb-config-page[open]) .app{display:contents!important
 body.brand-app:has(#dialog.gb-config-page[open]) .app>:not(#notice){display:none!important}
 body.brand-app:has(#dialog.gb-config-page[open]) #notice{z-index:20;bottom:76px;left:50%;right:auto;transform:translateX(-50%);width:min(92%,550px)}
 body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display:block;box-sizing:border-box;width:100%;max-width:none;min-height:100vh;min-height:100dvh;max-height:none;margin:0;border:0;border-radius:0;overflow:visible;background:var(--bg-obsidian,#171917);color:var(--text-chrome,#f2f2f2);overscroll-behavior:auto}
-.brand-app #dialog.gb-config-page>header{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr) 48px;gap:12px;align-items:center;padding:12px clamp(10px,3vw,36px);background:#181a19;color:#eff6f1;border-bottom:1px solid #46594c}
+.brand-app #dialog.gb-config-page>header{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr) 48px;gap:12px;align-items:center;padding:12px clamp(10px,3vw,36px);background:var(--gb-chrome);color:var(--gb-chrome-text);border-bottom:1px solid var(--gb-chrome-line)}
 .brand-app #dialog.gb-config-page .gb-config-brand{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
 .gb-config-brand img{width:min(154px,100%);height:auto;object-fit:contain}
 .gb-config-brand span{font-size:.6rem;letter-spacing:.06em;font-weight:750;color:#a6dcb9}
 .brand-app #dialog.gb-config-page #title{margin:0;min-width:0;font-size:clamp(1.25rem,2.5vw,2rem);line-height:1.15;color:#f2f7f3;overflow-wrap:anywhere;text-align:center}
-.brand-app #dialog.gb-config-page #close{width:44px;min-height:44px;background:#29382e;color:#f1f7f3;border:1px solid #52695b;border-radius:6px}
+.brand-app #dialog.gb-config-page #close{width:44px;min-height:44px;background:var(--gb-studio-control);color:var(--gb-studio-ink);border:1px solid var(--gb-studio-control-line);border-radius:var(--gb-control-radius)}
 .brand-app #dialog.gb-config-page #body{box-sizing:border-box;width:100%;max-width:1440px;margin:auto;padding:clamp(12px,2.5vw,28px);overflow-wrap:anywhere;min-width:0}
 .brand-app #dialog.gb-config-page #body:has(>.gb-config-rail){display:grid;grid-template-columns:minmax(210px,.7fr) minmax(0,1.7fr);gap:20px;align-items:start}
 .gb-config-rail{position:sticky;top:100px;min-width:0;background:#1b2d23;color:#f2f7f3;border:1px solid #425b4a;border-radius:8px;padding:16px;display:grid;gap:12px}
