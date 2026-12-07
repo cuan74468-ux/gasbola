@@ -16,18 +16,28 @@ DO $$ DECLARE draft jsonb:='{"payment":"DANA","offers":[{"category":"MABAR","tit
  BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',1,jsonb_set(draft,'{offers}',(draft->'offers')||(draft->'offers')));RAISE EXCEPTION 'DUPLICATE_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  r:=public.save_club_business_draft('39700000-0000-4000-8000-000000000001',1,'{"payment":"UNDECIDED","offers":[]}');
  IF r->>'revision'<>'2' OR jsonb_array_length(r->'draft'->'offers')<>0 THEN RAISE EXCEPTION 'CLEAR';END IF;
+ -- All eight categories share a single revision and survive a fresh server read.
+ SELECT jsonb_build_object('payment','TRANSFER','offers',jsonb_agg(jsonb_build_object('category',cat,'title',cat||' test','price',25000) ORDER BY ord)) INTO draft
+ FROM unnest(ARRAY['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','SPONSOR','MERCHANDISE','ACADEMY','VENUE']) WITH ORDINALITY AS a(cat,ord);
+ r:=public.save_club_business_draft('39700000-0000-4000-8000-000000000001',2,draft);
+ IF r->>'revision'<>'3' OR r->'draft' IS DISTINCT FROM draft OR r->>'paymentEnabled'<>'false' THEN RAISE EXCEPTION 'ALL_CATEGORIES_SAVE';END IF;
+ r:=public.get_club_business_draft('39700000-0000-4000-8000-000000000001');
+ IF r->>'revision'<>'3' OR r->'draft' IS DISTINCT FROM draft OR r->>'paymentEnabled'<>'false' THEN RAISE EXCEPTION 'ALL_CATEGORIES_READ';END IF;
+ BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',3,jsonb_set(draft,'{offers,0,title}','"  "'::jsonb));RAISE EXCEPTION 'BLANK_TITLE_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.get_club_business_draft('39700000-0000-4000-8000-000000000001')->>'revision'<>'3' THEN RAISE EXCEPTION 'INVALID_WRITE_MUTATED_REVISION';END IF;
  BEGIN PERFORM count(*) FROM gasbola_private.club_business_drafts;RAISE EXCEPTION 'DIRECT_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000002","session_id":"29700000-0000-4000-8000-000000000002","is_anonymous":false}',true);
 DO $$ BEGIN
  BEGIN PERFORM public.get_club_business_draft('39700000-0000-4000-8000-000000000001');RAISE EXCEPTION 'MEMBER_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',2,'{"payment":"UNDECIDED","offers":[]}');RAISE EXCEPTION 'MEMBER_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',3,'{"payment":"UNDECIDED","offers":[]}');RAISE EXCEPTION 'MEMBER_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000003',true);
 SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000003","session_id":"29700000-0000-4000-8000-000000000003","is_anonymous":false}',true);
 DO $$ BEGIN
  BEGIN PERFORM public.get_club_business_draft('39700000-0000-4000-8000-000000000001');RAISE EXCEPTION 'OUTSIDE_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',3,'{"payment":"UNDECIDED","offers":[]}');RAISE EXCEPTION 'OUTSIDE_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 RESET ROLE;
 SET LOCAL ROLE anon;
