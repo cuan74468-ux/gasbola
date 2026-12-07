@@ -472,6 +472,61 @@ CREATE FUNCTION public.get_ai_media_control() RETURNS jsonb LANGUAGE sql STABLE 
 REVOKE ALL ON FUNCTION gasbola_private.ai_media_control_read(),public.get_ai_media_control() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_control_read(),public.get_ai_media_control() TO authenticated;
 
+
+-- Operator-attested evidence only. No credits, release of budget, or provider invoice verification.
+CREATE TABLE gasbola_private.ai_billing_evidence(
+ actor_id uuid NOT NULL REFERENCES auth.users(id),
+ modality text NOT NULL CHECK(modality IN ('TEXT','MEDIA')),
+ request_id uuid NOT NULL,
+ provider_receipt text NOT NULL UNIQUE CHECK(provider_receipt ~ '^(chatcmpl_|job_)[A-Za-z0-9_-]{1,120}$'),
+ statement_ref text NOT NULL UNIQUE CHECK(statement_ref ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{2,79}$' AND statement_ref !~* '^(sk-|AIza|sb_|eyJ|aip_)'),
+ amount_idr numeric(14,4) NOT NULL CHECK(amount_idr BETWEEN 0 AND 1000000000),
+ recorded_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(actor_id,modality,request_id)
+);
+ALTER TABLE gasbola_private.ai_billing_evidence ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gasbola_private.ai_billing_evidence FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION gasbola_private.ai_billing_read(p_day date) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $billing_read$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); rows jsonb; today date:=(clock_timestamp() AT TIME ZONE 'UTC')::date;
+BEGIN
+ IF p_day IS NULL OR p_day>today OR p_day<today-90 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('modality',j.modality,'requestId',j.request_id,'task',j.task_id,'state',j.state,'estimatedIdr',j.estimated_idr,'providerReceipt',j.receipt,'operatorAmountIdr',e.amount_idr::text,'statementRef',e.statement_ref) ORDER BY j.created_at DESC,j.request_id DESC,j.modality),'[]'::jsonb) INTO rows
+ FROM (SELECT * FROM (
+ SELECT 'TEXT'::text AS modality,request_id,task_id,status AS state,estimated_idr,CASE WHEN provider_id='AIPORT_TEXT' AND status='SUCCEEDED' AND output->'usageEvidence'->>'providerRequestId' ~ '^chatcmpl_[A-Za-z0-9_-]{1,120}$' THEN output->'usageEvidence'->>'providerRequestId' ELSE NULL END AS receipt,created_at FROM gasbola_private.ai_gateway_jobs WHERE actor_id=actor AND budget_day=p_day
+ UNION ALL SELECT 'MEDIA',request_id,task_id,state,estimated_idr,provider_job_id,created_at FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND budget_day=p_day
+ ) x ORDER BY created_at DESC,request_id DESC,modality LIMIT 40) j
+ LEFT JOIN gasbola_private.ai_billing_evidence e ON e.actor_id=actor AND e.modality=j.modality AND e.request_id=j.request_id;
+ RETURN jsonb_build_object('contract','GASBOLA_AI_BILLING_V1','actor',actor,'dayUtc',p_day,'jobs',rows,'actualBillingVerified',false);
+END $billing_read$;
+CREATE FUNCTION public.get_my_ai_billing_evidence(p_day date) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $billing_read_public$ SELECT gasbola_private.ai_billing_read(p_day) $billing_read_public$;
+CREATE FUNCTION gasbola_private.ai_billing_record(p_modality text,p_job uuid,p_receipt text,p_statement text,p_amount text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $billing_record$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); receipt text; task text; club uuid; prior gasbola_private.ai_billing_evidence%ROWTYPE; amount numeric(14,4);
+BEGIN
+ IF p_modality IS NULL OR p_modality NOT IN ('TEXT','MEDIA') OR p_job IS NULL OR p_receipt IS NULL OR p_receipt !~ '^(chatcmpl_|job_)[A-Za-z0-9_-]{1,120}$' OR p_statement IS NULL OR p_statement !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{2,79}$' OR p_statement ~* '^(sk-|AIza|sb_|eyJ|aip_)' OR p_amount IS NULL OR p_amount !~ '^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ amount:=p_amount::numeric;
+ IF amount>1000000000 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ PERFORM 1 FROM gasbola_private.platform_admins WHERE user_id=actor AND active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ IF p_modality='TEXT' THEN
+  SELECT output->'usageEvidence'->>'providerRequestId',task_id,club_id INTO receipt,task,club FROM gasbola_private.ai_gateway_jobs WHERE actor_id=actor AND request_id=p_job AND provider_id='AIPORT_TEXT' AND status='SUCCEEDED' FOR UPDATE;
+  IF NOT FOUND OR NOT gasbola_private.ai_gateway_scope(actor,task,club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ ELSE
+  SELECT provider_job_id,task_id,club_id INTO receipt,task,club FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_job AND state IN ('IMPORTED','PROVIDER_FAILED') FOR UPDATE;
+  IF NOT FOUND OR NOT gasbola_private.ai_media_scope(actor,(auth.jwt()->>'session_id')::uuid,task,club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ END IF;
+ IF receipt IS NULL OR receipt IS DISTINCT FROM p_receipt THEN RAISE EXCEPTION 'AI_BILLING_RECEIPT_MISMATCH' USING ERRCODE='22023';END IF;
+ SELECT * INTO prior FROM gasbola_private.ai_billing_evidence WHERE actor_id=actor AND modality=p_modality AND request_id=p_job;
+ IF FOUND THEN
+  IF prior.provider_receipt IS DISTINCT FROM receipt OR prior.statement_ref IS DISTINCT FROM p_statement OR prior.amount_idr IS DISTINCT FROM amount THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023';END IF;
+ ELSE
+  INSERT INTO gasbola_private.ai_billing_evidence(actor_id,modality,request_id,provider_receipt,statement_ref,amount_idr) VALUES(actor,p_modality,p_job,receipt,p_statement,amount);
+ END IF;
+ RETURN jsonb_build_object('requestId',p_job,'modality',p_modality,'operatorRecorded',true,'amountIdr',amount::text,'actualBillingVerified',false);
+END $billing_record$;
+CREATE FUNCTION public.record_my_ai_billing_evidence(p_modality text,p_job uuid,p_receipt text,p_statement text,p_amount text) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $billing_record_public$ SELECT gasbola_private.ai_billing_record(p_modality,p_job,p_receipt,p_statement,p_amount) $billing_record_public$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_billing_read(date),public.get_my_ai_billing_evidence(date),gasbola_private.ai_billing_record(text,uuid,text,text,text),public.record_my_ai_billing_evidence(text,uuid,text,text,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_billing_read(date),public.get_my_ai_billing_evidence(date),gasbola_private.ai_billing_record(text,uuid,text,text,text),public.record_my_ai_billing_evidence(text,uuid,text,text,text) TO authenticated;
+
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');
 COMMIT;

@@ -68,6 +68,15 @@ export function handler(env,fetcher=fetch){
     need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
     return json(h);
    }
+   if(exact(body,['op','dayUtc'])&&body.op==='billingRead'){
+    need(typeof body.dayUtc==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(body.dayUtc));
+    const d=await rpc('get_my_ai_billing_evidence',{p_day:body.dayUtc});need(d?.contract==='GASBOLA_AI_BILLING_V1'&&d.actor===user.id&&d.dayUtc===body.dayUtc&&Array.isArray(d.jobs)&&d.jobs.length<=40&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
+   }
+   if(exact(body,['op','modality','requestId','receipt','statementRef','amountIdr','confirmed'])&&body.op==='billingRecord'){
+    need(body.confirmed===true&&['TEXT','MEDIA'].includes(body.modality)&&id(body.requestId)&&typeof body.receipt==='string'&&/^(chatcmpl_|job_)[A-Za-z0-9_-]{1,120}$/.test(body.receipt)&&typeof body.statementRef==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{2,79}$/.test(body.statementRef)&&! /^(sk-|AIza|sb_|eyJ|aip_)/i.test(body.statementRef)&&typeof body.amountIdr==='string'&&/^(0|[1-9][0-9]{0,9})(\.[0-9]{1,4})?$/.test(body.amountIdr));
+    const d=await rpc('record_my_ai_billing_evidence',{p_modality:body.modality,p_job:body.requestId,p_receipt:body.receipt,p_statement:body.statementRef,p_amount:body.amountIdr});
+    need(d?.requestId===body.requestId&&d.modality===body.modality&&d.operatorRecorded===true&&d.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');return json(d);
+   }
    if(exact(body,['op'])&&body.op==='mediaControl'){
     const d=await rpc('get_ai_media_control',{});need(d?.contract==='GASBOLA_MEDIA_CONTROL_V1'&&d.actor===user.id&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
    }

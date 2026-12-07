@@ -3,6 +3,12 @@ DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_policy_audit) OR EXISTS(S
 DO $aiport_rollback$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.integration_policy_audit WHERE provider_id='AIPORT_TEXT') OR EXISTS(SELECT 1 FROM gasbola_private.integration_provider_policy WHERE provider_id='AIPORT_TEXT' AND (revision<>0 OR model_id<>'' OR daily_calls<>0 OR daily_budget_idr<>0)) THEN RAISE EXCEPTION 'AIPORT_POLICY_HISTORY_EXISTS_REPAIR_FORWARD';END IF;END $aiport_rollback$;
 DO $media_rollback$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_media_jobs) OR EXISTS(SELECT 1 FROM gasbola_private.ai_media_task_policy) OR EXISTS(SELECT 1 FROM gasbola_private.ai_media_policy WHERE enabled OR revision<>0) THEN RAISE EXCEPTION 'MEDIA_HISTORY_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $media_rollback$;
 DO $storage_rollback$ BEGIN IF EXISTS(SELECT 1 FROM storage.buckets WHERE id='gasbola-ai-private') THEN RAISE EXCEPTION 'MEDIA_BUCKET_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $storage_rollback$;
+DO $billing_rollback$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_billing_evidence) THEN RAISE EXCEPTION 'BILLING_EVIDENCE_EXISTS_REPAIR_FORWARD';END IF;END $billing_rollback$;
+DROP FUNCTION public.record_my_ai_billing_evidence(text,uuid,text,text,text);
+DROP FUNCTION gasbola_private.ai_billing_record(text,uuid,text,text,text);
+DROP FUNCTION public.get_my_ai_billing_evidence(date);
+DROP FUNCTION gasbola_private.ai_billing_read(date);
+DROP TABLE gasbola_private.ai_billing_evidence;
 DROP FUNCTION public.get_ai_media_control();
 DROP FUNCTION gasbola_private.ai_media_control_read();
 DROP FUNCTION public.list_my_ai_media_jobs(text,uuid,integer);

@@ -113,6 +113,18 @@ RESET ROLE;
 DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_media_job(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('service_role','gasbola_private.ai_media_jobs','UPDATE') THEN RAISE EXCEPTION 'MEDIA_ACL';END IF;END $media_acl$;
 
 
+
+-- Reconcile synthetic known receipt, without changing reservation or provider state.
+SET LOCAL ROLE authenticated;
+DO $billing_test$ DECLARE j uuid:='69800000-0000-4000-8000-000000000003'; r jsonb; h jsonb; BEGIN
+ BEGIN PERFORM public.record_my_ai_billing_evidence('MEDIA',j,'job_wrong1234','statement-test-001','41.1250');RAISE EXCEPTION 'BILLING_RECEIPT_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ r:=public.record_my_ai_billing_evidence('MEDIA',j,'job_test1234','statement-test-001','41.1250');
+ IF r->>'actualBillingVerified'<>'false' OR r->>'operatorRecorded'<>'true' OR (r->>'amountIdr')::numeric<>41.125 OR public.record_my_ai_billing_evidence('MEDIA',j,'job_test1234','statement-test-001','41.125') IS DISTINCT FROM r THEN RAISE EXCEPTION 'BILLING_REPLAY';END IF;
+ BEGIN PERFORM public.record_my_ai_billing_evidence('MEDIA',j,'job_test1234','statement-test-001','42');RAISE EXCEPTION 'BILLING_MUTATION';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ h:=public.get_my_ai_billing_evidence((clock_timestamp() AT TIME ZONE 'UTC')::date);
+ IF jsonb_array_length(h->'jobs')<>3 OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(h->'jobs') x WHERE x->>'requestId'=j::text AND x->>'state'='IMPORTED' AND x->>'estimatedIdr'='50' AND (x->>'operatorAmountIdr')::numeric=41.125) THEN RAISE EXCEPTION 'BILLING_READ';END IF;
+END $billing_test$;
+RESET ROLE;
 -- Recovery across a different valid session does not recreate a paid request.
 INSERT INTO auth.sessions(id,user_id,not_after) VALUES('29800000-0000-4000-8000-000000000003','19800000-0000-4000-8000-000000000001',now()+interval '1 hour');
 UPDATE gasbola_private.ai_media_jobs SET state='IMPORTING',storage_path=null,asset_digest=null,asset_mime=null,asset_bytes=null,import_lease=gen_random_uuid(),import_session='29800000-0000-4000-8000-000000000001',import_expires_at=now()-interval '1 minute' WHERE request_id='69800000-0000-4000-8000-000000000003';
