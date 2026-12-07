@@ -18,6 +18,10 @@ if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
  };
  finish();return
 }
+// Historical preview is not a fallback for a missing canonical configuration.
+if(window.GASBOLA_RELEASE_POLICY?.supabaseOnly!==false||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){
+ $('google').disabled=true;$('notice').textContent='Konfigurasi backend tidak tersedia. Coba muat ulang halaman.';return;
+}
 const migrationReadOnly=config?.migrationReadOnly===true;
 const SDK='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';
 const errors={PREVIEW_NOT_CONFIGURED:'Konfigurasi uji belum diaktifkan. Aplikasi live tidak berubah.',SESSION_REQUIRED:'Masuk dengan Google untuk melanjutkan.',SESSION_CHANGED:'Sesi berubah. Muat ulang data Anda.',FORBIDDEN:'Anda tidak memiliki izin untuk tindakan ini.','42501':'Anda tidak memiliki izin untuk tindakan ini.','40001':'Data sudah berubah. Muat ulang sebelum mencoba lagi.',USERNAME_TAKEN:'Username sudah digunakan.',INVALID_INPUT:'Periksa kembali isian Anda.',PROFILE_REQUIRED:'Lengkapi profil terlebih dahulu.',REQUEST_EXISTS:'Pengajuan sudah tersedia.',ACCOUNT_ALREADY_LINKED:'Akun sudah memiliki identitas klub.',INVITE_INVALID:'Kode undangan tidak valid atau sudah dicabut.',CLAIM_INVALID:'Kode klaim tidak valid atau kedaluwarsa.'};

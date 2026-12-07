@@ -23,6 +23,77 @@ test('live policy is intentionally off; every entrypoint loads identical gate be
  for(const file of ['app.html','auth.html','supabase-preview.html']){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
   a.ok(policy>=0);a.ok(config&&config.index>policy);if(version===null)version=config[1];a.equal(config[1],version,'all entrypoints must use the same config cache version');
-  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate2')>config.index);
+  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate3')>config.index);
+ }
+});
+
+// A canonical cutover must never silently fall back to GAS when the Supabase config is unavailable.
+test('canonical auth fails closed when Supabase auth config is absent or disabled',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const cfg of [undefined,{}, {authEntry:false}]){
+  const elements={google:{disabled:false},status:{textContent:''}};let requests=0;
+  const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_SUPABASE_PREVIEW:cfg,GASBOLA_AUTH_ENDPOINT:'https://script.google.com/macros/s/TEST/exec'};
+  vm.runInNewContext(source,{window,document:{getElementById:id=>elements[id]},fetch(){requests++;throw Error('Unexpected legacy transport')}});
+  a.equal(requests,0);a.equal(elements.google.disabled,true);a.equal(elements.google.onclick,undefined);a.match(elements.status.textContent,/Layanan masuk belum tersedia/);
+ }
+});
+test('legacy auth does not overwrite the configured Supabase auth entry',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const supabaseOnly of [false,true]) vm.runInNewContext(source,{window:{GASBOLA_RELEASE_POLICY:{supabaseOnly},GASBOLA_SUPABASE_PREVIEW:{authEntry:true}}});
+});
+
+test('app routing refuses missing policy, configuration or readiness gate',()=>{
+ for(const missing of ['GASBOLA_RELEASE_POLICY','GASBOLA_SUPABASE_PREVIEW','GASBOLA_RELEASE_GATE']){
+  for(const search of ['', '?uat=original-write','?uat=read']){
+   const window={GASBOLA_SUPABASE_PREVIEW:enabled},ctx=vm.createContext({window,URL,URLSearchParams,location:{href:'https://example.invalid/app.html'+search},sessionStorage:{getItem:()=>null}});
+   vm.runInContext(read('release-policy.js'),ctx);delete window[missing];
+   vm.runInContext(read('app-config.js'),ctx);
+   a.equal(window.GASBOLA_APP_BACKEND.mode,'invalid-config',missing+search);
+  }
+ }
+});
+test('missing configuration never authorizes legacy login',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const window of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_SUPABASE_PREVIEW:{authEntry:false}},{GASBOLA_SUPABASE_PREVIEW:{authEntry:false},GASBOLA_RELEASE_GATE:{ready:()=>false}}]){
+  const elements={google:{disabled:false},status:{textContent:''}};
+  vm.runInNewContext(source,{window,document:{getElementById:id=>elements[id]}});
+  a.equal(elements.google.disabled,true);a.equal(elements.google.onclick,undefined);
+ }
+});
+test('missing app router cannot initialize the legacy renderer',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v043b/pilot.js'),'utf8');
+ for(const window of [{},{GASBOLA_APP_BACKEND:{mode:'legacy'}},{GASBOLA_APP_BACKEND:{mode:'legacy'},GASBOLA_RELEASE_POLICY:{supabaseOnly:true}}]){
+  const screen={textContent:''};
+  vm.runInNewContext(source,{window,document:{body:{classList:{remove(){}}},getElementById:id=>id==='screen'?screen:null}});
+  a.match(screen.textContent,/Tidak ada perpindahan otomatis/);
+ }
+});
+
+test('public CMS and legacy operator never use GAS after canonical cutover or policy loss',()=>{
+ for(const window of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_RELEASE_GATE:{ready:()=>true}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}}]){
+  let calls=0;
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/public-cms.js'),'utf8'),{window,fetch(){calls++;throw Error('Unexpected GAS request')}});
+  const elements=Object.fromEntries(['workspace','actions','gate','status'].map(id=>[id,{hidden:false,textContent:''}]));
+  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/admin.js'),'utf8'),{window,document:{getElementById:id=>elements[id]},fetch(){calls++;throw Error('Unexpected GAS request')}});
+  a.equal(calls,0);a.equal(elements.workspace.hidden,true);a.equal(elements.actions.hidden,true);a.match(elements.status.textContent,/Ruang pengelola lama tidak tersedia/);
+ }
+ for(const [file,script] of [['index.html','public-cms.js'],['ruang-pengelola-8e51c9a6d0f34b72.html','admin.js']]){
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
+  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')>=0);
+  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf(script));
+ }
+});
+
+test('legacy endpoint is not initialized without explicit legacy policy and gate',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth-config.js'),'utf8');
+ for(const w of [{},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_RELEASE_GATE:{ready:()=>true}}]){
+  const window={...w,GASBOLA_AUTH_ENDPOINT:'stale-fixture'};
+  vm.runInNewContext(source,{window});a.equal(window.GASBOLA_AUTH_ENDPOINT,undefined);
+ }
+ const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
+ vm.runInNewContext(source,{window});a.match(window.GASBOLA_AUTH_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\//);
+ for(const file of ['app.html','auth.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
+  a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
  }
 });
