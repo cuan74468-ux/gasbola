@@ -1,10 +1,10 @@
-/* Canonical shared workspace: historical read URLs select the original renderer.
+/* Canonical shared workspace: a Supabase session routing marker selects the same release gate as login; explicit historical read URLs remain read-only.
  * This is routing only; the adapter still verifies identity and authorization with the server. */
 (()=>{const u=new URL(location.href),v=u.searchParams.getAll('uat');let hasSupabaseSession=false;
  try{hasSupabaseSession=typeof sessionStorage!=='undefined'&&!!sessionStorage.getItem('gb.supabase.preview.auth.v1')}catch{}
  const cutover=window.GASBOLA_RELEASE_POLICY?.supabaseOnly===true;
  const ready=window.GASBOLA_RELEASE_GATE?.ready(window.GASBOLA_SUPABASE_PREVIEW)===true;
- const mode=v.length===1&&v[0]==='original-write'?(ready?'supabase-original-write-candidate':'supabase-original-read'):v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-original-read':v.length===0?(cutover?(ready?'supabase-original-write-candidate':'supabase-original-read'):hasSupabaseSession?'supabase-original-read':'legacy'):'invalid-uat';
+ const mode=v.length===1&&v[0]==='original-write'?(ready?'supabase-original-write-candidate':'supabase-original-read'):v.length===1&&v[0]==='original'?'supabase-original-read':v.length===1&&v[0]==='read'?'supabase-original-read':v.length===0?(cutover||hasSupabaseSession?(ready?'supabase-original-write-candidate':'supabase-original-read'):'legacy'):'invalid-uat';
  window.GASBOLA_APP_BACKEND=Object.freeze({mode});
  if(mode==='supabase-original-read'||mode==='supabase-original-write-candidate'){
   const fragment=new URLSearchParams(u.hash.slice(1));

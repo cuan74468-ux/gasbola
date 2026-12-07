@@ -14,7 +14,7 @@ test('canonical release requires all independent flags, no partial activation',(
  a.equal(mode('?uat=original').mode,'supabase-original-read');
  a.equal(mode('?uat=read').mode,'supabase-original-read');
  a.equal(mode('?uat=original-write').mode,'supabase-original-write-candidate');
- a.equal(mode('').mode,'legacy');a.equal(mode('',{session:true}).mode,'supabase-original-read');
+ a.equal(mode('').mode,'legacy');a.equal(mode('',{session:true}).mode,'supabase-original-write-candidate');a.match(mode('',{session:true}).url,/uat=original-write/);for(const k of flags)a.equal(mode('',{session:true,cfg:{...enabled,[k]:false}}).mode,'supabase-original-read');a.equal(mode('?uat=original',{session:true}).mode,'supabase-original-read');
  a.equal(mode('?uat=original&uat=original-write',{cutover:true}).mode,'invalid-uat');
 });
 test('live policy is intentionally off; every entrypoint loads identical gate before use',()=>{
@@ -23,6 +23,6 @@ test('live policy is intentionally off; every entrypoint loads identical gate be
  for(const file of ['app.html','auth.html','supabase-preview.html']){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
   a.ok(policy>=0);a.ok(config&&config.index>policy);if(version===null)version=config[1];a.equal(config[1],version,'all entrypoints must use the same config cache version');
-  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate1')>config.index);
+  if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate2')>config.index);
  }
 });
