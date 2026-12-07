@@ -1,5 +1,9 @@
 BEGIN;
-DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_gateway_jobs) OR EXISTS(SELECT 1 FROM gasbola_private.ai_execution_policy WHERE enabled OR revision<>0) THEN RAISE EXCEPTION 'AI_HISTORY_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $$;
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_policy_audit) OR EXISTS(SELECT 1 FROM gasbola_private.ai_task_policy) OR EXISTS(SELECT 1 FROM gasbola_private.ai_gateway_jobs) OR EXISTS(SELECT 1 FROM gasbola_private.ai_execution_policy WHERE enabled OR revision<>0) THEN RAISE EXCEPTION 'AI_HISTORY_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $$;
+DROP FUNCTION public.save_ai_gateway_control(uuid,bigint,jsonb);
+DROP FUNCTION gasbola_private.ai_gateway_control_save(uuid,bigint,jsonb);
+DROP FUNCTION public.get_ai_gateway_control();
+DROP FUNCTION gasbola_private.ai_gateway_control_read();
 DROP FUNCTION public.get_ai_gateway_job(uuid);
 DROP FUNCTION gasbola_private.ai_gateway_status(uuid);
 DROP FUNCTION public.quote_ai_gateway_job(text,uuid);
@@ -11,5 +15,5 @@ DROP FUNCTION gasbola_private.ai_gateway_claim(uuid,uuid,text);
 DROP FUNCTION public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer);
 DROP FUNCTION gasbola_private.ai_gateway_reserve(uuid,text,uuid,text,bigint,bigint,integer);
 DROP FUNCTION gasbola_private.ai_gateway_scope(uuid,text,uuid);
-DROP TABLE gasbola_private.ai_gateway_jobs,gasbola_private.ai_execution_policy,gasbola_private.ai_skill_catalog;
+DROP TABLE gasbola_private.ai_gateway_jobs,gasbola_private.ai_policy_audit,gasbola_private.ai_task_policy,gasbola_private.ai_execution_policy,gasbola_private.ai_skill_catalog;
 COMMIT;

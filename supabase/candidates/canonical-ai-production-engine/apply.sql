@@ -50,6 +50,21 @@ CREATE TABLE gasbola_private.ai_execution_policy(
  CHECK(NOT enabled OR (provider_id IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT') AND daily_budget_idr>0 AND estimated_idr_per_call BETWEEN 1 AND daily_budget_idr AND user_daily_calls>0))
 );
 INSERT INTO gasbola_private.ai_execution_policy DEFAULT VALUES;
+CREATE TABLE gasbola_private.ai_task_policy(
+ task_id text PRIMARY KEY REFERENCES gasbola_private.ai_skill_catalog(task_id),
+ provider_id text NOT NULL REFERENCES gasbola_private.integration_provider_policy(provider_id),
+ model_id text NOT NULL CHECK(model_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' AND model_id !~* '^(sk-|AIza|sb_|eyJ)'),
+ estimated_idr integer NOT NULL CHECK(estimated_idr BETWEEN 1 AND 1000000),
+ max_tokens integer NOT NULL CHECK(max_tokens BETWEEN 64 AND 2048)
+);
+CREATE TABLE gasbola_private.ai_policy_audit(
+ actor_id uuid NOT NULL REFERENCES auth.users(id),request_id uuid NOT NULL,
+ expected_revision bigint NOT NULL UNIQUE,change jsonb NOT NULL,result jsonb NOT NULL,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(actor_id,request_id)
+);
+ALTER TABLE gasbola_private.ai_task_policy ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gasbola_private.ai_policy_audit ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gasbola_private.ai_task_policy,gasbola_private.ai_policy_audit FROM PUBLIC,anon,authenticated,service_role;
 CREATE TABLE gasbola_private.ai_gateway_jobs(
  actor_id uuid NOT NULL REFERENCES auth.users(id),request_id uuid NOT NULL,session_id uuid NOT NULL,
  club_id uuid REFERENCES public.clubs(id),task_id text NOT NULL REFERENCES gasbola_private.ai_skill_catalog(task_id),skill_version text NOT NULL,
@@ -74,7 +89,7 @@ CREATE FUNCTION gasbola_private.ai_gateway_scope(p_actor uuid,p_task text,p_club
  AND (m.role='OWNER' OR (s.scope='CLUB' AND m.role='MATCH_ADMIN') OR (s.scope='FINANCE' AND m.role='TREASURER'))))))
 $body$;
 CREATE FUNCTION gasbola_private.ai_gateway_reserve(p_request uuid,p_task text,p_club uuid,p_digest text,p_policy_revision bigint,p_provider_revision bigint,p_estimate integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
-DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; cfg gasbola_private.ai_execution_policy%ROWTYPE; provider gasbola_private.integration_provider_policy%ROWTYPE; j gasbola_private.ai_gateway_jobs%ROWTYPE; day date:=(clock_timestamp() AT TIME ZONE 'UTC')::date; total bigint; provider_total bigint; provider_calls bigint; user_calls bigint;
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; cfg gasbola_private.ai_execution_policy%ROWTYPE; provider gasbola_private.integration_provider_policy%ROWTYPE; task_policy gasbola_private.ai_task_policy%ROWTYPE; j gasbola_private.ai_gateway_jobs%ROWTYPE; day date:=(clock_timestamp() AT TIME ZONE 'UTC')::date; total bigint; provider_total bigint; provider_calls bigint; user_calls bigint;
 BEGIN
  IF sess IS NULL OR p_request IS NULL OR p_digest IS NULL OR p_digest !~ '^[a-f0-9]{64}$' OR NOT gasbola_private.ai_gateway_scope(actor,p_task,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  SELECT * INTO cfg FROM gasbola_private.ai_execution_policy WHERE singleton FOR UPDATE;
@@ -86,17 +101,19 @@ BEGIN
  IF NOT cfg.enabled THEN RAISE EXCEPTION 'AI_EXECUTION_DISABLED' USING ERRCODE='42501';END IF;
  SELECT * INTO provider FROM gasbola_private.integration_provider_policy WHERE provider_id=cfg.provider_id AND capability='TEXT' FOR SHARE;
  IF NOT FOUND OR provider.model_id='' OR provider.daily_calls<=0 OR provider.daily_budget_idr<=0 THEN RAISE EXCEPTION 'AI_POLICY_INVALID' USING ERRCODE='42501';END IF;
- IF cfg.revision IS DISTINCT FROM p_policy_revision OR provider.revision IS DISTINCT FROM p_provider_revision OR cfg.estimated_idr_per_call IS DISTINCT FROM p_estimate THEN RAISE EXCEPTION 'AI_QUOTE_CHANGED' USING ERRCODE='40001';END IF;
+ SELECT * INTO task_policy FROM gasbola_private.ai_task_policy WHERE task_id=p_task AND provider_id=cfg.provider_id;
+ IF NOT FOUND OR task_policy.estimated_idr>cfg.estimated_idr_per_call OR task_policy.max_tokens>cfg.max_tokens THEN RAISE EXCEPTION 'AI_TASK_POLICY_REQUIRED' USING ERRCODE='42501';END IF;
+ IF cfg.revision IS DISTINCT FROM p_policy_revision OR provider.revision IS DISTINCT FROM p_provider_revision OR task_policy.estimated_idr IS DISTINCT FROM p_estimate THEN RAISE EXCEPTION 'AI_QUOTE_CHANGED' USING ERRCODE='40001';END IF;
  SELECT coalesce(sum(estimated_idr),0),coalesce(sum(estimated_idr) FILTER(WHERE provider_id=provider.provider_id),0),count(*) FILTER(WHERE provider_id=provider.provider_id),count(*) FILTER(WHERE actor_id=actor)
  INTO total,provider_total,provider_calls,user_calls FROM gasbola_private.ai_gateway_jobs WHERE budget_day=day;
- IF total+cfg.estimated_idr_per_call>cfg.daily_budget_idr OR provider_total+cfg.estimated_idr_per_call>provider.daily_budget_idr OR provider_calls>=provider.daily_calls OR user_calls>=cfg.user_daily_calls THEN RAISE EXCEPTION 'AI_BUDGET_LIMIT' USING ERRCODE='42501';END IF;
+ IF total+task_policy.estimated_idr>cfg.daily_budget_idr OR provider_total+task_policy.estimated_idr>provider.daily_budget_idr OR provider_calls>=provider.daily_calls OR user_calls>=cfg.user_daily_calls THEN RAISE EXCEPTION 'AI_BUDGET_LIMIT' USING ERRCODE='42501';END IF;
  INSERT INTO gasbola_private.ai_gateway_jobs(actor_id,request_id,session_id,club_id,task_id,skill_version,input_digest,provider_id,model_id,provider_revision,policy_revision,max_tokens,estimated_idr,budget_day,status)
- SELECT actor,p_request,sess,p_club,p_task,version,p_digest,provider.provider_id,provider.model_id,provider.revision,cfg.revision,cfg.max_tokens,cfg.estimated_idr_per_call,day,'RESERVED' FROM gasbola_private.ai_skill_catalog WHERE task_id=p_task RETURNING * INTO j;
+ SELECT actor,p_request,sess,p_club,p_task,version,p_digest,provider.provider_id,task_policy.model_id,provider.revision,cfg.revision,task_policy.max_tokens,task_policy.estimated_idr,day,'RESERVED' FROM gasbola_private.ai_skill_catalog WHERE task_id=p_task RETURNING * INTO j;
  RETURN jsonb_build_object('status',j.status,'requestId',j.request_id,'estimatedIdr',j.estimated_idr,'replayed',false);
 END $body$;
 CREATE FUNCTION public.reserve_ai_gateway_job(p_request uuid,p_task text,p_club uuid,p_digest text,p_policy_revision bigint,p_provider_revision bigint,p_estimate integer) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_reserve(p_request,p_task,p_club,p_digest,p_policy_revision,p_provider_revision,p_estimate) $body$;
 CREATE FUNCTION gasbola_private.ai_gateway_claim(p_actor uuid,p_request uuid,p_digest text) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
-DECLARE cfg gasbola_private.ai_execution_policy%ROWTYPE;j gasbola_private.ai_gateway_jobs%ROWTYPE; p gasbola_private.integration_provider_policy%ROWTYPE;
+DECLARE cfg gasbola_private.ai_execution_policy%ROWTYPE;j gasbola_private.ai_gateway_jobs%ROWTYPE; p gasbola_private.integration_provider_policy%ROWTYPE; task_policy gasbola_private.ai_task_policy%ROWTYPE;
 BEGIN
  SELECT * INTO cfg FROM gasbola_private.ai_execution_policy WHERE singleton FOR UPDATE;
  SELECT * INTO j FROM gasbola_private.ai_gateway_jobs WHERE actor_id=p_actor AND request_id=p_request FOR UPDATE;
@@ -104,7 +121,9 @@ BEGIN
  IF j.status<>'RESERVED' THEN RETURN jsonb_build_object('admitted',false,'status',j.status);END IF;
  IF NOT cfg.enabled OR cfg.revision<>j.policy_revision OR cfg.provider_id<>j.provider_id OR j.created_at<clock_timestamp()-interval '5 minutes' OR j.budget_day<>(clock_timestamp() AT TIME ZONE 'UTC')::date OR NOT EXISTS(SELECT 1 FROM auth.sessions s JOIN auth.users u ON u.id=s.user_id WHERE s.id=j.session_id AND s.user_id=j.actor_id AND (s.not_after IS NULL OR s.not_after>clock_timestamp()) AND NOT coalesce(u.is_anonymous,false)) OR NOT EXISTS(SELECT 1 FROM gasbola_private.platform_admins a WHERE a.user_id=j.actor_id AND a.active) OR NOT gasbola_private.ai_gateway_scope(j.actor_id,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  SELECT * INTO p FROM gasbola_private.integration_provider_policy WHERE provider_id=j.provider_id FOR SHARE;
- IF NOT FOUND OR p.revision<>j.provider_revision OR p.model_id<>j.model_id THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
+ IF NOT FOUND OR p.revision<>j.provider_revision THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
+ SELECT * INTO task_policy FROM gasbola_private.ai_task_policy WHERE task_id=j.task_id AND provider_id=j.provider_id;
+ IF NOT FOUND OR task_policy.model_id<>j.model_id OR task_policy.max_tokens<>j.max_tokens OR task_policy.estimated_idr<>j.estimated_idr THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
  UPDATE gasbola_private.ai_gateway_jobs SET status='RUNNING',updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
  RETURN jsonb_build_object('admitted',true,'actor',j.actor_id,'requestId',j.request_id,'task',j.task_id,'version',j.skill_version,'clubId',j.club_id,'provider',j.provider_id,'model',j.model_id,'maxTokens',j.max_tokens,'inputDigest',j.input_digest,'estimatedIdr',j.estimated_idr,'status','RUNNING');
 END $body$;
@@ -125,15 +144,17 @@ REVOKE ALL ON FUNCTION gasbola_private.ai_gateway_scope(uuid,text,uuid),gasbola_
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_gateway_reserve(uuid,text,uuid,text,bigint,bigint,integer),public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.claim_ai_gateway_job(uuid,uuid,text),public.settle_ai_gateway_job(uuid,uuid,text,jsonb) TO service_role;
 CREATE FUNCTION gasbola_private.ai_gateway_quote(p_task text,p_club uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $body$
-DECLARE actor uuid:=gasbola_private.integration_admin_actor(); cfg gasbola_private.ai_execution_policy%ROWTYPE; p gasbola_private.integration_provider_policy%ROWTYPE; member_role text;
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); cfg gasbola_private.ai_execution_policy%ROWTYPE; p gasbola_private.integration_provider_policy%ROWTYPE; task_policy gasbola_private.ai_task_policy%ROWTYPE; member_role text;
 BEGIN
  IF NOT gasbola_private.ai_gateway_scope(actor,p_task,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  SELECT * INTO cfg FROM gasbola_private.ai_execution_policy WHERE singleton;
  IF NOT cfg.enabled THEN RAISE EXCEPTION 'AI_EXECUTION_DISABLED' USING ERRCODE='42501';END IF;
  SELECT * INTO p FROM gasbola_private.integration_provider_policy WHERE provider_id=cfg.provider_id AND capability='TEXT';
  IF NOT FOUND OR p.model_id='' OR p.daily_calls<=0 OR p.daily_budget_idr<=0 THEN RAISE EXCEPTION 'AI_POLICY_INVALID' USING ERRCODE='42501';END IF;
+ SELECT * INTO task_policy FROM gasbola_private.ai_task_policy WHERE task_id=p_task AND provider_id=cfg.provider_id;
+ IF NOT FOUND OR task_policy.estimated_idr>cfg.estimated_idr_per_call OR task_policy.max_tokens>cfg.max_tokens THEN RAISE EXCEPTION 'AI_TASK_POLICY_REQUIRED' USING ERRCODE='42501';END IF;
  SELECT role INTO member_role FROM public.club_memberships WHERE club_id=p_club AND user_id=actor AND status='APPROVED';
- RETURN jsonb_build_object('contract','GASBOLA_AI_QUOTE_V1','actor',actor,'task',p_task,'clubId',p_club,'role',member_role,'provider',p.provider_id,'model',p.model_id,'maxTokens',cfg.max_tokens,'policyRevision',cfg.revision,'providerRevision',p.revision,'estimatedIdr',cfg.estimated_idr_per_call,'actualBillingVerified',false);
+ RETURN jsonb_build_object('contract','GASBOLA_AI_QUOTE_V1','actor',actor,'task',p_task,'clubId',p_club,'role',member_role,'provider',p.provider_id,'model',task_policy.model_id,'maxTokens',task_policy.max_tokens,'policyRevision',cfg.revision,'providerRevision',p.revision,'estimatedIdr',task_policy.estimated_idr,'actualBillingVerified',false);
 END $body$;
 CREATE FUNCTION public.quote_ai_gateway_job(p_task text,p_club uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_quote(p_task,p_club) $body$;
 CREATE FUNCTION gasbola_private.ai_gateway_status(p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $body$
@@ -147,4 +168,58 @@ END $body$;
 CREATE FUNCTION public.get_ai_gateway_job(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_status(p_request) $body$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_gateway_quote(text,uuid),public.quote_ai_gateway_job(text,uuid),gasbola_private.ai_gateway_status(uuid),public.get_ai_gateway_job(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_gateway_quote(text,uuid),public.quote_ai_gateway_job(text,uuid),gasbola_private.ai_gateway_status(uuid),public.get_ai_gateway_job(uuid) TO authenticated;
+-- Draft controls cannot activate execution. Every change invalidates outstanding quotes.
+CREATE FUNCTION gasbola_private.ai_gateway_control_read() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $body$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); g jsonb; routes jsonb;
+BEGIN
+ SELECT jsonb_build_object('enabled',enabled,'provider',provider_id,'dailyBudgetIdr',daily_budget_idr,'maxEstimatedIdr',estimated_idr_per_call,'userDailyCalls',user_daily_calls,'maxTokens',max_tokens,'revision',revision) INTO g FROM gasbola_private.ai_execution_policy WHERE singleton;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('task',s.task_id,'capability',s.capability,'state',s.execution_state,'provider',p.provider_id,'model',p.model_id,'estimatedIdr',p.estimated_idr,'maxTokens',p.max_tokens) ORDER BY s.task_id),'[]'::jsonb) INTO routes FROM gasbola_private.ai_skill_catalog s LEFT JOIN gasbola_private.ai_task_policy p ON p.task_id=s.task_id;
+ RETURN jsonb_build_object('contract','GASBOLA_AI_CONTROL_V1','actor',actor,'policy',g,'routes',routes,'actualBillingVerified',false);
+END $body$;
+CREATE FUNCTION public.get_ai_gateway_control() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_control_read() $body$;
+CREATE FUNCTION gasbola_private.ai_gateway_control_save(p_request uuid,p_revision bigint,p_change jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); g gasbola_private.ai_execution_policy%ROWTYPE; prior gasbola_private.ai_policy_audit%ROWTYPE; k text; ks text[]; cost integer; tokens integer; daily integer; calls integer; provider text; model text; task text; result jsonb;
+BEGIN
+ IF p_request IS NULL OR p_revision IS NULL OR p_revision<0 OR jsonb_typeof(p_change) IS DISTINCT FROM 'object' OR octet_length(p_change::text)>2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ PERFORM 1 FROM gasbola_private.platform_admins WHERE user_id=actor AND active FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ SELECT * INTO g FROM gasbola_private.ai_execution_policy WHERE singleton FOR UPDATE;
+ SELECT * INTO prior FROM gasbola_private.ai_policy_audit WHERE actor_id=actor AND request_id=p_request;
+ IF FOUND THEN
+  IF prior.expected_revision<>p_revision OR prior.change IS DISTINCT FROM p_change THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023';END IF;
+  RETURN prior.result;
+ END IF;
+ IF g.revision<>p_revision THEN RAISE EXCEPTION 'STALE' USING ERRCODE='40001';END IF;
+ IF p_change->>'kind'='DISABLE' AND p_change='{"kind":"DISABLE"}'::jsonb THEN
+  UPDATE gasbola_private.ai_execution_policy SET enabled=false,revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
+ ELSE
+  IF g.enabled THEN RAISE EXCEPTION 'DISABLE_BEFORE_EDIT' USING ERRCODE='42501';END IF;
+  IF p_change->>'kind'='GLOBAL' THEN
+   ks:=ARRAY['kind','provider','dailyBudgetIdr','maxEstimatedIdr','userDailyCalls','maxTokens'];
+   IF NOT(p_change ?& ks) OR p_change-ks<>'{}'::jsonb OR jsonb_typeof(p_change->'provider') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   FOREACH k IN ARRAY ARRAY['dailyBudgetIdr','maxEstimatedIdr','userDailyCalls','maxTokens'] LOOP
+    IF jsonb_typeof(p_change->k) IS DISTINCT FROM 'number' OR (p_change->>k) !~ '^[0-9]{1,7}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   END LOOP;
+   provider:=p_change->>'provider';daily:=(p_change->>'dailyBudgetIdr')::integer;cost:=(p_change->>'maxEstimatedIdr')::integer;calls:=(p_change->>'userDailyCalls')::integer;tokens:=(p_change->>'maxTokens')::integer;
+   IF provider NOT IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT') OR daily NOT BETWEEN 1 AND 1000000 OR cost NOT BETWEEN 1 AND daily OR calls NOT BETWEEN 1 AND 20 OR tokens NOT BETWEEN 64 AND 2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   UPDATE gasbola_private.ai_execution_policy SET provider_id=provider,daily_budget_idr=daily,estimated_idr_per_call=cost,user_daily_calls=calls,max_tokens=tokens,revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
+  ELSIF p_change->>'kind'='TASK' THEN
+   ks:=ARRAY['kind','task','model','estimatedIdr','maxTokens'];
+   IF NOT(p_change ?& ks) OR p_change-ks<>'{}'::jsonb OR jsonb_typeof(p_change->'task') IS DISTINCT FROM 'string' OR jsonb_typeof(p_change->'model') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   FOREACH k IN ARRAY ARRAY['estimatedIdr','maxTokens'] LOOP
+    IF jsonb_typeof(p_change->k) IS DISTINCT FROM 'number' OR (p_change->>k) !~ '^[0-9]{1,7}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   END LOOP;
+   task:=p_change->>'task';model:=p_change->>'model';cost:=(p_change->>'estimatedIdr')::integer;tokens:=(p_change->>'maxTokens')::integer;
+   IF g.provider_id IS NULL OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_skill_catalog WHERE task_id=task AND execution_state='TEXT_PILOT_CANDIDATE') OR model !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' OR model ~* '^(sk-|AIza|sb_|eyJ)' OR cost NOT BETWEEN 1 AND g.estimated_idr_per_call OR tokens NOT BETWEEN 64 AND g.max_tokens THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   INSERT INTO gasbola_private.ai_task_policy(task_id,provider_id,model_id,estimated_idr,max_tokens) VALUES(task,g.provider_id,model,cost,tokens) ON CONFLICT(task_id) DO UPDATE SET provider_id=excluded.provider_id,model_id=excluded.model_id,estimated_idr=excluded.estimated_idr,max_tokens=excluded.max_tokens;
+   UPDATE gasbola_private.ai_execution_policy SET revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
+  ELSE RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ END IF;
+ result:=jsonb_build_object('revision',g.revision,'executionEnabled',false);
+ INSERT INTO gasbola_private.ai_policy_audit(actor_id,request_id,expected_revision,change,result) VALUES(actor,p_request,p_revision,p_change,result);
+ RETURN result;
+END $body$;
+CREATE FUNCTION public.save_ai_gateway_control(p_request uuid,p_revision bigint,p_change jsonb) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_control_save(p_request,p_revision,p_change) $body$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_gateway_control_read(),public.get_ai_gateway_control(),gasbola_private.ai_gateway_control_save(uuid,bigint,jsonb),public.save_ai_gateway_control(uuid,bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_gateway_control_read(),public.get_ai_gateway_control(),gasbola_private.ai_gateway_control_save(uuid,bigint,jsonb),public.save_ai_gateway_control(uuid,bigint,jsonb) TO authenticated;
 COMMIT;
