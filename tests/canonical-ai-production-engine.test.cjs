@@ -23,3 +23,18 @@ test('one primary credential, locked prompt, trusted claim and no duplicate disp
  const transport=async()=>{calls++;throw Error('offline')};
  a.equal((await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport})).status,'UNKNOWN');a.equal(settled.status,'UNKNOWN');a.equal((await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport})).replayed,true);a.equal(calls,1);
 });
+
+test('AIport adapter uses fixed endpoint, locked JSON output, one scoped key and no implicit retry',async()=>{
+ const G=await import('../supabase/functions/_shared/ai-gateway-core.mjs'),p=G.prepare(raw,scope),hash=await G.digest(p);
+ const claim={admitted:true,actor,requestId,task:p.task,version:p.version,clubId:null,inputDigest:hash,provider:'AIPORT_TEXT',model:'deepseek-flash',maxTokens:256};
+ const env={get:k=>({GASBOLA_AI_EXECUTION_ENABLED:'true',GASBOLA_AI_PRIMARY_PROVIDER:'AIPORT',GASBOLA_AI_PRIMARY_KEY:'aip_live_TEST_NOT_A_KEY'})[k]};
+ const d=G.buildRequest(p,claim,env),b=JSON.parse(d.init.body);
+ a.equal(d.url,'https://aiport.id/v1/chat/completions');a.equal(d.init.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');a.equal(d.init.redirect,'error');a.equal(b.model,'deepseek-flash');a.equal(b.max_tokens,256);a.equal(b.stream,false);a.match(b.messages[0].content,/LOCKED SKILL identity.playerBio/);a.doesNotMatch(d.init.body,/aip_live_TEST_NOT_A_KEY/);
+ a.throws(()=>G.buildRequest(p,{...claim,model:'aip_live_TEST_NOT_A_KEY'},env),/AI_POLICY_INVALID/);
+ a.throws(()=>G.buildRequest(p,claim,{get:k=>k==='GASBOLA_AI_PRIMARY_KEY'?'wrong-key':env.get(k)}),/AI_CREDENTIAL_NOT_READY/);
+ const output={model:claim.model,choices:[{finish_reason:'stop',message:{role:'assistant',content:JSON.stringify({headline:'Pemain',bio:'Draf profil'})}}]};
+ a.equal(G.validateResult(claim,200,JSON.stringify(output)).sections.bio,'Draf profil');
+ for(const invalid of [{...output,model:'other'}, {...output,choices:[{...output.choices[0],finish_reason:'length'}]}, {...output,choices:[{...output.choices[0],message:{role:'assistant',content:'not JSON'}}]}])a.throws(()=>G.validateResult(claim,200,JSON.stringify(invalid)));
+ let paid=0,claimed=false,settled;const ledger={claim:async()=>claimed?{admitted:false,status:'UNKNOWN'}:(claimed=true,claim),settle:async x=>{settled=x}};const transport=async()=>{paid++;return {status:429,body:'{}'}};
+ a.equal((await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport})).status,'UNKNOWN');a.equal(settled.status,'UNKNOWN');await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport});a.equal(paid,1);
+});

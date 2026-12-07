@@ -15,8 +15,9 @@ test('AI administration strictly gated and exact draft save',async()=>{
  }
  const h=harness();await h.api.readOriginalWorkspace();a.deepEqual(await h.api.aiGatewayControl(),data());
  a.deepEqual(await h.api.aiGatewayControl(input),{revision:1,executionEnabled:false});a.deepEqual(h.calls.at(-1),['save_ai_gateway_control',{p_request:request,p_revision:0,p_change:input.change}]);
+ const aiport={...input,change:{...input.change,provider:'AIPORT_TEXT'}};a.deepEqual(await h.api.aiGatewayControl(aiport),{revision:1,executionEnabled:false});
  const before=h.calls.length;
- for(const change of [{kind:'ENABLE'},{...input.change,provider:'TOKENOBRAL'},{...input.change,apiKey:'secret'},{...input.change,maxEstimatedIdr:101},{kind:'TASK',task:'identity.photo',model:'fake',estimatedIdr:1,maxTokens:64},{kind:'TASK',task:'identity.playerBio',model:'sk-secret',estimatedIdr:1,maxTokens:64}])await a.rejects(h.api.aiGatewayControl({...input,change}),/INVALID_INPUT/);
+ for(const change of [{kind:'ENABLE'},{...input.change,provider:'TOKENOBRAL'},{...input.change,apiKey:'secret'},{...input.change,maxEstimatedIdr:101},{kind:'TASK',task:'identity.photo',model:'fake',estimatedIdr:1,maxTokens:64},{kind:'TASK',task:'identity.playerBio',model:'sk-secret',estimatedIdr:1,maxTokens:64},{kind:'TASK',task:'identity.playerBio',model:'aip_live_TEST_NOT_A_KEY',estimatedIdr:1,maxTokens:64}])await a.rejects(h.api.aiGatewayControl({...input,change}),/INVALID_INPUT/);
  a.equal(h.calls.length,before);
  h.setSave({revision:1,executionEnabled:true});await a.rejects(h.api.aiGatewayControl(input),/INVALID_RESPONSE/);
 });

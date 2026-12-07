@@ -1,5 +1,6 @@
 BEGIN;
 DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_policy_audit) OR EXISTS(SELECT 1 FROM gasbola_private.ai_task_policy) OR EXISTS(SELECT 1 FROM gasbola_private.ai_gateway_jobs) OR EXISTS(SELECT 1 FROM gasbola_private.ai_execution_policy WHERE enabled OR revision<>0) THEN RAISE EXCEPTION 'AI_HISTORY_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $$;
+DO $ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.integration_policy_audit WHERE provider_id='AIPORT_TEXT') OR EXISTS(SELECT 1 FROM gasbola_private.integration_provider_policy WHERE provider_id='AIPORT_TEXT' AND (revision<>0 OR model_id<>'' OR daily_calls<>0 OR daily_budget_idr<>0)) THEN RAISE EXCEPTION 'AIPORT_POLICY_HISTORY_EXISTS_REPAIR_FORWARD';END IF;END $;
 DROP FUNCTION public.save_ai_gateway_control(uuid,bigint,jsonb);
 DROP FUNCTION gasbola_private.ai_gateway_control_save(uuid,bigint,jsonb);
 DROP FUNCTION public.get_ai_gateway_control();
@@ -16,4 +17,6 @@ DROP FUNCTION public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,in
 DROP FUNCTION gasbola_private.ai_gateway_reserve(uuid,text,uuid,text,bigint,bigint,integer);
 DROP FUNCTION gasbola_private.ai_gateway_scope(uuid,text,uuid);
 DROP TABLE gasbola_private.ai_gateway_jobs,gasbola_private.ai_policy_audit,gasbola_private.ai_task_policy,gasbola_private.ai_execution_policy,gasbola_private.ai_skill_catalog;
+DELETE FROM gasbola_private.integration_provider_policy WHERE provider_id='AIPORT_TEXT';
+ALTER TABLE gasbola_private.integration_provider_policy DROP CONSTRAINT ai_gateway_no_aiport_key_as_model;
 COMMIT;

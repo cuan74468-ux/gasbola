@@ -1,6 +1,9 @@
 -- Candidate: paid AI admission ledger. Disabled by default. No secret, no external HTTP, no user credit charge.
 BEGIN;
 SET LOCAL lock_timeout='5s';
+-- Candidate only: register AIport in the existing non-secret policy catalog.
+INSERT INTO gasbola_private.integration_provider_policy(provider_id,capability,label) VALUES ('AIPORT_TEXT','TEXT','AIport');
+ALTER TABLE gasbola_private.integration_provider_policy ADD CONSTRAINT ai_gateway_no_aiport_key_as_model CHECK(model_id !~* '^aip_');
 CREATE TABLE gasbola_private.ai_skill_catalog(
  task_id text PRIMARY KEY,capability text NOT NULL CHECK(capability IN ('TEXT','IMAGE','VIDEO')),
  scope text NOT NULL CHECK(scope IN ('SELF','OWNER','CLUB','FINANCE')),context_mode text NOT NULL,
@@ -47,13 +50,13 @@ CREATE TABLE gasbola_private.ai_execution_policy(
  user_daily_calls integer NOT NULL DEFAULT 0 CHECK(user_daily_calls BETWEEN 0 AND 20),
  max_tokens integer NOT NULL DEFAULT 512 CHECK(max_tokens BETWEEN 64 AND 2048),
  revision bigint NOT NULL DEFAULT 0 CHECK(revision>=0),
- CHECK(NOT enabled OR (provider_id IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT') AND daily_budget_idr>0 AND estimated_idr_per_call BETWEEN 1 AND daily_budget_idr AND user_daily_calls>0))
+ CHECK(NOT enabled OR (provider_id IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT','AIPORT_TEXT') AND daily_budget_idr>0 AND estimated_idr_per_call BETWEEN 1 AND daily_budget_idr AND user_daily_calls>0))
 );
 INSERT INTO gasbola_private.ai_execution_policy DEFAULT VALUES;
 CREATE TABLE gasbola_private.ai_task_policy(
  task_id text PRIMARY KEY REFERENCES gasbola_private.ai_skill_catalog(task_id),
  provider_id text NOT NULL REFERENCES gasbola_private.integration_provider_policy(provider_id),
- model_id text NOT NULL CHECK(model_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' AND model_id !~* '^(sk-|AIza|sb_|eyJ)'),
+ model_id text NOT NULL CHECK(model_id ~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' AND model_id !~* '^(sk-|AIza|sb_|eyJ|aip_)'),
  estimated_idr integer NOT NULL CHECK(estimated_idr BETWEEN 1 AND 1000000),
  max_tokens integer NOT NULL CHECK(max_tokens BETWEEN 64 AND 2048)
 );
@@ -201,7 +204,7 @@ BEGIN
     IF jsonb_typeof(p_change->k) IS DISTINCT FROM 'number' OR (p_change->>k) !~ '^[0-9]{1,7}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
    END LOOP;
    provider:=p_change->>'provider';daily:=(p_change->>'dailyBudgetIdr')::integer;cost:=(p_change->>'maxEstimatedIdr')::integer;calls:=(p_change->>'userDailyCalls')::integer;tokens:=(p_change->>'maxTokens')::integer;
-   IF provider NOT IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT') OR daily NOT BETWEEN 1 AND 1000000 OR cost NOT BETWEEN 1 AND daily OR calls NOT BETWEEN 1 AND 20 OR tokens NOT BETWEEN 64 AND 2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   IF provider NOT IN ('GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT','AIPORT_TEXT') OR daily NOT BETWEEN 1 AND 1000000 OR cost NOT BETWEEN 1 AND daily OR calls NOT BETWEEN 1 AND 20 OR tokens NOT BETWEEN 64 AND 2048 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
    UPDATE gasbola_private.ai_execution_policy SET provider_id=provider,daily_budget_idr=daily,estimated_idr_per_call=cost,user_daily_calls=calls,max_tokens=tokens,revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
   ELSIF p_change->>'kind'='TASK' THEN
    ks:=ARRAY['kind','task','model','estimatedIdr','maxTokens'];
@@ -210,7 +213,7 @@ BEGIN
     IF jsonb_typeof(p_change->k) IS DISTINCT FROM 'number' OR (p_change->>k) !~ '^[0-9]{1,7}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
    END LOOP;
    task:=p_change->>'task';model:=p_change->>'model';cost:=(p_change->>'estimatedIdr')::integer;tokens:=(p_change->>'maxTokens')::integer;
-   IF g.provider_id IS NULL OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_skill_catalog WHERE task_id=task AND execution_state='TEXT_PILOT_CANDIDATE') OR model !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' OR model ~* '^(sk-|AIza|sb_|eyJ)' OR cost NOT BETWEEN 1 AND g.estimated_idr_per_call OR tokens NOT BETWEEN 64 AND g.max_tokens THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+   IF g.provider_id IS NULL OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_skill_catalog WHERE task_id=task AND execution_state='TEXT_PILOT_CANDIDATE') OR model !~ '^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$' OR model ~* '^(sk-|AIza|sb_|eyJ|aip_)' OR cost NOT BETWEEN 1 AND g.estimated_idr_per_call OR tokens NOT BETWEEN 64 AND g.max_tokens THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
    INSERT INTO gasbola_private.ai_task_policy(task_id,provider_id,model_id,estimated_idr,max_tokens) VALUES(task,g.provider_id,model,cost,tokens) ON CONFLICT(task_id) DO UPDATE SET provider_id=excluded.provider_id,model_id=excluded.model_id,estimated_idr=excluded.estimated_idr,max_tokens=excluded.max_tokens;
    UPDATE gasbola_private.ai_execution_policy SET revision=revision+1 WHERE singleton RETURNING revision INTO g.revision;
   ELSE RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;

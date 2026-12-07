@@ -14,20 +14,21 @@ SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-00000000
 DO $$ BEGIN
  BEGIN PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'DISABLED_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
-DO $$ DECLARE q jsonb; req uuid:='69800000-0000-4000-8000-000000000090'; change jsonb:='{"kind":"GLOBAL","provider":"GEMINI_TEXT","dailyBudgetIdr":100,"maxEstimatedIdr":50,"userDailyCalls":2,"maxTokens":512}'; BEGIN
+DO $$ DECLARE q jsonb; req uuid:='69800000-0000-4000-8000-000000000090'; change jsonb:='{"kind":"GLOBAL","provider":"AIPORT_TEXT","dailyBudgetIdr":100,"maxEstimatedIdr":50,"userDailyCalls":2,"maxTokens":512}'; BEGIN
  q:=public.save_ai_gateway_control(req,0,change);
  IF q->>'revision'<>'1' OR public.save_ai_gateway_control(req,0,change) IS DISTINCT FROM q THEN RAISE EXCEPTION 'CONTROL_REPLAY';END IF;
- q:=public.save_ai_gateway_control(gen_random_uuid(),1,'{"kind":"TASK","task":"identity.playerBio","model":"gemini-test-route","estimatedIdr":50,"maxTokens":256}');
+ q:=public.save_ai_gateway_control(gen_random_uuid(),1,'{"kind":"TASK","task":"identity.playerBio","model":"deepseek-flash","estimatedIdr":50,"maxTokens":256}');
  IF q->>'revision'<>'2' OR public.get_ai_gateway_control()->'policy'->>'enabled'<>'false' THEN RAISE EXCEPTION 'TASK_ROUTE';END IF;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),2,'{"kind":"TASK","task":"identity.playerBio","model":"aip_live_TEST_NOT_A_KEY","estimatedIdr":1,"maxTokens":64}');RAISE EXCEPTION 'AIPORT_SECRET_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),2,'{"kind":"ENABLE"}');RAISE EXCEPTION 'ENABLE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),2,'{"kind":"TASK","task":"identity.photo","model":"fake","estimatedIdr":1,"maxTokens":64}');RAISE EXCEPTION 'MEDIA_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
 END $$;
 RESET ROLE;
-UPDATE gasbola_private.integration_provider_policy SET model_id='gemini-test',daily_calls=2,daily_budget_idr=100,revision=1 WHERE provider_id='GEMINI_TEXT';
-UPDATE gasbola_private.ai_execution_policy SET enabled=true,provider_id='GEMINI_TEXT',daily_budget_idr=100,estimated_idr_per_call=50,user_daily_calls=2,revision=3 WHERE singleton;
+UPDATE gasbola_private.integration_provider_policy SET model_id='deepseek-flash',daily_calls=2,daily_budget_idr=100,revision=1 WHERE provider_id='AIPORT_TEXT';
+UPDATE gasbola_private.ai_execution_policy SET enabled=true,provider_id='AIPORT_TEXT',daily_budget_idr=100,estimated_idr_per_call=50,user_daily_calls=2,revision=3 WHERE singleton;
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE q jsonb; BEGIN
- IF public.quote_ai_gateway_job('identity.playerBio',null)->>'estimatedIdr'<>'50' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'model'<>'gemini-test-route' THEN RAISE EXCEPTION 'QUOTE';END IF;
+ IF public.quote_ai_gateway_job('identity.playerBio',null)->>'estimatedIdr'<>'50' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'model'<>'deepseek-flash' THEN RAISE EXCEPTION 'QUOTE';END IF;
  BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),0,1,50);RAISE EXCEPTION 'STALE_QUOTE';EXCEPTION WHEN serialization_failure THEN NULL;END;
  q:=public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50);
  IF q->>'status'<>'RESERVED' OR q->>'estimatedIdr'<>'50' THEN RAISE EXCEPTION 'RESERVE';END IF;
@@ -45,7 +46,7 @@ RESET ROLE;
 SET LOCAL ROLE service_role;
 DO $$ DECLARE q jsonb; BEGIN
  q:=public.claim_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000001',repeat('a',64));
- IF q->>'admitted'<>'true' OR q->>'provider'<>'GEMINI_TEXT' OR q->>'model'<>'gemini-test-route' OR q->>'maxTokens'<>'256' THEN RAISE EXCEPTION 'CLAIM';END IF;
+ IF q->>'admitted'<>'true' OR q->>'provider'<>'AIPORT_TEXT' OR q->>'model'<>'deepseek-flash' OR q->>'maxTokens'<>'256' THEN RAISE EXCEPTION 'CLAIM';END IF;
  IF public.claim_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000001',repeat('a',64))->>'admitted'<>'false' THEN RAISE EXCEPTION 'DOUBLE_DISPATCH';END IF;
  PERFORM public.settle_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000001','UNKNOWN',null);
  IF public.claim_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000001',repeat('a',64))->>'admitted'<>'false' THEN RAISE EXCEPTION 'UNKNOWN_RETRY';END IF;

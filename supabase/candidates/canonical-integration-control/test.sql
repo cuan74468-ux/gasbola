@@ -12,7 +12,7 @@ SELECT set_config('request.jwt.claim.sub','19400000-0000-4000-8000-000000000001'
 SELECT set_config('request.jwt.claims','{"sub":"19400000-0000-4000-8000-000000000001","session_id":"29400000-0000-4000-8000-000000000001","is_anonymous":false}',true);
 DO $$ DECLARE s jsonb;r jsonb;req uuid:='69400000-0000-4000-8000-000000000001';BEGIN
  s:=public.get_integration_control();
- IF s->>'executionEnabled'<>'false' OR s->>'paymentEnabled'<>'false' OR jsonb_array_length(s->'providers')<>13 THEN RAISE EXCEPTION 'CONTROL_CONTRACT';END IF;
+ IF s->>'executionEnabled'<>'false' OR s->>'paymentEnabled'<>'false' OR (jsonb_array_length(s->'providers')<>13 AND NOT (jsonb_array_length(s->'providers')=14 AND s->'providers' @> '[{"id":"AIPORT_TEXT","capability":"TEXT","label":"AIport"}]'::jsonb)) THEN RAISE EXCEPTION 'CONTROL_CONTRACT';END IF;
  r:=public.save_integration_policy('GEMINI_TEXT',0,req,'gemini-test-model',5,10000);
  IF r->>'revision'<>'1' OR r->>'executionEnabled'<>'false' OR public.save_integration_policy('GEMINI_TEXT',0,req,'gemini-test-model',5,10000) IS DISTINCT FROM r THEN RAISE EXCEPTION 'CONTROL_REPLAY';END IF;
  BEGIN PERFORM public.save_integration_policy('DEEPSEEK_TEXT',0,req,'test',5,10000);RAISE EXCEPTION 'REQUEST_REUSE';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
