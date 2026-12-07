@@ -45,3 +45,20 @@ test('global kill switch blocks before any provider call',async()=>{
  let calls=0;const h=handler({get:k=>k==='GASBOLA_AI_EXECUTION_ENABLED'?'false':env.get(k)},async(url)=>{calls++;a.equal(url,project+'/auth/v1/user');return response({id:actor,is_anonymous:false})});
  a.equal((await (await h(req({op:'quote',...raw}))).json()).error,'AI_EXECUTION_DISABLED');a.equal(calls,1);
 });
+
+test('AIport catalog preflight is admin scoped, fixed-host, and never submits generation',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ const aiEnv={get:k=>({GASBOLA_AI_PRIMARY_PROVIDER:'AIPORT',GASBOLA_AI_PRIMARY_KEY:'aip_live_TEST_NOT_A_KEY',GASBOLA_AI_EXECUTION_ENABLED:'true'})[k]??env.get(k)};
+ let admin=true,available=true,catalogCalls=0,otherCalls=0;
+ const mock=async(url,opt)=>{
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);
+  if(url===project+'/rest/v1/rpc/quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:raw.task,clubId:null,role:null,provider:'AIPORT_TEXT',model:'deepseek-flash',maxTokens:256,policyRevision:1,providerRevision:1,estimatedIdr:50});
+  if(url==='https://aiport.id/v1/models'){catalogCalls++;a.equal(opt.method,'GET');a.equal(opt.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');a.equal(opt.redirect,'error');return response({object:'list',data:[{object:'model',id:available?'deepseek-flash':'other-model'}]});}
+  otherCalls++;throw Error('Unexpected paid or reserve call');
+ };
+ const h=handler(aiEnv,mock);admin=false;a.equal((await h(req({op:'providerCheck'}))).status,403);a.equal(catalogCalls,0);
+ admin=true;const checked=await (await h(req({op:'providerCheck'}))).json();a.deepEqual(checked,{provider:'AIPORT_TEXT',catalogVerified:true,models:['deepseek-flash'],actualBillingVerified:false,paidExecutionTested:false});
+ const q=await (await h(req({op:'quote',...raw}))).json();a.equal(q.quote.model,'deepseek-flash');available=false;
+ a.equal((await (await h(req({op:'run',...raw,quote:q.quote,requestId,confirmed:true}))).json()).error,'AI_MODEL_UNAVAILABLE');a.equal(catalogCalls,3);a.equal(otherCalls,0);
+});

@@ -36,6 +36,18 @@ export function handler(env,fetcher=fetch){
     if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
     return JSON.parse(res.body);
    };
+   // AIport catalog is a read-only, fixed-host operation; no prompt, user data, or paid generation.
+   const aiportModels=async()=>{
+    const key=env.get('GASBOLA_AI_PRIMARY_KEY');
+    need(env.get('GASBOLA_AI_PRIMARY_PROVIDER')==='AIPORT'&&typeof key==='string'&&key.length>=8&&key.length<=512&&/^aip_live_[A-Za-z0-9_-]+$/.test(key),'AI_CREDENTIAL_NOT_READY');
+    const r=await call('https://aiport.id/v1/models',{method:'GET',headers:{Authorization:'Bearer '+key,Accept:'application/json'}});
+    need(r.status===200,'AI_CATALOG_UNAVAILABLE');
+    const data=JSON.parse(r.body);
+    need(data?.object==='list'&&Array.isArray(data.data)&&data.data.length>0&&data.data.length<=500,'AI_CATALOG_UNAVAILABLE');
+    const models=data.data.map(m=>{need(m?.object==='model'&&typeof m.id==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(m.id)&&! /^(sk-|AIza|sb_|eyJ|aip_)/i.test(m.id),'AI_CATALOG_UNAVAILABLE');return m.id});
+    need(new Set(models).size===models.length,'AI_CATALOG_UNAVAILABLE');
+    return models.sort();
+   };
    // Read committed results through the caller's authorization, including after worker settlement.
    const ownStatus=async requestId=>{
     const state=await rpc('get_ai_gateway_job',{p_request:requestId});
@@ -47,6 +59,15 @@ export function handler(env,fetcher=fetch){
    const body=JSON.parse(await bounded(req.body,16000));
    if(exact(body,['op','requestId'])&&body.op==='status'){
     need(id(body.requestId));return json(await ownStatus(body.requestId));
+   }
+   if(exact(body,['op'])&&body.op==='providerCheck'){
+    const control=await rpc('get_ai_gateway_control',{});
+    need(control?.contract==='GASBOLA_AI_CONTROL_V1'&&control.actor===user.id,'FORBIDDEN');
+    const models=await aiportModels();
+    // Recheck after external request before revealing account-specific catalog metadata.
+    const fresh=await rpc('get_ai_gateway_control',{});
+    need(fresh?.contract==='GASBOLA_AI_CONTROL_V1'&&fresh.actor===user.id,'FORBIDDEN');
+    return json({provider:'AIPORT_TEXT',catalogVerified:true,models,actualBillingVerified:false,paidExecutionTested:false});
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
@@ -63,6 +84,7 @@ export function handler(env,fetcher=fetch){
    need(Number.isSafeInteger(q.policyRevision)&&Number.isSafeInteger(q.providerRevision)&&Number.isSafeInteger(q.estimatedIdr)&&q.estimatedIdr>0,'AI_POLICY_INVALID');
    // Ensure key, provider and model are compatible before offering a quote; no network.
    buildRequest(prepared,{admitted:true,actor:user.id,task:prepared.task,version:prepared.version,clubId:prepared.clubId,requestId:'00000000-0000-4000-8000-000000000000',provider:q.provider,model:q.model,maxTokens:q.maxTokens},env);
+   if(q.provider==='AIPORT_TEXT')need((await aiportModels()).includes(q.model),'AI_MODEL_UNAVAILABLE');
    const quote={inputDigest:hash,policyRevision:q.policyRevision,providerRevision:q.providerRevision,estimatedIdr:q.estimatedIdr,provider:q.provider,model:q.model};
    if(isQuote)return json({quote,reviewRequired:true,estimatedOnly:true,actualBillingVerified:false});
    need(body.confirmed===true&&id(body.requestId),'AI_CONFIRMATION_REQUIRED');
@@ -76,7 +98,7 @@ export function handler(env,fetcher=fetch){
    }});
    return json(await ownStatus(body.requestId));
   }catch(e){
-   const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','RPC_DENIED'];
+   const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
    return json({error:code,automaticRetry:false},code==='AUTH_REQUIRED'?401:code==='FORBIDDEN'||code==='RPC_DENIED'?403:code==='AI_REQUEST_UNCERTAIN'?503:400);
   }
