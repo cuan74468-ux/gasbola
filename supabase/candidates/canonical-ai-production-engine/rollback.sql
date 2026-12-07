@@ -5,6 +5,8 @@ DROP FUNCTION public.save_ai_gateway_control(uuid,bigint,jsonb);
 DROP FUNCTION gasbola_private.ai_gateway_control_save(uuid,bigint,jsonb);
 DROP FUNCTION public.get_ai_gateway_control();
 DROP FUNCTION gasbola_private.ai_gateway_control_read();
+DROP FUNCTION public.list_my_ai_gateway_jobs(text,uuid,integer);
+DROP FUNCTION gasbola_private.ai_gateway_history(text,uuid,integer);
 DROP FUNCTION public.get_ai_gateway_job(uuid);
 DROP FUNCTION gasbola_private.ai_gateway_status(uuid);
 DROP FUNCTION public.quote_ai_gateway_job(text,uuid);

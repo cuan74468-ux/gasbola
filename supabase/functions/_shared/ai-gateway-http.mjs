@@ -60,6 +60,12 @@ export function handler(env,fetcher=fetch){
    if(exact(body,['op','requestId'])&&body.op==='status'){
     need(id(body.requestId));return json(await ownStatus(body.requestId));
    }
+   if(exact(body,['op','task','clubId'])&&body.op==='history'){
+    need(typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
+    const h=await rpc('list_my_ai_gateway_jobs',{p_task:body.task,p_club:body.clubId,p_limit:20});
+    need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
+    return json(h);
+   }
    if(exact(body,['op'])&&body.op==='providerCheck'){
     const control=await rpc('get_ai_gateway_control',{});
     need(control?.contract==='GASBOLA_AI_CONTROL_V1'&&control.actor===user.id,'FORBIDDEN');

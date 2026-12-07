@@ -26,3 +26,5 @@ test('contextual apply maps only editable fields, never sponsor amount or partic
  a.equal(P.transferable('finance.summary',{total:'0'}),null);
  a.equal(P.validStatus(null,'id','task',null),false);
 });
+
+test('history is scoped, metadata only and bounded',()=>{const id='69800000-0000-4000-8000-000000000001',s='identity.playerBio',j={requestId:id,task:s,clubId:null,status:'SUCCEEDED',estimatedIdr:50,createdAt:'2026-12-07T04:00:00Z'},h={jobs:[j],actualBillingVerified:false};a.equal(P.validHistory(h,s,null),true);a.equal(P.validHistory(h,'media.caption',null),false);a.equal(P.validHistory({...h,jobs:[{...j,output:'private'}]},s,null),false);a.equal(P.validHistory({...h,jobs:[j,j]},s,null),false);});

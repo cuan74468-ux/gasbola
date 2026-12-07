@@ -79,6 +79,7 @@ CREATE TABLE gasbola_private.ai_gateway_jobs(
  PRIMARY KEY(actor_id,request_id),
  CHECK((status='SUCCEEDED' AND jsonb_typeof(output)='object' AND octet_length(output::text)<=16000) OR (status<>'SUCCEEDED' AND output IS NULL))
 );
+CREATE INDEX ai_gateway_jobs_actor_history_idx ON gasbola_private.ai_gateway_jobs(actor_id,created_at DESC,request_id DESC);
 CREATE INDEX ai_gateway_jobs_budget_idx ON gasbola_private.ai_gateway_jobs(budget_day,provider_id,actor_id);
 ALTER TABLE gasbola_private.ai_skill_catalog ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gasbola_private.ai_execution_policy ENABLE ROW LEVEL SECURITY;
@@ -168,6 +169,17 @@ BEGIN
  IF NOT gasbola_private.ai_gateway_scope(actor,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
  RETURN jsonb_build_object('status',j.status,'requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'estimatedIdr',j.estimated_idr,'output',j.output,'reviewRequired',true);
 END $body$;
+CREATE FUNCTION gasbola_private.ai_gateway_history(p_task text,p_club uuid,p_limit integer) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $body$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); jobs jsonb;
+BEGIN
+ IF p_limit IS NULL OR p_limit NOT BETWEEN 1 AND 20 OR NOT gasbola_private.ai_gateway_scope(actor,p_task,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'status',j.status,'estimatedIdr',j.estimated_idr,'createdAt',j.created_at) ORDER BY j.created_at DESC,j.request_id DESC),'[]'::jsonb) INTO jobs
+ FROM (SELECT * FROM gasbola_private.ai_gateway_jobs WHERE actor_id=actor AND task_id=p_task AND club_id IS NOT DISTINCT FROM p_club ORDER BY created_at DESC,request_id DESC LIMIT p_limit) j;
+ RETURN jsonb_build_object('jobs',jobs,'actualBillingVerified',false);
+END $body$;
+CREATE FUNCTION public.list_my_ai_gateway_jobs(p_task text,p_club uuid,p_limit integer) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_history(p_task,p_club,p_limit) $body$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_gateway_history(text,uuid,integer),public.list_my_ai_gateway_jobs(text,uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_gateway_history(text,uuid,integer),public.list_my_ai_gateway_jobs(text,uuid,integer) TO authenticated;
 CREATE FUNCTION public.get_ai_gateway_job(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.ai_gateway_status(p_request) $body$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_gateway_quote(text,uuid),public.quote_ai_gateway_job(text,uuid),gasbola_private.ai_gateway_status(uuid),public.get_ai_gateway_job(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_gateway_quote(text,uuid),public.quote_ai_gateway_job(text,uuid),gasbola_private.ai_gateway_status(uuid),public.get_ai_gateway_job(uuid) TO authenticated;
