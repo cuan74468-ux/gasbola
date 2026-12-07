@@ -2,7 +2,10 @@
 (()=>{
  const cfg=window.GASBOLA_SUPABASE_PREVIEW;
  if(cfg?.authEntry!==true)return;
- const $=id=>document.getElementById(id),status=t=>{$('status').textContent=t},project='https://vtguqdxzexxztocspakr.supabase.co';
+ const $=id=>document.getElementById(id),status=t=>{$('status').textContent=t};
+ // Match the workspace routing prerequisites before initiating OAuth.
+ if(typeof window.GASBOLA_RELEASE_POLICY?.supabaseOnly!=='boolean'||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){$('google').disabled=true;status('Layanan masuk belum tersedia. Coba muat ulang halaman.');return}
+ const project='https://vtguqdxzexxztocspakr.supabase.co';
  const ready=window.GASBOLA_RELEASE_GATE?.ready(cfg)===true;
  const workspace=ready?'app.html?uat=original-write#home':'app.html?uat=original#home';
  // Direct callback is enabled only after the exact dashboard URL is allowlisted in Supabase Auth.

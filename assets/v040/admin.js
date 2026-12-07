@@ -1,7 +1,8 @@
 'use strict';(()=>{const $=id=>document.getElementById(id);
-// Legacy operator page cannot be a second writer in canonical mode.
-if(window.GASBOLA_RELEASE_POLICY?.supabaseOnly!==false||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){
- $('workspace').hidden=true;$('actions').hidden=true;$('gate').hidden=false;$('status').textContent='Ruang pengelola lama tidak tersedia. Masuk melalui GASBOLA untuk melanjutkan.';return;
+// Canonical sessions must use the shared application, not the legacy operator transport.
+let canonicalSession=false;try{canonicalSession=!!sessionStorage.getItem('gb.supabase.preview.auth.v1')}catch{}
+if(window.GASBOLA_RELEASE_POLICY?.supabaseOnly!==false||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'||canonicalSession){
+ $('workspace').hidden=true;$('actions').hidden=true;$('gate').hidden=false;$('status').textContent='Ruang pengelola lama tidak tersedia. Masuk melalui GASBOLA untuk melanjutkan.';const link=$('canonicalPlatformLink');if(link)link.hidden=false;return;
 }
 const key='gb.auth.session.v1',endpoint=window.GASBOLA_AUTH_ENDPOINT,E=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])),labels={PENDING:'Menunggu',APPROVED:'Aktif',REJECTED:'Ditolak',SUSPENDED:'Ditangguhkan',ACTIVE:'Aktif',INACTIVE:'Nonaktif',TREASURER:'Bendahara',MATCH_ADMIN:'Admin lapangan',MEMBER:'Pemain'},sport={MINI_SOCCER:'Mini Soccer',FUTSAL:'Futsal',FOOTBALL:'Sepak bola'},menus=[['overview','Ringkasan'],['queue','Pengajuan'],['clubs','Klub'],['accounts','Akun'],['audit','Riwayat']];let data=null,tab='queue',query='',filter='ALL',busy=false;
 function session(){try{return JSON.parse(sessionStorage.getItem(key)||'null')}catch{return null}}
