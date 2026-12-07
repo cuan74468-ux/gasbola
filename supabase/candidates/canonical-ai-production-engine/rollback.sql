@@ -1,0 +1,11 @@
+BEGIN;
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_gateway_jobs) OR EXISTS(SELECT 1 FROM gasbola_private.ai_execution_policy WHERE enabled OR revision<>0) THEN RAISE EXCEPTION 'AI_HISTORY_EXISTS_DISABLE_AND_REPAIR_FORWARD';END IF;END $$;
+DROP FUNCTION public.settle_ai_gateway_job(uuid,uuid,text,jsonb);
+DROP FUNCTION gasbola_private.ai_gateway_settle(uuid,uuid,text,jsonb);
+DROP FUNCTION public.claim_ai_gateway_job(uuid,uuid,text);
+DROP FUNCTION gasbola_private.ai_gateway_claim(uuid,uuid,text);
+DROP FUNCTION public.reserve_ai_gateway_job(uuid,text,uuid,text);
+DROP FUNCTION gasbola_private.ai_gateway_reserve(uuid,text,uuid,text);
+DROP FUNCTION gasbola_private.ai_gateway_scope(uuid,text,uuid);
+DROP TABLE gasbola_private.ai_gateway_jobs,gasbola_private.ai_execution_policy,gasbola_private.ai_skill_catalog;
+COMMIT;
