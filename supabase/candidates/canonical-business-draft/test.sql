@@ -7,11 +7,11 @@ INSERT INTO public.club_memberships(id,club_id,user_id,role,status) VALUES ('497
 INSERT INTO gasbola_private.legacy_identity_map(source_namespace,entity_type,legacy_id,target_id) VALUES
  ('regular','account','business-draft-test-owner','19700000-0000-4000-8000-000000000001'),
  ('regular','club','business-draft-test-club','39700000-0000-4000-8000-000000000001');
-DO $ DECLARE raw text:='{"rev":197,"profiles":[],"clubs":[{"id":"business-draft-test-club","requestedBy":"business-draft-test-owner","businessDraft":{"payment":"TRANSFER","offers":[{"category":"SPONSOR","title":"Legacy sponsor","price":70000}]}}],"members":[],"requests":[],"seasons":[],"days":[],"attendance":[],"comps":[],"cycles":[],"dues":[],"cash":[],"audit":[],"receipts":[],"sparring":[],"guests":[]}'; BEGIN
+DO $$ DECLARE raw text:='{"rev":197,"profiles":[],"clubs":[{"id":"business-draft-test-club","requestedBy":"business-draft-test-owner","businessDraft":{"payment":"TRANSFER","offers":[{"category":"SPONSOR","title":"Legacy sponsor","price":70000}]}}],"members":[],"requests":[],"seasons":[],"days":[],"attendance":[],"comps":[],"cycles":[],"dues":[],"cash":[],"audit":[],"receipts":[],"sparring":[],"guests":[]}'; BEGIN
  INSERT INTO gasbola_private.migration_batches(id,source_namespace,source_revision,source_sha256,status) VALUES('69700000-0000-4000-8000-000000000001','regular',197,encode(sha256(convert_to(raw,'UTF8')),'hex'),'PLANNED');
  PERFORM gasbola_private.preserve_legacy_source('69700000-0000-4000-8000-000000000001',raw);
  UPDATE gasbola_private.migration_batches SET status='RECONCILED' WHERE id='69700000-0000-4000-8000-000000000001';
-END $;
+END $$;
 INSERT INTO auth.sessions(id,user_id,not_after) VALUES ('29700000-0000-4000-8000-000000000004','19700000-0000-4000-8000-000000000001',now()+interval '1 hour');
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000001',true);
@@ -40,11 +40,11 @@ END $$;
 -- A second independently authenticated session must see the committed logical state,
 -- and cannot replace it with a stale revision. This is a sequential session test, not a race.
 SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000001","session_id":"29700000-0000-4000-8000-000000000004","is_anonymous":false}',true);
-DO $ DECLARE r jsonb; BEGIN
+DO $$ DECLARE r jsonb; BEGIN
  r:=public.get_club_business_draft('39700000-0000-4000-8000-000000000001');
  IF r->>'revision'<>'3' OR jsonb_array_length(r->'draft'->'offers')<>8 THEN RAISE EXCEPTION 'SECOND_SESSION_READ';END IF;
  BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',2,'{"payment":"UNDECIDED","offers":[]}');RAISE EXCEPTION 'SECOND_SESSION_STALE';EXCEPTION WHEN serialization_failure THEN NULL;END;
-END $;
+END $$;
 SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000002","session_id":"29700000-0000-4000-8000-000000000002","is_anonymous":false}',true);
 DO $$ BEGIN
@@ -66,11 +66,11 @@ INSERT INTO public.clubs(id,name,sport,status,workspace_kind,admission_mode) VAL
  ('39700000-0000-4000-8000-000000000002','Synthetic draft demo','FUTSAL','APPROVED','DEMO','CLOSED');
 INSERT INTO gasbola_private.legacy_identity_map(source_namespace,entity_type,legacy_id,target_id) VALUES
  ('demo','club','business-draft-demo-club','39700000-0000-4000-8000-000000000002');
-DO $ DECLARE raw text:='{"rev":197,"profiles":[],"clubs":[{"id":"business-draft-demo-club","requestedBy":"business-draft-test-owner","businessDraft":{"payment":"UNDECIDED","offers":[]}}],"members":[],"requests":[],"seasons":[],"days":[],"attendance":[],"comps":[],"cycles":[],"dues":[],"cash":[],"audit":[],"receipts":[],"sparring":[],"guests":[]}'; BEGIN
+DO $$ DECLARE raw text:='{"rev":197,"profiles":[],"clubs":[{"id":"business-draft-demo-club","requestedBy":"business-draft-test-owner","businessDraft":{"payment":"UNDECIDED","offers":[]}}],"members":[],"requests":[],"seasons":[],"days":[],"attendance":[],"comps":[],"cycles":[],"dues":[],"cash":[],"audit":[],"receipts":[],"sparring":[],"guests":[]}'; BEGIN
  INSERT INTO gasbola_private.migration_batches(id,source_namespace,source_revision,source_sha256,status) VALUES('69700000-0000-4000-8000-000000000002','demo',197,encode(sha256(convert_to(raw,'UTF8')),'hex'),'PLANNED');
  PERFORM gasbola_private.preserve_legacy_source('69700000-0000-4000-8000-000000000002',raw);
  UPDATE gasbola_private.migration_batches SET status='RECONCILED' WHERE id='69700000-0000-4000-8000-000000000002';
-END $;
+END $$;
 INSERT INTO gasbola_private.legacy_account_reservations(legacy_uid,google_subject_sha256,source_batch_id,demo_eligible) VALUES
  ('business-draft-test-owner',sha256(convert_to('business-draft-demo-subject','UTF8')),'69700000-0000-4000-8000-000000000001',true);
 INSERT INTO gasbola_private.demo_workspace_bindings(club_id,legacy_uid,source_batch_id) VALUES
@@ -78,15 +78,15 @@ INSERT INTO gasbola_private.demo_workspace_bindings(club_id,legacy_uid,source_ba
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000001',true);
 SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000001","session_id":"29700000-0000-4000-8000-000000000004","is_anonymous":false}',true);
-DO $ BEGIN
+DO $$ BEGIN
  IF public.get_migrated_demo_snapshot()->>'available' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'DUAL_CONTEXT_FIXTURE_INVALID';END IF;
  BEGIN PERFORM public.get_club_business_draft('39700000-0000-4000-8000-000000000001');RAISE EXCEPTION 'DUAL_CONTEXT_READ';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'DEMO_READ_ONLY' THEN RAISE;END IF;END;
  BEGIN PERFORM public.save_club_business_draft('39700000-0000-4000-8000-000000000001',3,'{"payment":"UNDECIDED","offers":[]}');RAISE EXCEPTION 'DUAL_CONTEXT_WRITE';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'DEMO_READ_ONLY' THEN RAISE;END IF;END;
-END $;
+END $$;
 RESET ROLE;
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT revision FROM gasbola_private.club_business_drafts WHERE club_id='39700000-0000-4000-8000-000000000001') IS DISTINCT FROM 3 THEN RAISE EXCEPTION 'DUAL_CONTEXT_MUTATION';END IF;
-END $;
+END $$;
 SET LOCAL ROLE anon;
 DO $$ BEGIN BEGIN PERFORM public.get_club_business_draft('39700000-0000-4000-8000-000000000001');RAISE EXCEPTION 'ANON_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
 RESET ROLE;
