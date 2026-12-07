@@ -8,7 +8,7 @@ function project(d,actor,F){
  need(d?.contract==='GASBOLA_ORIGINAL_ROWS_V1'&&d.readOnly===true&&d.userId===actor.id&&Array.isArray(d.clubs)&&Array.isArray(d.playerRoles));
  const scope=new Set(d.clubs.map(c=>c.id));for(const k of ['externalResults','externalPlayers','sessionAwards','formationDrafts','guests'])if(d[k]!==undefined)need(Array.isArray(d[k])&&d[k].every(x=>scope.has(x.club_id)),'CROSS_SCOPE');need(d.clubs.every(c=>c.demo===d.demo));for(const k of required)need(Array.isArray(d[k])&&d[k].every(x=>scope.has(x.club_id)),'CROSS_SCOPE');
  const ext=d.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'&&d.extension.userId===actor.id&&!d.demo?d.extension:null;
- const p=d.profile||{},profile={uid:actor.id,name:p.display_name||actor.name||'Akun Google',city:p.city||'',position:p.position||'FW',jersey:p.jersey_number??null,username:p.username??undefined,...(p.bio&&typeof p.bio==='object'?{demoBio:p.bio}:{})};
+ const p=d.profile||{},profile={uid:actor.id,name:p.display_name||actor.name||'Akun Google',city:p.city||'',position:['GK','DF','MF','FW'].includes(p.position)?p.position:'',jersey:p.jersey_number??null,username:p.username??undefined,...(p.bio&&typeof p.bio==='object'?{demoBio:p.bio}:{})};
  const my=d.players.filter(x=>d.demo?x.id===d.demoPlayerId:d.clubs.some(c=>c.membership_id&&c.membership_id===x.membership_id)),mine=new Set(my.map(x=>x.id)),roles=new Map(d.playerRoles.map(x=>[x.playerId,x.role]));
  need(!d.demo||my.length===1,'DEMO_OWNER_UNMAPPED');
  if(!d.demo&&d.playerBio)profile.bio=d.playerBio;

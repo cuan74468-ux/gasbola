@@ -48,3 +48,6 @@
 .brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output,.gb-caption-composer) :is(label,small):not(.gb-studio-upload){color:var(--text-muted)}
 .brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:not(#close){font-family:inherit;min-height:44px;font-weight:700;box-shadow:none;border-radius:var(--gb-control-radius)}
 .brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:disabled{cursor:not-allowed}
+
+/* Preserve the minimum touch target even with fractional layout rounding. */
+.brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:45px}

@@ -647,3 +647,7 @@ Baseline source: `19204414674a40babedab8621889b6f044f2d075`. Read-only live Supa
 | SYS-12 | P0 release | Shared visual tokens and browser tests do not establish actual-account acceptance or commercial hosting suitability. | Exact commit CI, deployment SHA and device/account UAT; commercial hosting and operational cost review before charging customers. |
 
 Execution sequence: SYS-01/02/03/04 with real-account acceptance; SYS-05/06 and security gates; SYS-08/09; SYS-07/10 commercial flows; final SYS-12 release evidence. Parallel read-only design work is fine; do not widen production access or enable spend merely to obtain parity. Existing masterplan remains the product authority. This audit is a prioritized register, not a claim of exhaustive line-level review or certification.
+
+## P0 identity and unsupported business action correction — 2026-12-07
+
+Removed fabricated default forward position in canonical projection, require an explicit selection on profile/guest forms, and gate legacy-only business draft writes before rendering or invoking them in canonical workspace. Existing drafts remain readable; this is not implementation of canonical business draft persistence. CI 47786711042 failed strict 44px MOTM button geometry (43.9999389px at 320px); raised target to 45px, leaving test threshold unchanged. Added identity regression test. New CI and deployment not yet verified; SYS findings remain open pending acceptance. No database mutation or charge.
