@@ -556,3 +556,13 @@ Repo publik. Pemeriksaan pola terbatas terhadap konfigurasi auth dan dua paket G
 Pemeliharaan ini: README dan indeks dokumen, .gitignore, serta pensiun workflow penghapusan sekali pakai. Tidak mengubah kode aplikasi, tes, backend, database, tag, release atau kebijakan role. Daftar pemulihan branch tetap tercatat dalam riwayat PR #47 dan dokumentasi privat.
 
 Lihat [indeks dokumentasi](README.md).
+
+## Default-off production infrastructure — 2026-12-07
+
+## 2026-12-07 — Installed default-off in existing test project
+
+Owner authorized consolidation and waived full database backup as the environment remains a trial. Existing records retained; pre/post count: 4 clubs, 3 profiles, 1 pre-existing recovery journal row. Exact source 9775abec78574e0cb39baa6f85293a609ae90c01, main CI 47772567770 PASS. Social baseline guard passed read-only; migration 20261207074316 applied successfully; private social tables empty, anonymous RPC and direct authenticated profile-social table SELECT denied. AI migration 20261207074340 applied successfully; 32 skills, 14 text pilot candidates, zero text/media jobs, zero credit accounts. Database execution/media/credit switches false. Authenticated worker claim and anonymous quote denied. Existing integration catalog grew from 13 to 14; current client accepts either catalog while older cached admin clients may require refresh.
+
+Edge Function ai-gateway v1 ACTIVE, verify_jwt=true, deployed from exact source 9775abec78574e0cb39baa6f85293a609ae90c01; bundle hash 91876843001a322fefff9eb6059bc22a228825d20346c1676e5c37257f2d3ba4. No key installed or inspected in this operation; execution requires affirmative env and database switches. Actual secret settings and authenticated live UAT not verified. Frontend social and AI flags remain absent/off. Media bucket not provisioned. No provider requests or charges, no payment activation. Use guarded candidate rollback only while no history exists; never roll back existing club data. Record applied SQL byte-identically under migration history and test isolated chronological application/rollback before enabling features. This checkpoint supersedes the earlier absent-schema status above.
+
+Backlog: authenticated UAT, media bucket/validation, secret entry, model/pricing verification, canonical-data adapters, consent references, library retention, actual billing reconciliation and separately approved paid pilot. No commercial go-live claim.

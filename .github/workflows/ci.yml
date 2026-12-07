@@ -187,6 +187,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207033608_gasbola_canonical_integration_control.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql" || "$f" == "supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -275,9 +276,21 @@ jobs:
           run_sql < supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql
           run_sql < "$bio/test.sql"
           social=supabase/candidates/canonical-social-profiles
-          run_sql < "$social/apply.sql"
+          cmp "$social/apply.sql" supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql
+          cmp "$social/rollback.sql" supabase/rollback/20261207074316_gasbola_canonical_social_profiles_rollback.sql
+          run_sql < supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql
           run_sql < "$social/test.sql"
-          run_sql < "$social/rollback.sql"
+          # Verify actual production order and coexistence with the social journal.
+          cmp "$ai/apply.sql" supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql
+          cmp "$ai/rollback.sql" supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
+          run_sql < "$integration/apply.sql"
+          run_sql < supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql
+          run_sql < "$ai/test.sql"
+          run_sql < supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
+          run_sql < "$integration/test.sql"
+          run_sql < "$integration/rollback.sql"
+          run_sql < "$social/test.sql"
+          run_sql < supabase/rollback/20261207074316_gasbola_canonical_social_profiles_rollback.sql
           run_sql < "$bio/test.sql"
           run_sql < "$bio/rollback.sql"
           run_sql < "$defaults/test.sql"
