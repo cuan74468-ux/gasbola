@@ -113,3 +113,9 @@ test('invalid canonical auth configuration cannot enter historical preview even 
  vm.runInNewContext(read('preview.js'),{window,location:{href:'https://example.invalid/supabase-preview.html'},document:{getElementById:id=>elements[id]}});
  a.equal(elements.google.disabled,true);a.match(elements.notice.textContent,/Konfigurasi backend tidak tersedia/);
 });
+
+test('canonical session marker fences legacy operator even before cutover',()=>{
+ const elements=Object.fromEntries(['workspace','actions','gate','status','canonicalPlatformLink'].map(id=>[id,{hidden:false,textContent:''}]));let calls=0;const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
+ vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/admin.js'),'utf8'),{window,sessionStorage:{getItem:k=>k==='gb.supabase.preview.auth.v1'?'fixture':null},document:{getElementById:id=>elements[id]},fetch(){calls++;throw Error('Unexpected GAS request')}});
+ a.equal(calls,0);a.equal(elements.workspace.hidden,true);a.equal(elements.canonicalPlatformLink.hidden,false);
+});
