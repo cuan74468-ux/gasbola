@@ -1,0 +1,76 @@
+/* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
+import {prepare,digest,executeText,publicCatalog,buildRequest} from './ai-gateway-core.mjs';
+const ORIGIN='https://cuan74468-ux.github.io';
+const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
+const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
+const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===ks.length&&ks.every(k=>Object.hasOwn(x,k));
+const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)};
+const headers={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'authorization, apikey, content-type, x-client-info','Access-Control-Allow-Methods':'POST, OPTIONS','Cache-Control':'no-store','Vary':'Origin','Content-Type':'application/json'};
+const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers});
+async function bounded(stream,max){
+ if(!stream)return '';const reader=stream.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,s='';
+ try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;need(n<=max,'PAYLOAD_LIMIT');s+=decoder.decode(value,{stream:true})}return s+decoder.decode()}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+export function handler(env,fetcher=fetch){
+ const call=async(url,options,max=200000)=>{
+  const response=await fetcher(url,{...options,redirect:'error',signal:AbortSignal.timeout(25000)});
+  return {status:response.status,body:await bounded(response.body,max)};
+ };
+ return async req=>{
+  try{
+   if(req.headers.get('origin')!==ORIGIN)return json({error:'ORIGIN_DENIED'},403);
+   if(req.method==='OPTIONS')return new Response(null,{status:204,headers});
+   if(req.method!=='POST')return json({error:'METHOD_NOT_ALLOWED'},405);
+   need(env.get('SUPABASE_URL')===PROJECT,'PROJECT_MISMATCH');
+   const auth=req.headers.get('authorization')||'';
+   need(/^Bearer [A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(auth)&&auth.length<=8192,'AUTH_REQUIRED');
+   need((req.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()==='application/json','INVALID_INPUT');
+   const pub=env.get('SUPABASE_ANON_KEY'),svc=env.get('SUPABASE_SERVICE_ROLE_KEY');need(pub&&svc,'CONFIG_REQUIRED');
+   const userHeaders={apikey:pub,Authorization:auth};
+   const who=await call(PROJECT+'/auth/v1/user',{method:'GET',headers:userHeaders},24000);
+   need(who.status===200,'AUTH_REQUIRED');
+   const user=JSON.parse(who.body);need(id(user.id)&&user.is_anonymous===false,'AUTH_REQUIRED');
+   const rpc=async(name,args,worker=false)=>{
+    const h=worker?{apikey:svc,Authorization:'Bearer '+svc}:userHeaders;
+    const res=await call(PROJECT+'/rest/v1/rpc/'+name,{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(args)},40000);
+    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
+    return JSON.parse(res.body);
+   };
+   const body=JSON.parse(await bounded(req.body,16000));
+   if(exact(body,['op','requestId'])&&body.op==='status'){
+    need(id(body.requestId));const status=await rpc('get_ai_gateway_job',{p_request:body.requestId});return json(status);
+   }
+   if(exact(body,['op'])&&body.op==='catalog'){
+    // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
+    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true});
+   }
+   const isQuote=body?.op==='quote',isRun=body?.op==='run';
+   need(isQuote?exact(body,['op','task','clubId','input']):isRun&&exact(body,['op','task','clubId','input','requestId','quote','confirmed']));
+   need(typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
+   need(env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true','AI_EXECUTION_DISABLED');
+   const q=await rpc('quote_ai_gateway_job',{p_task:body.task,p_club:body.clubId});
+   need(q?.contract==='GASBOLA_AI_QUOTE_V1'&&q.actor===user.id&&q.task===body.task&&q.clubId===body.clubId,'FORBIDDEN');
+   const prepared=prepare({task:body.task,clubId:body.clubId,input:body.input},{trusted:true,actor:user.id,admin:true,demo:false,profileExists:body.clubId===null,clubId:body.clubId,clubStatus:'APPROVED',memberStatus:'APPROVED',role:q.role});
+   const hash=await digest(prepared);
+   need(Number.isSafeInteger(q.policyRevision)&&Number.isSafeInteger(q.providerRevision)&&Number.isSafeInteger(q.estimatedIdr)&&q.estimatedIdr>0,'AI_POLICY_INVALID');
+   // Ensure key, provider and model are compatible before offering a quote; no network.
+   buildRequest(prepared,{admitted:true,actor:user.id,task:prepared.task,version:prepared.version,clubId:prepared.clubId,requestId:'00000000-0000-4000-8000-000000000000',provider:q.provider,model:q.model,maxTokens:q.maxTokens},env);
+   const quote={inputDigest:hash,policyRevision:q.policyRevision,providerRevision:q.providerRevision,estimatedIdr:q.estimatedIdr,provider:q.provider,model:q.model};
+   if(isQuote)return json({quote,reviewRequired:true,estimatedOnly:true,actualBillingVerified:false});
+   need(body.confirmed===true&&id(body.requestId),'AI_CONFIRMATION_REQUIRED');
+   need(exact(body.quote,Object.keys(quote))&&Object.keys(quote).every(k=>body.quote[k]===quote[k]),'AI_QUOTE_CHANGED');
+   const reserved=await rpc('reserve_ai_gateway_job',{p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr});
+   need(reserved?.requestId===body.requestId&&reserved.estimatedIdr===q.estimatedIdr,'AI_ADMISSION_MISMATCH');
+   if(reserved.status!=='RESERVED')return json(await rpc('get_ai_gateway_job',{p_request:body.requestId}));
+   const result=await executeText({prepared,requestId:body.requestId,confirmed:true,env,transport:(url,init)=>call(url,init),ledger:{
+    claim:args=>rpc('claim_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_digest:args.inputDigest},true),
+    settle:args=>rpc('settle_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_status:args.status,p_output:args.output},true)
+   }});
+   return json({...result,requestId:body.requestId,estimatedIdr:q.estimatedIdr,actualBillingVerified:false});
+  }catch(e){
+   const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','RPC_DENIED'];
+   const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
+   return json({error:code,automaticRetry:false},code==='AUTH_REQUIRED'?401:code==='FORBIDDEN'||code==='RPC_DENIED'?403:code==='AI_REQUEST_UNCERTAIN'?503:400);
+  }
+ };
+}
