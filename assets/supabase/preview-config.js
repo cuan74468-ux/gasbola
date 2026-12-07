@@ -1,4 +1,4 @@
-/* Owner-approved sporting, club onboarding and manual finance operation; not a permanent cutover or payment activation. */
+/* Owner-approved sporting, club onboarding manual finance and Open Mabar operation; not a permanent cutover or payment activation. */
 window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "enabled": true,
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
@@ -18,5 +18,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalAtomicSeasonCandidate": true,
   "originalOnboardingCandidate": true,
   "originalInviteCandidate": true,
-  "originalFinanceCandidate": true
+  "originalFinanceCandidate": true,
+  "originalGuestCandidate": true
 });
