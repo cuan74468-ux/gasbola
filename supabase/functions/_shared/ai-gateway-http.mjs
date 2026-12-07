@@ -53,19 +53,25 @@ export function handler(env,fetcher=fetch){
    const ownStatus=async requestId=>{
     const state=await rpc('get_ai_gateway_job',{p_request:requestId});
     if(exact(state,['status'])&&state.status==='NOT_FOUND')return state;
-    need(exact(state,['status','requestId','task','clubId','estimatedIdr','output','reviewRequired'])&&state.requestId===requestId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(state.status)&&typeof state.task==='string'&&(state.clubId===null||id(state.clubId))&&Number.isSafeInteger(state.estimatedIdr)&&state.estimatedIdr>0&&state.reviewRequired===true,'AI_STATUS_UNCERTAIN');
+    need(exact(state,['status','requestId','task','clubId','estimatedIdr','output','reviewRequired'])&&state.requestId===requestId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(state.status)&&typeof state.task==='string'&&(state.clubId===null||id(state.clubId))&&Number.isSafeInteger(state.estimatedIdr)&&state.estimatedIdr>0&&state.reviewRequired===true,'AI_STATUS_UNCERTAIN');
     need(state.status==='SUCCEEDED'?state.output&&typeof state.output==='object'&&!Array.isArray(state.output)&&state.output.task===state.task&&state.output.reviewRequired===true:state.output===null,'AI_STATUS_UNCERTAIN');
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
    if(['mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
+   if(exact(body,['op','modality','requestId'])&&body.op==='cancelUnclaimed'){
+    need(['TEXT','MEDIA'].includes(body.modality)&&id(body.requestId));
+    const d=await rpc('cancel_my_unclaimed_ai_job',{p_modality:body.modality,p_request:body.requestId});
+    need(d?.requestId===body.requestId&&d.modality===body.modality&&typeof d.cancelled==='boolean'&&d.cancelled===(d.state==='CANCELLED')&&d.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
+    return json(d);
+   }
    if(exact(body,['op','requestId'])&&body.op==='status'){
     need(id(body.requestId));return json(await ownStatus(body.requestId));
    }
    if(exact(body,['op','task','clubId'])&&body.op==='history'){
     need(typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
     const h=await rpc('list_my_ai_gateway_jobs',{p_task:body.task,p_club:body.clubId,p_limit:20});
-    need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
+    need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
     return json(h);
    }
    if(exact(body,['op'])&&body.op==='creditRead'){

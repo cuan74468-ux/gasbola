@@ -155,6 +155,38 @@ RESET ROLE;
 DO $credit_acl$ BEGIN
  IF has_table_privilege('authenticated','gasbola_private.ai_credit_event','SELECT') OR has_table_privilege('service_role','gasbola_private.ai_credit_account','UPDATE') OR has_function_privilege('authenticated','gasbola_private.ai_credit_post(uuid,text,uuid,text,integer)','EXECUTE') THEN RAISE EXCEPTION 'CREDIT_ACL';END IF;
 END $credit_acl$;
+
+SAVEPOINT cancel_fixture;
+UPDATE gasbola_private.ai_execution_policy SET daily_budget_idr=500,user_daily_calls=20 WHERE singleton;
+UPDATE gasbola_private.integration_provider_policy SET daily_calls=20,daily_budget_idr=500 WHERE provider_id='AIPORT_TEXT';
+UPDATE gasbola_private.ai_media_policy SET daily_budget_idr=200 WHERE singleton;
+SELECT gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PROMOTION',gen_random_uuid(),'GRANT',60);
+SET LOCAL ROLE authenticated;
+DO $cancel_text$ DECLARE r uuid:='69800000-0000-4000-8000-000000000010'; q jsonb; BEGIN
+ PERFORM public.reserve_ai_gateway_job(r,'identity.playerBio',null,repeat('e',64),3,1,50,20);
+ q:=public.cancel_my_unclaimed_ai_job('TEXT',r);
+ IF q->>'cancelled'<>'true' OR public.cancel_my_unclaimed_ai_job('TEXT',r) IS DISTINCT FROM q OR public.get_ai_gateway_job(r)->>'status'<>'CANCELLED' OR public.get_my_ai_promo_credit()->>'available'<>'60' THEN RAISE EXCEPTION 'CANCEL_TEXT';END IF;
+ IF public.cancel_my_unclaimed_ai_job('TEXT','69800000-0000-4000-8000-000000000001')->>'cancelled'<>'false' THEN RAISE EXCEPTION 'UNKNOWN_CANCEL_BYPASS';END IF;
+END $cancel_text$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $cancel_worker$ BEGIN
+ IF public.claim_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000010',repeat('e',64))->>'admitted'<>'false' THEN RAISE EXCEPTION 'CANCELLED_DISPATCH';END IF;
+ PERFORM public.reserve_ai_media_job('19800000-0000-4000-8000-000000000001','29800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000011','identity.photo',null,repeat('f',64),3,1,50,40);
+END $cancel_worker$;
+RESET ROLE;
+SET LOCAL ROLE authenticated;
+DO $cancel_media$ DECLARE r uuid:='69800000-0000-4000-8000-000000000011'; BEGIN
+ IF public.cancel_my_unclaimed_ai_job('MEDIA',r)->>'cancelled'<>'true' OR public.get_ai_media_job(r)->>'state'<>'CANCELLED' OR public.get_my_ai_promo_credit()->>'available'<>'60' THEN RAISE EXCEPTION 'CANCEL_MEDIA';END IF;
+END $cancel_media$;
+RESET ROLE;
+SET LOCAL ROLE service_role;
+DO $cancel_media_worker$ BEGIN
+ IF public.claim_ai_media_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000011',repeat('f',64))->>'admitted'<>'false' THEN RAISE EXCEPTION 'CANCELLED_MEDIA_DISPATCH';END IF;
+END $cancel_media_worker$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT cancel_fixture;
+RELEASE SAVEPOINT cancel_fixture;
 -- Reconcile synthetic known receipt, without changing reservation or provider state.
 SET LOCAL ROLE authenticated;
 DO $billing_test$ DECLARE j uuid:='69800000-0000-4000-8000-000000000003'; r jsonb; h jsonb; BEGIN

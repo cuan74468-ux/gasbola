@@ -43,3 +43,5 @@ test('media history is private, scoped and metadata-only',()=>{
  const id='69800000-0000-4000-8000-000000000001',task='identity.logo',club='39800000-0000-4000-8000-000000000001',j={requestId:id,task,clubId:club,state:'IMPORTED',estimatedIdr:50,createdAt:'2026-12-07T06:00:00Z'};
  const h={jobs:[j],actualBillingVerified:false};a.equal(P.validMediaHistory(h,task,club),true);a.equal(P.validMediaHistory(h,task,null),false);a.equal(P.validMediaHistory({...h,jobs:[{...j,providerJobId:'job_secret'}]},task,club),false);a.equal(P.validMediaHistory({...h,jobs:[j,j]},task,club),false);
 });
+
+test('cancelled text and media results are terminal scoped receipts',()=>{const id='69800000-0000-4000-8000-000000000001',task='identity.playerBio',base={requestId:id,task,clubId:null,estimatedIdr:50,reviewRequired:true,actualBillingVerified:false};a.equal(P.validStatus({...base,status:'CANCELLED',output:null},id,task,null),true);a.equal(P.validMediaStatus({...base,state:'CANCELLED',capability:'IMAGE',canImport:false,assetReady:false},id,task,null),true);});

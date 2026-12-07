@@ -6,7 +6,7 @@ const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).le
 const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const need=(v,c='INVALID_INPUT')=>{if(!v)throw Error(c)};
 const allowed=['identity.logo','identity.jersey','recruitment.poster','media.poster','media.video'];
-const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED'];
+const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED','CANCELLED'];
 const checkStatus=(x,requestId)=>{
  if(exact(x,['state'])&&x.state==='NOT_FOUND')return x;
  need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&typeof x.task==='string'&&(x.clubId===null||id(x.clubId))&&['IMAGE','VIDEO'].includes(x.capability)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&x.assetReady===(x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');

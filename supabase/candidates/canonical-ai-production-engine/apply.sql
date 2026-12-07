@@ -74,7 +74,7 @@ CREATE TABLE gasbola_private.ai_gateway_jobs(
  input_digest text NOT NULL CHECK(input_digest ~ '^[a-f0-9]{64}$'),provider_id text NOT NULL REFERENCES gasbola_private.integration_provider_policy(provider_id),
  model_id text NOT NULL,provider_revision bigint NOT NULL,policy_revision bigint NOT NULL,max_tokens integer NOT NULL,
  estimated_idr integer NOT NULL CHECK(estimated_idr>0),credit_units integer NOT NULL CHECK(credit_units BETWEEN 0 AND 100000),budget_day date NOT NULL,
- status text NOT NULL CHECK(status IN ('RESERVED','RUNNING','SUCCEEDED','UNKNOWN')),
+ status text NOT NULL CHECK(status IN ('RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED')),
  output jsonb,created_at timestamptz NOT NULL DEFAULT clock_timestamp(),updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(actor_id,request_id),
  CHECK((status='SUCCEEDED' AND jsonb_typeof(output)='object' AND octet_length(output::text)<=16000) OR (status<>'SUCCEEDED' AND output IS NULL))
@@ -111,14 +111,14 @@ CREATE TABLE gasbola_private.ai_media_jobs(
  input_digest text NOT NULL CHECK(input_digest ~ '^[a-f0-9]{64}$'),capability text NOT NULL CHECK(capability IN ('IMAGE','VIDEO')),
  mode text NOT NULL,model_id text NOT NULL,resolution text NOT NULL,policy_revision bigint NOT NULL,media_revision bigint NOT NULL,
  estimated_idr integer NOT NULL CHECK(estimated_idr>0),credit_units integer NOT NULL CHECK(credit_units BETWEEN 0 AND 100000),budget_day date NOT NULL,
- state text NOT NULL CHECK(state IN ('RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED')),
+ state text NOT NULL CHECK(state IN ('RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED','CANCELLED')),
  provider_job_id text UNIQUE CHECK(provider_job_id ~ '^job_[A-Za-z0-9_-]{4,120}$'),
  storage_path text,asset_digest text,asset_mime text,asset_bytes integer,
  import_lease uuid,import_session uuid,import_expires_at timestamptz,
  CHECK((state='IMPORTING' AND import_lease IS NOT NULL AND import_session IS NOT NULL AND import_expires_at IS NOT NULL) OR (state<>'IMPORTING' AND import_lease IS NULL AND import_session IS NULL AND import_expires_at IS NULL)),
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),updated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(actor_id,request_id),
- CHECK((state IN ('RESERVED','SUBMITTING','UNKNOWN') AND provider_job_id IS NULL) OR (state IN ('PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED') AND provider_job_id IS NOT NULL)),
+ CHECK((state IN ('RESERVED','SUBMITTING','UNKNOWN','CANCELLED') AND provider_job_id IS NULL) OR (state IN ('PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED') AND provider_job_id IS NOT NULL)),
  CHECK((state='IMPORTED' AND storage_path IS NOT NULL AND asset_digest IS NOT NULL AND asset_mime IS NOT NULL AND asset_bytes IS NOT NULL) OR (state<>'IMPORTED' AND storage_path IS NULL AND asset_digest IS NULL AND asset_mime IS NULL AND asset_bytes IS NULL))
 );
 CREATE INDEX ai_media_jobs_budget_idx ON gasbola_private.ai_media_jobs(budget_day,actor_id);
@@ -638,7 +638,7 @@ BEGIN
   SELECT units INTO price FROM gasbola_private.ai_credit_event WHERE actor_id=NEW.actor_id AND ai_credit_event.modality=v_modality AND request_id=NEW.request_id AND kind='HOLD';
   IF FOUND THEN
    IF job_state IN ('SUCCEEDED','IMPORTED') THEN PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'CAPTURE',price);
-   ELSIF job_state='PROVIDER_FAILED' THEN PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'RELEASE',price);
+   ELSIF job_state IN ('PROVIDER_FAILED','CANCELLED') THEN PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'RELEASE',price);
    END IF;
   END IF;
  END IF;
@@ -660,6 +660,36 @@ END $credit_read$;
 CREATE FUNCTION public.get_my_ai_promo_credit() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $credit_public$ SELECT gasbola_private.ai_credit_read() $credit_public$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_credit_post(uuid,text,uuid,text,integer),gasbola_private.ai_credit_job_trigger(),gasbola_private.ai_credit_read(),public.get_my_ai_promo_credit() FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_credit_read(),public.get_my_ai_promo_credit() TO authenticated;
+
+
+-- Explicit cancellation is only possible before worker admission.
+-- Global lock ordering matches reserve/claim; a racing worker cannot dispatch
+-- a cancelled job. Keep estimate reservations in daily budgets conservatively.
+CREATE FUNCTION gasbola_private.ai_cancel_unclaimed(p_modality text,p_request uuid) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $cancel$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; t gasbola_private.ai_gateway_jobs%ROWTYPE; m gasbola_private.ai_media_jobs%ROWTYPE; v_state text;
+BEGIN
+ IF p_modality IS NULL OR p_modality NOT IN ('TEXT','MEDIA') OR p_request IS NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ PERFORM 1 FROM gasbola_private.ai_execution_policy WHERE singleton FOR UPDATE;
+ IF p_modality='TEXT' THEN
+  SELECT * INTO t FROM gasbola_private.ai_gateway_jobs WHERE actor_id=actor AND request_id=p_request FOR UPDATE;
+  IF NOT FOUND OR NOT gasbola_private.ai_gateway_scope(actor,t.task_id,t.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+  IF t.status='RESERVED' THEN
+   UPDATE gasbola_private.ai_gateway_jobs SET status='CANCELLED',updated_at=clock_timestamp() WHERE actor_id=actor AND request_id=p_request;
+   v_state:='CANCELLED';
+  ELSE v_state:=t.status;END IF;
+ ELSE
+  SELECT * INTO m FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_request FOR UPDATE;
+  IF NOT FOUND OR NOT gasbola_private.ai_media_scope(actor,sess,m.task_id,m.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+  IF m.state='RESERVED' THEN
+   UPDATE gasbola_private.ai_media_jobs SET state='CANCELLED',updated_at=clock_timestamp() WHERE actor_id=actor AND request_id=p_request;
+   v_state:='CANCELLED';
+  ELSE v_state:=m.state;END IF;
+ END IF;
+ RETURN jsonb_build_object('requestId',p_request,'modality',p_modality,'state',v_state,'cancelled',v_state='CANCELLED','actualBillingVerified',false);
+END $cancel$;
+CREATE FUNCTION public.cancel_my_unclaimed_ai_job(p_modality text,p_request uuid) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $cancel_public$ SELECT gasbola_private.ai_cancel_unclaimed(p_modality,p_request) $cancel_public$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_cancel_unclaimed(text,uuid),public.cancel_my_unclaimed_ai_job(text,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_cancel_unclaimed(text,uuid),public.cancel_my_unclaimed_ai_job(text,uuid) TO authenticated;
 
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');

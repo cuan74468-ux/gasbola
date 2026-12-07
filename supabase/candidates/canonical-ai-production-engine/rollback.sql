@@ -10,6 +10,8 @@ DROP FUNCTION public.get_my_ai_billing_evidence(date);
 DROP FUNCTION gasbola_private.ai_billing_read(date);
 DROP TABLE gasbola_private.ai_billing_evidence;
 DO $credit_rollback$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.ai_credit_event) OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_account) OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_price) OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_policy WHERE enabled) THEN RAISE EXCEPTION 'CREDIT_HISTORY_EXISTS_REPAIR_FORWARD';END IF;END $credit_rollback$;
+DROP FUNCTION public.cancel_my_unclaimed_ai_job(text,uuid);
+DROP FUNCTION gasbola_private.ai_cancel_unclaimed(text,uuid);
 DROP TRIGGER ai_credit_text_job ON gasbola_private.ai_gateway_jobs;
 DROP TRIGGER ai_credit_media_job ON gasbola_private.ai_media_jobs;
 DROP FUNCTION public.get_my_ai_promo_credit();

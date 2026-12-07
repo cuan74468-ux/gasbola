@@ -2,7 +2,7 @@
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const sha=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
 const need=(v,c='MEDIA_LEDGER_INVALID')=>{if(!v)throw Error(c)};
-const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED'];
+const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED','CANCELLED'];
 const plain=x=>!!(x&&typeof x==='object'&&!Array.isArray(x));
 export function mediaLedger(rpc,{actor,requestId,sessionId,clubId,task,version,capability,inputDigest,mode,model,resolution}){
  need(typeof rpc==='function'&&uuid(actor)&&uuid(requestId)&&uuid(sessionId)&&(clubId===null||uuid(clubId))&&typeof task==='string'&&typeof version==='string'&&sha(inputDigest)&&['IMAGE','VIDEO'].includes(capability));
