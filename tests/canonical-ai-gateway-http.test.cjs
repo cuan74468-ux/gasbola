@@ -13,8 +13,8 @@ test('HTTP gateway exact quote confirmation, authenticated worker boundary and n
   if(url.startsWith(project+'/rest/v1/rpc/')){
    const name=url.split('/').pop(),p=JSON.parse(opt.body),worker=['claim_ai_gateway_job','settle_ai_gateway_job'].includes(name);
    a.equal(opt.headers.Authorization,worker?'Bearer FAKE_SERVER_ROLE':'Bearer mock.valid.token');
-   if(name==='quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:p.p_task,clubId:p.p_club,role:null,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512,policyRevision:rev,providerRevision:1,estimatedIdr:50});
-   if(name==='reserve_ai_gateway_job'){a.equal(p.p_policy_revision,rev);if(!jobs.has(p.p_request))jobs.set(p.p_request,{status:'RESERVED',digest:p.p_digest});return response({requestId:p.p_request,status:jobs.get(p.p_request).status,estimatedIdr:50})}
+   if(name==='quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:p.p_task,clubId:p.p_club,role:null,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512,policyRevision:rev,providerRevision:1,estimatedIdr:50,creditUnits:0});
+   if(name==='reserve_ai_gateway_job'){a.equal(p.p_policy_revision,rev);a.equal(p.p_credit_units,0);if(!jobs.has(p.p_request))jobs.set(p.p_request,{status:'RESERVED',digest:p.p_digest});return response({requestId:p.p_request,status:jobs.get(p.p_request).status,estimatedIdr:50})}
    if(name==='claim_ai_gateway_job'){const j=jobs.get(p.p_request);if(j.status!=='RESERVED')return response({admitted:false,status:j.status});a.equal(p.p_actor,actor);a.equal(p.p_digest,j.digest);j.status='RUNNING';return response({admitted:true,actor,requestId:p.p_request,task:raw.task,version:'1.0.0',clubId:null,inputDigest:j.digest,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512})}
    if(name==='settle_ai_gateway_job'){const j=jobs.get(p.p_request);j.status=p.p_status;j.output=p.p_output;return response({status:j.status})}
    if(name==='get_ai_gateway_job'){if(denyRead)return response({message:'FORBIDDEN'},403);const j=jobs.get(p.p_request);return response(j?{status:j.status,requestId:p.p_request,task:raw.task,clubId:null,estimatedIdr:50,output:hideOutput?null:j.output??null,reviewRequired:true}:{status:'NOT_FOUND'})}
@@ -53,7 +53,7 @@ test('AIport catalog preflight is admin scoped, fixed-host, and never submits ge
  const mock=async(url,opt)=>{
   if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
   if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);
-  if(url===project+'/rest/v1/rpc/quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:raw.task,clubId:null,role:null,provider:'AIPORT_TEXT',model:'deepseek-v4-flash',maxTokens:256,policyRevision:1,providerRevision:1,estimatedIdr:50});
+  if(url===project+'/rest/v1/rpc/quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:raw.task,clubId:null,role:null,provider:'AIPORT_TEXT',model:'deepseek-v4-flash',maxTokens:256,policyRevision:1,providerRevision:1,estimatedIdr:50,creditUnits:0});
   if(url==='https://aiport.id/v1/models'){catalogCalls++;a.equal(opt.method,'GET');a.equal(opt.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');a.equal(opt.redirect,'error');return response({object:'list',data:[{object:'model',id:available?'deepseek-v4-flash':'other-model'}]});}
   otherCalls++;throw Error('Unexpected paid or reserve call');
  };

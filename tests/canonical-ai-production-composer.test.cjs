@@ -9,7 +9,7 @@ test('production composer accepts real skill catalog and rejects malformed or du
  a.equal(P.validCatalog({...catalog,pilotOnly:false}),false);
 });
 test('quote and persisted output are distinct contracts and recovery is task scoped',()=>{
- const q={quote:{inputDigest:'a'.repeat(64),policyRevision:1,providerRevision:2,estimatedIdr:50,provider:'AIPORT_TEXT',model:'test-model'},reviewRequired:true,estimatedOnly:true,actualBillingVerified:false};
+ const q={quote:{inputDigest:'a'.repeat(64),policyRevision:1,providerRevision:2,estimatedIdr:50,creditUnits:0,provider:'AIPORT_TEXT',model:'test-model'},reviewRequired:true,estimatedOnly:true,actualBillingVerified:false};
  a.equal(P.validQuote(q),true);a.equal(P.validQuote({...q,actualBillingVerified:true}),false);a.equal(P.validQuote({...q,quote:{...q.quote,apiKey:'fake'}}),false);
  const id='69800000-0000-4000-8000-000000000001',task='identity.playerBio';
  const r={status:'SUCCEEDED',requestId:id,task,clubId:null,estimatedIdr:50,actualBillingVerified:false,reviewRequired:true,output:{task,reviewRequired:true,sections:{bio:'Draft'}}};
@@ -31,8 +31,8 @@ test('history is scoped, metadata only and bounded',()=>{const id='69800000-0000
 
 test('media UI validates quote, own status and short-lived scoped download',()=>{
  const id='69800000-0000-4000-8000-000000000001',actor='19800000-0000-4000-8000-000000000001',club='39800000-0000-4000-8000-000000000001',task='identity.logo',digest='a'.repeat(64);
- const q={quote:{estimatedIdr:50,inputDigest:digest,mediaRevision:1,policyRevision:2,model:'gpt-image-2',mode:'TEXT_IMAGE',resolution:'1k'},estimatedOnly:true,reviewRequired:true,actualBillingVerified:false};
- a.equal(P.validMediaQuote(q),true);a.equal(P.validMediaQuote({...q,quote:{...q.quote,model:'other'}}),false);
+ const q={quote:{estimatedIdr:50,creditUnits:7,inputDigest:digest,mediaRevision:1,policyRevision:2,model:'gpt-image-2',mode:'TEXT_IMAGE',resolution:'1k'},estimatedOnly:true,reviewRequired:true,actualBillingVerified:false};
+ a.equal(P.validMediaQuote(q),true);a.equal(P.validMediaQuote({...q,quote:{...q.quote,creditUnits:-1}}),false);a.equal(P.validMediaQuote({...q,quote:{...q.quote,model:'other'}}),false);
  const r={state:'IMPORTED',requestId:id,task,clubId:club,capability:'IMAGE',estimatedIdr:50,canImport:false,assetReady:true,reviewRequired:true,actualBillingVerified:false};
  a.equal(P.validMediaStatus(r,id,task,club),true);a.equal(P.validMediaStatus(r,id,task,null),false);
  const d={requestId:id,expiresIn:60,reviewRequired:true,url:'https://vtguqdxzexxztocspakr.supabase.co/storage/v1/object/sign/gasbola-ai-private/ai-private/'+actor+'/'+id+'/'+digest+'.png?token=fake.test&download=gasbola-'+id+'.png'};

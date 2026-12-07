@@ -7,7 +7,7 @@ SELECT current_database() AS database,
  to_regclass('gasbola_private.ai_gateway_jobs') IS NOT NULL AS ai_ledger_installed,
  to_regprocedure('public.get_ai_gateway_control()') IS NOT NULL AS ai_control_rpc,
  to_regprocedure('public.list_my_ai_gateway_jobs(text,uuid,integer)') IS NOT NULL AS ai_history_rpc,
- to_regprocedure('public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer)') IS NOT NULL AS ai_reserve_rpc,
+ to_regprocedure('public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer,integer)') IS NOT NULL AS ai_reserve_rpc,
  to_regprocedure('public.claim_ai_gateway_job(uuid,uuid,text)') IS NOT NULL AS ai_claim_rpc,
  to_regprocedure('public.settle_ai_gateway_job(uuid,uuid,text,jsonb)') IS NOT NULL AS ai_settle_rpc;
 -- If all AI objects are present, separately run:

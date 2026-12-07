@@ -108,11 +108,12 @@ export function handler(env,fetcher=fetch){
    // Ensure key, provider and model are compatible before offering a quote; no network.
    buildRequest(prepared,{admitted:true,actor:user.id,task:prepared.task,version:prepared.version,clubId:prepared.clubId,requestId:'00000000-0000-4000-8000-000000000000',provider:q.provider,model:q.model,maxTokens:q.maxTokens},env);
    if(q.provider==='AIPORT_TEXT')need((await aiportModels()).includes(q.model),'AI_MODEL_UNAVAILABLE');
-   const quote={inputDigest:hash,policyRevision:q.policyRevision,providerRevision:q.providerRevision,estimatedIdr:q.estimatedIdr,provider:q.provider,model:q.model};
+   need(Number.isSafeInteger(q.creditUnits)&&q.creditUnits>=0&&q.creditUnits<=100000,'AI_POLICY_INVALID');
+   const quote={inputDigest:hash,policyRevision:q.policyRevision,providerRevision:q.providerRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits,provider:q.provider,model:q.model};
    if(isQuote)return json({quote,reviewRequired:true,estimatedOnly:true,actualBillingVerified:false});
    need(body.confirmed===true&&id(body.requestId),'AI_CONFIRMATION_REQUIRED');
    need(exact(body.quote,Object.keys(quote))&&Object.keys(quote).every(k=>body.quote[k]===quote[k]),'AI_QUOTE_CHANGED');
-   const reserved=await rpc('reserve_ai_gateway_job',{p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr});
+   const reserved=await rpc('reserve_ai_gateway_job',{p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr,p_credit_units:q.creditUnits});
    need(reserved?.requestId===body.requestId&&reserved.estimatedIdr===q.estimatedIdr,'AI_ADMISSION_MISMATCH');
    if(reserved.status!=='RESERVED')return json(await ownStatus(body.requestId));
    await executeText({prepared,requestId:body.requestId,confirmed:true,env,transport:(url,init)=>call(url,init),ledger:{

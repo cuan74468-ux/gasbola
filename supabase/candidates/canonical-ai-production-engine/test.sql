@@ -12,7 +12,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','19800000-0000-4000-8000-000000000001',true);
 SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000001","session_id":"29800000-0000-4000-8000-000000000001","is_anonymous":false}',true);
 DO $$ BEGIN
- BEGIN PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'DISABLED_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50,20);RAISE EXCEPTION 'DISABLED_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 DO $$ DECLARE q jsonb; req uuid:='69800000-0000-4000-8000-000000000090'; change jsonb:='{"kind":"GLOBAL","provider":"AIPORT_TEXT","dailyBudgetIdr":100,"maxEstimatedIdr":50,"userDailyCalls":2,"maxTokens":512}'; BEGIN
  q:=public.save_ai_gateway_control(req,0,change);
@@ -46,7 +46,7 @@ INSERT INTO gasbola_private.ai_credit_price(task_id,units) VALUES('identity.play
 SAVEPOINT credit_empty;
 SET LOCAL ROLE authenticated;
 DO $credit_empty$ BEGIN
- BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'CREDIT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'AI_CREDIT_INSUFFICIENT' THEN RAISE;END IF;END;
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50,20);RAISE EXCEPTION 'CREDIT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'AI_CREDIT_INSUFFICIENT' THEN RAISE;END IF;END;
 END $credit_empty$;
 RESET ROLE;
 ROLLBACK TO SAVEPOINT credit_empty;
@@ -55,20 +55,21 @@ SELECT gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PR
 SELECT gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PROMOTION','79800000-0000-4000-8000-000000000001','GRANT',80);
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE q jsonb; BEGIN
- IF public.quote_ai_gateway_job('identity.playerBio',null)->>'estimatedIdr'<>'50' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'model'<>'deepseek-v4-flash' THEN RAISE EXCEPTION 'QUOTE';END IF;
- BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),0,1,50);RAISE EXCEPTION 'STALE_QUOTE';EXCEPTION WHEN serialization_failure THEN NULL;END;
- q:=public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50);
+ IF public.quote_ai_gateway_job('identity.playerBio',null)->>'creditUnits'<>'20' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'estimatedIdr'<>'50' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'model'<>'deepseek-v4-flash' THEN RAISE EXCEPTION 'QUOTE';END IF;
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),0,1,50,20);RAISE EXCEPTION 'STALE_QUOTE';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50,19);RAISE EXCEPTION 'CREDIT_QUOTE_BYPASS';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ q:=public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50,20);
  IF q->>'status'<>'RESERVED' OR q->>'estimatedIdr'<>'50' THEN RAISE EXCEPTION 'RESERVE';END IF;
- IF public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50)->>'replayed'<>'true' THEN RAISE EXCEPTION 'REPLAY';END IF;
- BEGIN PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('b',64),3,1,50);RAISE EXCEPTION 'DIGEST_REUSE';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('a',64),3,1,50,20)->>'replayed'<>'true' THEN RAISE EXCEPTION 'REPLAY';END IF;
+ BEGIN PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000001','identity.playerBio',null,repeat('b',64),3,1,50,20);RAISE EXCEPTION 'DIGEST_REUSE';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  BEGIN PERFORM public.claim_ai_gateway_job('19800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000001',repeat('a',64));RAISE EXCEPTION 'CLIENT_CLAIM';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.photo',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'IMAGE_ENABLED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
- PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000002','identity.playerBio',null,repeat('b',64),3,1,50);
- BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('c',64),3,1,50);RAISE EXCEPTION 'BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.photo',null,repeat('a',64),3,1,50,20);RAISE EXCEPTION 'IMAGE_ENABLED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ PERFORM public.reserve_ai_gateway_job('69800000-0000-4000-8000-000000000002','identity.playerBio',null,repeat('b',64),3,1,50,20);
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('c',64),3,1,50,20);RAISE EXCEPTION 'BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
 SELECT set_config('request.jwt.claim.sub','19800000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000002","session_id":"29800000-0000-4000-8000-000000000002","is_anonymous":false}',true);
-DO $$ BEGIN BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'MEMBER_PILOT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
+DO $$ BEGIN BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50,20);RAISE EXCEPTION 'MEMBER_PILOT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
 RESET ROLE;
 SET LOCAL ROLE service_role;
 DO $$ DECLARE q jsonb; BEGIN
@@ -93,22 +94,22 @@ DO $history_test$ DECLARE h jsonb; BEGIN
  BEGIN PERFORM public.list_my_ai_gateway_jobs('identity.playerBio',null,21);RAISE EXCEPTION 'HISTORY_LIMIT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $history_test$;
 RESET ROLE;
-DO $$ BEGIN IF (SELECT count(*) FROM gasbola_private.ai_skill_catalog)<>32 OR (SELECT sum(estimated_idr) FROM gasbola_private.ai_gateway_jobs)<>100 OR has_function_privilege('anon','public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.ai_gateway_jobs','SELECT') OR has_table_privilege('service_role','gasbola_private.ai_gateway_jobs','UPDATE') THEN RAISE EXCEPTION 'AI_ACL_OR_BUDGET';END IF;END $$;
+DO $$ BEGIN IF (SELECT count(*) FROM gasbola_private.ai_skill_catalog)<>32 OR (SELECT sum(estimated_idr) FROM gasbola_private.ai_gateway_jobs)<>100 OR has_function_privilege('anon','public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer,integer)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.ai_gateway_jobs','SELECT') OR has_table_privilege('service_role','gasbola_private.ai_gateway_jobs','UPDATE') THEN RAISE EXCEPTION 'AI_ACL_OR_BUDGET';END IF;END $$;
 
 -- Media uses synthetic worker receipts only, never AIport or Storage.
 UPDATE gasbola_private.ai_execution_policy SET daily_budget_idr=200,user_daily_calls=4 WHERE singleton;
 INSERT INTO gasbola_private.ai_media_task_policy(task_id,mode,model_id,resolution,estimated_idr) VALUES('identity.photo','EDIT_IMAGE','gpt-image-2-img2img','1k',50);
 SET LOCAL ROLE service_role;
 DO $media_off$ BEGIN
- BEGIN PERFORM public.reserve_ai_media_job('19800000-0000-4000-8000-000000000001','29800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000003','identity.photo',null,repeat('d',64),3,0,50);RAISE EXCEPTION 'MEDIA_OFF_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM public.reserve_ai_media_job('19800000-0000-4000-8000-000000000001','29800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000003','identity.photo',null,repeat('d',64),3,0,50,40);RAISE EXCEPTION 'MEDIA_OFF_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $media_off$;
 RESET ROLE;
 UPDATE gasbola_private.ai_media_policy SET enabled=true,daily_budget_idr=50,revision=1 WHERE singleton;
 SET LOCAL ROLE service_role;
 DO $media_test$ DECLARE actor uuid:='19800000-0000-4000-8000-000000000001'; sess uuid:='29800000-0000-4000-8000-000000000001'; req uuid:='69800000-0000-4000-8000-000000000003'; h text:=repeat('d',64); q jsonb; asset text; lease uuid:=gen_random_uuid(); old_lease uuid; BEGIN
- q:=public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50);
- IF q->>'state'<>'RESERVED' OR public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50)->>'replayed'<>'true' THEN RAISE EXCEPTION 'MEDIA_RESERVE';END IF;
- BEGIN PERFORM public.reserve_ai_media_job(actor,sess,gen_random_uuid(),'identity.photo',null,h,3,1,50);RAISE EXCEPTION 'MEDIA_BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ q:=public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50,40);
+ IF q->>'state'<>'RESERVED' OR public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50,40)->>'replayed'<>'true' THEN RAISE EXCEPTION 'MEDIA_RESERVE';END IF;
+ BEGIN PERFORM public.reserve_ai_media_job(actor,sess,gen_random_uuid(),'identity.photo',null,h,3,1,50,40);RAISE EXCEPTION 'MEDIA_BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  q:=public.claim_ai_media_job(actor,req,h);
  IF q->>'admitted'<>'true' OR q->>'mode'<>'EDIT_IMAGE' OR public.claim_ai_media_job(actor,req,h)->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_CLAIM';END IF;
  PERFORM public.transition_ai_media_job(actor,req,'RECEIPT','{"providerJobId":"job_test1234"}');
@@ -123,7 +124,7 @@ DO $media_test$ DECLARE actor uuid:='19800000-0000-4000-8000-000000000001'; sess
  IF public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path',asset,'digest',h,'mime','image/png','bytes',12,'lease',lease))->>'state'<>'IMPORTED' THEN RAISE EXCEPTION 'MEDIA_COMMIT';END IF;
 END $media_test$;
 RESET ROLE;
-DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_media_job(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('service_role','gasbola_private.ai_media_jobs','UPDATE') THEN RAISE EXCEPTION 'MEDIA_ACL';END IF;END $media_acl$;
+DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_media_job(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer,integer)','EXECUTE') OR has_table_privilege('service_role','gasbola_private.ai_media_jobs','UPDATE') THEN RAISE EXCEPTION 'MEDIA_ACL';END IF;END $media_acl$;
 
 
 

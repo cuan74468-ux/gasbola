@@ -11,9 +11,9 @@ export function mediaLedger(rpc,{actor,requestId,sessionId,clubId,task,version,c
  const transition=async(action,data)=>rpc('transition_ai_media_job',{p_actor:actor,p_request:requestId,p_action:action,p_data:data},true);
  const state=async(action,data,expected)=>{const r=await transition(action,data);need(plain(r)&&r.state===expected&&r.actualBillingVerified===false);return r};
  return Object.freeze({
-  async reserve({policyRevision,mediaRevision,estimatedIdr}){
-   need(Number.isSafeInteger(policyRevision)&&policyRevision>=0&&Number.isSafeInteger(mediaRevision)&&mediaRevision>=0&&Number.isSafeInteger(estimatedIdr)&&estimatedIdr>0&&estimatedIdr<=1000000);
-   const r=await rpc('reserve_ai_media_job',{p_actor:actor,p_session:sessionId,p_request:requestId,p_task:task,p_club:clubId,p_digest:inputDigest,p_policy_revision:policyRevision,p_media_revision:mediaRevision,p_estimate:estimatedIdr},true);
+  async reserve({policyRevision,mediaRevision,estimatedIdr,creditUnits}){
+   need(Number.isSafeInteger(policyRevision)&&policyRevision>=0&&Number.isSafeInteger(mediaRevision)&&mediaRevision>=0&&Number.isSafeInteger(estimatedIdr)&&estimatedIdr>0&&estimatedIdr<=1000000&&Number.isSafeInteger(creditUnits)&&creditUnits>=0&&creditUnits<=100000);
+   const r=await rpc('reserve_ai_media_job',{p_actor:actor,p_session:sessionId,p_request:requestId,p_task:task,p_club:clubId,p_digest:inputDigest,p_policy_revision:policyRevision,p_media_revision:mediaRevision,p_estimate:estimatedIdr,p_credit_units:creditUnits},true);
    need(plain(r)&&r.requestId===requestId&&states.includes(r.state)&&typeof r.replayed==='boolean');return r;
   },
   async claim(x){

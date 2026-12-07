@@ -63,7 +63,8 @@ export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  // Pure validation only, no AIport POST or upload at quote time.
  mediaRequest(prepared,{...scope,admitted:true,provider:'AIPORT_MEDIA'},env);
  const store=privateMediaStore(env,fetcher,scope);await store.checkReady();
- const estimate={inputDigest,policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,model:q.model,mode:q.mode,resolution:q.resolution};
+ need(Number.isSafeInteger(q.creditUnits)&&q.creditUnits>=0&&q.creditUnits<=100000,'AI_POLICY_INVALID');
+ const estimate={inputDigest,policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits,model:q.model,mode:q.mode,resolution:q.resolution};
  if(quote)return {quote:estimate,estimatedOnly:true,reviewRequired:true,actualBillingVerified:false};
  need(body.confirmed===true,'AI_CONFIRMATION_REQUIRED');
  need(exact(body.quote,Object.keys(estimate))&&Object.keys(estimate).every(k=>body.quote[k]===estimate[k]),'AI_QUOTE_CHANGED');

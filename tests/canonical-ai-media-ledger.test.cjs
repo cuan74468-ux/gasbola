@@ -5,13 +5,13 @@ const scope={actor,sessionId,requestId,clubId:null,task:'identity.photo',version
 test('worker ledger adapter binds actor, request, receipt, digest and RPC service role',async()=>{
  const {mediaLedger}=await import('../supabase/functions/_shared/ai-media-ledger.mjs');let calls=[],state='RESERVED';
  const rpc=async(name,args,worker)=>{a.equal(worker,true);a.equal(args.p_actor,actor);a.equal(args.p_request,requestId);calls.push(name);
- if(name==='reserve_ai_media_job'){a.equal(args.p_session,sessionId);a.equal(args.p_digest,scope.inputDigest);return {state,requestId,replayed:false}}
+ if(name==='reserve_ai_media_job'){a.equal(args.p_session,sessionId);a.equal(args.p_digest,scope.inputDigest);a.equal(args.p_credit_units,10);return {state,requestId,replayed:false}}
  if(name==='claim_ai_media_job'){state='SUBMITTING';return {...scope,admitted:true,provider:'AIPORT_MEDIA'}}
  const data=args.p_data;switch(args.p_action){case 'RECEIPT':a.equal(data.providerJobId,'job_test1234');state='PENDING';break;case 'IMPORT_CLAIM':state='IMPORTING';return {admitted:true,actor,requestId,providerJobId:'job_test1234',capability:'IMAGE',lease:data.lease};case 'IMPORT_COMMIT':state='IMPORTED';break;default:throw Error('unexpected')}
  return {state,actualBillingVerified:false}};
  const l=mediaLedger(rpc,scope),x={actor,requestId};
  await a.rejects(l.claim({...x,actor:sessionId,task:scope.task,clubId:null,inputDigest:scope.inputDigest}),/FORBIDDEN/);a.equal(calls.length,0);
- await l.reserve({policyRevision:2,mediaRevision:1,estimatedIdr:50});
+ await l.reserve({policyRevision:2,mediaRevision:1,estimatedIdr:50,creditUnits:10});
  await l.claim({...x,task:scope.task,clubId:null,inputDigest:scope.inputDigest});
  await l.recordProviderJob({...x,providerJobId:'job_test1234'});
  a.equal((await l.importClaim(x)).providerJobId,'job_test1234');
