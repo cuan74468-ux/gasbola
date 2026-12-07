@@ -1,5 +1,7 @@
 # GASBOLA — HANDOFF INDUK LINTAS SESI
 
+> **Pembaruan ancestry 7 Desember:** seluruh 72 head branch non-main sudah tercakup main. Workflow visual ditargetkan ke main; tidak ada penghapusan fisik. Baca checkpoint terbaru [STATUS](STATUS.md) dan register konsolidasi, jangan mengulang merge. Cleanup memerlukan verifikasi deployment/protection dan kemampuan DELETE resmi.
+
 > **Checkpoint aktif 7 Desember 2026:** baca [STATUS](STATUS.md) terlebih dahulu. Main sudah mencakup seluruh hasil PR merged; PR #137, #136, #139 sudah merged. CI main baseline PASS. PR #91 dan cabang migrasi bukan jalur pengembangan aktif. Bagian historis di bawah dipertahankan sebagai arsip, bukan perintah ulang. Gunakan main sebagai referensi; jangan mengulang migrasi atau mengaktifkan provider/cutover tanpa verifikasi dan persetujuan.
 
 Checkpoint historis: 5 Desember 2026 WIB. Checkpoint aktif lihat catatan di atas. Dokumen operasional hidup, bukan masterplan produk baru.

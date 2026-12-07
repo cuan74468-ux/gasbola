@@ -1,3 +1,10 @@
+# Checkpoint rekonsiliasi ancestry — 7 Desember 2026 WIB
+
+- Commit [317e7cb](https://github.com/cuan74468-ux/gasbola/commit/317e7cb750956e1db256a97b81edc0933440b953) menyimpan 27 head PR yang sebelumnya terintegrasi melalui squash/rebase sebagai parent tambahan, dengan tree identik dengan main sebelumnya. Seluruh 27 perbandingan ulang ahead_by=0 dan merge-base identik dengan head branch. 45 head lainnya sudah ancestor main sebelumnya dan tetap tercakup melalui first parent. Seluruh 72 branch non-main memenuhi kriteria ancestry pada audit ini.
+- Workflow visual existing dipindahkan dari branch migrasi lama ke main melalui [820bbd0](https://github.com/cuan74468-ux/gasbola/commit/820bbd0b65f112eb6ae1250b5e322b52ab4a17a5); isi job, path trigger, permissions dan workflow_dispatch tetap sama. Verifikasi run terbaru sebelum cleanup.
+- Branch fisik masih 73. Jangan hapus sebelum exact SHA, protection/ruleset, PR terbuka, workflow dan deployment diverifikasi ulang. API deployment/protection dan operasi DELETE belum tersedia melalui konektor. Tidak ada penghapusan, perubahan source aplikasi, Supabase, billing atau force push.
+- Repo publik: jangan menaruh rahasia, data pengguna, backup atau dokumen privat di Git; pembersihan branch tidak menghapus riwayat commit, PR atau salinan publik. Audit privasi penuh belum dilakukan.
+
 # Checkpoint konsolidasi repository — 7 Desember 2026 WIB
 
 **Baseline kode terverifikasi:** `839bd0edef4a9dbd76c203d0f99eeacb2f13e14e` (PR [#137](https://github.com/cuan74468-ux/gasbola/pull/137) merged; [CI main PASS](https://github.com/cuan74468-ux/gasbola/actions/runs/47770578791)). PR #136 dan #139 juga merged. Tidak ada PR atau issue terbuka pada audit.

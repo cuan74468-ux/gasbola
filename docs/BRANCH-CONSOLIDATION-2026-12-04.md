@@ -93,3 +93,9 @@ Baseline 839bd0edef4a9dbd76c203d0f99eeacb2f13e14e; 73 branch, 0 PR terbuka. 45 a
 | `release/supabase-matchday-uat` | `e2aa9bbe2c74061c05fefedd51c6ef29d8f0801e` | PR #118 merged; merge SHA `ec7a000219710e95346222036b672fcaa7ba81c7` ancestor main; tahan (ahead_by > 0) |
 | `release/v1.9.33-club-photos` | `c5d243ace08fc3e1bbf620045ae94c7e3707283d` | Ancestry langsung; kandidat cleanup setelah recheck |
 | `test/journal-full-route-coverage` | `424347819f13b19142de4449bf1dd4946f2b0605` | PR #116 merged; merge SHA `47a9b827cf8ca227aadbbccdec0c02e9d764c86f` ancestor main; tahan (ahead_by > 0) |
+
+## Rekonsiliasi ancestry lanjutan — 7 Desember 2026
+
+- `317e7cb750956e1db256a97b81edc0933440b953`: main sebelumnya sebagai first parent, 27 head PR merged sebagai parent tambahan. Tree identik; 27/27 compare ulang ahead_by=0 dan merge-base=head. 45 head lain tetap ancestor via first parent. Semua 72 head non-main pada tabel checkpoint sebelumnya kini kandidat berdasarkan ancestry; alasan tahan karena ahead_by>0 sudah tidak berlaku.
+- `820bbd0b65f112eb6ae1250b5e322b52ab4a17a5`: workflow visual existing sekarang menargetkan main, bukan branch migrasi. Verifikasi CI dan dependensi deployment sebelum menghapus branch migrasi maupun branch lain.
+- Tidak ada penghapusan. Pertahankan main; validasi ulang tabel SHA historis dan seluruh gate sebelum cleanup resmi. Jangan menyamakan kandidat ancestry dengan izin penghapusan final. Tidak ada perubahan source aplikasi atau database.
