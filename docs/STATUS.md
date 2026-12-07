@@ -663,3 +663,7 @@ Implemented candidate RPC and client integration for bounded profile/logo JPEG t
 ## SYS-04/08 identity media release-gate hardening — 2026-12-07
 
 Isolated PostgreSQL job of 47789811999 passed including candidate apply/test/rollback; application CI was still running at time of this change. Added independent readback of revision and bytes after media write (not just mutation receipt), pending-club local-only editor guard, and enabled-adapter tests covering legacy fallback, tombstone, stale conflict, account/club/role checks, read-only and demo, mismatched responses and ambiguous transport. Candidate remains disabled in production. No live database change. New CI required; server byte-envelope checks are not full JPEG decode. Need explicit approval for installation and activation, then real-account cross-device UAT.
+
+## Identity media compatibility regression — 2026-12-07
+
+CI 47789811999 completed both jobs successfully. CI 47790270703 isolated SQL PASS but enabled adapter test exposed two pre-existing over-escaped legacy object-name regex literals in canonical media reader. Fixed exact literal-dot matching in both paths, retained anchored hash/extension validation, added negative filename tests. Visual artifact upload failed downstream because the unit-test failure prevented screenshot generation, not a demonstrated dashboard regression. No production activation; repeat full CI before installation.

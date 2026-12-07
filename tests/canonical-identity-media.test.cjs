@@ -4,14 +4,14 @@ const uuid=n=>'35700000-0000-4000-8000-'+String(n).padStart(12,'0'),user=uuid(1)
 const jpeg=Buffer.from('ffd8'+'ab'.repeat(20)+'ffd9','hex').toString('base64');
 const old=Buffer.from('ffd8'+'cd'.repeat(20)+'ffd9','hex');
 const migrated='legacy-regular-'+'a'.repeat(64)+'.jpg';
-function harness({enabled=true,writable=true,demo=false,role='OWNER',legacy=true,clubStatus='APPROVED'}={}){
+function harness({enabled=true,writable=true,demo=false,role='OWNER',legacy=true,clubStatus='APPROVED',legacyName=migrated}={}){
  let actor=user,corruptReceipt=false,corruptReadback=false,readAfterWrite=false,offline=false,rows=new Map(),calls=[];
  const snap={contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo,clubs:[{id:club,role,status:clubStatus,member_status:clubStatus,membership_id:uuid(4),demo}],profile:null,players:[],agendas:[],seasons:[],attendance:[]};
  const receipt=(kind,target)=>({contract:'GASBOLA_IDENTITY_MEDIA_V1',kind,subjectId:target,...(rows.get(kind+target)||{revision:0,jpeg:null})});
  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},rpc:async(name,args)=>{
   calls.push([name,args]);
   if(name==='get_original_workspace_rows')return {data:snap};
-  if(name==='get_migrated_media')return {data:legacy?[{kind:args.p_club?'CLUB':'PROFILE',clubId:args.p_club,seasonId:null,teamSlot:null,objectName:migrated}]:[]};
+  if(name==='get_migrated_media')return {data:legacy?[{kind:args.p_club?'CLUB':'PROFILE',clubId:args.p_club,seasonId:null,teamSlot:null,objectName:legacyName}]:[]};
   const {p_kind:kind,p_club:c,p_revision:rev,p_jpeg:image}=args,target=c||actor,key=kind+target;
   if(name==='get_identity_media'){const r=receipt(kind,target);if(corruptReadback&&readAfterWrite)r.jpeg=jpeg===r.jpeg?null:jpeg;return {data:r}}
   if(name==='save_identity_media'){const before=receipt(kind,target);if(rev!==before.revision)return {error:{code:'40001'}};rows.set(key,{revision:rev+1,jpeg:image});readAfterWrite=true;if(offline)throw Error('offline');const r=receipt(kind,target);if(corruptReceipt)r.subjectId=other;return {data:r}}
@@ -51,3 +51,5 @@ test('receipt or readback mismatch and ambiguous transport cannot be treated as 
  await a.rejects(h.api.identityMediaWrite('PROFILE',undefined,0,jpeg),/offline/);
  a.deepEqual(await h.api.identityMediaState('PROFILE'),{revision:1,jpeg});
 });
+
+test('canonical legacy fallback accepts only the exact migrated JPEG object name',async()=>{for(const legacyName of ['legacy-regular-'+'a'.repeat(64)+'Xjpg','legacy-regular-'+'a'.repeat(64)+'.png','legacy-regular-'+'a'.repeat(64)+'\\Xjpg','other/'+migrated]){const h=harness({legacyName});await h.api.readOriginalWorkspace();await a.rejects(h.api.identityMediaState('PROFILE'),/INVALID_WORKSPACE_RESPONSE/);a.equal(h.calls.filter(x=>x[0]==='download').length,0)}});

@@ -328,7 +328,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!identityOnly||config.originalReadOnly!==true||!originalScope)throw Error('FORBIDDEN');
   const scope=originalScope;if(kind==='MEMBER_PROFILE'){
    if(!config.originalParityExtensionCandidate||scope.demo) return null;const pref=scope.rows.extension?.photoPreferences?.find(z=>z.playerId===subject&&z.visible===true);if(!pref||!scope.clubs.includes(pref.clubId))return null;
-   const result=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_original_member_photo',{p_club:pref.clubId,p_player:subject})});if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');if(!result?.objectName)return null;if(!/^legacy-regular-[a-f0-9]{64}\\.jpg$/.test(result.objectName))throw Error('INVALID_MEDIA');
+   const result=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_original_member_photo',{p_club:pref.clubId,p_player:subject})});if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');if(!result?.objectName)return null;if(!/^legacy-regular-[a-f0-9]{64}\.jpg$/.test(result.objectName))throw Error('INVALID_MEDIA');
    const file=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(result.objectName)});if(originalScope!==scope||file?.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');return file;
   }
   if(!['PROFILE','CLUB'].includes(kind))return null;
@@ -336,7 +336,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const rows=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_migrated_media',{p_club:club})});
   if(originalScope!==scope||!Array.isArray(rows)||rows.length>160)throw Error('INVALID_WORKSPACE_RESPONSE');
   const match=rows.filter(r=>r?.kind===kind&&(kind==='PROFILE'?r.clubId===null:r.clubId===club)&&r.seasonId===null&&r.teamSlot===null);
-  if(!match.length)return null;if(match.length!==1||!/^legacy-regular-[a-f0-9]{64}\\.jpg$/.test(match[0].objectName))throw Error('INVALID_WORKSPACE_RESPONSE');
+  if(!match.length)return null;if(match.length!==1||!/^legacy-regular-[a-f0-9]{64}\.jpg$/.test(match[0].objectName))throw Error('INVALID_WORKSPACE_RESPONSE');
   const file=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.storage.from('gasbola-media').download(match[0].objectName)});
   if(originalScope!==scope||!file||file.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');return file;
  }
