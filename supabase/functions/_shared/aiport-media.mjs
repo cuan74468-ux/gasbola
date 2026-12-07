@@ -78,3 +78,46 @@ export async function submitMedia({prepared,requestId,confirmed,ledger,env,trans
  await ledger.recordProviderJob({actor:prepared.actor,requestId,providerJobId});
  return {state:'PENDING',reviewRequired:true};
 }
+
+// Import worker contract: receipt must be loaded by a trusted ledger; never take URL from a browser.
+// Enforce the existing private asset contract's 8 MiB ceiling. This is header/signature
+// validation, not full decoding or malware scanning; the storage/publication gate remains closed.
+const MAX_ASSET=8*1024*1024;
+const hex=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
+const starts=(bytes,signature,offset=0)=>signature.every((v,i)=>bytes[offset+i]===v);
+export function mediaType(bytes,mime,capability){
+ need(bytes instanceof Uint8Array&&bytes.length>=12&&bytes.length<=MAX_ASSET,'MEDIA_SIZE_INVALID');
+ if(capability==='IMAGE'){
+  if(mime==='image/png'&&starts(bytes,[137,80,78,71,13,10,26,10]))return 'png';
+  if(mime==='image/jpeg'&&starts(bytes,[255,216,255]))return 'jpg';
+  if(mime==='image/webp'&&starts(bytes,[82,73,70,70])&&starts(bytes,[87,69,66,80],8))return 'webp';
+ }
+ if(capability==='VIDEO'&&mime==='video/mp4'&&starts(bytes,[102,116,121,112],4))return 'mp4';
+ throw Error('MEDIA_TYPE_INVALID');
+}
+export async function importMediaResult({actor,requestId,ledger,env,fetcher=fetch,store}){
+ need(uuid(actor)&&uuid(requestId),'MEDIA_ADMISSION_REQUIRED');
+ const r=await ledger.importClaim({actor,requestId});
+ if(r?.admitted!==true)return {state:r?.state||'NOT_ADMITTED',replayed:true};
+ need(r.actor===actor&&r.requestId===requestId&&job(r.providerJobId)&&['IMAGE','VIDEO'].includes(r.capability),'MEDIA_ADMISSION_REQUIRED');
+ // Re-poll known receipt; no paid POST. No result URL accepted from client.
+ const req=pollRequest(r.providerJobId,env),pr=await fetcher(req.url,{...req.init,signal:AbortSignal.timeout(25000)});
+ const boundedRead=async(res,max)=>{
+  need(res.body,'MEDIA_PROVIDER_INVALID');
+  const length=res.headers.get('content-length');if(length!==null)need(/^[0-9]+$/.test(length)&&Number(length)<=max,'MEDIA_SIZE_INVALID');
+  const reader=res.body.getReader(),chunks=[];let n=0;
+  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;need(n<=max,'MEDIA_SIZE_INVALID');chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+  const out=new Uint8Array(n);let off=0;for(const v of chunks){out.set(v,off);off+=v.byteLength}return out;
+ };
+ const result=pollResult(r.providerJobId,pr.status,new TextDecoder('utf-8',{fatal:true}).decode(await boundedRead(pr,32000)));
+ if(result.state!=='READY_TO_IMPORT'){await ledger.deferImport({actor,requestId,state:result.state});return {state:result.state}}
+ const response=await fetcher(result.resultUrl,{method:'GET',redirect:'error',signal:AbortSignal.timeout(25000),headers:{Accept:r.capability==='IMAGE'?'image/png,image/jpeg,image/webp':'video/mp4'}});
+ need(response.status===200,'MEDIA_DOWNLOAD_FAILED');
+ const mime=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase(),bytes=await boundedRead(response,MAX_ASSET),extension=mediaType(bytes,mime,r.capability),digest=await hex(bytes);
+ const path='ai-private/'+actor+'/'+requestId+'/'+digest+'.'+extension;
+ // Store adapter must use private bucket, no overwrite, and verify content readback.
+ const evidence=await store.putImmutable({path,bytes,mime,digest});
+ need(evidence?.verified===true&&evidence.path===path&&evidence.digest===digest&&evidence.bytes===bytes.byteLength&&evidence.mime===mime,'MEDIA_STORAGE_UNVERIFIED');
+ await ledger.commitImport({actor,requestId,path,digest,mime,bytes:bytes.byteLength});
+ return {state:'IMPORTED',reviewRequired:true,actualBillingVerified:false};
+}

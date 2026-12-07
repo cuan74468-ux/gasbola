@@ -31,3 +31,13 @@ test('asynchronous result receipt and poll are fenced, no arbitrary output URLs'
  a.equal((await G.submitMedia({prepared:p,requestId,confirmed:true,ledger,env,transport})).state,'PENDING');a.equal(receipt.providerJobId,job);await G.submitMedia({prepared:p,requestId,confirmed:true,ledger,env,transport});a.equal(calls,1);
  claimed=false;ledger.recordProviderJob=async()=>{throw Error('db unavailable')};await a.rejects(G.submitMedia({prepared:p,requestId,confirmed:true,ledger,env,transport}));await G.submitMedia({prepared:p,requestId,confirmed:true,ledger,env,transport});a.equal(calls,2);
 });
+
+test('private media import validates bounded bytes, never forwards bearer and commits only verified storage',async()=>{
+ const G=await import('../supabase/functions/_shared/aiport-media.mjs'),job='job_01HX1234',png=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0]);let saved,committed,fetches=0;
+ const ledger={importClaim:async()=>({admitted:true,actor,requestId,providerJobId:job,capability:'IMAGE'}),commitImport:async x=>{committed=x},deferImport:async()=>{throw Error('unexpected')}};
+ const fetcher=async(url,opts)=>{fetches++;if(url==='https://aiport.id/v1/jobs/'+job){a.equal(opts.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');return new Response(JSON.stringify({job_id:job,status:'done',result_url:'https://uploads.aiport.id/results/a.png'}),{status:200})}a.equal(url,'https://uploads.aiport.id/results/a.png');a.equal(opts.headers.Authorization,undefined);a.equal(opts.redirect,'error');return new Response(png,{status:200,headers:{'Content-Type':'image/png'}})};
+ const store={putImmutable:async x=>{saved=x;return {verified:true,path:x.path,digest:x.digest,bytes:x.bytes.length,mime:x.mime}}};
+ a.equal((await G.importMediaResult({actor,requestId,ledger,env,fetcher,store})).state,'IMPORTED');a.equal(fetches,2);a.match(saved.path,/^ai-private\//);a.equal(committed.digest,saved.digest);
+ a.throws(()=>G.mediaType(png,'image/jpeg','IMAGE'));a.throws(()=>G.mediaType(new Uint8Array(8*1024*1024+1),'image/png','IMAGE'));
+ committed=null;await a.rejects(G.importMediaResult({actor,requestId,ledger,env,fetcher,store:{putImmutable:async()=>({verified:false})}}),/MEDIA_STORAGE_UNVERIFIED/);a.equal(committed,null);
+});
