@@ -37,6 +37,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  const guestActions=new Set(['guest.configure','guest.apply','guest.withdraw','guest.review','guest.remove']);
  journalNames.add('manage_club_agenda_guest');
  journalNames.add('save_canonical_club_defaults');
+ journalNames.add('save_canonical_player_bio');
  const journalEnabled=()=>config.originalWriteCandidate===true&&config.originalMatchdayPilot===true&&config.originalServerRecoveryCandidate===true;
  function journalReply(data){
   if(!data||Object.keys(data).sort().join(',')!=='contract,operation,requestId,status'||data.contract!=='GASBOLA_MATCHDAY_RECOVERY_V1'||!['NONE','PENDING','COMMITTED','FAILED','CANCELLED'].includes(data.status)||(data.status==='NONE'?(data.requestId!==null||data.operation!==null):(!uuid(data.requestId)||!journalNames.has(data.operation))))throw Error('INVALID_RESPONSE');
@@ -144,9 +145,11 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const journalFinance=journalEnabled()&&config.originalFinanceCandidate===true&&financeActions.has(payload?.action);
   const journalGuest=journalEnabled()&&config.originalGuestCandidate===true&&guestActions.has(payload?.action);
   const journalSettings=journalEnabled()&&config.originalClubDefaultsCandidate===true&&payload?.action==='club.settings';
-  if(!directInvite&&!journalFinance&&!journalGuest&&!journalSettings&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
+  const journalBio=journalEnabled()&&config.originalPlayerBioCandidate===true&&payload?.action==='profile.bio';
+  if(!directInvite&&!journalFinance&&!journalGuest&&!journalSettings&&!journalBio&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
   if(scope.serverRecovery?.blocked||originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');
-  const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch,{atomicGame:config.originalAtomicGameCandidate===true,atomicSeason:config.originalAtomicSeasonCandidate===true,atomicEdit:config.originalAtomicEditCandidate===true,canonicalSettings:journalSettings});if(!originalWriteNames.has(call.name)&&!(journalSettings&&call.name==='save_canonical_club_defaults')&&!(call.name==='create_club_internal_game_atomic'&&config.originalAtomicGameCandidate===true)&&!(call.name==='create_club_season_atomic'&&config.originalAtomicSeasonCandidate===true)&&!(call.name==='edit_club_internal_game_atomic'&&config.originalAtomicEditCandidate===true)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
+  const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch,{atomicGame:config.originalAtomicGameCandidate===true,atomicSeason:config.originalAtomicSeasonCandidate===true,atomicEdit:config.originalAtomicEditCandidate===true,canonicalSettings:journalSettings,canonicalBio:journalBio});if(!originalWriteNames.has(call.name)&&!(journalBio&&call.name==='save_canonical_player_bio')&&!(journalSettings&&call.name==='save_canonical_club_defaults')&&!(call.name==='create_club_internal_game_atomic'&&config.originalAtomicGameCandidate===true)&&!(call.name==='create_club_season_atomic'&&config.originalAtomicSeasonCandidate===true)&&!(call.name==='edit_club_internal_game_atomic'&&config.originalAtomicEditCandidate===true)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
+  if(journalBio&&call.name!=='save_canonical_player_bio'||call.name==='save_canonical_player_bio'&&!journalBio)throw Error('RPC_NOT_ALLOWED');
   if(journalSettings&&call.name!=='save_canonical_club_defaults'||call.name==='save_canonical_club_defaults'&&!journalSettings)throw Error('RPC_NOT_ALLOWED');
   if(journalGuest&&call.name!=='manage_club_agenda_guest'||call.name==='manage_club_agenda_guest'&&!journalGuest)throw Error('RPC_NOT_ALLOWED');
   if(directInvite&&call.name!=='rotate_club_invite'||journalFinance&&call.name!=='manage_club_finance'||call.name==='manage_club_finance'&&!journalFinance)throw Error('RPC_NOT_ALLOWED');
@@ -294,6 +297,12 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const ownGuests=unwrap(await client.from('agenda_guests').select('id,club_id,agenda_id,display_name,position,status,revision').eq('user_id',user.id).order('id',{ascending:true}).limit(501));if(!Array.isArray(ownGuests)||ownGuests.length>500||ownGuests.some(g=>!uuid(g.id)||!uuid(g.club_id)||!uuid(g.agenda_id)||!revision(g.revision)))throw Error('INVALID_WORKSPACE_RESPONSE');d.ownGuests=ownGuests;
   d.guestOffers=[];d.guestApplicationAgendas=[];
   const agendaIds=[...new Set(ownGuests.map(g=>g.agenda_id))];for(let i=0;i<agendaIds.length;i+=50){const chunk=agendaIds.slice(i,i+50),rows=unwrap(await client.from('club_agendas').select('id,club_id,starts_at,venue,status').in('id',chunk).limit(51));if(!Array.isArray(rows)||rows.length>50||rows.some(a=>!chunk.includes(a.id)||!ownGuests.some(g=>g.agenda_id===a.id&&g.club_id===a.club_id)))throw Error('INVALID_WORKSPACE_RESPONSE');d.guestApplicationAgendas.push(...rows)}
+ }
+ if(journalEnabled()&&config.originalPlayerBioCandidate===true&&d.demo===false){
+  const q=unwrap(await client.rpc('get_canonical_player_bio'));
+  const valid=b=>b&&Object.keys(b).sort().join(',')==='age,bio,foot,heightCm,playingStyle'&&(b.age===null||Number.isSafeInteger(b.age)&&b.age>=13&&b.age<=100)&&(b.heightCm===null||Number.isSafeInteger(b.heightCm)&&b.heightCm>=100&&b.heightCm<=250)&&['','LEFT','RIGHT','BOTH'].includes(b.foot)&&typeof b.playingStyle==='string'&&b.playingStyle.length<=100&&typeof b.bio==='string'&&b.bio.length<=500;
+  if(q?.contract!=='GASBOLA_PLAYER_BIO_V1'||q.userId!==user.id||(q.bio!==null&&(!d.profile||!valid(q.bio))))throw Error('INVALID_WORKSPACE_RESPONSE');
+  d.playerBio=q.bio;
  }
  if(journalEnabled()&&config.originalClubDefaultsCandidate===true&&d.demo===false){
   const q=unwrap(await client.rpc('get_canonical_club_defaults'));

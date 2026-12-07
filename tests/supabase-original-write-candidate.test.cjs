@@ -195,3 +195,23 @@ test('canonical club defaults are scoped, journaled and never rewrite admission'
   a.equal(calls.some(x=>x[0]==='save_canonical_club_defaults'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
  }
 });
+
+test('canonical biography uses own identity revision and never dispatches a direct write',async()=>{
+ const bio={age:23,heightCm:175,foot:'RIGHT',playingStyle:'Playmaker',bio:'Suka sepak bola.'};
+ for(const variant of ['regular','no-club','demo','disabled','wrong-actor','bad-response','extra-field','no-profile','null-bio']){
+  const data=snapshot(variant==='demo');
+  if(variant==='no-club'){data.clubs=[];data.players=[];data.agendas=[];data.attendance=[];}
+  if(variant==='no-profile')data.profile=null;
+  const calls=[],storage=memoryStorage(),status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const result={contract:'GASBOLA_PLAYER_BIO_V1',userId:variant==='wrong-actor'?uuid(99):user,bio:variant==='bad-response'?{...bio,age:12}:['null-bio','no-profile'].includes(variant)?null:bio};
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:structuredClone(data)};if(n==='get_canonical_player_bio')return {data:result};if(n==='matchday_recovery_inspect')return {data:status()};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:status(args.p_args.p_request,n.endsWith('reserve')?'PENDING':'COMMITTED',args.p_rpc)};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalPlayerBioCandidate:variant!=='disabled'},url,storage});
+  if(['wrong-actor','bad-response'].includes(variant)){await a.rejects(api.readOriginalWorkspace(),/INVALID_WORKSPACE_RESPONSE/);continue}
+  const v=await api.readOriginalWorkspace(),p=cmd('profile.bio',v.epoch,{clubId:'',bio:variant==='extra-field'?{...bio,userId:uuid(99)}:bio});
+  if(['regular','no-club','null-bio'].includes(variant)){
+   a.deepEqual(v.rows.playerBio,result.bio);await api.mutateOriginal(p);
+   const w=calls.filter(x=>['matchday_recovery_reserve','matchday_recovery_execute'].includes(x[0]));a.equal(w.length,2);a.equal(w[0][1].p_rpc,'save_canonical_player_bio');a.deepEqual(w[0][1],w[1][1]);a.deepEqual(w[0][1].p_args,{p_request:req,p_revision:3,p_bio:bio});
+  }else{await a.rejects(api.mutateOriginal(p),/FORBIDDEN|MATCHDAY_PILOT_SCOPE|UNMAPPED_LEGACY_FIELD/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false)}
+  a.equal(calls.some(x=>x[0]==='save_canonical_player_bio'),false);
+  a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
+ }
+});
