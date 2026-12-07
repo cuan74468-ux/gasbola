@@ -96,3 +96,5 @@ test('planned internal agenda edit preserves preparation and uses atomic revisio
  a.equal(compileRaw({...p,agendaPlan:null},c,{atomicEdit:true}).args.p_teams,null);
  c.club.role='MEMBER';a.throws(()=>compileRaw(p,c,{atomicEdit:true}),/FORBIDDEN/);
 });
+
+test('invite-only admission explicitly rotates a current owner code even when previously closed',()=>{const c=fixture();c.club.revision=12;c.club.admission_mode='CLOSED';const inv=compile(cmd('club.invite.rotate',{mode:'INVITE'}),c);a.equal(inv.args.p_mode,'INVITE');a.equal(inv.args.p_revision,12);a.throws(()=>compile(cmd('club.invite.rotate',{mode:'CLOSED'}),c),/FORBIDDEN/);c.club.role='MEMBER';a.throws(()=>compile(cmd('club.invite.rotate',{mode:'INVITE'}),c),/FORBIDDEN/)});

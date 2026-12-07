@@ -135,19 +135,33 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalMatchdayPilot!==true)throw Error('MIGRATION_READ_ONLY');
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
   const scope=originalScope;if(!scope||scope.demo||!scope.rows||!globalThis.GasbolaLegacyBridge)throw Error('FORBIDDEN');
-  if(!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
+  const directInvite=payload?.action==='club.invite.rotate'&&journalEnabled()&&config.originalOnboardingCandidate===true&&config.originalInviteCandidate===true&&config.originalRequestStatus===true;
+  if(!directInvite&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
   if(scope.serverRecovery?.blocked||originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');
   const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch,{atomicGame:config.originalAtomicGameCandidate===true,atomicSeason:config.originalAtomicSeasonCandidate===true,atomicEdit:config.originalAtomicEditCandidate===true});if(!originalWriteNames.has(call.name)&&!(call.name==='create_club_internal_game_atomic'&&config.originalAtomicGameCandidate===true)&&!(call.name==='create_club_season_atomic'&&config.originalAtomicSeasonCandidate===true)&&!(call.name==='edit_club_internal_game_atomic'&&config.originalAtomicEditCandidate===true)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
-  if(journalEnabled()&&(!journalNames.has(call.name)||(onboardingRpc.has(call.name)&&config.originalOnboardingCandidate!==true)))throw Error('MATCHDAY_JOURNAL_SCOPE');
+  if(directInvite&&call.name!=='rotate_club_invite')throw Error('RPC_NOT_ALLOWED');
+  if(journalEnabled()&&!directInvite&&(!journalNames.has(call.name)||(onboardingRpc.has(call.name)&&config.originalOnboardingCandidate!==true)))throw Error('MATCHDAY_JOURNAL_SCOPE');
   originalBusy=true;try{
    const result=await guarded(async user=>recoveryLock(user.id,async()=>{if(originalScope!==scope||user.id!==scope.userId||activeUser!==user.id)throw Error('WORKSPACE_CHANGED');
-    const request=call.args.p_request;originalRecoveryMark(user.id,request);
-    if(journalEnabled())return runJournal(scope,call);
+    const request=call.args.p_request,version=generation;
+    const assertSession=()=>{if(originalScope!==scope||activeUser!==user.id||generation!==version)throw Error('SESSION_CHANGED')};
+    if(directInvite){
+     const latest=await inspectJournal();assertSession();
+     if(latest.status==='PENDING'){scope.serverRecovery={blocked:true,requestId:latest.requestId,available:true,cancellable:true,legacy:false};throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+    }
+    originalRecoveryMark(user.id,request);
+    if(directInvite)scope.serverRecovery={blocked:true,requestId:request,available:true,cancellable:false,legacy:true};
+    if(journalEnabled()&&!directInvite)return runJournal(scope,call);
     let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+    assertSession();
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(response.error){const code=response.error.code,msg=response.error.message;if(!code||code==='40003'||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
-     originalRecoveryClear(user.id,request);
+     originalRecoveryClear(user.id,request);if(directInvite)scope.serverRecovery=null;
      throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
+    if(directInvite){
+     const d=response.data;
+     if(!d||d.club_id!==call.args.p_club||!revision(d.revision)||d.revision<=call.args.p_revision||d.admission_mode!==call.args.p_mode||typeof d.code_revealed!=='boolean'||(d.code_revealed?!/^[A-F0-9]{32}$/.test(d.code||''):d.code!==null)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
+    }
     originalRecoveryClear(user.id,request);return response}));
    originalScope=null;return result;
   }finally{originalBusy=false}

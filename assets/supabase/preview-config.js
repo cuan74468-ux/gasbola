@@ -16,5 +16,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalAtomicGameCandidate": true,
   "originalAtomicEditCandidate": true,
   "originalAtomicSeasonCandidate": true,
-  "originalOnboardingCandidate": true
+  "originalOnboardingCandidate": true,
+  "originalInviteCandidate": true
 });

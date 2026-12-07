@@ -136,3 +136,20 @@ test('club creation uses the same journal only after the explicit onboarding gat
   await api.mutateOriginal(command);const writes=calls.filter(x=>x[0].startsWith('matchday_recovery_')&&x[0]!=='matchday_recovery_inspect');a.deepEqual(writes.map(x=>x[0]),['matchday_recovery_reserve','matchday_recovery_execute']);a.equal(writes[0][1].p_rpc,'request_my_club');a.equal(writes[0][1].p_args.p_club,req);a.deepEqual(writes[0][1],writes[1][1]);
  }
 });
+
+test('guarded invite is explicitly gated, owner-only and never journals the one-time code',async()=>{
+ for(const variant of ['disabled','demo','member','success','offline','stale','pending','invalid']){
+  const data=snapshot(variant==='demo');Object.assign(data.clubs[0],{revision:4,admission_mode:'OPEN',role:variant==='member'?'MEMBER':'OWNER'});
+  const calls=[],storage=memoryStorage(),key='gb.original.pending.v1:'+user,other=uuid(99);let inspected=0;
+  const status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data};if(n==='matchday_recovery_inspect'){inspected++;return {data:variant==='pending'&&inspected>1?status(other,'PENDING','save_my_profile'):status()}}if(n==='get_original_request_status')return {data:{contract:'GASBOLA_ORIGINAL_REQUEST_STATUS_V1',requestId:req,status:'COMMITTED'}};if(n==='rotate_club_invite'){if(variant==='offline')throw Error('network lost');if(variant==='stale')return {error:{code:'40001',message:'STALE'}};return {data:{club_id:variant==='invalid'?other:club,revision:5,admission_mode:'OPEN',code_revealed:true,code:'A'.repeat(32)}}}throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalRequestStatus:true,originalOnboardingCandidate:true,originalInviteCandidate:variant!=='disabled'},url,storage});
+  const v=await api.readOriginalWorkspace(),command=cmd('club.invite.rotate',v.epoch);
+  if(variant==='success'){const result=await api.mutateOriginal(command);a.equal(result.code,'A'.repeat(32));a.equal(storage.getItem(key),null)}
+  else if(variant==='offline'||variant==='invalid'){await a.rejects(api.mutateOriginal(command),/ORIGINAL_RECOVERY_REQUIRED/);a.equal(storage.getItem(key),req);a.equal(api.getOriginalRecovery().legacy,true);a.equal(await api.recoverOriginalRequest(),'COMMITTED');a.equal(storage.getItem(key),null)}
+  else if(variant==='stale'){await a.rejects(api.mutateOriginal(command),/STALE/);a.equal(storage.getItem(key),null);a.equal(api.getOriginalRecovery(),null)}
+  else if(variant==='pending'){await a.rejects(api.mutateOriginal(command),/ORIGINAL_RECOVERY_REQUIRED/);a.equal(api.getOriginalRecovery().requestId,other);a.equal(storage.getItem(key),null)}
+  else {await a.rejects(api.mutateOriginal(command),/MATCHDAY_PILOT_SCOPE|FORBIDDEN/);a.equal(storage.getItem(key),null)}
+  a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'||x[0]==='matchday_recovery_execute'),false);
+  a.equal(calls.filter(x=>x[0]==='rotate_club_invite').length,['success','offline','stale','invalid'].includes(variant)?1:0);
+ }
+});
