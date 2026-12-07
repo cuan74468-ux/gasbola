@@ -50,4 +50,4 @@
 .brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:disabled{cursor:not-allowed}
 
 /* Preserve the minimum touch target even with fractional layout rounding. */
-.brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:45px}
+.brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:45px;transform:none!important;transition-property:background-color,border-color,color}

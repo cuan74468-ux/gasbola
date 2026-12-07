@@ -188,6 +188,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql" || "$f" == "supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
