@@ -46,5 +46,6 @@
  async function mutate(payload){if(!writeCandidate||closed||!established)throw Error('MIGRATION_READ_ONLY');const a=await get();let result;try{result=await a.mutateOriginal(payload)}catch(e){if(e.message==='ORIGINAL_RECOVERY_REQUIRED')syncRecovery(a);throw e}try{const v=await read();if(payload.action==='club.invite.rotate'&&result?.code_revealed===true&&/^[A-F0-9]{32}$/.test(result.code||'')){const club=v.clubs.find(c=>c.id===payload.clubId);if(club&&club.revision===result.revision&&club.settings.admission===result.admission_mode)club.inviteCode=result.code}return v}catch{throw Error('ORIGINAL_SAVED_REFRESH_FAILED')}}
  async function jersey(club,slot,operation,blob){if(closed||!established)throw Error('SESSION_REQUIRED');const a=await get();const result=await a.originalJersey(club,slot,operation,blob);if(closed)throw Error('SESSION_REQUIRED');return result}
  async function integrationControl(input=null){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.integrationControl(input);if(closed)throw Error('SESSION_REQUIRED');return result}
- window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mutate,jersey,integrationControl});
+ async function aiGatewayControl(input=null){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiGatewayControl(input);if(closed)throw Error('SESSION_REQUIRED');return result}
+ window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mutate,jersey,integrationControl,aiGatewayControl});
 })();
