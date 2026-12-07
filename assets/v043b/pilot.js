@@ -183,7 +183,7 @@ function shareClubComposer(){
  const scope=cid,uid=state.profile.uid,epoch=mediaEpoch,snapshot=state,demo=state.demo===true;
  const model={name:c.name,sport:sport[c.sport],city:c.city,roster:summary.roster,finished:summary.finished};
  const extra=demo?[]:(c.social||[]).filter(x=>x.visible&&socialValid([x]));
- openPanel('Bagikan profil klub','<section class="gb-caption-composer"><div class="gb-caption-style" role="group" aria-label="Gaya caption">'+GBShare.clubStyles.map(x=>'<button type="button" data-caption-style="'+x.id+'" aria-pressed="'+(x.id==='intro')+'">'+E(x.label)+'</button>').join('')+'</div><div class="gb-caption-ai">'+(!aiControlAllowed()?'<small>AI belum aktif. Caption manual tetap tersedia.</small>':'')+'</div><label class="gb-caption-label" for="shareText">Caption <small id="gbCaptionCount"></small></label>'+(demo?'<p class="gb-caption-demo">Data contoh · label DEMO otomatis disertakan.</p>':'')+'<textarea id="shareText" rows="8" maxlength="1800" aria-label="Caption klub">'+E(GBShare.clubCaption(model))+'</textarea>'+(extra.length?'<label class="check"><input id="shareIncludeSocial" type="checkbox"> Sertakan media sosial klub</label>':'')+'<div id="shareTargets"></div></section>');
+ openPanel('Bagikan profil klub','<section class="gb-caption-composer"><div class="gb-caption-style" role="group" aria-label="Gaya caption">'+GBShare.clubStyles.map(x=>'<button type="button" data-caption-style="'+x.id+'" aria-pressed="'+(x.id==='intro')+'">'+E(x.label)+'</button>').join('')+'</div><div class="gb-caption-ai">'+(!aiControlAllowed()?'<button type="button" disabled>Hasilkan dengan AI</button><small>AI belum aktif. Caption manual tetap tersedia.</small>':'')+'</div><label class="gb-caption-label" for="shareText">Caption <small id="gbCaptionCount"></small></label>'+(demo?'<p class="gb-caption-demo">Data contoh · label DEMO otomatis disertakan.</p>':'')+'<textarea id="shareText" rows="8" maxlength="1800" aria-label="Caption klub">'+E(GBShare.clubCaption(model))+'</textarea>'+(extra.length?'<label class="check"><input id="shareIncludeSocial" type="checkbox"> Sertakan media sosial klub</label>':'')+'<div id="shareTargets"></div></section>');
  const root=$('shareTargets'),editor=$('shareText'),active=()=>root.isConnected&&$('dialog').open&&!leaving&&!busy&&state===snapshot&&state?.profile?.uid===uid&&cid===scope&&mediaEpoch===epoch;
  let style='intro',generated=editor.value;
  const refresh=()=>{if(!active())return;$('gbCaptionCount').textContent=editor.value.length+'/1800';const links=$('shareIncludeSocial')?.checked?extra.map(x=>socialLabels[x.platform]+': '+x.url):[];const text=GBShare.clubShareOutput(editor.value,demo,links);if(!text){root.replaceChildren();const note=document.createElement('p');note.className='muted';note.textContent='Isi caption untuk membagikan.';root.append(note);return}GBShare.mount(root,{title:'Profil klub',text,active,compactNote:true})};
@@ -952,11 +952,12 @@ let aiControlSnapshot=null;
 function aiProductionLink(task=''){return aiControlAllowed()?btn('Hasilkan dengan AI','aiProductionOpen',task,true):''}
 function attachAIProduction(container,task,initial,targets,active,refresh=()=>{}){
  if(!aiControlAllowed()||!container)return;
+ const placeholder=container.querySelector('.gb-caption-ai');if(placeholder)placeholder.remove();
  const launch=document.createElement('button');launch.type='button';launch.className='primary';launch.textContent='Hasilkan dengan AI';container.append(launch);
  launch.onclick=async()=>{
   if(!active()||!aiControlAllowed()||launch.disabled)return;
   launch.disabled=true;
-  const host=document.createElement('section');host.className='gb-ai-context';const parent=container.parentElement;
+  const host=document.createElement('section');host.className='gb-ai-context';const parent=container.closest('.gb-caption-composer')||container.parentElement;
   const captured=Object.fromEntries(Object.entries(targets).map(([k,t])=>[k,t.value]));
   const oldHidden=parent.hidden;parent.after(host);parent.hidden=true;
   const current=()=>host.isConnected&&active()&&aiControlAllowed();
