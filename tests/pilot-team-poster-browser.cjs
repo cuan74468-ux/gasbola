@@ -235,6 +235,26 @@ function fixture() {
     await button('Bagikan sebagai teks').click();
     assert.match(await page.locator('#shareText').inputValue(),/Gol: 1/);
     await close();
+    // Multilayer editor uses the same real-like account path and never mutates the backend.
+    await button('Buka Creative Studio').click();
+    const studio=page.locator('#gbCreativeDesign');await studio.locator('canvas').waitFor();
+    assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1350]);
+    const count=await studio.locator('[data-layer]').count();
+    await studio.locator('[data-do=text]').click();
+    assert.equal(await studio.locator('[data-layer]').count(),count+1);
+    await studio.locator('[data-prop=text]').fill('Judul contoh');
+    await studio.locator('[data-prop=text]').blur();
+    await studio.locator('[data-do=undo]').click();
+    assert.equal(await studio.locator('[data-prop=text]').inputValue(),'Teks baru');
+    await studio.locator('[data-do=redo]').click();
+    assert.equal(await studio.locator('[data-prop=text]').inputValue(),'Judul contoh');
+    await studio.locator('[data-field=ratio]').selectOption('1:1');
+    assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1080]);
+    const [projectDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=save]').click()]);
+    assert.equal(projectDownload.suggestedFilename(),'gasbola-design.json');
+    const [pngDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=png]').click()]);
+    assert.equal(pngDownload.suggestedFilename(),'gasbola-design.png');
+    await close();
     // Poster generation is read-only and must not depend on identity-edit capability.
     data.features.clubPlayerIdentity=false;
     await page.reload();

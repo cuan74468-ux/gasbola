@@ -574,3 +574,7 @@ Source main a19f2f0f0214578f6f44809245c5da462cdf8ef8; full push CI 47774377506 P
 ## Professional profile & studio — 2026-12-07
 
 Shared player/member analytics and club analysis use recorded participation, known outcomes, external results separate from internal games, and approved roster positions. Missing data remains unknown, not invented skill ratings. Poster editor adds bounded photo adjustment undo/redo and preview scale; tactics adds redo. Scoped responsive CSS and reduced motion. Existing export geometry and role paths retained. No database mutation, provider or dependency added. CI and live browser verification required; this is a constrained sports editor upgrade, not a general multi-layer design canvas.
+
+## Creative Studio local multilayer editor
+
+Native Canvas2D design workspace for player profiles and club creators. Editable template layouts, 32 layers, text/shape/local PNG-JPEG-WebP upload, selection/drag, numeric dimensions and rotation, opacity, order/duplicate/lock/hide, typography, centering and manual 10 px snap, 25-step undo/redo, aspect/preview zoom, PNG/JPEG output and explicit project JSON download/reopen. Project validation rejects remote asset URLs, oversized files and invalid layer types. Demo output retains watermark. No cloud draft storage, automatic publication, AI asset handoff, background removal or paid services. Brand context uses approved club identity and available jersey accent; no fake fixture results. Existing photo and tactical editors retained. CI and real device UAT required.
