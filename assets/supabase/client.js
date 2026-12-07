@@ -32,6 +32,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  const onboardingActions=new Set(["club.request","club.review","club.edit","club.withdraw","club.join","club.admission","club.careerDefaults","member.identity","member.review","member.status","member.withdraw","role.request","role.withdraw","role.review"]);
  const onboardingRpc=new Set(["request_my_club","review_club_request","manage_club_identity","manage_club_membership","join_club_by_invite","manage_club_role_request","set_club_career_defaults"]);
  for(const name of onboardingRpc)journalNames.add(name);
+ const financeActions=new Set(['cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense']);
+ journalNames.add('manage_club_finance');
  const journalEnabled=()=>config.originalWriteCandidate===true&&config.originalMatchdayPilot===true&&config.originalServerRecoveryCandidate===true;
  function journalReply(data){
   if(!data||Object.keys(data).sort().join(',')!=='contract,operation,requestId,status'||data.contract!=='GASBOLA_MATCHDAY_RECOVERY_V1'||!['NONE','PENDING','COMMITTED','FAILED','CANCELLED'].includes(data.status)||(data.status==='NONE'?(data.requestId!==null||data.operation!==null):(!uuid(data.requestId)||!journalNames.has(data.operation))))throw Error('INVALID_RESPONSE');
@@ -136,10 +138,11 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(originalBusy||originalUncertain)throw Error(originalUncertain?'ORIGINAL_RECOVERY_REQUIRED':'BUSY');
   const scope=originalScope;if(!scope||scope.demo||!scope.rows||!globalThis.GasbolaLegacyBridge)throw Error('FORBIDDEN');
   const directInvite=payload?.action==='club.invite.rotate'&&journalEnabled()&&config.originalOnboardingCandidate===true&&config.originalInviteCandidate===true&&config.originalRequestStatus===true;
-  if(!directInvite&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
+  const journalFinance=journalEnabled()&&config.originalFinanceCandidate===true&&financeActions.has(payload?.action);
+  if(!directInvite&&!journalFinance&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
   if(scope.serverRecovery?.blocked||originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');
   const call=globalThis.GasbolaLegacyBridge.compileSnapshot(payload,scope.rows,scope.epoch,{atomicGame:config.originalAtomicGameCandidate===true,atomicSeason:config.originalAtomicSeasonCandidate===true,atomicEdit:config.originalAtomicEditCandidate===true});if(!originalWriteNames.has(call.name)&&!(call.name==='create_club_internal_game_atomic'&&config.originalAtomicGameCandidate===true)&&!(call.name==='create_club_season_atomic'&&config.originalAtomicSeasonCandidate===true)&&!(call.name==='edit_club_internal_game_atomic'&&config.originalAtomicEditCandidate===true)&&!(call.name==='write_original_extension'&&config.originalParityExtensionCandidate===true&&scope.rows.extension?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'))throw Error('RPC_NOT_ALLOWED');
-  if(directInvite&&call.name!=='rotate_club_invite')throw Error('RPC_NOT_ALLOWED');
+  if(directInvite&&call.name!=='rotate_club_invite'||journalFinance&&call.name!=='manage_club_finance'||call.name==='manage_club_finance'&&!journalFinance)throw Error('RPC_NOT_ALLOWED');
   if(journalEnabled()&&!directInvite&&(!journalNames.has(call.name)||(onboardingRpc.has(call.name)&&config.originalOnboardingCandidate!==true)))throw Error('MATCHDAY_JOURNAL_SCOPE');
   originalBusy=true;try{
    const result=await guarded(async user=>recoveryLock(user.id,async()=>{if(originalScope!==scope||user.id!==scope.userId||activeUser!==user.id)throw Error('WORKSPACE_CHANGED');
