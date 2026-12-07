@@ -144,3 +144,6 @@
 .brand-app #screen .gb-creative-module-actions .gb-integration-tile{display:flex;align-items:center;justify-content:space-between;gap:6px;text-align:left}
 @media(min-width:1200px){.gb-creative-catalog{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.gb-creative-catalog{grid-template-columns:minmax(0,1fr)}.brand-app #screen[data-page=creative] .gb-creative-command{padding:15px;gap:10px}.brand-app #screen .gb-creative-launch button{max-width:none}.gb-creative-tags{margin-top:10px}}
+
+/* Task-first Studio landing: compact launchers, no duplicate editor. */
+.gb-creative-quick{grid-column:1/-1;display:grid;gap:10px;padding:14px;border:1px solid var(--border-metallic);background:var(--bg-surface);border-radius:12px;min-width:0}.gb-creative-quick h2,.gb-creative-quick p{margin:0}.gb-creative-quick h2{font-size:17px;color:var(--text-chrome)}.gb-creative-quick p{font-size:12px;color:var(--text-muted)}.gb-creative-quick-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.brand-app #screen .gb-creative-quick-grid button{width:100%;min-width:0;min-height:44px;margin:0;white-space:normal;font-size:13px;line-height:1.3}.gb-creative-module-head small{display:none}@media(max-width:720px){.gb-creative-quick-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

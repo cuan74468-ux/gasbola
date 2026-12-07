@@ -238,6 +238,10 @@ function fixture() {
     // Multilayer editor uses the same real-like account path and never mutates the backend.
     await button('Buka Creative Studio').click();
     const studio=page.locator('#gbCreativeDesign');await studio.locator('canvas').waitFor();
+    assert.equal(await studio.getAttribute('data-editor-mode'),'simple');
+    assert.equal(await studio.locator('[data-do=rect]').isVisible(),false);
+    await studio.locator('[data-mode-toggle]').click();assert.equal(await studio.locator('[data-do=rect]').isVisible(),true);
+    await studio.locator('[data-mode-toggle]').click();assert.equal(await studio.locator('[data-do=rect]').isVisible(),false);
     for(const theme of ['light','dark']){
       await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
       const metrics=await studio.evaluate(root=>{

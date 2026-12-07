@@ -32,3 +32,22 @@
 
 /* Private project library — same design tokens, no external assets. */
 .gb-layer-cloud{display:grid;gap:8px;padding:12px;border:1px solid var(--border-metallic);border-radius:12px;background:var(--bg-surface);min-width:0}.gb-layer-cloud h3,.gb-layer-cloud p{margin:0}.gb-layer-cloud p{font-size:12px;color:var(--text-muted);overflow-wrap:anywhere}.gb-layer-cloud-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gb-layer-cloud-fields label{display:grid;gap:4px;min-width:0;font-size:12px}.gb-layer-cloud-fields :is(input,select){width:100%;min-width:0;min-height:44px;box-sizing:border-box}.gb-layer-cloud-actions{display:flex;flex-wrap:wrap;gap:8px}.brand-app #dialog .gb-layer-cloud-actions button{min-height:44px}.gb-layer-cloud [role=status]{color:var(--text-chrome)}@media(max-width:520px){.gb-layer-cloud-fields{grid-template-columns:minmax(0,1fr)}.gb-layer-cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Progressive disclosure: a beginner sees the canvas, text/photo tools and output; precision stays opt-in. */
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-advanced{display:none!important}
+.gb-layer-help{margin:0;color:var(--text-muted);font-size:12px;line-height:1.45}
+.gb-layer-stage .gb-layer-add{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.gb-layer-stage .gb-layer-add :is(button,label){min-height:44px}
+.gb-layer-stagebar [data-dimensions]{font-variant-numeric:tabular-nums}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-layout{grid-template-columns:minmax(0,1fr) minmax(240px,.52fr);grid-template-areas:"stage inspector" "stage layers";align-items:start}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-stage{grid-area:stage}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-inspector{grid-area:inspector;max-height:none}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-sidebar{grid-area:layers;max-height:none}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-order{grid-template-columns:1fr}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-list{max-height:180px}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-inspector [data-inspector]{grid-template-columns:1fr}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-inspector textarea{min-height:76px;font-size:16px}
+.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls [data-mode-toggle]{margin-left:auto}
+.gb-layer-studio[data-editor-mode=advanced] .gb-layer-stage .gb-layer-add{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:720px){.gb-layer-studio[data-editor-mode=simple] .gb-layer-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"stage" "inspector" "layers"}.gb-layer-studio[data-editor-mode=simple] .gb-layer-scroll{max-height:50vh}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-items:stretch}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls label:first-child{grid-column:1/-1}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls label{display:grid;gap:4px}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls select{width:100%;max-width:none}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls [data-mode-toggle]{margin-left:0}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls :is(button,select){min-height:44px}}
+@media(max-width:480px){.gb-layer-studio[data-editor-mode=advanced] .gb-layer-stage .gb-layer-add{grid-template-columns:repeat(2,minmax(0,1fr))}}
