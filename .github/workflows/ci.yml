@@ -303,6 +303,7 @@ jobs:
           creative=supabase/candidates/canonical-creative-projects
           run_sql < "$creative/apply.sql"
           run_sql < "$creative/test.sql"
+          bash "$creative/concurrency-ci.sh" "$container" "$db"
           run_sql < "$creative/rollback.sql"
           draft=supabase/candidates/canonical-business-draft
           cmp "$draft/apply.sql" supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
