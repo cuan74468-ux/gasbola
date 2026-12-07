@@ -1,0 +1,42 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const origin='https://cuan74468-ux.github.io',project='https://vtguqdxzexxztocspakr.supabase.co',actor='19800000-0000-4000-8000-000000000001',requestId='69800000-0000-4000-8000-000000000001';
+const raw={task:'identity.playerBio',clubId:null,input:{displayName:'Pemain',position:'FW',style:'Playmaker'}};
+const env={get:k=>({SUPABASE_URL:project,SUPABASE_ANON_KEY:'FAKE_PUBLISHABLE',SUPABASE_SERVICE_ROLE_KEY:'FAKE_SERVER_ROLE',GASBOLA_AI_PRIMARY_KEY:'FAKE_TEST_KEY_ONLY',GASBOLA_AI_PRIMARY_PROVIDER:'GEMINI',GASBOLA_AI_EXECUTION_ENABLED:'true'})[k]};
+function req(body,auth='Bearer mock.valid.token',site=origin){return new Request(origin+'/gasbola/api',{method:'POST',headers:{origin:site,authorization:auth,'content-type':'application/json'},body:JSON.stringify(body)})}
+const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
+test('HTTP gateway exact quote confirmation, authenticated worker boundary and no duplicate dispatch',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ let jobs=new Map(),paid=0,rev=1,authCalls=0;
+ const mock=async(url,opt)=>{
+  if(url===project+'/auth/v1/user'){authCalls++;a.equal(opt.headers.Authorization,'Bearer mock.valid.token');return response({id:actor,is_anonymous:false})}
+  if(url.startsWith(project+'/rest/v1/rpc/')){
+   const name=url.split('/').pop(),p=JSON.parse(opt.body),worker=['claim_ai_gateway_job','settle_ai_gateway_job'].includes(name);
+   a.equal(opt.headers.Authorization,worker?'Bearer FAKE_SERVER_ROLE':'Bearer mock.valid.token');
+   if(name==='quote_ai_gateway_job')return response({contract:'GASBOLA_AI_QUOTE_V1',actor,task:p.p_task,clubId:p.p_club,role:null,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512,policyRevision:rev,providerRevision:1,estimatedIdr:50});
+   if(name==='reserve_ai_gateway_job'){a.equal(p.p_policy_revision,rev);if(!jobs.has(p.p_request))jobs.set(p.p_request,{status:'RESERVED',digest:p.p_digest});return response({requestId:p.p_request,status:jobs.get(p.p_request).status,estimatedIdr:50})}
+   if(name==='claim_ai_gateway_job'){const j=jobs.get(p.p_request);if(j.status!=='RESERVED')return response({admitted:false,status:j.status});a.equal(p.p_actor,actor);a.equal(p.p_digest,j.digest);j.status='RUNNING';return response({admitted:true,actor,requestId:p.p_request,task:raw.task,version:'1.0.0',clubId:null,inputDigest:j.digest,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512})}
+   if(name==='settle_ai_gateway_job'){const j=jobs.get(p.p_request);j.status=p.p_status;j.output=p.p_output;return response({status:j.status})}
+   if(name==='get_ai_gateway_job'){const j=jobs.get(p.p_request);return response(j?{status:j.status,requestId:p.p_request,output:j.output}:{status:'NOT_FOUND'})}
+   throw Error('unknown rpc');
+  }
+  a.equal(new URL(url).hostname,'generativelanguage.googleapis.com');paid++;
+  a.equal(opt.headers['x-goog-api-key'],'FAKE_TEST_KEY_ONLY');a.equal(opt.redirect,'error');a.doesNotMatch(opt.body,/FAKE_TEST_KEY_ONLY|FAKE_SERVER_ROLE/);
+  return response({candidates:[{finishReason:'STOP',content:{parts:[{text:JSON.stringify({headline:'Pemain',bio:'Draf profil pemain'})}]}}]});
+ };
+ const h=handler(env,mock),quote=(await (await h(req({op:'quote',...raw}))).json()).quote;
+ a.equal(quote.estimatedIdr,50);a.equal(paid,0);
+ const run={op:'run',...raw,quote,requestId,confirmed:true};
+ a.equal((await (await h(req({...run,confirmed:false}))).json()).error,'AI_CONFIRMATION_REQUIRED');
+ rev=2;a.equal((await (await h(req(run))).json()).error,'AI_QUOTE_CHANGED');a.equal(paid,0);rev=1;
+ const result=await (await h(req(run))).json();a.equal(result.status,'SUCCEEDED');a.equal(result.output.sections.bio,'Draf profil pemain');a.equal(paid,1);
+ a.equal((await (await h(req(run))).json()).status,'SUCCEEDED');a.equal(paid,1);
+ a.equal((await (await h(req({op:'status',requestId}))).json()).status,'SUCCEEDED');a.equal(paid,1);
+ a.equal((await h(req({op:'catalog'},'Bearer FAKE_SERVER_ROLE'))).status,401);a.equal((await h(req({op:'catalog'},undefined,'https://evil.example'))).status,403);
+ a.equal((await (await h(req({op:'quote',...raw,provider:'evil'}))).json()).error,'INVALID_INPUT');a.equal(paid,1);a.ok(authCalls>=5);
+});
+test('global kill switch blocks before any provider call',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ let calls=0;const h=handler({get:k=>k==='GASBOLA_AI_EXECUTION_ENABLED'?'false':env.get(k)},async(url)=>{calls++;a.equal(url,project+'/auth/v1/user');return response({id:actor,is_anonymous:false})});
+ a.equal((await (await h(req({op:'quote',...raw}))).json()).error,'AI_EXECUTION_DISABLED');a.equal(calls,1);
+});
