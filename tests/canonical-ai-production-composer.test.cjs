@@ -28,3 +28,13 @@ test('contextual apply maps only editable fields, never sponsor amount or partic
 });
 
 test('history is scoped, metadata only and bounded',()=>{const id='69800000-0000-4000-8000-000000000001',s='identity.playerBio',j={requestId:id,task:s,clubId:null,status:'SUCCEEDED',estimatedIdr:50,createdAt:'2026-12-07T04:00:00Z'},h={jobs:[j],actualBillingVerified:false};a.equal(P.validHistory(h,s,null),true);a.equal(P.validHistory(h,'media.caption',null),false);a.equal(P.validHistory({...h,jobs:[{...j,output:'private'}]},s,null),false);a.equal(P.validHistory({...h,jobs:[j,j]},s,null),false);});
+
+test('media UI validates quote, own status and short-lived scoped download',()=>{
+ const id='69800000-0000-4000-8000-000000000001',actor='19800000-0000-4000-8000-000000000001',club='39800000-0000-4000-8000-000000000001',task='identity.logo',digest='a'.repeat(64);
+ const q={quote:{estimatedIdr:50,inputDigest:digest,mediaRevision:1,policyRevision:2,model:'gpt-image-2',mode:'TEXT_IMAGE',resolution:'1k'},estimatedOnly:true,reviewRequired:true,actualBillingVerified:false};
+ a.equal(P.validMediaQuote(q),true);a.equal(P.validMediaQuote({...q,quote:{...q.quote,model:'other'}}),false);
+ const r={state:'IMPORTED',requestId:id,task,clubId:club,capability:'IMAGE',estimatedIdr:50,canImport:false,assetReady:true,reviewRequired:true,actualBillingVerified:false};
+ a.equal(P.validMediaStatus(r,id,task,club),true);a.equal(P.validMediaStatus(r,id,task,null),false);
+ const d={requestId:id,expiresIn:60,reviewRequired:true,url:'https://vtguqdxzexxztocspakr.supabase.co/storage/v1/object/sign/gasbola-ai-private/ai-private/'+actor+'/'+id+'/'+digest+'.png?token=fake.test&download=gasbola-'+id+'.png'};
+ a.equal(P.validDownload(d,id),true);a.equal(P.validDownload({...d,url:d.url.replace('supabase.co','example.org')},id),false);a.equal(P.validDownload({...d,expiresIn:600},id),false);
+});

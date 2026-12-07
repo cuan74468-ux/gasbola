@@ -14,6 +14,17 @@ const checkStatus=(x,requestId)=>{
 };
 export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  const own=async requestId=>checkStatus(await rpc('get_ai_media_job',{p_request:requestId}),requestId);
+ if(body.op==='mediaDownload'){
+  need(exact(body,['op','requestId'])&&id(body.requestId));
+  const current=await own(body.requestId);
+  need(current.state==='IMPORTED'&&current.assetReady,'FORBIDDEN');
+  const a=await rpc('get_my_ai_media_asset',{p_request:body.requestId});
+  need(a?.actor===user.id&&a.requestId===body.requestId&&a.task===current.task&&a.clubId===current.clubId&&a.capability===current.capability,'FORBIDDEN');
+  const store=privateMediaStore(env,fetcher,a),download=await store.signDownload(a);
+  const fresh=await rpc('get_my_ai_media_asset',{p_request:body.requestId});
+  need(fresh?.actor===a.actor&&fresh?.requestId===a.requestId&&fresh?.path===a.path&&fresh?.digest===a.digest&&fresh?.mime===a.mime&&fresh?.bytes===a.bytes,'FORBIDDEN');
+  return {...download,requestId:body.requestId,reviewRequired:true};
+ }
  if(body.op==='mediaStatus'||body.op==='mediaImport'){
   need(exact(body,['op','requestId'])&&id(body.requestId));
   const current=await own(body.requestId);

@@ -394,6 +394,18 @@ REVOKE ALL ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_ai_media_worker_context(uuid,uuid) TO service_role;
 
+
+CREATE FUNCTION gasbola_private.ai_media_asset(p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $asset_read$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; j gasbola_private.ai_media_jobs%ROWTYPE;
+BEGIN
+ SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_request AND state='IMPORTED';
+ IF NOT FOUND OR NOT gasbola_private.ai_media_scope(actor,sess,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('actor',actor,'requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'capability',j.capability,'path',j.storage_path,'digest',j.asset_digest,'mime',j.asset_mime,'bytes',j.asset_bytes);
+END $asset_read$;
+CREATE FUNCTION public.get_my_ai_media_asset(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $asset_public$ SELECT gasbola_private.ai_media_asset(p_request) $asset_public$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_media_asset(uuid),public.get_my_ai_media_asset(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_asset(uuid),public.get_my_ai_media_asset(uuid) TO authenticated;
+
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');
 COMMIT;

@@ -24,6 +24,20 @@ export function privateMediaStore(env,fetcher,{actor,requestId,capability}){
  }
  return Object.freeze({
   checkReady:ensureBucket,
+  async signDownload({path,digest,mime,bytes}){
+   const ext=({'image/png':'png','image/jpeg':'jpg','image/webp':'webp','video/mp4':'mp4'})[mime];
+   need(sha(digest)&&ext&&(capability==='VIDEO'?ext==='mp4':ext!=='mp4')&&Number.isSafeInteger(bytes)&&bytes>=12&&bytes<=MAX&&path==='ai-private/'+actor+'/'+requestId+'/'+digest+'.'+ext);
+   await ensureBucket();
+   const r=await request('object/sign/'+BUCKET+'/'+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({expiresIn:60})});need(r.status===200);
+   const data=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(await readBounded(r,4096)));
+   need(typeof data.signedURL==='string'&&data.signedURL.length<=4096);
+   // Storage REST response is relative to /storage/v1. Reject alternate origin/path.
+   const relative='/object/sign/'+BUCKET+'/'+path;
+   const u=new URL(PROJECT+'/storage/v1'+data.signedURL);
+   need(data.signedURL.startsWith(relative+'?')&&u.origin===PROJECT&&u.pathname==='/storage/v1'+relative&&u.searchParams.size===1&&typeof u.searchParams.get('token')==='string'&&/^[A-Za-z0-9_.-]+$/.test(u.searchParams.get('token'))&&!u.hash);
+   u.searchParams.set('download','gasbola-'+requestId+'.'+ext);
+   return {url:u.href,expiresIn:60,mime};
+  },
   async putImmutable({path,bytes,mime,digest}){
    need(sha(digest)&&bytes instanceof Uint8Array&&bytes.length>=12&&bytes.length<=MAX);
    const ext=mediaType(bytes,mime,capability);
