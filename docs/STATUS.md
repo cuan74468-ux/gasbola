@@ -622,3 +622,7 @@ Founder requested removal of inconsistent visual surfaces. Consolidated common s
 ## Cross-workspace visual consistency — 2026-12-07
 
 Static audit of shared shell, route surfaces, theme, UI controls, editor and config styles identified competing desktop/mobile panel radius and padding, button/input metrics and misleading GAME PLAN header on unrelated full-page tools. Consolidated base declarations into existing theme tokens, removed duplicate heading and close styling, and set full-page context label from current route without changing access or actions. Canonical browser tests now compare computed heading/card styles as well as structure for nine routes on matching regular/demo fixtures and verify creative dialog context. This is not a full live visual acceptance; exact new CI, actual account UAT and deployment still require verification. No new CSS file, backend, billing, or provider changes.
+
+## Shared component consistency follow-up — 2026-12-07
+
+Aligned remaining club profile actions, dashboard panels, club setup chrome and precision controls with existing shared tokens. Corrected social icon foreground to theme-aware text. Preserved pitch, semantic statuses, team colors and layout logic. No added stylesheet or changed access/data. Exact CI and actual-device visual verification pending.

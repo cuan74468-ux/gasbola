@@ -19,12 +19,12 @@
 .gb-club-primary-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:5px}
 .gb-club-primary-actions>:only-child{grid-column:1/-1}
 .brand-app #screen .gb-club-primary-actions button{display:flex;align-items:center;justify-content:center;min-height:44px;min-width:0;margin:0;padding:9px 8px;white-space:normal;line-height:1.3;font-size:13px;border-radius:8px;background:var(--bg-surface)!important;color:var(--text-chrome)!important;border:1px solid var(--border-metallic)!important;box-shadow:none!important}
-.brand-app #screen .gb-club-primary-actions button:first-child{background:#08794d!important;color:#fff!important;border-color:#08794d!important}
+.brand-app #screen .gb-club-primary-actions button:first-child{background:var(--gb-action)!important;color:var(--gb-action-text)!important;border-color:var(--gb-action)!important}
 .brand-app #screen .gb-club-primary-actions button:disabled{opacity:1;background:var(--bg-elevated)!important;color:var(--text-muted)!important;cursor:not-allowed}
 .gb-club-secondary-actions{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 10px}
 .brand-app #screen .gb-club-secondary-actions button{border:0!important;background:transparent!important;color:var(--text-chrome)!important;box-shadow:none!important;text-decoration:underline;text-underline-offset:3px;min-height:44px;padding:6px 4px;margin:0;font-size:12px;white-space:normal}
 .brand-app #screen .gb-club-readonly{font-size:11px;color:var(--text-muted);margin:0;text-align:center}
-.gb-club-detail-card,.gb-club-activity{background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:10px;min-width:0;overflow:hidden}
+.gb-club-detail-card,.gb-club-activity{background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius);min-width:0;overflow:hidden}
 .gb-club-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));border-bottom:1px solid var(--border-metallic)}
 .gb-club-stats>div{display:grid;justify-items:center;align-content:center;gap:5px;padding:14px 5px;min-width:0;text-align:center}
 .gb-club-stats>div:not(:last-child){border-right:1px solid var(--border-metallic)}
@@ -93,12 +93,12 @@
 .brand-app #screen .gb-club-hub-heading .gb-club-id button{border:1px solid var(--border-metallic)!important;border-radius:8px;text-decoration:none;padding:6px 9px;min-height:44px;font-size:12px;white-space:nowrap}
 .gb-club-hub-meta{display:flex;flex-wrap:wrap;align-items:center;gap:7px;font-size:11px;color:var(--text-muted)}
 .gb-club-hub .gb-club-stats{border:0;gap:7px}
-.gb-club-hub .gb-club-stats>div{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;justify-content:center;justify-items:start;align-items:center;gap:3px 5px;border:1px solid var(--border-metallic);border-radius:10px;background:var(--bg-surface);padding:9px 7px}
+.gb-club-hub .gb-club-stats>div{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;justify-content:center;justify-items:start;align-items:center;gap:3px 5px;border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius);background:var(--bg-surface);padding:9px 7px}
 .gb-club-hub .gb-club-stats>div svg{width:19px;height:19px;grid-row:1;color:var(--text-chrome)}
 .gb-club-hub .gb-club-stats strong{font-size:20px;line-height:1.2}
 .gb-club-hub .gb-club-stats span{grid-column:1/-1;justify-self:center;font-size:10px}
 .gb-club-hub .gb-club-primary-actions{max-width:none;margin:0}
-.brand-app #screen .gb-club-hub .gb-club-primary-actions button{border-radius:12px;min-height:48px}
+.brand-app #screen .gb-club-hub .gb-club-primary-actions button{border-radius:var(--gb-control-radius);min-height:var(--gb-control-height)}
 .gb-club-service{display:grid;gap:7px;min-width:0}
 .gb-club-service[hidden]{display:none}
 .brand-app #screen .gb-club-service :is(.workflow-note,.gb-pilot-context,.demo-strip,.gb-owner-access){margin:0;min-width:0}

@@ -21,7 +21,7 @@
 }
 .brand-app #dialog .share-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .brand-app #dialog .gb-share-platforms{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 8px;padding:8px 0;margin:6px 0;border:0}
-.brand-app #dialog .gb-share-platforms a.share-link{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;padding:8px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:var(--text-main,#16452e);text-decoration:none}
+.brand-app #dialog .gb-share-platforms a.share-link{display:inline-flex;align-items:center;justify-content:center;width:48px;height:48px;min-width:48px;min-height:48px;max-width:48px;padding:8px;margin:0;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;color:var(--text-chrome);text-decoration:none}
 .brand-app #dialog .gb-share-platforms svg{width:26px;height:26px;flex:none}
 .brand-app #dialog .gb-share-platforms a:focus-visible{outline:2px solid #168651;outline-offset:1px;border-radius:4px}
 .brand-app #dialog .gb-share-platforms a[data-platform=WhatsApp]{color:#128344}
@@ -53,7 +53,7 @@
 @media(max-width:767px){
  .brand-app :is(#screen,#dialog) .gb-mode-grid:has(>button:not([hidden]):nth-child(odd of button:not([hidden])):nth-last-child(1 of button:not([hidden]))){grid-template-columns:minmax(0,1fr)}
 }
-.brand-app :is(#screen,#dialog) .gb-game-switch{border-radius:5px}
+.brand-app :is(#screen,#dialog) .gb-game-switch{border-radius:var(--gb-control-radius)}
 .gb-switch-track{background:#626964}
-.brand-app :is(#screen,#dialog) .gb-number-stepper>.gb-step{border-radius:5px}
+.brand-app :is(#screen,#dialog) .gb-number-stepper>.gb-step{border-radius:var(--gb-control-radius)}
 .brand-app :is(#screen,#dialog) .gb-number-stepper>input{font-variant-numeric:tabular-nums;font-weight:750}
