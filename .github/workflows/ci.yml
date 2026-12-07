@@ -293,6 +293,10 @@ jobs:
           run_sql < "$access/apply.sql"
           run_sql < "$access/test.sql"
           run_sql < "$access/rollback.sql"
+          draft=supabase/candidates/canonical-business-draft
+          run_sql < "$draft/apply.sql"
+          run_sql < "$draft/test.sql"
+          run_sql < "$draft/rollback.sql"
           media=supabase/candidates/canonical-identity-media
           cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
           cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql

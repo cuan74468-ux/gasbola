@@ -1,0 +1,10 @@
+BEGIN;
+DO $$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.club_business_drafts) THEN RAISE EXCEPTION 'BUSINESS_DRAFT_DATA_EXISTS';END IF;END $$;
+DROP FUNCTION public.save_club_business_draft(uuid,integer,jsonb);
+DROP FUNCTION public.get_club_business_draft(uuid);
+DROP FUNCTION gasbola_private.business_draft_write(uuid,integer,jsonb);
+DROP FUNCTION gasbola_private.business_draft_read(uuid);
+DROP FUNCTION gasbola_private.validate_business_draft(jsonb);
+DROP FUNCTION gasbola_private.business_draft_actor(uuid,boolean);
+DROP TABLE gasbola_private.club_business_drafts;
+COMMIT;

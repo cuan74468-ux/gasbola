@@ -1333,7 +1333,7 @@ const businessGuides={
 };
 function currentBusinessDraft(){return club().businessDraft||{payment:'UNDECIDED',offers:[]}}
 function businessContext(){if(!routeAllowed('business')||!cid)throw Error('FORBIDDEN');return currentBusinessDraft()}
-function businessDraftWritable(){return can('OWNER')&&(!originalMode||feature('canonicalBusinessDraftWrite'))}
+function businessDraftWritable(){return can('OWNER')&&(!originalMode||feature('canonicalBusinessDraftWrite')&&club()?.status==='APPROVED'&&Number.isSafeInteger(club()?.businessDraftRevision))}
 function businessWriteGuard(scope,before){if(!businessDraftWritable())throw Error('MIGRATION_READ_ONLY');if(cid!==scope||!routeAllowed('business')||!can('OWNER')||JSON.stringify(currentBusinessDraft())!==before)throw Error('STALE')}
 function businessOperations(category){
  const priv=privateSetupActive(),owner=can('OWNER'),finance=can('OWNER','TREASURER');
