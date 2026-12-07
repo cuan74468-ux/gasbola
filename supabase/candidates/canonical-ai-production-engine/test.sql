@@ -67,6 +67,35 @@ DO $history_test$ DECLARE h jsonb; BEGIN
 END $history_test$;
 RESET ROLE;
 DO $$ BEGIN IF (SELECT count(*) FROM gasbola_private.ai_skill_catalog)<>32 OR (SELECT sum(estimated_idr) FROM gasbola_private.ai_gateway_jobs)<>100 OR has_function_privilege('anon','public.reserve_ai_gateway_job(uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.ai_gateway_jobs','SELECT') OR has_table_privilege('service_role','gasbola_private.ai_gateway_jobs','UPDATE') THEN RAISE EXCEPTION 'AI_ACL_OR_BUDGET';END IF;END $$;
+
+-- Media uses synthetic worker receipts only, never AIport or Storage.
+UPDATE gasbola_private.ai_execution_policy SET daily_budget_idr=200,user_daily_calls=4 WHERE singleton;
+INSERT INTO gasbola_private.ai_media_task_policy(task_id,mode,model_id,resolution,estimated_idr) VALUES('identity.photo','EDIT_IMAGE','gpt-image-2-img2img','1k',50);
+SET LOCAL ROLE service_role;
+DO $media_off$ BEGIN
+ BEGIN PERFORM public.reserve_ai_media_job('19800000-0000-4000-8000-000000000001','29800000-0000-4000-8000-000000000001','69800000-0000-4000-8000-000000000003','identity.photo',null,repeat('d',64),3,0,50);RAISE EXCEPTION 'MEDIA_OFF_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $media_off$;
+RESET ROLE;
+UPDATE gasbola_private.ai_media_policy SET enabled=true,daily_budget_idr=50,revision=1 WHERE singleton;
+SET LOCAL ROLE service_role;
+DO $media_test$ DECLARE actor uuid:='19800000-0000-4000-8000-000000000001'; sess uuid:='29800000-0000-4000-8000-000000000001'; req uuid:='69800000-0000-4000-8000-000000000003'; h text:=repeat('d',64); q jsonb; asset text; BEGIN
+ q:=public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50);
+ IF q->>'state'<>'RESERVED' OR public.reserve_ai_media_job(actor,sess,req,'identity.photo',null,h,3,1,50)->>'replayed'<>'true' THEN RAISE EXCEPTION 'MEDIA_RESERVE';END IF;
+ BEGIN PERFORM public.reserve_ai_media_job(actor,sess,gen_random_uuid(),'identity.photo',null,h,3,1,50);RAISE EXCEPTION 'MEDIA_BUDGET_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ q:=public.claim_ai_media_job(actor,req,h);
+ IF q->>'admitted'<>'true' OR q->>'mode'<>'EDIT_IMAGE' OR public.claim_ai_media_job(actor,req,h)->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_CLAIM';END IF;
+ PERFORM public.transition_ai_media_job(actor,req,'RECEIPT','{"providerJobId":"job_test1234"}');
+ q:=public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}');
+ IF q->>'providerJobId'<>'job_test1234' OR public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}')->>'admitted'<>'false' THEN RAISE EXCEPTION 'MEDIA_IMPORT_CLAIM';END IF;
+ PERFORM public.transition_ai_media_job(actor,req,'IMPORT_DEFER','{"state":"PROCESSING"}');
+ PERFORM public.transition_ai_media_job(actor,req,'IMPORT_CLAIM','{}');
+ BEGIN PERFORM public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path','https://example.invalid','digest',h,'mime','image/png','bytes',12));RAISE EXCEPTION 'MEDIA_PATH_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ asset:='ai-private/'||actor||'/'||req||'/'||h||'.png';
+ IF public.transition_ai_media_job(actor,req,'IMPORT_COMMIT',jsonb_build_object('path',asset,'digest',h,'mime','image/png','bytes',12))->>'state'<>'IMPORTED' THEN RAISE EXCEPTION 'MEDIA_COMMIT';END IF;
+END $media_test$;
+RESET ROLE;
+DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_media_job(uuid,uuid,text)','EXECUTE') OR has_function_privilege('anon','public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer)','EXECUTE') OR has_table_privilege('service_role','gasbola_private.ai_media_jobs','UPDATE') THEN RAISE EXCEPTION 'MEDIA_ACL';END IF;END $media_acl$;
+
 UPDATE gasbola_private.platform_admins SET active=false WHERE user_id='19800000-0000-4000-8000-000000000001';
 SET LOCAL ROLE authenticated;
 DO $history_revoked$ BEGIN BEGIN PERFORM public.list_my_ai_gateway_jobs('identity.playerBio',null,20);RAISE EXCEPTION 'HISTORY_REVOKED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $history_revoked$;
