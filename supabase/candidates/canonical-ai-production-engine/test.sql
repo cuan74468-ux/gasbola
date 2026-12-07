@@ -176,8 +176,12 @@ DO $cancel_worker$ BEGIN
 END $cancel_worker$;
 RESET ROLE;
 SET LOCAL ROLE authenticated;
-DO $cancel_media$ DECLARE r uuid:='69800000-0000-4000-8000-000000000011'; BEGIN
- IF public.cancel_my_unclaimed_ai_job('MEDIA',r)->>'cancelled'<>'true' OR public.get_ai_media_job(r)->>'state'<>'CANCELLED' OR public.get_my_ai_promo_credit()->>'available'<>'60' THEN RAISE EXCEPTION 'CANCEL_MEDIA';END IF;
+DO $cancel_media$ DECLARE r uuid:='69800000-0000-4000-8000-000000000011'; q jsonb; st jsonb; balance jsonb; BEGIN
+ q:=public.cancel_my_unclaimed_ai_job('MEDIA',r);
+ st:=public.get_ai_media_job(r);
+ balance:=public.get_my_ai_promo_credit();
+ IF q->>'cancelled'<>'true' OR st->>'state'<>'CANCELLED' OR balance->>'available'<>'60' THEN RAISE EXCEPTION 'CANCEL_MEDIA: state %, available %',st->>'state',balance->>'available';END IF;
+ IF public.cancel_my_unclaimed_ai_job('MEDIA',r) IS DISTINCT FROM q THEN RAISE EXCEPTION 'CANCEL_MEDIA_REPLAY';END IF;
 END $cancel_media$;
 RESET ROLE;
 SET LOCAL ROLE service_role;
