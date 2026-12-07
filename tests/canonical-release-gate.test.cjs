@@ -26,3 +26,18 @@ test('live policy is intentionally off; every entrypoint loads identical gate be
   if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate2')>config.index);
  }
 });
+
+// A canonical cutover must never silently fall back to GAS when the Supabase config is unavailable.
+test('canonical auth fails closed when Supabase auth config is absent or disabled',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const cfg of [undefined,{}, {authEntry:false}]){
+  const elements={google:{disabled:false},status:{textContent:''}};let requests=0;
+  const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:true},GASBOLA_SUPABASE_PREVIEW:cfg,GASBOLA_AUTH_ENDPOINT:'https://script.google.com/macros/s/TEST/exec'};
+  vm.runInNewContext(source,{window,document:{getElementById:id=>elements[id]},fetch(){requests++;throw Error('Unexpected legacy transport')}});
+  a.equal(requests,0);a.equal(elements.google.disabled,true);a.equal(elements.google.onclick,undefined);a.match(elements.status.textContent,/Layanan masuk belum tersedia/);
+ }
+});
+test('legacy auth does not overwrite the configured Supabase auth entry',()=>{
+ const source=fs.readFileSync(path.join(__dirname,'../assets/v010/auth.js'),'utf8');
+ for(const supabaseOnly of [false,true]) vm.runInNewContext(source,{window:{GASBOLA_RELEASE_POLICY:{supabaseOnly},GASBOLA_SUPABASE_PREVIEW:{authEntry:true}}});
+});
