@@ -1,0 +1,110 @@
+/* Shared GASBOLA AI production composer. No keys, prompts, arbitrary endpoints or automatic paid retry. */
+(function(root){'use strict';
+const need=(v)=>{if(!v)throw Error('INVALID_RESPONSE')};
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
+const plain=x=>!!(x&&typeof x==='object'&&!Array.isArray(x));
+const validCatalog=x=>plain(x)&&Array.isArray(x.skills)&&x.skills.length===32&&x.pilotOnly===true&&new Set(x.skills.map(s=>s.id)).size===32&&x.skills.every(s=>plain(s)&&typeof s.id==='string'&&/^[a-zA-Z.]{3,80}$/.test(s.id)&&typeof s.label==='string'&&s.label.length<=120&&['TEXT','IMAGE','VIDEO'].includes(s.capability)&&['SELF','CLUB','OWNER','FINANCE'].includes(s.scope)&&['TEXT_PILOT_CANDIDATE','BLOCKED_PENDING_ADAPTER'].includes(s.execution)&&Array.isArray(s.fields)&&s.fields.length<=20&&s.fields.every(f=>plain(f)&&typeof f.key==='string'&&/^[a-zA-Z][a-zA-Z0-9]{0,59}$/.test(f.key)&&Number.isInteger(f.max)&&f.max>=1&&f.max<=6000&&typeof f.required==='boolean'));
+const validQuote=x=>plain(x)&&x.estimatedOnly===true&&x.actualBillingVerified===false&&x.reviewRequired===true&&plain(x.quote)&&Object.keys(x.quote).sort().join(',')==='creditUnits,estimatedIdr,inputDigest,model,policyRevision,provider,providerRevision'&&Number.isSafeInteger(x.quote.creditUnits)&&x.quote.creditUnits>=0&&x.quote.creditUnits<=100000&&/^[a-f0-9]{64}$/.test(x.quote.inputDigest)&&Number.isSafeInteger(x.quote.estimatedIdr)&&x.quote.estimatedIdr>0&&Number.isSafeInteger(x.quote.policyRevision)&&Number.isSafeInteger(x.quote.providerRevision)&&typeof x.quote.provider==='string'&&typeof x.quote.model==='string';
+const validStatus=(x,id,skill,club)=>plain(x)&&((x.status==='NOT_FOUND'&&Object.keys(x).length===1)||(x.requestId===id&&x.task===skill&&x.clubId===club&&x.actualBillingVerified===false&&x.reviewRequired===true&&['RESERVED','RUNNING','UNKNOWN','SUCCEEDED','CANCELLED'].includes(x.status)&&(x.status==='SUCCEEDED'?plain(x.output)&&x.output.task===skill&&x.output.reviewRequired===true&&plain(x.output.sections)&&Object.keys(x.output.sections).length<=20&&Object.values(x.output.sections).every(v=>typeof v==='string'&&v.length<=12000):x.output===null)));
+const validHistory=(h,s,c)=>plain(h)&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>plain(j)&&Object.keys(j).sort().join(',')==='clubId,createdAt,estimatedIdr,requestId,status,task'&&uuid(j.requestId)&&j.task===s&&j.clubId===c&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt)));
+const mediaTasks=['identity.logo','identity.jersey','recruitment.poster','media.poster','media.video'];
+const mediaStates=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED','CANCELLED'];
+const mediaAllowed=(catalog,s)=>Array.isArray(catalog.mediaPilotTasks)&&catalog.mediaPilotTasks.length<=5&&catalog.mediaPilotTasks.every(x=>mediaTasks.includes(x))&&catalog.mediaPilotTasks.includes(s.id)&&mediaTasks.includes(s.id)&&s.capability!=='TEXT';
+const validMediaQuote=x=>plain(x)&&x.estimatedOnly===true&&x.actualBillingVerified===false&&x.reviewRequired===true&&plain(x.quote)&&Object.keys(x.quote).sort().join(',')==='creditUnits,estimatedIdr,inputDigest,mediaRevision,mode,model,policyRevision,resolution'&&Number.isSafeInteger(x.quote.creditUnits)&&x.quote.creditUnits>=0&&x.quote.creditUnits<=100000&&/^[a-f0-9]{64}$/.test(x.quote.inputDigest)&&Number.isSafeInteger(x.quote.estimatedIdr)&&x.quote.estimatedIdr>0&&Number.isSafeInteger(x.quote.policyRevision)&&x.quote.policyRevision>=0&&Number.isSafeInteger(x.quote.mediaRevision)&&x.quote.mediaRevision>=0&&((x.quote.mode==='TEXT_IMAGE'&&x.quote.model==='gpt-image-2'&&x.quote.resolution==='1k')||(x.quote.mode==='TEXT_VIDEO'&&x.quote.model==='seedance-2.0-fast'&&x.quote.resolution==='720p'));
+const validMediaStatus=(x,id,skill,club)=>plain(x)&&((x.state==='NOT_FOUND'&&Object.keys(x).length===1)||(x.requestId===id&&x.task===skill&&x.clubId===club&&x.actualBillingVerified===false&&x.reviewRequired===true&&mediaStates.includes(x.state)&&['IMAGE','VIDEO'].includes(x.capability)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&x.assetReady===(x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))));
+const validMediaHistory=(h,s,c)=>plain(h)&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>plain(j)&&Object.keys(j).sort().join(',')==='clubId,createdAt,estimatedIdr,requestId,state,task'&&uuid(j.requestId)&&j.task===s&&j.clubId===c&&mediaStates.includes(j.state)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt)));
+function validDownload(x,id){
+ if(!plain(x)||x.requestId!==id||x.expiresIn!==60||x.reviewRequired!==true||typeof x.url!=='string'||x.url.length>4096)return false;
+ try{const u=new URL(x.url);return u.origin==='https://vtguqdxzexxztocspakr.supabase.co'&&!u.username&&!u.password&&!u.hash&&/^\/storage\/v1\/object\/sign\/gasbola-ai-private\/ai-private\/[a-f0-9-]{36}\/[a-f0-9-]{36}\/[a-f0-9]{64}\.(png|jpg|webp|mp4)$/.test(u.pathname)&&u.pathname.split('/').at(-2)===id&&u.searchParams.size===2&&/^[A-Za-z0-9_.-]+$/.test(u.searchParams.get('token')||'')&&u.searchParams.get('download')==='gasbola-'+id+'.'+u.pathname.split('.').at(-1)}catch{return false}
+}
+function transferable(task,sections){
+ if(!plain(sections))return null;
+ if(task==='media.caption')return typeof sections.caption==='string'?{caption:sections.caption}:null;
+ if(task==='identity.playerBio')return typeof sections.bio==='string'?{bio:sections.bio}:null;
+ if(task==='sponsor.proposal'&&['objectives','benefits','deliverables','terms','nextSteps'].every(k=>typeof sections[k]==='string'))return {purpose:sections.objectives,benefits:sections.benefits,deliverables:sections.deliverables,terms:[sections.terms,sections.nextSteps].filter(Boolean).join('\n\n')};
+ return null;
+}
+function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null}){
+ need(validCatalog(catalog));host.replaceChildren();
+ const el=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
+ const button=(label,parent,fn)=>{const b=el('button',label,parent);b.type='button';b.onclick=fn;return b};
+ const heading=el('h3','Studio produksi AI'),intro=el('p','Pilih kebutuhan, isi brief, periksa estimasi dan tinjau hasil. Uji terbatas Super Admin.');
+ const label=el('label','Kebutuhan');const pick=el('select',undefined,label);
+ for(const s of catalog.skills){const o=el('option',s.label+(mediaAllowed(catalog,s)?' · uji media':s.execution==='BLOCKED_PENDING_ADAPTER'?' · belum tersedia':''),pick);o.value=s.id}
+ if(catalog.skills.some(s=>s.id===task))pick.value=task;if(onApply)pick.disabled=true;if(onBack)button('Kembali ke editor',host,()=>{if(active()&&!busy&&(!pending||confirm('Pekerjaan belum selesai. Simpan ID pekerjaan untuk pemulihan. Kembali?')))onBack()});
+ const fields=el('section'),status=el('p');status.setAttribute('role','status');
+ const recovery=el('details');el('summary','Pulihkan pekerjaan sebelumnya',recovery);
+ const recoveryLabel=el('label','ID pekerjaan (pilih kebutuhan dan klub yang sama)',recovery);const recoveryId=el('input',undefined,recoveryLabel);recoveryId.type='text';recoveryId.maxLength=36;recoveryId.autocomplete='off';
+ button('Periksa status pekerjaan',recovery,async()=>{if(!active()||busy||!uuid(recoveryId.value.trim())||pending&&pending.id!==recoveryId.value.trim())return;const s=catalog.skills.find(x=>x.id===pick.value);if(!s)return;const c=s.scope==='SELF'?null:clubId;const requestId=recoveryId.value.trim();busy=true;epoch++;result.replaceChildren();pick.disabled=true;try{showStatus(await invoke({op:s.capability==='TEXT'?'status':'mediaStatus',requestId}),requestId,s.id,c)}catch{if(active())status.textContent='Status tidak tersedia untuk kebutuhan atau klub ini.'}finally{busy=false;pick.disabled=!!onApply||!!pending}});
+ const history=el('section',undefined,recovery);
+ button('Lihat riwayat produksi',recovery,async()=>{
+  if(!active()||busy||pending)return;
+  const s=catalog.skills.find(x=>x.id===pick.value);if(!s)return;const c=s.scope==='SELF'?null:clubId;
+  busy=true;epoch++;result.replaceChildren();pick.disabled=true;history.replaceChildren();
+  try{
+   const isMedia=s.capability!=='TEXT';
+   const h=await invoke({op:isMedia?'mediaHistory':'history',task:s.id,clubId:c});if(!active())return;need(isMedia?validMediaHistory(h,s.id,c):validHistory(h,s.id,c));
+   if(!h.jobs.length)el('p','Belum ada produksi untuk kebutuhan ini.',history);
+   for(const j of h.jobs){const item=el('div',undefined,history);el('p',new Date(j.createdAt).toLocaleString('id-ID')+' · '+({SUCCEEDED:'Selesai',IMPORTED:'Aset tersedia',UNKNOWN:'Belum pasti',RESERVED:'Tercatat',RUNNING:'Diproses',SUBMITTING:'Menunggu bukti',PENDING:'Menunggu',PROCESSING:'Diproses',IMPORTING:'Impor hasil',PROVIDER_FAILED:'Provider gagal',CANCELLED:'Dibatalkan'})[j.state||j.status]+' · estimasi '+money(j.estimatedIdr),item);button('Buka pekerjaan',item,async()=>{if(!active()||busy||pending||pick.value!==s.id)return;busy=true;pick.disabled=true;try{showStatus(await invoke({op:isMedia?'mediaStatus':'status',requestId:j.requestId}),j.requestId,s.id,c)}catch{if(active())status.textContent='Pekerjaan tidak dapat dibuka.'}finally{busy=false;pick.disabled=!!onApply||!!pending}})}
+  }catch{if(active())el('p','Riwayat belum tersedia.',history)}finally{busy=false;pick.disabled=!!onApply||!!pending}
+ });
+ const result=el('section');let busy=false,pending=null,epoch=0;
+ const active=()=>host.isConnected&&current();
+ const money=x=>'Rp'+x.toLocaleString('id-ID');
+ const labels={displayName:'Nama tampilan',name:'Nama klub',city:'Kota',sport:'Cabang olahraga',vision:'Visi',history:'Sejarah',values:'Nilai klub',position:'Posisi',style:'Gaya bermain',experience:'Pengalaman',subject:'Topik',facts:'Fakta yang boleh dibagikan',channel:'Kanal publikasi',tone:'Gaya bahasa',cta:'Ajakan',clubProfile:'Profil klub',partner:'Calon sponsor',purpose:'Tujuan',benefits:'Manfaat',deliverables:'Paket kerja sama',duration:'Durasi',value:'Nilai penawaran',terms:'Ketentuan'};
+ const cancelUnclaimed=async(id,s,c,modality)=>{
+  if(!active()||busy||!confirm('Batalkan reservasi yang belum dikirim ke provider? Kredit cadangan akan dikembalikan jika masih belum dikirim.'))return;
+  busy=true;try{const d=await invoke({op:'cancelUnclaimed',modality,requestId:id});need(d?.requestId===id&&d.modality===modality&&typeof d.cancelled==='boolean'&&d.actualBillingVerified===false);showStatus(await invoke({op:modality==='TEXT'?'status':'mediaStatus',requestId:id}),id,s,c)}catch{if(active())status.textContent='Pembatalan belum pasti. Periksa status, jangan ulangi produksi.'}finally{busy=false}
+ };
+ const showStatus=(r,id,s,c)=>{
+  if(catalog.skills.find(x=>x.id===s)?.capability!=='TEXT'){
+   need(validMediaStatus(r,id,s,c));if(!active())return;
+   result.replaceChildren();el('p','ID pekerjaan: '+id,result);
+   const names={NOT_FOUND:'Belum ditemukan',RESERVED:'Tercatat',SUBMITTING:'Menunggu bukti pengiriman',UNKNOWN:'Biaya atau hasil belum pasti',PENDING:'Menunggu produksi',PROCESSING:'Sedang diproses',IMPORTING:'Sedang diimpor',PROVIDER_FAILED:'Provider gagal',IMPORTED:'Aset privat tersedia',CANCELLED:'Reservasi dibatalkan'};
+   status.textContent=names[r.state]+'. Estimasi bukan tagihan akhir.';
+   const update=async(op)=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op,requestId:id}),id,s,c)}catch{if(active())status.textContent='Status belum dapat dipastikan. Jangan ulangi produksi.'}finally{busy=false}};
+   if(r.canImport)button('Periksa & impor hasil',result,()=>update('mediaImport'));
+   if(r.state==='RESERVED')button('Batalkan reservasi',result,()=>cancelUnclaimed(id,s,c,'MEDIA'));
+   button('Periksa status',result,()=>update('mediaStatus'));
+   if(r.state==='IMPORTED'){
+    button('Siapkan unduhan privat (60 detik)',result,async()=>{if(!active()||busy)return;busy=true;try{const d=await invoke({op:'mediaDownload',requestId:id});if(!active())return;need(validDownload(d,id));const previous=result.querySelector('a');if(previous)previous.remove();const a=el('a','Unduh hasil',result);a.href=d.url;a.target='_blank';a.rel='noopener noreferrer';status.textContent='Tautan berlaku 60 detik. Tinjau karya sebelum publikasi.'}catch{if(active())status.textContent='Unduhan belum tersedia.'}finally{busy=false}});
+    pending=null;pick.disabled=!!onApply;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false;
+   }else if(['CANCELLED','PROVIDER_FAILED'].includes(r.state)){pending=null;pick.disabled=!!onApply;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}else {pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
+   return;
+  }
+  need(validStatus(r,id,s,c));
+  if(!active())return;
+  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';result.replaceChildren();const editors={};for(const [k,v] of Object.entries(r.output.sections)){const l=el('label',labels[k]||k,result);const t=el('textarea',undefined,l);t.rows=4;t.value=v;editors[k]=t}const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(values&&onApply(values)===false)status.textContent='Hasil melebihi batas isian editor. Ringkas dahulu sebelum menggunakan.'});pending=null;pick.disabled=!!onApply;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}
+  else {
+   result.replaceChildren();el('p','ID pekerjaan: '+id,result);
+   status.textContent=r.status==='CANCELLED'?'Reservasi dibatalkan sebelum produksi.':r.status==='NOT_FOUND'?'Pekerjaan belum ditemukan. Jangan ulangi produksi sebelum status dipastikan.':r.status==='UNKNOWN'?'Status biaya/hasil belum pasti. Jangan ulangi produksi.':'Pekerjaan tercatat. Periksa kembali status tanpa membuat pekerjaan baru.';
+   if(r.status==='RESERVED')button('Batalkan reservasi',result,()=>cancelUnclaimed(id,s,c,'TEXT'));
+   button('Periksa status',result,async()=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op:'status',requestId:id}),id,s,c)}catch{if(active())status.textContent='Status belum dapat dipastikan.'}finally{busy=false}});
+   if(r.status==='CANCELLED'){pending=null;pick.disabled=!!onApply;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}else{pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
+  }
+ };
+ function render(){
+  if(!active()||busy||pending)return;epoch++;fields.replaceChildren();result.replaceChildren();history.replaceChildren();status.textContent='';
+  const s=catalog.skills.find(x=>x.id===pick.value);if(!s)return;
+  const c=s.scope==='SELF'?null:clubId;
+  const isMedia=mediaAllowed(catalog,s);
+  if((!isMedia&&(s.execution!=='TEXT_PILOT_CANDIDATE'||s.capability!=='TEXT'))||s.scope!=='SELF'&&!uuid(c)){el('p','Fasilitas ini belum tersedia untuk produksi. Gunakan alur manual di workspace.',fields);return}
+  const form=el('form',undefined,fields);const inputs={};
+  for(const f of s.fields){const l=el('label',(labels[f.key]||f.key.replace(/([A-Z])/g,' $1'))+(f.required?' *':''),form);const t=el('textarea',undefined,l);t.rows=f.max>200?3:2;t.maxLength=f.max;t.required=f.required;t.value=typeof initial[f.key]==='string'&&s.id===task?initial[f.key].slice(0,f.max):f.key==='displayName'?profileName.slice(0,f.max):f.key==='name'?clubName.slice(0,f.max):'';inputs[f.key]=t}
+  let aspect=null;
+  if(isMedia){const l=el('label','Rasio karya',form);aspect=el('select',undefined,l);for(const ratio of (s.capability==='VIDEO'?['16:9','9:16','1:1']:['1:1','4:5','16:9','9:16'])){const o=el('option',ratio,aspect);o.value=ratio}el('p',s.capability==='VIDEO'?'Video 6 detik · 720p · tanpa audio':'Gambar 1k · draf untuk review',form)}
+  const consent=el('label','Saya setuju mengirim brief ini ke penyedia AI; tanpa data pribadi atau internal yang tidak diizinkan.',form);const check=el('input',undefined,consent);check.type='checkbox';check.required=true;
+  const quoteBtn=el('button','Periksa estimasi',form);quoteBtn.type='submit';quoteBtn.className='primary';
+  form.onsubmit=async e=>{
+   e.preventDefault();if(!active()||busy||pending||!form.reportValidity())return;busy=true;quoteBtn.disabled=true;pick.disabled=true;const ticket=++epoch;result.replaceChildren();const input=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));const options=isMedia?(s.capability==='VIDEO'?{aspect:aspect.value,duration:6}:{aspect:aspect.value}):null;const brief={task:s.id,clubId:c,input,...(isMedia?{options}:{})};
+   try{const q=await invoke({op:isMedia?'mediaQuote':'quote',...brief});if(!active()||ticket!==epoch)return;need(isMedia?validMediaQuote(q):validQuote(q));result.replaceChildren();el('p','Estimasi biaya provider '+money(q.quote.estimatedIdr)+'; bukan tagihan final.',result);el('p',q.quote.creditUnits>0?'Kredit promosi yang akan dicadangkan: '+q.quote.creditUnits+' kredit.':'Kredit promosi: 0 (tidak ada pengurangan).',result);el('p','Konfirmasi hanya jika brief dan jumlah kredit sudah benar.',result);
+    const run=button('Konfirmasi & hasilkan',result,async()=>{if(!active()||busy||pending||ticket!==epoch||pick.value!==s.id||!check.checked)return;if(Object.entries(inputs).some(([k,v])=>v.value.trim()!==input[k])||isMedia&&aspect.value!==options.aspect){status.textContent='Brief berubah. Periksa estimasi ulang.';result.replaceChildren();return}busy=true;run.disabled=true;quoteBtn.disabled=true;pick.disabled=true;const id=crypto.randomUUID();pending={id,skill:s.id,club:c};recoveryId.value=id;result.replaceChildren();el('p','ID pekerjaan: '+id,result);const recover=button('Periksa status',result,async()=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op:isMedia?'mediaStatus':'status',requestId:id}),id,s.id,c)}catch{if(active())status.textContent='Status belum dapat diperiksa. Jangan ulangi produksi.'}finally{busy=false}});status.textContent='Memproses pekerjaan…';
+     try{showStatus(await invoke({op:isMedia?'mediaRun':'run',...brief,quote:q.quote,requestId:id,confirmed:true}),id,s.id,c)}catch{if(active())status.textContent='Hasil belum dapat dipastikan. Gunakan Periksa status; jangan ulangi produksi.'}finally{busy=false;recover.disabled=false}
+    });run.className='primary';
+   }catch{if(active())status.textContent='Estimasi belum tersedia. Layanan mungkin belum aktif atau kebijakan belum lengkap.'}finally{busy=false;quoteBtn.disabled=false;pick.disabled=!!onApply||!!pending}
+  };
+ }
+ pick.onchange=render;render();
+}
+const api=Object.freeze({mount,validCatalog,validQuote,validStatus,validHistory,validMediaQuote,validMediaStatus,validMediaHistory,validDownload,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
+})(globalThis);

@@ -247,6 +247,11 @@ jobs:
           cmp "$integration/rollback.sql" supabase/rollback/20261207033608_gasbola_canonical_integration_control_rollback.sql
           run_sql < supabase/migrations/20261207033608_gasbola_canonical_integration_control.sql
           run_sql < "$integration/test.sql"
+          ai=supabase/candidates/canonical-ai-production-engine
+          run_sql < "$ai/apply.sql"
+          run_sql < "$ai/test.sql"
+          run_sql < "$ai/rollback.sql"
+          run_sql < "$integration/test.sql"
           run_sql < "$integration/rollback.sql"
           run_sql < supabase/candidates/canonical-invitation/test.sql
           run_sql < supabase/tests/club_finance_manual_ledger.sql
