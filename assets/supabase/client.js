@@ -234,6 +234,20 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return {data:d};
   });
  }
+ async function aiProduction(body){
+  const scope=originalScope;
+  if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
+  const allowedOps=['catalog','quote','run','status'];
+  if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   if(typeof client.functions?.invoke!=='function')throw Error('AI_CATALOG_UNAVAILABLE');
+   const result=await client.functions.invoke('ai-gateway',{body});
+   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+   if(result?.error||!result?.data||typeof result.data!=='object')throw Error('AI_REQUEST_UNCERTAIN');
+   return {data:result.data};
+  });
+ }
  async function aiProviderCheck(){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
@@ -898,7 +912,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,aiGatewayControl,aiProviderCheck,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
