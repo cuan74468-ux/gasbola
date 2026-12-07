@@ -55,13 +55,23 @@ export function buildRequest(prepared,claim,env){
  else body.system+=extra;
  return {url:descriptor.url,init:{method:'POST',headers:{...descriptor.options.headers,'Content-Type':'application/json'},body:JSON.stringify(body),redirect:'error'}};
 }
+// Usage evidence is not an invoice. Only documented numeric fields are retained.
+export function aiportUsageEvidence(data){
+ const count=x=>Number.isSafeInteger(x)&&x>=0&&x<=100000000?x:null;
+ const usage=data?.usage;
+ const promptTokens=count(usage?.prompt_tokens),completionTokens=count(usage?.completion_tokens),totalTokens=count(usage?.total_tokens);
+ const cachedTokens=count(usage?.prompt_tokens_details?.cached_tokens),reasoningTokens=count(usage?.completion_tokens_details?.reasoning_tokens);
+ const providerRequestId=typeof data?.id==='string'&&/^chatcmpl_[A-Za-z0-9_-]{1,120}$/.test(data.id)?data.id:null;
+ const consistent=promptTokens!==null&&completionTokens!==null&&totalTokens===promptTokens+completionTokens&&(cachedTokens===null||cachedTokens<=promptTokens)&&(reasoningTokens===null||reasoningTokens<=completionTokens);
+ return {provider:'AIPORT_TEXT',providerRequestId,usageReported:consistent,promptTokens:consistent?promptTokens:null,completionTokens:consistent?completionTokens:null,totalTokens:consistent?totalTokens:null,cachedTokens:consistent?cachedTokens:null,reasoningTokens:consistent?reasoningTokens:null,actualBillingVerified:false};
+}
 export function validateResult(claim,status,body){
  need(typeof body==='string'&&body.length<=200000,'PROVIDER_INCOMPLETE');
  const data=JSON.parse(body);
  if(claim.provider==='AIPORT_TEXT'){
   const c=data?.choices?.[0];
   need(status===200&&data?.model===claim.model&&Array.isArray(data.choices)&&data.choices.length===1&&c?.finish_reason==='stop'&&c.message?.role==='assistant'&&typeof c.message.content==='string'&&(!c.message.tool_calls||Array.isArray(c.message.tool_calls)&&c.message.tool_calls.length===0),'PROVIDER_INCOMPLETE');
-  return S.validateText(claim.task,c.message.content);
+  return {...S.validateText(claim.task,c.message.content),usageEvidence:aiportUsageEvidence(data)};
  }
  return R.parseSkillResult(claim.provider,claim.task,status,data);
 }

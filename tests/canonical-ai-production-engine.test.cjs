@@ -38,3 +38,11 @@ test('AIport adapter uses fixed endpoint, locked JSON output, one scoped key and
  let paid=0,claimed=false,settled;const ledger={claim:async()=>claimed?{admitted:false,status:'UNKNOWN'}:(claimed=true,claim),settle:async x=>{settled=x}};const transport=async()=>{paid++;return {status:429,body:'{}'}};
  a.equal((await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport})).status,'UNKNOWN');a.equal(settled.status,'UNKNOWN');await G.executeText({prepared:p,requestId,confirmed:true,ledger,env,transport});a.equal(paid,1);
 });
+
+test('AIport usage evidence is sanitized and never represents actual billing',async()=>{
+ const G=await import('../supabase/functions/_shared/ai-gateway-core.mjs');
+ const data={id:'chatcmpl_test123',usage:{prompt_tokens:120,completion_tokens:40,total_tokens:160,prompt_tokens_details:{cached_tokens:10},completion_tokens_details:{reasoning_tokens:5},apiKey:'aip_live_TEST_NOT_A_KEY'}};
+ const e=G.aiportUsageEvidence(data);a.equal(e.usageReported,true);a.equal(e.providerRequestId,'chatcmpl_test123');a.equal(e.cachedTokens,10);a.equal(e.actualBillingVerified,false);a.doesNotMatch(JSON.stringify(e),/aip_live_/);
+ for(const invalid of [{...data,usage:{prompt_tokens:120,completion_tokens:40,total_tokens:99}},{...data,usage:{prompt_tokens:-1,completion_tokens:2,total_tokens:1}},{}])a.equal(G.aiportUsageEvidence(invalid).usageReported,false);
+ a.equal(G.aiportUsageEvidence({...data,id:'aip_live_TEST_NOT_A_KEY'}).providerRequestId,null);
+});

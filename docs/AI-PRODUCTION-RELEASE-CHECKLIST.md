@@ -1,0 +1,28 @@
+# GASBOLA AI production release gates — 2026-12-07
+
+## Current verified checkpoint
+
+PR #139 at e21336438e215c7eacd8f0372f666d331123e227: CI run 47753866757 completed successfully (isolated PostgreSQL receipt recovery and application test jobs). This does not certify later commits or production. Read-only Supabase probe: integration control and admin table present; AI policy, ledger, control RPC, history RPC absent; Edge Function inventory empty. No production mutation or paid call performed.
+
+## Scope and installation order (no paid execution)
+
+1. Review the exact final PR SHA, full CI including browser checks, and database security review. Require explicit owner approval for production installation. Record main/deployed SHA and a verified database backup/restore point.
+2. Publish compatible frontend code with AI feature flag absent/false; do not enable the AI UI yet. Existing older cached clients expect 13 providers, so verify upgrade/cache handling before adding the AIport row. No duplicate database or branch.
+3. Run preflight.sql on the intended Supabase project. Expect prerequisites present and all AI candidate objects absent for first install. If partially installed, stop and reconcile; never blindly reapply.
+4. Apply canonical-ai-production-engine/apply.sql only after approval, transactionally. Verify policy disabled, 32 catalog rows, 14 text pilot routes and no jobs; verify grants, RLS, and rollback preconditions. No AI generation, no media, no customer credits.
+5. Deploy ai-gateway Edge Function with verified JWT configuration; verify imports and target project/origin. Supabase secrets GASBOLA_AI_PRIMARY_PROVIDER=AIPORT, GASBOLA_AI_EXECUTION_ENABLED=false, GASBOLA_AI_MEDIA_ENABLED=false. Owner enters key privately via Edge Function secrets, never through GitHub/browser form/chat.
+6. Verify authenticated admin-only read operations and non-admin/demo rejection. Run providerCheck (GET model catalog, not generation), then enable the candidate UI flag only after installation/read-only UAT approval. Check original club/regular/demo workflows remain functional.
+7. Owner verifies AIport balance, actual model access, current pricing and vendor-side spending limit in account dashboard. Configure draft policy and exactly one low-cost text route. Explicitly approve a bounded paid test and its amount before enabling either execution gate. No automatic retries. Reconcile provider dashboard record, reported tokens and actual deducted IDR with the GASBOLA job. Immediately disable after pilot.
+8. Expand only after owner acceptance and a separately reviewed release. User-facing credits/payment, canonical factual skills, media durable jobs/storage/consent and public activation remain separate blockers; do not present these as live.
+
+## Stop / rollback
+
+Disable GASBOLA_AI_EXECUTION_ENABLED and GASBOLA_AI_MEDIA_ENABLED, disable database policy via admin control, and remove UI flag. Preserve all job and policy history. Use candidate rollback.sql only if its guards confirm no history; otherwise repair forward. Do not remove legacy integration control or existing club data. Inspect logs without exposing keys or private briefs.
+
+## Evidence checklist
+
+Record exact commit, workflow run, SQL pre/post checks, Edge Function deployment version, secret presence (never value), account model check, actual charged amount, no-duplicate job proof, admin/regular/demo UAT, and rollback result. A PASS for source tests is not a live production PASS.
+
+## Current implementation bounds
+
+14 user-brief text skills are candidates, 11 fact-dependent text skills and 7 media skills remain blocked. AIport response usage evidence is sanitized and stored with a successfully validated draft; no price or actual invoice is inferred. A failed or invalid response can still be charged; its reservation remains held as UNKNOWN. Full financial reconciliation and customer balance system are not implemented.

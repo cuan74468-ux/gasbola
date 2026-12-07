@@ -7,7 +7,7 @@ const raw={task:'identity.logo',clubId:club,input:{name:'Klub',colors:'Hijau',co
 const claim=async(G,p,over={})=>({admitted:true,actor:p.actor,clubId:p.clubId,task:p.task,version:p.version,requestId,inputDigest:await G.mediaDigest(p),mode:p.mode,provider:'AIPORT_MEDIA',model:'gpt-image-2',resolution:'1k',...over});
 test('media uses fixed endpoints, policy-selected model and conservative aspect',async()=>{
  const G=await import('../supabase/functions/_shared/aiport-media.mjs'),p=G.prepareMedia(raw,authority),c=await claim(G,p),req=G.mediaRequest(p,c,env),b=JSON.parse(req.init.body);
- a.equal(req.url,'https://aiport.id/v1/image/generate');a.equal(b.aspect_ratio,'3:4');a.equal(b.resolution,'1k');a.match(b.prompt,/LOCKED SKILL identity.logo/);a.doesNotMatch(req.init.body,/aip_live_/);
+ a.equal(req.url,'https://aiport.id/v1/image/generate');a.equal(b.aspect_ratio,'4:5');a.equal(b.resolution,'1k');a.match(b.prompt,/LOCKED SKILL identity.logo/);a.doesNotMatch(req.init.body,/aip_live_/);
  a.throws(()=>G.mediaRequest(p,{...c,model:'other'},env));a.throws(()=>G.mediaRequest(p,c,{get:k=>k==='GASBOLA_AI_MEDIA_ENABLED'?'false':env.get(k)}));
  a.throws(()=>G.prepareMedia(raw,{...authority,role:'MATCH_ADMIN'}));a.throws(()=>G.prepareMedia({...raw,apiKey:'x'},authority));
  const v=G.prepareMedia({task:'media.video',clubId:club,input:{concept:'Promosi',style:'Cinematic',scene:'Lapangan'},options:{aspect:'16:9',duration:6}},authority);
