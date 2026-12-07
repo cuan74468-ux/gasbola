@@ -7,7 +7,7 @@ function req(body,auth='Bearer mock.valid.token',site=origin){return new Request
 const response=(x,status=200)=>new Response(JSON.stringify(x),{status});
 test('HTTP gateway exact quote confirmation, authenticated worker boundary and no duplicate dispatch',async()=>{
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
- let jobs=new Map(),paid=0,rev=1,authCalls=0;
+ let jobs=new Map(),paid=0,rev=1,authCalls=0,denyRead=false,hideOutput=false;
  const mock=async(url,opt)=>{
   if(url===project+'/auth/v1/user'){authCalls++;a.equal(opt.headers.Authorization,'Bearer mock.valid.token');return response({id:actor,is_anonymous:false})}
   if(url.startsWith(project+'/rest/v1/rpc/')){
@@ -17,7 +17,7 @@ test('HTTP gateway exact quote confirmation, authenticated worker boundary and n
    if(name==='reserve_ai_gateway_job'){a.equal(p.p_policy_revision,rev);if(!jobs.has(p.p_request))jobs.set(p.p_request,{status:'RESERVED',digest:p.p_digest});return response({requestId:p.p_request,status:jobs.get(p.p_request).status,estimatedIdr:50})}
    if(name==='claim_ai_gateway_job'){const j=jobs.get(p.p_request);if(j.status!=='RESERVED')return response({admitted:false,status:j.status});a.equal(p.p_actor,actor);a.equal(p.p_digest,j.digest);j.status='RUNNING';return response({admitted:true,actor,requestId:p.p_request,task:raw.task,version:'1.0.0',clubId:null,inputDigest:j.digest,provider:'GEMINI_TEXT',model:'gemini-test',maxTokens:512})}
    if(name==='settle_ai_gateway_job'){const j=jobs.get(p.p_request);j.status=p.p_status;j.output=p.p_output;return response({status:j.status})}
-   if(name==='get_ai_gateway_job'){const j=jobs.get(p.p_request);return response(j?{status:j.status,requestId:p.p_request,output:j.output}:{status:'NOT_FOUND'})}
+   if(name==='get_ai_gateway_job'){if(denyRead)return response({message:'FORBIDDEN'},403);const j=jobs.get(p.p_request);return response(j?{status:j.status,requestId:p.p_request,task:raw.task,clubId:null,estimatedIdr:50,output:hideOutput?null:j.output??null,reviewRequired:true}:{status:'NOT_FOUND'})}
    throw Error('unknown rpc');
   }
   a.equal(new URL(url).hostname,'generativelanguage.googleapis.com');paid++;
@@ -34,6 +34,11 @@ test('HTTP gateway exact quote confirmation, authenticated worker boundary and n
  a.equal((await (await h(req({op:'status',requestId}))).json()).status,'SUCCEEDED');a.equal(paid,1);
  a.equal((await h(req({op:'catalog'},'Bearer FAKE_SERVER_ROLE'))).status,401);a.equal((await h(req({op:'catalog'},undefined,'https://evil.example'))).status,403);
  a.equal((await (await h(req({op:'quote',...raw,provider:'evil'}))).json()).error,'INVALID_INPUT');a.equal(paid,1);a.ok(authCalls>=5);
+ // Revocation after worker settlement must not expose generated text.
+ const second={...run,requestId:'69800000-0000-4000-8000-000000000002'};
+ denyRead=true;const denied=await h(req(second));a.equal(denied.status,403);a.deepEqual(await denied.json(),{error:'FORBIDDEN',automaticRetry:false});a.equal(paid,2);
+ denyRead=false;hideOutput=true;const incomplete=await h(req({op:'status',requestId:second.requestId}));a.equal(incomplete.status,503);a.equal((await incomplete.json()).error,'AI_REQUEST_UNCERTAIN');
+ hideOutput=false;const recovered=await (await h(req({op:'status',requestId:second.requestId}))).json();a.equal(recovered.status,'SUCCEEDED');a.equal(recovered.output.sections.bio,'Draf profil pemain');a.equal(recovered.actualBillingVerified,false);a.equal(paid,2);
 });
 test('global kill switch blocks before any provider call',async()=>{
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');

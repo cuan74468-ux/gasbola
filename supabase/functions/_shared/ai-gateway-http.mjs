@@ -36,9 +36,17 @@ export function handler(env,fetcher=fetch){
     if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
     return JSON.parse(res.body);
    };
+   // Read committed results through the caller's authorization, including after worker settlement.
+   const ownStatus=async requestId=>{
+    const state=await rpc('get_ai_gateway_job',{p_request:requestId});
+    if(exact(state,['status'])&&state.status==='NOT_FOUND')return state;
+    need(exact(state,['status','requestId','task','clubId','estimatedIdr','output','reviewRequired'])&&state.requestId===requestId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(state.status)&&typeof state.task==='string'&&(state.clubId===null||id(state.clubId))&&Number.isSafeInteger(state.estimatedIdr)&&state.estimatedIdr>0&&state.reviewRequired===true,'AI_STATUS_UNCERTAIN');
+    need(state.status==='SUCCEEDED'?state.output&&typeof state.output==='object'&&!Array.isArray(state.output)&&state.output.task===state.task&&state.output.reviewRequired===true:state.output===null,'AI_STATUS_UNCERTAIN');
+    return {...state,actualBillingVerified:false};
+   };
    const body=JSON.parse(await bounded(req.body,16000));
    if(exact(body,['op','requestId'])&&body.op==='status'){
-    need(id(body.requestId));const status=await rpc('get_ai_gateway_job',{p_request:body.requestId});return json(status);
+    need(id(body.requestId));return json(await ownStatus(body.requestId));
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
@@ -61,12 +69,12 @@ export function handler(env,fetcher=fetch){
    need(exact(body.quote,Object.keys(quote))&&Object.keys(quote).every(k=>body.quote[k]===quote[k]),'AI_QUOTE_CHANGED');
    const reserved=await rpc('reserve_ai_gateway_job',{p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr});
    need(reserved?.requestId===body.requestId&&reserved.estimatedIdr===q.estimatedIdr,'AI_ADMISSION_MISMATCH');
-   if(reserved.status!=='RESERVED')return json(await rpc('get_ai_gateway_job',{p_request:body.requestId}));
-   const result=await executeText({prepared,requestId:body.requestId,confirmed:true,env,transport:(url,init)=>call(url,init),ledger:{
+   if(reserved.status!=='RESERVED')return json(await ownStatus(body.requestId));
+   await executeText({prepared,requestId:body.requestId,confirmed:true,env,transport:(url,init)=>call(url,init),ledger:{
     claim:args=>rpc('claim_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_digest:args.inputDigest},true),
     settle:args=>rpc('settle_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_status:args.status,p_output:args.output},true)
    }});
-   return json({...result,requestId:body.requestId,estimatedIdr:q.estimatedIdr,actualBillingVerified:false});
+   return json(await ownStatus(body.requestId));
   }catch(e){
    const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
