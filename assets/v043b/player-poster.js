@@ -38,7 +38,7 @@ window.GBPlayerPoster = (() => {
     for(const el of sliders)el.oninput=()=>{a[el.dataset.adjust]=Number(el.value);update()};
     buttons[0].onclick=()=>{a.rotation=(a.rotation+90)%360;update()};buttons[1].onclick=()=>{a.flip=!a.flip;update()};buttons[2].onclick=()=>{a=defaults();edited=false;sync();change(null)};
     sync();
-    return {value:()=>edited?{...a}:null,reset(){a=defaults();edited=false;sync()},enable(on){for(const e of [...sliders,...buttons])e.disabled=!on},drag(surface,canDrag){
+    return {value:()=>edited?{...a}:null,reset(){a=defaults();edited=false;sync()},set(value){a=normalize(value||{});edited=!!value;sync()},enable(on){for(const e of [...sliders,...buttons])e.disabled=!on},drag(surface,canDrag){
       let start=null;surface.addEventListener('pointerdown',e=>{if(!canDrag()||e.button!==0)return;start={id:e.pointerId,x:e.clientX,y:e.clientY,a:{...a}};surface.setPointerCapture(e.pointerId)});
       surface.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId||!canDrag())return;const b=surface.getBoundingClientRect();a.x=clamp(start.a.x+(e.clientX-start.x)/Math.max(1,b.width)*300,-100,100,0);a.y=clamp(start.a.y+(e.clientY-start.y)/Math.max(1,b.height)*300,-100,100,0);update()});
       const end=e=>{if(start?.id===e.pointerId)start=null};surface.addEventListener('pointerup',end);surface.addEventListener('pointercancel',end);surface.addEventListener('lostpointercapture',end);
@@ -209,19 +209,27 @@ window.GBPlayerPoster = (() => {
   }
   function editor(root, {model, photo, remembered, save, active, filename, defaultSrc=''}) {
     root.classList.add('gb-content-studio');
-    root.innerHTML='<div class="gb-studio-stage"><label class="gb-studio-upload">Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp"></label><div class="gb-studio-art"><div class="gb-studio-placeholder">Pratinjau poster 4:5</div><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
-      '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="bulletin-editor">'+
+    root.innerHTML='<div class="gb-studio-stage"><label class="gb-studio-upload">Unggah foto<input type="file" accept="image/jpeg,image/png,image/webp"></label><div class="gb-pro-editor-bar"><span>ARTBOARD · 1080 × 1350</span><label>Zoom pratinjau <select class="gb-preview-scale" aria-label="Zoom pratinjau"><option value="75">75%</option><option value="100" selected>Fit</option><option value="125">125%</option></select></label></div><div class="gb-pro-art-scroll"><div class="gb-studio-art"><div class="gb-studio-placeholder">Pratinjau poster 4:5</div><img class="player-poster" width="1080" height="1350" hidden alt="" draggable="false"></div></div><p id="posterStatus" role="status">Menyiapkan gambar…</p><button type="button" class="gb-drag-mode" aria-pressed="false">Geser foto</button><p class="gb-studio-hint">Aktifkan geser, atau gunakan kontrol posisi.</p></div>'+
+      '<div class="gb-studio-tools"><h3>Atur foto</h3><div class="gb-pro-edit-history"><button type="button" class="gb-edit-undo" disabled>Urungkan foto</button><button type="button" class="gb-edit-redo" disabled>Ulangi foto</button></div><div class="bulletin-editor">'+
       '<label>Tampilan foto<select><option value="whole">Pose utuh</option><option value="fill">Penuhi kartu</option></select></label>'+
       '<div class="gb-adjustments"></div><button type="button" class="remove-pose" hidden>Lepas foto pilihan</button></div>'+
       '<div class="gb-poster-caption-tools"></div><label class="gb-caption-label">Caption<textarea class="gb-studio-caption" rows="4" maxlength="600"></textarea></label><p class="bulletin-note">JPG 1080 × 1350 · pengaturan karya berlaku di sesi ini. Periksa izin foto sebelum membagikan.</p><a class="share-link poster-download" hidden>Unduh JPG HD</a><div class="poster-share-options"></div></div>';
     const img=root.querySelector('img'), status=root.querySelector('[role=status]'), input=root.querySelector('input[type=file]'),
-      fit=root.querySelector('select'), remove=root.querySelector('.remove-pose'), link=root.querySelector('a'),captionField=root.querySelector('.gb-studio-caption');
+      fit=root.querySelector('.bulletin-editor select'), remove=root.querySelector('.remove-pose'), link=root.querySelector('a'),captionField=root.querySelector('.gb-studio-caption');
     img.alt=description(model);link.download=filename;
     let chosen=remembered?.src || '', picture=null, revision=0, pending=false, frame=0, lastSrc='';
     const shareOptions=root.querySelector('.poster-share-options'),baseCaption=GBShare.posterCaption(model);
     captionField.value=baseCaption;fit.value=remembered?.fit || 'whole';GBShare.captionTools(root.querySelector('.gb-poster-caption-tools'),captionField,{variants:{editorial:()=>baseCaption,compact:()=>baseCaption.split(/\n+/).filter(Boolean).join(' · ')},active:()=>root.isConnected&&active(),onChange:()=>captionField.dispatchEvent(new Event('input'))});
     function current(n){return n===revision && root.isConnected && active();}
-    const adjustments=controls(root.querySelector('.gb-adjustments'),remembered?.adjust,()=>schedule());
+    const undo=root.querySelector('.gb-edit-undo'),redo=root.querySelector('.gb-edit-redo'),scale=root.querySelector('.gb-preview-scale'),art=root.querySelector('.gb-studio-art');
+    let previous=null,past=[],future=[];
+    const adjustments=controls(root.querySelector('.gb-adjustments'),remembered?.adjust,()=>edit());
+    const viewState=()=>({fit:fit.value,adjust:adjustments.value()});
+    function syncHistory(){undo.disabled=pending||!past.length;redo.disabled=pending||!future.length}
+    function edit(){if(pending||!current(revision))return;const next=viewState();if(previous&&JSON.stringify(previous)!==JSON.stringify(next)){past.push(previous);if(past.length>40)past.shift();future=[]}previous=next;syncHistory();schedule()}
+    function restoreEdit(target){fit.value=target.fit;adjustments.set(target.adjust);previous=viewState();syncHistory();schedule()}
+    undo.onclick=()=>{if(pending||!current(revision)||!past.length)return;future.push(viewState());restoreEdit(past.pop())};redo.onclick=()=>{if(pending||!current(revision)||!future.length)return;past.push(viewState());restoreEdit(future.pop())};
+    scale.onchange=()=>{if(current(revision)){art.style.setProperty('--gb-preview-scale',scale.value+'%');art.classList.toggle('gb-preview-zoomed',scale.value==='125')}};
     const drag=root.querySelector('.gb-drag-mode');drag.disabled=true;drag.onclick=()=>{const on=drag.getAttribute('aria-pressed')!=='true';drag.setAttribute('aria-pressed',String(on));img.classList.toggle('gb-drag-active',on)};adjustments.enable(false);adjustments.drag(img,()=>!!picture&&!pending&&drag.getAttribute('aria-pressed')==='true'&&root.isConnected&&active());
     function mountShare(n,src){shareOptions.replaceChildren();if(typeof File!=='function')return;try{const binary=atob(src.slice(src.indexOf(',')+1)),file=new File([Uint8Array.from(binary,v=>v.charCodeAt(0))],filename,{type:'image/jpeg'});GBShare.mount(shareOptions,{text:GBShare.protectedCaption(captionField.value,model.demo),title:'GASBOLA',file,nativeLabel:'Bagikan JPG',active:()=>current(n)&&!pending&&!frame})}catch{}}
     function render(n){
@@ -232,7 +240,7 @@ window.GBPlayerPoster = (() => {
     }
     function schedule(){if(pending||!current(revision))return;link.hidden=true;shareOptions.replaceChildren();if(frame)return;const n=revision;frame=requestAnimationFrame(()=>{frame=0;try{render(n)}catch{if(current(n))status.textContent='Gambar belum bisa dibuat.'}})}
     async function redraw(file,reset=false) {
-      const n=++revision;if(frame){cancelAnimationFrame(frame);frame=0}pending=true;fit.disabled=remove.disabled=true;input.disabled=false;drag.disabled=true;adjustments.enable(false);
+      const n=++revision;if(frame){cancelAnimationFrame(frame);frame=0}pending=true;syncHistory();fit.disabled=remove.disabled=true;input.disabled=false;drag.disabled=true;adjustments.enable(false);
       link.hidden=true;shareOptions.replaceChildren();status.textContent='Menyiapkan gambar…';
       try {
         const next=file?await prepare(file):(reset?'':chosen);let jpeg='';if(!next){try{jpeg=await photo()}catch{}}if(!current(n))return;let nextPicture=null;
@@ -241,14 +249,14 @@ window.GBPlayerPoster = (() => {
         if(!nextPicture&&jpeg&&jpeg.length<=53336&&/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)){try{nextPicture=await decode('data:image/jpeg;base64,'+jpeg)}catch{}}
         if(!current(n))return;
         if(file||reset){adjustments.reset();fit.value='whole'}
-        chosen=next;picture=nextPicture;pending=false;render(n);
+        chosen=next;picture=nextPicture;pending=false;past=[];future=[];previous=viewState();syncHistory();render(n);
       }catch(err){
         if(!current(n))return;pending=false;status.textContent=file?(err.name==='Error'?err.message:'Foto belum bisa dibaca. Pilih foto lain.'):'Gambar belum bisa dibuat. Buka kembali buletin.';
         if(lastSrc){link.hidden=false;mountShare(n,lastSrc)}else{const message=status.textContent;try{render(n);status.textContent=message}catch{status.textContent=message}}
-      }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture);drag.disabled=!picture}}
+      }finally{if(current(n)){pending=false;fit.disabled=remove.disabled=input.disabled=false;adjustments.enable(!!picture);drag.disabled=!picture;syncHistory()}}
     }
     input.onchange=()=>{const f=input.files[0];input.value='';if(f)redraw(f)};
-    fit.onchange=schedule;remove.onclick=()=>redraw(null,true);captionField.oninput=()=>{if(lastSrc&&!pending&&!frame&&current(revision))mountShare(revision,lastSrc)};redraw();
+    fit.onchange=edit;remove.onclick=()=>redraw(null,true);captionField.oninput=()=>{if(lastSrc&&!pending&&!frame&&current(revision))mountShare(revision,lastSrc)};redraw();
   }
   return {editor,description,prepare,decode,square,controls,normalize};
 })();

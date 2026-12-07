@@ -19,7 +19,7 @@ function formation(sport,team,index=0,count=null){
 function preset(sport,home=0,away=0){return [...formation(sport,0,home),...formation(sport,1,away)]}
 const savedLayouts=new Map(); // anonymous layout, current page only; no private roster persistence
 function open({sport,openPanel,saveCanvas,shareCanvas,roster=[]}){
- let mode='move',selected=-1,origin=null,arrows=[],players=[],ball={x:50,y:50},history=[],stable=null,drag=null,suppressClick=false;
+ let mode='move',selected=-1,origin=null,arrows=[],players=[],ball={x:50,y:50},history=[],redoHistory=[],stable=null,drag=null,suppressClick=false;
  const $=id=>document.getElementById(id);
  const safeRoster=Array.isArray(roster)?roster.filter(m=>m&&typeof m.name==='string').slice(0,100):[];
  openPanel('Papan taktik virtual',`<p class="tactic-lead">Pilih template, geser pemain, lalu unduh. Simulasi ini tidak mengubah susunan tim resmi.</p>
@@ -27,7 +27,7 @@ function open({sport,openPanel,saveCanvas,shareCanvas,roster=[]}){
  <label>Template taktik<select id="tTemplate"><option value="balanced">Seimbang</option><option value="attack">Serangan &amp; pressing</option><option value="defend">Bertahan rapat</option><option value="counter">Serangan balik</option><option value="custom">Custom / susun sendiri</option><option value="saved">Template saya (sesi ini)</option></select></label>
  <label>Tampilan lapangan<select id="tView"><option value="both">Dua tim</option><option value="home">Tim Home saja</option><option value="away">Tim Away saja</option></select></label>
  <details id="tCustomize"><summary>Atur formasi &amp; jumlah pemain</summary><div class="tactic-grid"><label>Formasi Home<select id="tHome"></select></label><label>Formasi Away<select id="tAway"></select></label><label>Jumlah Home<select id="tHomeCount"></select></label><label>Jumlah Away<select id="tAwayCount"></select></label></div><p>Jumlah bebas sampai batas jenis permainan. Mengubah satu tim tidak mengatur ulang tim lain.</p></details></div>
- <div class="tactic-toolbar"><button id="tMove" aria-pressed="true">Pindah</button><button id="tArrow" aria-pressed="false">Panah</button><button id="tUndo">Hapus panah</button><button id="tUndoEdit">Urungkan</button><button id="tReset">Reset</button></div>
+ <div class="tactic-toolbar"><button id="tMove" aria-pressed="true">Pindah</button><button id="tArrow" aria-pressed="false">Panah</button><button id="tUndo">Hapus panah</button><button id="tUndoEdit">Urungkan</button><button id="tRedoEdit" disabled>Ulangi</button><button id="tReset">Reset</button></div>
  <p id="tHint" role="status">Geser pemain atau bola. Bisa juga pilih, lalu sentuh posisi tujuan.</p>
  <div id="tField" class="tactic-field"><svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><defs><marker id="tHead" markerWidth="4" markerHeight="4" refX="3" refY="2" orient="auto"><path d="M0 0L4 2L0 4Z" fill="#ffe16e"/></marker></defs><g fill="none" stroke="#ffffffb8" stroke-width=".5"><rect x="5" y="4" width="90" height="92"/><path d="M5 50H95"/><ellipse cx="50" cy="50" rx="13" ry="8"/><rect x="27" y="4" width="46" height="13"/><rect x="27" y="83" width="46" height="13"/></g><g id="tLines"></g></svg><div id="tPlayers"></div></div>
  <p class="tactic-key"><span>● Home</span><span>● Away</span></p>
@@ -38,7 +38,7 @@ function open({sport,openPanel,saveCanvas,shareCanvas,roster=[]}){
  const field=$('tField'),visible=m=>$('tView').value==='both'||$('tView').value===(m.team?'away':'home');
  const clone=x=>JSON.parse(JSON.stringify(x));
  function snapshot(){return {sport:$('tSport').value,home:$('tHome').value,away:$('tAway').value,template:$('tTemplate').value,view:$('tView').value,players:clone(players),arrows:clone(arrows),ball:{...ball}}}
- function remember(){history.push(stable?clone(stable):snapshot());if(history.length>30)history.shift()}
+ function remember(){redoHistory=[];history.push(stable?clone(stable):snapshot());if(history.length>30)history.shift()}
  function custom(){ $('tTemplate').value='custom'; }
  function syncCount(){for(const [team,id] of [[0,'tHomeCount'],[1,'tAwayCount']])$(id).value=String(players.filter(p=>p.team===team).length)}
  function options(){const s=$('tSport').value,opts=formats[s].map(([name],i)=>'<option value="'+i+'">'+esc(name)+'</option>').join('')+'<option value="custom">Custom</option>'; $('tHome').innerHTML=opts;$('tAway').innerHTML=opts;const count=Array.from({length:maxPlayers[s]},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+' pemain</option>').join('');$('tHomeCount').innerHTML=count;$('tAwayCount').innerHTML=count;$('tTemplate').querySelector('[value=saved]').disabled=!savedLayouts.has(s)}
@@ -48,21 +48,22 @@ function open({sport,openPanel,saveCanvas,shareCanvas,roster=[]}){
   $('tLines').innerHTML=arrows.map(a=>'<line x1="'+a.x1+'" y1="'+a.y1+'" x2="'+a.x2+'" y2="'+a.y2+'" stroke="#ffe16e" stroke-width=".8" marker-end="url(#tHead)"/>').join('')+(origin?'<circle cx="'+origin.x+'" cy="'+origin.y+'" r="1.4" fill="#ffe16e"/>':'');
   const old=$('tPick').value; $('tPick').innerHTML=players.map((m,i)=>visible(m)?'<option value="'+i+'">'+(m.team?'Away ':'Home ')+m.n+(m.label?' · '+esc(m.label):'')+'</option>':'').join('');
   if(selected>=0&&selected<players.length&&visible(players[selected]))$('tPick').value=String(selected);else if(Array.from($('tPick').options).some(o=>o.value===old))$('tPick').value=old;
-  playerFields();syncCount();$('tUndoEdit').disabled=!history.length;$('tUndo').disabled=!arrows.length;stable=snapshot();
+  playerFields();syncCount();$('tUndoEdit').disabled=!history.length;$('tRedoEdit').disabled=!redoHistory.length;$('tUndo').disabled=!arrows.length;stable=snapshot();
  }
  function restore(s){$('tSport').value=s.sport;options();$('tHome').value=s.home;$('tAway').value=s.away;$('tTemplate').value=s.template;$('tView').value=s.view;players=clone(s.players);arrows=clone(s.arrows);ball={...s.ball};selected=-1;origin=null;render()}
  function applyTemplate(name){const s=$('tSport').value;if(name==='custom'){$('tCustomize').open=true;return}if(name==='saved'){const v=savedLayouts.get(s);if(v)restore(v);$('tTemplate').value='saved';return}const indices=scenarios[s][name]||scenarios[s].balanced;$('tHome').value=String(indices[0]);$('tAway').value=String(indices[1]);players=preset(s,...indices);arrows=[];ball={x:50,y:50};selected=-1;origin=null;render()}
  function changeTeam(team,count=null){remember();const id=team?'tAway':'tHome',v=$(id).value;if(count!==null||v==='custom'){$(id).value='custom';count=count??players.filter(p=>p.team===team).length;}const prior=players.filter(p=>p.team===team),next=formation($('tSport').value,team,Number(v),count);next.forEach((m,i)=>{if(prior[i]){m.label=prior[i].label;m.n=prior[i].n}});const used=new Set();next.forEach(m=>{if(used.has(m.n)){let n=1;while(used.has(n))n++;m.n=n}used.add(m.n)});players=[...players.filter(p=>p.team!==team),...next].sort((a,b)=>a.team-b.team);selected=-1;origin=null;custom();render()}
  function setMode(m){mode=m;selected=-1;origin=null;$('tMove').setAttribute('aria-pressed',String(m==='move'));$('tArrow').setAttribute('aria-pressed',String(m==='arrow'));$('tHint').textContent=m==='move'?'Geser pemain atau bola. Bisa juga pilih, lalu sentuh posisi tujuan.':'Sentuh titik awal dan akhir untuk menggambar panah.';render()}
  function point(e){const r=field.getBoundingClientRect();return {x:clamp((e.clientX-r.left)/r.width*100,5,95),y:clamp((e.clientY-r.top)/r.height*100,4,96)}}
- $('tSport').onchange=()=>{history=[];options();$('tTemplate').value='balanced';applyTemplate('balanced')};
+ $('tSport').onchange=()=>{history=[];redoHistory=[];options();$('tTemplate').value='balanced';applyTemplate('balanced')};
  $('tTemplate').onchange=()=>{const v=$('tTemplate').value;remember();applyTemplate(v);$('tTemplate').value=v};
  $('tHome').onchange=()=>changeTeam(0);$('tAway').onchange=()=>changeTeam(1);
  $('tHomeCount').onchange=()=>changeTeam(0,Number($('tHomeCount').value));$('tAwayCount').onchange=()=>changeTeam(1,Number($('tAwayCount').value));
  $('tView').onchange=()=>{selected=-1;render()};
  $('tReset').onclick=()=>{remember();$('tTemplate').value='balanced';applyTemplate('balanced')};
  $('tUndo').onclick=()=>{if(arrows.length){remember();arrows.pop()}origin=null;render()};
- $('tUndoEdit').onclick=()=>{const last=history.pop();if(last)restore(last)};
+ $('tUndoEdit').onclick=()=>{const last=history.pop();if(last){redoHistory.push(snapshot());restore(last)}};
+ $('tRedoEdit').onclick=()=>{const next=redoHistory.pop();if(next){history.push(snapshot());restore(next)}};
  $('tMove').onclick=()=>setMode('move');$('tArrow').onclick=()=>setMode('arrow');
  $('tPick').onchange=()=>{selected=Number($('tPick').value);render()};
  $('tRoster').onchange=()=>{if($('tRoster').value==='')return;const m=safeRoster[Number($('tRoster').value)];if(m){$('tName').value=m.name.slice(0,24);if(Number.isInteger(m.jersey)&&m.jersey>=1&&m.jersey<=99)$('tNumber').value=m.jersey}};
@@ -70,7 +71,7 @@ function open({sport,openPanel,saveCanvas,shareCanvas,roster=[]}){
  $('tSave').onclick=()=>{const s=snapshot();s.players.forEach(p=>{p.label=''});s.template='saved';savedLayouts.set(s.sport,s);$('tTemplate').querySelector('[value=saved]').disabled=false;$('tTemplate').value='saved';stable=snapshot();$('tHint').textContent='Template posisi disimpan untuk sesi ini. Nama pemain tidak disimpan.'};
  field.onpointerdown=e=>{const marker=e.target.closest('[data-tactic]');if(mode!=='move'||!marker||e.button!==0)return;const i=Number(marker.dataset.tactic);drag={i,x:e.clientX,y:e.clientY,id:e.pointerId,old:snapshot(),moved:false,marker};field.setPointerCapture(e.pointerId)};
  field.onpointermove=e=>{if(!drag||drag.id!==e.pointerId)return;if(!drag.moved&&Math.hypot(e.clientX-drag.x,e.clientY-drag.y)<5)return;drag.moved=true;const p=point(e);Object.assign(drag.i===players.length?ball:players[drag.i],p);drag.marker.style.left=p.x+'%';drag.marker.style.top=p.y+'%'};
- field.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;if(field.hasPointerCapture(e.pointerId))field.releasePointerCapture(e.pointerId);if(d.moved){history.push(d.old);if(history.length>30)history.shift();selected=-1;custom();suppressClick=true;render()}else{selected=d.i;suppressClick=true;render()}setTimeout(()=>{suppressClick=false},0)};
+ field.onpointerup=e=>{if(!drag||drag.id!==e.pointerId)return;const d=drag;drag=null;if(field.hasPointerCapture(e.pointerId))field.releasePointerCapture(e.pointerId);if(d.moved){redoHistory=[];history.push(d.old);if(history.length>30)history.shift();selected=-1;custom();suppressClick=true;render()}else{selected=d.i;suppressClick=true;render()}setTimeout(()=>{suppressClick=false},0)};
  field.onpointercancel=()=>{if(drag){const old=drag.old;drag=null;restore(old)}};
  field.onclick=e=>{if(suppressClick)return;const p=point(e),marker=e.target.closest('[data-tactic]');if(mode==='arrow'){if(!origin){if(arrows.length>=40){$('tHint').textContent='Maksimal 40 panah.';return}origin=p}else{if(Math.hypot(p.x-origin.x,p.y-origin.y)>1){remember();arrows.push({x1:origin.x,y1:origin.y,x2:p.x,y2:p.y});custom()}origin=null}render();return}if(marker){selected=Number(marker.dataset.tactic);render();return}if(selected>=0){remember();Object.assign(selected===players.length?ball:players[selected],p);selected=-1;custom();render()}};
  // Keyboard: select marker, use arrows to nudge without drag.
