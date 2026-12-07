@@ -26,6 +26,10 @@ function compile(p,c,options={}){
  need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action)||extensionActions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
  const request=id(p.requestId),actor=id(c.userId);
  const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
+ if(p.action==='profile.bio'&&options.canonicalBio===true){
+  need(c.profile&&c.profile.user_id===actor,'FORBIDDEN');fields(p,['bio']);const z=plain(p.bio,['age','heightCm','foot','playingStyle','bio']);need(['','LEFT','RIGHT','BOTH'].includes(z.foot));
+  return out('save_canonical_player_bio',{p_revision:rev(c.profile.revision),p_bio:{age:z.age===null?null:num(z.age,13,100),heightCm:z.heightCm===null?null:num(z.heightCm,100,250),foot:z.foot,playingStyle:str(z.playingStyle,0,100),bio:str(z.bio,0,500)}});
+ }
  if(p.action==='club.settings'&&options.canonicalSettings===true){
   const cl=c.club;need(cl&&cl.role==='OWNER'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED'&&cl.workspace_kind==='REGULAR','FORBIDDEN');
   fields(p,['settings']);const z=plain(p.settings,["rules","agendaCap","waitlistEnabled","playerFee","goalkeeperFee","seasonCap","teams","duration","cycleFee","gkFree"]);const settings={rules:str(z.rules,0,1500),waitlistEnabled:bool(z.waitlistEnabled),gkFree:bool(z.gkFree),agendaCap:num(z.agendaCap,2,100),playerFee:num(z.playerFee,0,10000000),goalkeeperFee:num(z.goalkeeperFee,0,10000000),seasonCap:num(z.seasonCap,2,100),teams:num(z.teams,2,8),duration:num(z.duration,5,180),cycleFee:num(z.cycleFee,0,10000000)};
