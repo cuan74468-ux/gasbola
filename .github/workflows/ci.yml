@@ -260,6 +260,11 @@ jobs:
           defaults=supabase/candidates/canonical-club-defaults
           run_sql < "$defaults/apply.sql"
           run_sql < "$defaults/test.sql"
+          bio=supabase/candidates/canonical-player-bio
+          run_sql < "$bio/apply.sql"
+          run_sql < "$bio/test.sql"
+          run_sql < "$bio/rollback.sql"
+          run_sql < "$defaults/test.sql"
           run_sql < "$defaults/rollback.sql"
           run_sql < "$guest/test.sql"
           run_sql < "$guest/rollback.sql"
