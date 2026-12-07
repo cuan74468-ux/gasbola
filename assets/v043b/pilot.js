@@ -84,7 +84,7 @@ function aiDesignContext(){
  return {player:hasProfile?(m?.name||state.profile.name):(member?.playerName||member?.name||state.profile.name),identity:hasProfile?(m?.identity||''):[member?.position,member?.jersey?'#'+member.jersey:''].filter(Boolean).join(' · '),club:c?.name||'',venue:c?.venue||'',accent:c?.jerseyPrimary,demo:state.demo===true};
 }
 function creativeDesignStudio(){
- if(!state?.profile?.uid||leaving)throw Error('FORBIDDEN');
+ if(!state?.profile||leaving||originalMode&&!state.profile.uid)throw Error('FORBIDDEN');
  const snapshot=state,scope=cid,epoch=mediaEpoch,uid=state.profile.uid,context=aiDesignContext();
  configPanel('Creative Studio','<div id="gbCreativeDesign"></div><div id="gbCreativeAI" hidden></div>');
  const host=$('gbCreativeDesign'),aiHost=$('gbCreativeAI');
