@@ -321,7 +321,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!revision(expected)||expected>=2147483647||jpeg!==null&&(typeof jpeg!=='string'||jpeg.length<28||jpeg.length>53336||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)))throw Error('INVALID_INPUT');
   const row=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('save_identity_media',{p_kind:kind,p_club:club,p_revision:expected,p_jpeg:jpeg})});
   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');const result=validateIdentityMedia(row,kind,target);
-  if(result.revision!==expected+1||result.jpeg!==jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');return result;
+  if(result.revision!==expected+1||result.jpeg!==jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');
+  const confirmed=await identityMediaState(kind,subject);if(originalScope!==scope||confirmed.revision!==result.revision||confirmed.jpeg!==result.jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');return confirmed;
  }
  async function readOriginalMedia(kind,subject){
   if(!identityOnly||config.originalReadOnly!==true||!originalScope)throw Error('FORBIDDEN');
