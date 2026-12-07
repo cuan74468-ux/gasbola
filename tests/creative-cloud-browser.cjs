@@ -17,9 +17,9 @@ const root=path.resolve(__dirname,'..');
   });
   const editor=page.locator('#editor'),cloud=editor.locator('.gb-layer-cloud'),status=cloud.locator('[role=status]'),button=n=>cloud.getByRole('button',{name:n,exact:true}),name=cloud.getByLabel('Nama proyek'),select=cloud.getByLabel('Proyek tersimpan');
   await name.fill('Matchday fixture');
-  await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=32;c.height=32;const ctx=c.getContext('2d');ctx.fillStyle='#389f68';ctx.fillRect(0,0,32,32);const blob=await new Promise(r=>c.toBlob(r,'image/png'));await window.editorApi.insertImage(new File([blob],'fixture.png',{type:'image/png'}))});
+  await page.evaluate(async()=>{const c=document.createElement('canvas');c.width=1000;c.height=1000;const ctx=c.getContext('2d'),pixels=ctx.createImageData(1000,1000);let seed=12345;for(let i=0;i<pixels.data.length;i+=4){for(let j=0;j<3;j++){seed=(Math.imul(seed,1664525)+1013904223)>>>0;pixels.data[i+j]=seed>>>24}pixels.data[i+3]=255}ctx.putImageData(pixels,0,0);const blob=await new Promise(r=>c.toBlob(r,'image/png'));await window.editorApi.insertImage(new File([blob],'fixture.png',{type:'image/png'}))});
   a.equal(await editor.getAttribute('data-unsaved'),'true');await button('Simpan proyek baru').click();await status.getByText(/Tersimpan dan terverifikasi/).waitFor();a.equal(await editor.getAttribute('data-unsaved'),'false');
-  const id=await select.inputValue();a.ok(id);a.equal(await page.evaluate(()=>fixture.files.size),1);
+  const id=await select.inputValue();a.ok(id);a.equal(await page.evaluate(()=>fixture.files.size),1);a.ok(await page.evaluate(()=>[...fixture.files.values()].every(b=>b.size<=524288)));
   // New editor mount is equivalent to a new client session in this fixture.
   await page.evaluate(()=>{window.editorApi=fixture.mount()});await button('Muat daftar').click();await select.selectOption(id);await button('Buka proyek').click();await status.getByText(/Proyek dibuka/).waitFor();a.equal(await name.inputValue(),'Matchday fixture');a.equal(await editor.locator('[data-layer]').filter({hasText:'Visual AI'}).count(),1);
   a.equal(await editor.locator('canvas').evaluate(c=>c.width),1080);
