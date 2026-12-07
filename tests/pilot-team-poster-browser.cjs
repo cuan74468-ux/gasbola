@@ -252,6 +252,9 @@ function fixture() {
     const count=await studio.locator('[data-layer]').count();
     await studio.locator('[data-do=text]').click();
     assert.equal(await studio.locator('[data-layer]').count(),count+1);
+    assert.equal(await studio.getAttribute('data-unsaved'),'true');
+    page.once('dialog',d=>d.dismiss());await studio.locator('[data-field=template]').selectOption('club');assert.equal(await studio.locator('[data-field=template]').inputValue(),'player');
+    page.once('dialog',d=>d.dismiss());await page.locator('#close').click();assert.equal(await studio.isVisible(),true);
     await studio.locator('[data-prop=text]').fill('Judul contoh');
     await studio.locator('[data-prop=text]').blur();
     await studio.locator('[data-do=undo]').click();
@@ -262,6 +265,7 @@ function fixture() {
     assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1080]);
     const [projectDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=save]').click()]);
     assert.equal(projectDownload.suggestedFilename(),'gasbola-design.json');
+    assert.equal(await studio.getAttribute('data-unsaved'),'false');
     const [pngDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=png]').click()]);
     assert.equal(pngDownload.suggestedFilename(),'gasbola-design.png');
     await close();
