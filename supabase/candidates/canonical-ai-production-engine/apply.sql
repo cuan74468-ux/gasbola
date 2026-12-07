@@ -354,6 +354,46 @@ END $media_transition$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_media_scope(uuid,uuid,text,uuid),public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer),public.claim_ai_media_job(uuid,uuid,text),public.transition_ai_media_job(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer),public.claim_ai_media_job(uuid,uuid,text),public.transition_ai_media_job(uuid,uuid,text,jsonb) TO service_role;
 
+
+-- User-facing read/quote boundary. Reference-dependent routes remain blocked.
+CREATE FUNCTION gasbola_private.ai_media_quote(p_task text,p_club uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_quote$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; g gasbola_private.ai_execution_policy%ROWTYPE; m gasbola_private.ai_media_policy%ROWTYPE; t gasbola_private.ai_media_task_policy%ROWTYPE; member_role text;
+BEGIN
+ IF p_task NOT IN ('identity.logo','identity.jersey','recruitment.poster','media.poster','media.video') OR NOT gasbola_private.ai_media_scope(actor,sess,p_task,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ SELECT * INTO g FROM gasbola_private.ai_execution_policy WHERE singleton;
+ SELECT * INTO m FROM gasbola_private.ai_media_policy WHERE singleton;
+ IF NOT g.enabled OR g.provider_id IS DISTINCT FROM 'AIPORT_TEXT' OR NOT m.enabled THEN RAISE EXCEPTION 'AI_EXECUTION_DISABLED' USING ERRCODE='42501';END IF;
+ SELECT * INTO t FROM gasbola_private.ai_media_task_policy WHERE task_id=p_task;
+ IF NOT FOUND OR t.estimated_idr>g.estimated_idr_per_call OR t.mode IS DISTINCT FROM (CASE WHEN p_task='media.video' THEN 'TEXT_VIDEO' ELSE 'TEXT_IMAGE' END) THEN RAISE EXCEPTION 'AI_TASK_POLICY_REQUIRED' USING ERRCODE='42501';END IF;
+ SELECT role INTO member_role FROM public.club_memberships WHERE club_id=p_club AND user_id=actor AND status='APPROVED';
+ RETURN jsonb_build_object('contract','GASBOLA_MEDIA_QUOTE_V1','actor',actor,'sessionId',sess,'task',p_task,'clubId',p_club,'role',member_role,'policyRevision',g.revision,'mediaRevision',m.revision,'estimatedIdr',t.estimated_idr,'model',t.model_id,'mode',t.mode,'resolution',t.resolution);
+END $media_quote$;
+CREATE FUNCTION public.quote_ai_media_job(p_task text,p_club uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $media_quote_public$ SELECT gasbola_private.ai_media_quote(p_task,p_club) $media_quote_public$;
+-- Status is scoped to the current authenticated actor and club; the original session
+-- is required for import claim in this first pilot. No storage path or provider job ID
+-- is returned by this authenticated RPC.
+CREATE FUNCTION gasbola_private.ai_media_status(p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_status$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); sess uuid:=(auth.jwt()->>'session_id')::uuid; j gasbola_private.ai_media_jobs%ROWTYPE;
+BEGIN
+ SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=actor AND request_id=p_request;
+ IF NOT FOUND THEN RETURN jsonb_build_object('state','NOT_FOUND');END IF;
+ IF NOT gasbola_private.ai_media_scope(actor,sess,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('state',j.state,'requestId',j.request_id,'task',j.task_id,'clubId',j.club_id,'capability',j.capability,'estimatedIdr',j.estimated_idr,'canImport',j.session_id=sess AND j.state IN ('PENDING','PROCESSING'),'assetReady',j.state='IMPORTED','reviewRequired',true,'actualBillingVerified',false);
+END $media_status$;
+CREATE FUNCTION public.get_ai_media_job(p_request uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $media_status_public$ SELECT gasbola_private.ai_media_status(p_request) $media_status_public$;
+-- Only server, after user-scoped read, can obtain the immutable context required by the ledger bridge.
+CREATE FUNCTION public.get_ai_media_worker_context(p_actor uuid,p_request uuid) RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $media_context$
+DECLARE j gasbola_private.ai_media_jobs%ROWTYPE;
+BEGIN
+ IF current_setting('role',true) IS DISTINCT FROM 'service_role' THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=p_actor AND request_id=p_request;
+ IF NOT FOUND OR NOT gasbola_private.ai_media_scope(j.actor_id,j.session_id,j.task_id,j.club_id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ RETURN jsonb_build_object('actor',j.actor_id,'requestId',j.request_id,'sessionId',j.session_id,'clubId',j.club_id,'task',j.task_id,'version',j.skill_version,'capability',j.capability,'inputDigest',j.input_digest,'mode',j.mode,'model',j.model_id,'resolution',j.resolution);
+END $media_context$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid),public.get_ai_media_worker_context(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_media_quote(text,uuid),public.quote_ai_media_job(text,uuid),gasbola_private.ai_media_status(uuid),public.get_ai_media_job(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_ai_media_worker_context(uuid,uuid) TO service_role;
+
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');
 COMMIT;

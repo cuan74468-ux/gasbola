@@ -1,5 +1,6 @@
 /* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
 import {prepare,digest,executeText,publicCatalog,buildRequest} from './ai-gateway-core.mjs';
+import {mediaOperation} from './ai-media-http.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -57,6 +58,7 @@ export function handler(env,fetcher=fetch){
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
+   if(['mediaQuote','mediaRun','mediaStatus','mediaImport'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(exact(body,['op','requestId'])&&body.op==='status'){
     need(id(body.requestId));return json(await ownStatus(body.requestId));
    }

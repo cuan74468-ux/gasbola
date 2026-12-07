@@ -23,6 +23,7 @@ export function privateMediaStore(env,fetcher,{actor,requestId,capability}){
   need(b.id===BUCKET&&b.public===false&&Number.isSafeInteger(b.file_size_limit)&&b.file_size_limit===MAX&&Array.isArray(b.allowed_mime_types)&&b.allowed_mime_types.length===MIME.length&&new Set(b.allowed_mime_types).size===MIME.length&&MIME.every(m=>b.allowed_mime_types.includes(m)),'MEDIA_BUCKET_NOT_READY');
  }
  return Object.freeze({
+  checkReady:ensureBucket,
   async putImmutable({path,bytes,mime,digest}){
    need(sha(digest)&&bytes instanceof Uint8Array&&bytes.length>=12&&bytes.length<=MAX);
    const ext=mediaType(bytes,mime,capability);
