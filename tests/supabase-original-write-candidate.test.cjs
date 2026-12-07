@@ -234,3 +234,5 @@ test('canonical social profiles reject foreign scope and private-link leaks and 
   a.equal(calls.some(x=>x[0]==='save_canonical_social'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
  }
 });
+
+test('creative transport gate denies disabled flag, demo, foreign club and member before RPC',async()=>{for(const [enabled,d,requested] of [[false,snapshot(),club],[true,snapshot(true),club],[true,snapshot(),uuid(99)],[true,{...snapshot(),clubs:[{...snapshot().clubs[0],role:'MEMBER'}]},club]]){const calls=[];const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push(n);return {data:d}}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalCreativeProjectsCandidate:enabled},url,storage:memoryStorage()});await api.readOriginalWorkspace();const before=calls.length;await a.rejects(api.creativeProject({clubId:requested,op:'LIST'}),/FORBIDDEN/);a.equal(calls.length,before)}});
