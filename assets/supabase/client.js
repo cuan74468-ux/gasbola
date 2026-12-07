@@ -150,12 +150,13 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
      if(latest.status==='PENDING'){scope.serverRecovery={blocked:true,requestId:latest.requestId,available:true,cancellable:true,legacy:false};throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     }
     originalRecoveryMark(user.id,request);
+    if(directInvite)scope.serverRecovery={blocked:true,requestId:request,available:true,cancellable:false,legacy:true};
     if(journalEnabled()&&!directInvite)return runJournal(scope,call);
     let response;try{response=await client.rpc(call.name,call.args)}catch(e){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     assertSession();
     if(!response||(!response.error&&!response.data)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
     if(response.error){const code=response.error.code,msg=response.error.message;if(!code||code==='40003'||!/^(?:22|23|40|42|55)[0-9A-Z]{3}$/.test(code)){originalUncertain=true;throw Error('ORIGINAL_RECOVERY_REQUIRED')}
-     originalRecoveryClear(user.id,request);
+     originalRecoveryClear(user.id,request);if(directInvite)scope.serverRecovery=null;
      throw Error(code==='40001'?'STALE':code==='42501'?'FORBIDDEN':typeof msg==='string'&&/^[A-Z_]{3,60}$/.test(msg)?msg:'AUTH_ERROR')}
     if(directInvite){
      const d=response.data;
