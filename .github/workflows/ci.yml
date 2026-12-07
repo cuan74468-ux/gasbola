@@ -274,6 +274,11 @@ jobs:
           cmp "$bio/rollback.sql" supabase/rollback/20261207041057_gasbola_canonical_player_bio_rollback.sql
           run_sql < supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql
           run_sql < "$bio/test.sql"
+          social=supabase/candidates/canonical-social-profiles
+          run_sql < "$social/apply.sql"
+          run_sql < "$social/test.sql"
+          run_sql < "$social/rollback.sql"
+          run_sql < "$bio/test.sql"
           run_sql < "$bio/rollback.sql"
           run_sql < "$defaults/test.sql"
           run_sql < "$defaults/rollback.sql"

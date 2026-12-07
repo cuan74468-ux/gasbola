@@ -22,10 +22,17 @@ function color(v){need(typeof v==='string'&&/^#[0-9a-f]{6}$/i.test(v));return v.
 function plain(v,keys){need(v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>keys.includes(k)),'UNMAPPED_LEGACY_FIELD');return v}
 function fields(p,keys){need(Object.keys(p).every(k=>['action','clubId','rev','requestId',...keys].includes(k)),'UNMAPPED_LEGACY_FIELD')}
 function get(rows,key,club){const found=(rows||[]).filter(r=>r.legacyId===key&&r.club_id===club);need(found.length===1,'FORBIDDEN');return found[0]}
+const socialRules={INSTAGRAM:/^https:\/\/(?:www\.)?instagram\.com\/[A-Za-z0-9_.]{1,30}\/?$/,FACEBOOK:/^https:\/\/(?:www\.)?facebook\.com\/(?:[A-Za-z0-9.]{1,100}\/?|profile\.php\?id=[0-9]{1,24})$/,TIKTOK:/^https:\/\/(?:www\.)?tiktok\.com\/@[A-Za-z0-9_.]{1,30}\/?$/,YOUTUBE:/^https:\/\/(?:www\.)?youtube\.com\/(?:@[A-Za-z0-9_.-]{1,100}|(?:channel|c|user)\/[A-Za-z0-9_.-]{1,100})\/?$/,X:/^https:\/\/(?:www\.)?(?:x|twitter)\.com\/[A-Za-z0-9_]{1,15}\/?$/,THREADS:/^https:\/\/(?:www\.)?threads\.(?:net|com)\/@[A-Za-z0-9_.]{1,30}\/?$/,TELEGRAM:/^https:\/\/t\.me\/[A-Za-z0-9_]{5,32}\/?$/,WHATSAPP:/^https:\/\/whatsapp\.com\/channel\/[A-Za-z0-9]{10,80}\/?$/,LINKEDIN:/^https:\/\/(?:www\.)?linkedin\.com\/(?:in|company)\/[A-Za-z0-9_-]{1,100}\/?$/};
+function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x?.platform)).size===v.length&&v.every(x=>x&&Object.keys(x).length===3&&Object.prototype.hasOwnProperty.call(socialRules,x.platform)&&typeof x.url==='string'&&x.url.length<=220&&x.url===x.url.trim()&&socialRules[x.platform].test(x.url)&&!/(?:^|\/)\.{1,2}(?:\/|$)/.test(x.url)&&!/^https:\/\/(?:www\.)?(?:instagram\.com\/(?:accounts|explore|direct|reels|stories|p)|facebook\.com\/(?:login|share|sharer|dialog|settings|help|watch|reel|groups)|(?:x|twitter)\.com\/(?:home|login|logout|settings|intent|search|explore|compose|i)|t\.me\/(?:joinchat|share|proxy|login|socks|addstickers))(?:\/|$)/i.test(x.url)&&typeof x.visible==='boolean')}
 function compile(p,c,options={}){
  need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action)||extensionActions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
  const request=id(p.requestId),actor=id(c.userId);
  const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
+ if(['profile.social','club.social'].includes(p.action)&&options.canonicalSocial===true){
+  fields(p,['social']);need(socialValid(p.social));const cl=c.club,isClub=p.action==='club.social';
+  if(isClub)need(cl&&cl.role==='OWNER'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED'&&cl.workspace_kind==='REGULAR','FORBIDDEN');else need(c.profile&&c.profile.user_id===actor,'FORBIDDEN');
+  return out('save_canonical_social',{p_club:isClub?id(cl.id):null,p_revision:rev(isClub?cl.revision:c.profile.revision),p_links:p.social.map(x=>({...x}))});
+ }
  if(p.action==='profile.bio'&&options.canonicalBio===true){
   need(c.profile&&c.profile.user_id===actor,'FORBIDDEN');fields(p,['bio']);const z=plain(p.bio,['age','heightCm','foot','playingStyle','bio']);need(['','LEFT','RIGHT','BOTH'].includes(z.foot));
   return out('save_canonical_player_bio',{p_revision:rev(c.profile.revision),p_bio:{age:z.age===null?null:num(z.age,13,100),heightCm:z.heightCm===null?null:num(z.heightCm,100,250),foot:z.foot,playingStyle:str(z.playingStyle,0,100),bio:str(z.bio,0,500)}});
