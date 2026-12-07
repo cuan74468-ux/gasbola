@@ -342,6 +342,28 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  }
  function validBusinessDraft(x){return !!x&&Object.keys(x).sort().join(',')==='offers,payment'&&['UNDECIDED','DANA','EXISTING_QRIS','TRANSFER'].includes(x.payment)&&Array.isArray(x.offers)&&x.offers.length<=8&&new Set(x.offers.map(o=>o?.category)).size===x.offers.length&&x.offers.every(o=>o&&Object.keys(o).sort().join(',')==='category,price,title'&&['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','SPONSOR','MERCHANDISE','ACADEMY','VENUE'].includes(o.category)&&typeof o.title==='string'&&o.title.trim().length>=2&&o.title.length<=80&&Number.isSafeInteger(o.price)&&o.price>=0&&o.price<=10000000)}
  function validateBusinessDraft(row,club){if(!row||row.contract!=='GASBOLA_BUSINESS_DRAFT_V1'||row.clubId!==club||row.paymentEnabled!==false||!revision(row.revision)||!validBusinessDraft(row.draft))throw Error('INVALID_BUSINESS_DRAFT');return {clubId:club,revision:row.revision,draft:{payment:row.draft.payment,offers:row.draft.offers.map(o=>({category:o.category,title:o.title,price:o.price}))}}}
+ async function creativeProject(input){
+  const scope=originalScope,club=input?.clubId??null,op=input?.op,project=input?.id??null,asset=input?.assetId??null;
+  if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCreativeProjectsCandidate!==true||!scope||scope.demo)throw Error('FORBIDDEN');
+  const validId=v=>uuid(v)&&v===v.toLowerCase();
+  if(club!==null&&(!validId(club)||!scope.rows.clubs.some(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&c.role==='OWNER')))throw Error('FORBIDDEN');
+  if(!['LIST','GET','SAVE','DELETE','RESERVE','RETIRE','RELEASE','DOWNLOAD','UPLOAD','REMOVE'].includes(op)||op!=='LIST'&&!validId(project))throw Error('INVALID_INPUT');
+  const run=fn=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return fn()});
+  const check=()=>{if(originalScope!==scope)throw Error('WORKSPACE_CHANGED')};
+  if(['DOWNLOAD','UPLOAD','REMOVE'].includes(op)){
+   if(!validId(asset))throw Error('INVALID_ASSET');const path=project+'/'+asset+'.png';
+   const r=await run(()=>client.rpc('creative_project_command',{p_club:club,p_project:project,p_op:'GET',p_revision:null,p_title:null,p_doc:null,p_asset:null}));check();
+   if(r?.contract!=='GASBOLA_CREATIVE_PROJECT_V1'||r.id!==project||r.clubId!==club||r.publicationEnabled!==false||!Array.isArray(r.assets)||!r.assets.some(x=>x.id===asset&&x.path===path&&(op==='REMOVE'?x.retired===true:x.retired===false)))throw Error('FORBIDDEN');
+   const storage=()=>client.storage.from('gasbola-creative');
+   const valid=b=>b&&b.type==='image/png'&&Number.isInteger(b.size)&&b.size>=8&&b.size<=524288;
+   if(op==='DOWNLOAD'){const b=await run(()=>storage().download(path));check();if(!valid(b))throw Error('INVALID_ASSET');return b}
+   if(op==='UPLOAD'){const b=input.blob;if(!valid(b))throw Error('INVALID_ASSET');await run(()=>storage().upload(path,b,{upsert:false,contentType:'image/png',cacheControl:'0'}));check();const saved=await run(()=>storage().download(path));check();if(!valid(saved)||saved.size!==b.size)throw Error('ASSET_SAVE_NOT_VERIFIED');const x=new Uint8Array(await b.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());check();if(x.some((v,i)=>v!==y[i]))throw Error('ASSET_SAVE_NOT_VERIFIED');return true}
+   await run(()=>storage().remove([path]));check();return true;
+  }
+  if(!['LIST','GET'].includes(op)&&(!revision(input.revision)||input.revision>=2147483647))throw Error('INVALID_REVISION');
+  if(['RESERVE','RETIRE','RELEASE'].includes(op)&&!validId(asset))throw Error('INVALID_ASSET');
+  const result=await run(()=>client.rpc('creative_project_command',{p_club:club,p_project:project,p_op:op,p_revision:input.revision??null,p_title:input.title??null,p_doc:input.document??null,p_asset:asset}));check();return result;
+ }
  async function businessDraftWrite(payload){
   const scope=originalScope,club=payload?.clubId,previous=scope?.rows.businessDrafts?.find(x=>x.clubId===club);
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalBusinessDraftCandidate!==true||!scope||scope.demo||!previous||!scope.rows.clubs.some(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&c.role==='OWNER'))throw Error('FORBIDDEN');
@@ -960,7 +982,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,businessDraftWrite,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,businessDraftWrite,creativeProject,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

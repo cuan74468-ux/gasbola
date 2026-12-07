@@ -50,5 +50,6 @@
  async function aiGatewayControl(input=null){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiGatewayControl(input);if(closed)throw Error('SESSION_REQUIRED');return result}
  async function aiProviderCheck(){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiProviderCheck();if(closed)throw Error('SESSION_REQUIRED');return result}
  async function aiProduction(body){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiProduction(body);if(closed)throw Error('SESSION_REQUIRED');return result}
- window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mediaWrite,mutate,jersey,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction});
+ async function creativeProject(input){if(!writeCandidate||closed||!established||demo||window.GASBOLA_SUPABASE_PREVIEW?.originalCreativeProjectsCandidate!==true)throw Error('FORBIDDEN');const a=await get();const result=await a.creativeProject(input);if(closed)throw Error('SESSION_REQUIRED');return result}
+ window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mediaWrite,mutate,jersey,integrationControl,aiGatewayControl,aiProviderCheck,aiProduction,creativeProject});
 })();
