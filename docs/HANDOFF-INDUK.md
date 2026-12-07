@@ -1,6 +1,8 @@
 # GASBOLA — HANDOFF INDUK LINTAS SESI
 
-Checkpoint: 5 Desember 2026 WIB. Dokumen operasional hidup, bukan masterplan produk baru.
+> **Checkpoint aktif 7 Desember 2026:** baca [STATUS](STATUS.md) terlebih dahulu. Main sudah mencakup seluruh hasil PR merged; PR #137, #136, #139 sudah merged. CI main baseline PASS. PR #91 dan cabang migrasi bukan jalur pengembangan aktif. Bagian historis di bawah dipertahankan sebagai arsip, bukan perintah ulang. Gunakan main sebagai referensi; jangan mengulang migrasi atau mengaktifkan provider/cutover tanpa verifikasi dan persetujuan.
+
+Checkpoint historis: 5 Desember 2026 WIB. Checkpoint aktif lihat catatan di atas. Dokumen operasional hidup, bukan masterplan produk baru.
 Pemilik produk: Founder Linggau AI Studio. Pelaksana: AI pengembang/auditor yang memiliki akses terotorisasi.
 Status: MIGRATION IN PROGRESS — formal pilot ditunda sampai gate kesiapan; aplikasi lama masih merupakan pilot legacy, bukan rilis komersial.
 
@@ -501,11 +503,11 @@ Prioritas paling dekat: **M3 sporting transaction slice — agenda lifecycle + g
 
 Setiap slice mempunyai masalah pengguna, output usable, kontrak input/state/output, permission, audit, error/retry, test normal/negatif/replay/stale, rollback, dan lokasi UX. Status: planned / coded / tested isolated / integrated / deployed / real UAT / operational. Tidak boleh lompat status.
 
-- GitHub: pakai branch/PR91 selama masih relevan dan terbuka; konsolidasikan sebelum merge setelah CI exact SHA, review dan persetujuan release. Hapus hanya branch terbukti merged/obsolete setelah dependency dan PR audit. Jangan membuat repo/copy baru.
+- GitHub: gunakan main sebagai baseline. PR91 telah merged; buka PR terfokus hanya untuk pekerjaan baru yang terbukti diperlukan, dengan CI exact SHA, review dan persetujuan release. Hapus hanya branch terbukti merged/obsolete setelah dependency dan PR audit. Jangan membuat repo/copy baru.
 - Supabase: simpan migrasi yang sudah diterapkan; audit RLS dan grants tiap perubahan, no public service key, no direct browser mutation untuk state sensitif; jangan mengandalkan security advisor saja. Backup private dan restore teruji sebelum impor. Jangan membuat branch database berbayar.
 - No new charge. Jika diperlukan keputusan biaya, sebut harga aktual dan minta persetujuan. Jangan mengaktifkan payment, AI live atau billing.
 - Handoff: perbarui bagian 4 dan prioritas dekat tiap checkpoint signifikan, STATUS.md untuk detail bukti. Jangan menjadikan dokumen baru sebagai pekerjaan utama. Jika tidak bisa akses connector, tulis UNVERIFIED dan minta satu tindakan yang spesifik, bukan mengarang.
 
 ## 8. Prompt pembuka sesi baru
 
-Lanjutkan GASBOLA dari HANDOFF INDUK https://github.com/cuan74468-ux/gasbola/blob/migration/supabase-foundation/docs/HANDOFF-INDUK.md (jika branch sudah merged, baca file yang sama di main; telusuri PR91 dan PR penerus). Baca masterplan dan STATUS pada ref aktif, verifikasi main/head/CI dan Supabase target vtguqdxzexxztocspakr, lalu kerjakan prioritas pertama yang masih terbuka. Jangan mengulang pekerjaan, membuat database/repo/copy baru, mengubah production atau mengaktifkan biaya tanpa persetujuan. Eksekusi konkret, uji runtime, simpan migrasi/tes, perbarui checkpoint. Laporkan hasil nyata, gap dan satu tindakan founder jika diperlukan.
+Lanjutkan GASBOLA dari HANDOFF INDUK https://github.com/cuan74468-ux/gasbola/blob/main/docs/HANDOFF-INDUK.md (baca checkpoint aktif dan STATUS; telusuri PR historis hanya bila diperlukan). Baca masterplan dan STATUS pada ref aktif, verifikasi main/head/CI dan Supabase target vtguqdxzexxztocspakr, lalu kerjakan prioritas pertama yang masih terbuka. Jangan mengulang pekerjaan, membuat database/repo/copy baru, mengubah production atau mengaktifkan biaya tanpa persetujuan. Eksekusi konkret, uji runtime, simpan migrasi/tes, perbarui checkpoint. Laporkan hasil nyata, gap dan satu tindakan founder jika diperlukan.

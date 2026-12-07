@@ -8,7 +8,12 @@ Mulai dari [Status terkini pada audit](STATUS.md). Dokumen lama dipertahankan un
 - [Kontrak workflow (kode)](../pilot/workflow-contract.js)
 - [REVENUE WORKFLOW](REVENUE-WORKFLOW.md)
 
-- [STATUS](STATUS.md)
+- [STATUS — checkpoint terbaru](STATUS.md)
+- [HANDOFF INDUK — kelanjutan lintas sesi](HANDOFF-INDUK.md)
+- [Register konsolidasi branch — checkpoint 7 Desember](BRANCH-CONSOLIDATION-2026-12-04.md#checkpoint-7-desember-2026)
+- [AI Production Engine](CANONICAL-AI-PRODUCTION-ENGINE.md)
+- [AI release gates](AI-PRODUCTION-RELEASE-CHECKLIST.md)
+- [Canonical integration control](CANONICAL-INTEGRATION-CONTROL.md)
 - [Audit branch 3 Desember — sesi akhir](BRANCH-HYGIENE-20261203-FINAL.md)
 - [CLIENT REQUIREMENTS 20261201](CLIENT-REQUIREMENTS-20261201.md)
 - [MATCHDAY RESULTS 20261203](MATCHDAY-RESULTS-20261203.md)
