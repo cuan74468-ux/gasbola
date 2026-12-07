@@ -198,7 +198,7 @@ function fixture() {
     assert.equal((await page.locator('#editionNews').innerText()).includes('Tim Alfa 1'),false);
     await image.waitFor();
     assert.equal(await page.evaluate(()=>window.sentFile),undefined);
-    await button('Bagikan JPG').click();
+    await page.getByRole('button',{name:'Caption & publikasi',exact:true}).click();await button('Bagikan JPG').click();
     const shared=await page.evaluate(()=>window.sentFile);
     assert.equal(shared.type,'image/jpeg');assert.ok(shared.size>3000);
     const [weeklyDownload]=await Promise.all([page.waitForEvent('download'),link.click()]);
@@ -230,8 +230,8 @@ function fixture() {
     assert.deepEqual(await image.evaluate(async img=>{await img.decode();return [img.naturalWidth,img.naturalHeight]}),[1080,1350]);
     const [attrDownload]=await Promise.all([page.waitForEvent('download'),link.click()]);
     assert.equal(attrDownload.suggestedFilename(),'gasbola-atribut-raka-contoh.jpg');
-    await button('Bagikan JPG').click();
-    assert.equal(await page.evaluate(()=>window.sentFile.name),attrDownload.suggestedFilename());
+    await page.getByRole('button',{name:'Caption & publikasi',exact:true}).click();await button('Bagikan JPG').click();
+    assert.equal(await page.evaluate(()=>window.sentFile.name),attrDownload.suggestedFilename());await button('Edit desain multilayer').click();const contextual=page.locator('.gb-contextual-design');await contextual.locator('canvas').waitFor();assert.ok(await contextual.locator('[data-layer]').count()>5);await button('Kembali ke desain cepat').click();assert.equal(await image.isVisible(),true);
     await button('Bagikan sebagai teks').click();
     assert.match(await page.locator('#shareText').inputValue(),/Gol: 1/);
     await close();

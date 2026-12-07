@@ -590,3 +590,7 @@ Added corner resize with rotated geometry, proportional images, rotation handle,
 ## Mobile production workspace and profile readability — 2026-12-07
 
 Reviewed founder's six mobile screenshots. Existing poster, bulletin and attribute screens used the independent GBPlayerPoster editor, not the multilayer studio. Revised the actual shared editor with canvas-first dark stage, grouped image/drag/export controls, compact composition controls and distinct caption/publication mode; maintained original renderer and data/privacy guards. Fixed contrast in career metrics and compacted profile actions. Cache versions updated. No provider or database activation; full browser CI and live UAT remain required. This is not a claim that the two editors have been unified.
+
+## Contextual multilayer sports production — 2026-12-07
+
+Prior precision CI 47779555625 PASS. Mobile production CI 47780122773 failed three browser paths after labels/sharing moved; restored established entry labels and updated interaction tests to exercise publication mode. Contextual multilayer editor now opens within the existing sports production panel using known player/club, stats, attributes, edition or recap facts; selected photo copied locally as a separate editable layer (original photo composition adjustments are not transferred). Quick original HD exporter and caption path retained. No AI execution, cloud storage or database mutation. CI/live validation pending.

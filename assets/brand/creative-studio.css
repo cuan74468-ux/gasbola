@@ -27,3 +27,5 @@
 .gb-layer-item span{overflow-wrap:anywhere}
 @media(min-width:1024px){.gb-layer-sidebar,.gb-layer-inspector{max-height:75vh;overflow:auto;scrollbar-width:thin}.gb-layer-layout{grid-template-columns:minmax(150px,.68fr) minmax(0,2.6fr) minmax(190px,.85fr)}}
 @media(max-width:520px){.gb-layer-top{padding:14px}.gb-layer-export{width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.gb-layer-export button{min-height:44px}.gb-layer-stagebar{justify-content:flex-start}.gb-layer-stagebar label{margin-left:auto}.gb-layer-inspector input:not([type=checkbox]),.gb-layer-inspector select{min-height:42px}.gb-layer-inspector label{font-size:12px}.gb-layer-sidebar,.gb-layer-inspector{padding:12px}}
+
+.brand-app #dialog .gb-contextual-design[hidden],.brand-app #dialog .gb-content-studio[hidden]{display:none!important}.gb-contextual-design{display:grid;gap:10px;min-width:0}.brand-app #dialog .gb-contextual-back{justify-self:start;min-height:42px;margin:0;font-size:12px}

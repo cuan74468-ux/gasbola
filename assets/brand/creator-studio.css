@@ -116,3 +116,5 @@
 .brand-app #dialog .gb-production-workspace .gb-caption-label{display:grid!important;gap:5px}
 .brand-app #dialog .gb-production-workspace .gb-studio-caption{min-height:110px}
 @media(max-width:767px){.brand-app #dialog .gb-production-workspace{grid-template-columns:minmax(0,1fr);gap:8px}.brand-app #dialog .gb-production-workspace .gb-studio-stage{position:static;padding:8px;gap:6px}.brand-app #dialog .gb-production-workspace .gb-studio-art{width:var(--gb-preview-scale,100%);max-width:min(100%,340px)}.brand-app #dialog .gb-production-workspace .gb-studio-art.gb-preview-zoomed{max-width:none}.gb-production-workspace .gb-pro-art-scroll{padding:5px}.brand-app #dialog .gb-production-workspace .gb-studio-tools{padding:8px}.gb-production-photo,.gb-production-publish{gap:8px}}
+
+.brand-app #dialog .gb-production-design{width:100%;min-height:44px;margin:0;background:#1e6245;color:#fff;border:1px solid #54886b;font-weight:750;border-radius:8px}
