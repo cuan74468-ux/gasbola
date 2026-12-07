@@ -14,6 +14,12 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{con
  await page.goto(base+'/auth.html?switch=1');await page.locator('#google').click();assert.equal(await page.evaluate(()=>window.oauth.options.redirectTo),base+'/supabase-preview.html');
  await page.route('**/app.html?uat=original-write',r=>r.fulfill({contentType:'text/html',body:'<h1>Write candidate fixture</h1>'}));
  await page.goto(base+'/supabase-preview.html?code=mock');await page.waitForURL('**/app.html?uat=original-write#home');
+ const policyOnly=await b.newPage({viewport:{width:390,height:850}});
+ await policyOnly.route('https://script.google.com/**',rejectGas);await policyOnly.route('**/assets/supabase/release-policy.js*',r=>r.abort());
+ await policyOnly.route('**/assets/supabase/preview-config.js*',r=>r.fulfill({contentType:'application/javascript',body:'window.GASBOLA_SUPABASE_PREVIEW='+JSON.stringify({enabled:true,projectUrl:'https://vtguqdxzexxztocspakr.supabase.co',publishableKey:'sb_publishable_TEST_ONLY',redirectTo:base+'/supabase-preview.html',authEntry:true,migrationReadOnly:true})}));
+ await policyOnly.addInitScript(()=>{window.sdkCreated=0;window.supabase={createClient(){window.sdkCreated++;throw Error('Unexpected SDK initialization')}}});
+ await policyOnly.goto(base+'/auth.html');await policyOnly.getByText('Layanan masuk belum tersedia.',{exact:false}).waitFor();assert.equal(await policyOnly.locator('#google').isDisabled(),true);assert.equal(await policyOnly.evaluate(()=>window.sdkCreated),0);
+ await policyOnly.goto(base+'/supabase-preview.html?code=mock');await policyOnly.getByText('Konfigurasi backend tidak tersedia.',{exact:false}).waitFor();assert.equal(await policyOnly.locator('#google').isDisabled(),true);assert.equal(await policyOnly.evaluate(()=>window.sdkCreated),0);await policyOnly.close();
  const broken=await b.newPage({viewport:{width:390,height:850}});
  await broken.route('https://script.google.com/**',rejectGas);
  await broken.route('**/assets/supabase/release-policy.js*',r=>r.abort());

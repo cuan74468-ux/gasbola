@@ -1,6 +1,10 @@
 'use strict';
 (()=>{
 const $=id=>document.getElementById(id),config=window.GASBOLA_SUPABASE_PREVIEW,apiFactory=window.GasbolaSupabase;
+// Neither callback nor historical preview may initialize without the release policy and gate.
+if(typeof window.GASBOLA_RELEASE_POLICY?.supabaseOnly!=='boolean'||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){
+ $('google').disabled=true;$('notice').textContent='Konfigurasi backend tidak tersedia. Coba muat ulang halaman.';return;
+}
 if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
  const source=new URL(location.href),target=new URL('auth.html',location.href),workspace=window.GASBOLA_RELEASE_GATE?.ready(config)===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
  const fail=()=>{target.searchParams.set('error','login_failed');location.replace(target.href)};
@@ -19,7 +23,7 @@ if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
  finish();return
 }
 // Historical preview is not a fallback for a missing canonical configuration.
-if(window.GASBOLA_RELEASE_POLICY?.supabaseOnly!==false||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){
+if(window.GASBOLA_RELEASE_POLICY.supabaseOnly!==false||config?.authEntry===true){
  $('google').disabled=true;$('notice').textContent='Konfigurasi backend tidak tersedia. Coba muat ulang halaman.';return;
 }
 const migrationReadOnly=config?.migrationReadOnly===true;

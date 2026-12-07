@@ -97,3 +97,19 @@ test('legacy endpoint is not initialized without explicit legacy policy and gate
   a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
  }
 });
+
+test('canonical auth and OAuth callback stop before SDK initialization when policy or gate is missing independently',()=>{
+ for(const partial of [{GASBOLA_RELEASE_GATE:{ready:()=>true}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:false}},{GASBOLA_RELEASE_POLICY:{supabaseOnly:'false'},GASBOLA_RELEASE_GATE:{ready:()=>true}}]){
+  const elements={google:{disabled:false},status:{textContent:''},notice:{textContent:''}};
+  const window={...partial,GASBOLA_SUPABASE_PREVIEW:enabled,GasbolaSupabase:{configValid(){throw Error('Invalid release must not initialize SDK')}},supabase:{createClient(){throw Error('Unexpected SDK initialization')}}};
+  const ctx={window,document:{getElementById:id=>elements[id]}};
+  vm.runInNewContext(read('auth-entry.js'),ctx);a.equal(elements.google.disabled,true);a.equal(elements.google.onclick,undefined);a.match(elements.status.textContent,/Layanan masuk belum tersedia/);
+  elements.google.disabled=false;vm.runInNewContext(read('preview.js'),ctx);a.equal(elements.google.disabled,true);a.match(elements.notice.textContent,/Konfigurasi backend tidak tersedia/);
+ }
+});
+test('invalid canonical auth configuration cannot enter historical preview even before cutover',()=>{
+ const elements={google:{disabled:false},notice:{textContent:''}};
+ const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>false},GASBOLA_SUPABASE_PREVIEW:{authEntry:true},GasbolaSupabase:{configValid:()=>false}};
+ vm.runInNewContext(read('preview.js'),{window,location:{href:'https://example.invalid/supabase-preview.html'},document:{getElementById:id=>elements[id]}});
+ a.equal(elements.google.disabled,true);a.match(elements.notice.textContent,/Konfigurasi backend tidak tersedia/);
+});
