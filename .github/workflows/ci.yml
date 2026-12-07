@@ -257,6 +257,11 @@ jobs:
           cmp "$guest/rollback.sql" supabase/rollback/20261207023738_gasbola_canonical_open_mabar_journal_rollback.sql
           run_sql < supabase/migrations/20261207023738_gasbola_canonical_open_mabar_journal.sql
           run_sql < "$guest/test.sql"
+          defaults=supabase/candidates/canonical-club-defaults
+          run_sql < "$defaults/apply.sql"
+          run_sql < "$defaults/test.sql"
+          run_sql < "$defaults/rollback.sql"
+          run_sql < "$guest/test.sql"
           run_sql < "$guest/rollback.sql"
           run_sql < "$finance/test.sql"
           run_sql < "$finance/rollback.sql"

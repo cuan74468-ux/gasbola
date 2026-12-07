@@ -180,3 +180,18 @@ test('Open Mabar: candidate flag, verified offer, own withdrawal and owner-only 
   a.equal(calls.some(x=>x[0]==='manage_club_agenda_guest'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
  }
 });
+
+test('canonical club defaults are scoped, journaled and never rewrite admission',async()=>{
+ const settings={rules:'Hadir tepat waktu',agendaCap:20,waitlistEnabled:true,playerFee:15000,goalkeeperFee:0,seasonCap:32,teams:4,duration:12,cycleFee:50000,gkFree:true};
+ for(const variant of ['owner','member','demo','disabled','foreign','invalid','admission']){
+  const data=snapshot(variant==='demo');data.clubs[0].revision=4;data.clubs[0].role=variant==='member'?'MEMBER':'OWNER';
+  const calls=[],storage=memoryStorage(),status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const defaults={contract:'GASBOLA_CLUB_DEFAULTS_V1',userId:user,clubs:[{clubId:variant==='foreign'?uuid(98):club,settings:variant==='invalid'?{...settings,teams:99}:settings}]};
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:structuredClone(data)};if(n==='get_canonical_club_defaults')return {data:defaults};if(n==='matchday_recovery_inspect')return {data:status()};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:status(args.p_args.p_request,n.endsWith('reserve')?'PENDING':'COMMITTED',args.p_rpc)};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalClubDefaultsCandidate:variant!=='disabled'},url,storage});
+  if(['foreign','invalid'].includes(variant)){await a.rejects(api.readOriginalWorkspace(),/INVALID_WORKSPACE_RESPONSE/);continue}
+  const v=await api.readOriginalWorkspace();
+  if(variant==='owner'){a.deepEqual(v.rows.clubDefaults,defaults.clubs);await api.mutateOriginal(cmd('club.settings',v.epoch,{settings}));const w=calls.filter(x=>x[0]==='matchday_recovery_reserve'||x[0]==='matchday_recovery_execute');a.equal(w.length,2);a.equal(w[0][1].p_rpc,'save_canonical_club_defaults');a.deepEqual(w[0][1],w[1][1]);a.deepEqual(w[0][1].p_args,{p_club:club,p_revision:4,p_settings:settings,p_request:req})}
+  else{await a.rejects(api.mutateOriginal(cmd('club.settings',v.epoch,{settings:variant==='admission'?{...settings,admission:'OPEN'}:settings})),/MATCHDAY_PILOT_SCOPE|FORBIDDEN|UNMAPPED_LEGACY_FIELD/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false)}
+  a.equal(calls.some(x=>x[0]==='save_canonical_club_defaults'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
+ }
+});

@@ -26,6 +26,11 @@ function compile(p,c,options={}){
  need(p&&c&&typeof p==='object'&&typeof c==='object');need(actions.includes(p.action)||extensionActions.includes(p.action),'LEGACY_ACTION_NOT_MAPPED');need(p.rev===c.legacyRev&&Number.isSafeInteger(c.legacyRev),'STALE');
  const request=id(p.requestId),actor=id(c.userId);
  const out=(name,args)=>Object.freeze({name,args:Object.freeze({...args,p_request:request})});
+ if(p.action==='club.settings'&&options.canonicalSettings===true){
+  const cl=c.club;need(cl&&cl.role==='OWNER'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED'&&cl.workspace_kind==='REGULAR','FORBIDDEN');
+  fields(p,['settings']);const z=plain(p.settings,["rules","agendaCap","waitlistEnabled","playerFee","goalkeeperFee","seasonCap","teams","duration","cycleFee","gkFree"]);const settings={rules:str(z.rules,0,1500),waitlistEnabled:bool(z.waitlistEnabled),gkFree:bool(z.gkFree),agendaCap:num(z.agendaCap,2,100),playerFee:num(z.playerFee,0,10000000),goalkeeperFee:num(z.goalkeeperFee,0,10000000),seasonCap:num(z.seasonCap,2,100),teams:num(z.teams,2,8),duration:num(z.duration,5,180),cycleFee:num(z.cycleFee,0,10000000)};
+  return out('save_canonical_club_defaults',{p_club:id(cl.id),p_revision:rev(cl.revision),p_settings:settings});
+ }
  if(extensionActions.includes(p.action)){
   const ext=c.extension;need(ext?.contract==='GASBOLA_ORIGINAL_EXTENSION_V1'&&ext.userId===actor&&ext.paymentEnabled===false,'EXTENSION_NOT_READY');
   const send=(club,subject,revision,payload)=>out('write_original_extension',{p_action:p.action,p_club:club,p_subject:subject,p_revision:rev(revision),p_payload:payload});
