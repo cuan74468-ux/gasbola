@@ -213,3 +213,5 @@
  .gb-dash-kicker{font-size:10px}
  .brand-app #screen[data-page=home] .gb-dash-club-text strong{font-size:15px}
 }
+
+.gb-dash-community summary{cursor:pointer;min-height:44px;align-content:center;font-size:13px;font-weight:700;color:var(--dash-text)}.gb-dash-community:not([open]){padding-block:6px}.gb-dash-community summary:focus-visible{outline:2px solid var(--dash-accent);outline-offset:2px}
