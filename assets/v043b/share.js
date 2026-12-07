@@ -30,8 +30,15 @@ function clubShareOutput(caption,demo=false,links=[]){
 const publicationKinds=Object.freeze({
  'Bagikan hasil':'match-result','Bagikan skor':'match-result','Bagikan jadwal':'agenda',
  'Bagikan rekap kompetisi':'competition-recap','Bagikan Open Mabar':'open-mabar',
- 'Bagikan profil pemain':'player-profile','Bagikan statistik':'player-stats'
+ 'Bagikan profil pemain':'player-profile','Bagikan statistik':'player-stats','Bagikan pengumuman':'announcement'
 });
+function announcementCaption(input){
+ const keys=['clubName','subject','message','action'];
+ if(!input||typeof input!=='object'||Array.isArray(input)||Object.keys(input).length!==keys.length||!keys.every(k=>Object.hasOwn(input,k)&&typeof input[k]==='string'))throw Error('INVALID_ANNOUNCEMENT');
+ const [club,subject,message,action]=keys.map(k=>input[k].trim());
+ if(!club||club.length>120||subject.length<3||subject.length>100||message.length<5||message.length>1200||action.length>160||[club,subject,message,action].some(v=>/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)))throw Error('INVALID_ANNOUNCEMENT');
+ return [club,subject,message,action].filter(Boolean).join('\n\n');
+}
 function editorialCaption(kind,source,style='editorial'){
  const lines=String(source||'').split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
  // Keep complete facts; short form changes layout only, never truncates scores, dates or fees.
@@ -55,4 +62,4 @@ function captionTools(rootNode,field,{variants,active=()=>true,onChange=()=>{},i
  const buttons=Object.keys(variants).map(key=>{const b=document.createElement('button');b.type='button';b.textContent=key==='editorial'?'Redaksional':'Ringkas';b.setAttribute('aria-pressed',String(key===selected));b.onclick=()=>{if(!active()||key===selected)return;if(field.value!==generated&&!confirm('Ganti caption yang sudah Anda edit?'))return;selected=key;generated=variants[key]();field.value=generated;for(const [k,el] of buttons)el.setAttribute('aria-pressed',String(k===selected));onChange()};group.append(b);return [key,b]});
  const ai=document.createElement('div');ai.className='gb-caption-ai';const btn=document.createElement('button');btn.type='button';btn.disabled=true;btn.textContent='Hasilkan dengan AI';const note=document.createElement('small');note.textContent='Segera hadir';ai.append(btn,note);rootNode.append(group,ai);
 }
-const api={targets,mount,supported,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
+const api={targets,mount,supported,announcementCaption,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
