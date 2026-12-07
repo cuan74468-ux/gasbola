@@ -34,7 +34,7 @@ export function handler(env,fetcher=fetch){
    const rpc=async(name,args,worker=false)=>{
     const h=worker?{apikey:svc,Authorization:'Bearer '+svc}:userHeaders;
     const res=await call(PROJECT+'/rest/v1/rpc/'+name,{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(args)},40000);
-    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
+    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
     return JSON.parse(res.body);
    };
    // AIport catalog is a read-only, fixed-host operation; no prompt, user data, or paid generation.
@@ -67,6 +67,9 @@ export function handler(env,fetcher=fetch){
     const h=await rpc('list_my_ai_gateway_jobs',{p_task:body.task,p_club:body.clubId,p_limit:20});
     need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
     return json(h);
+   }
+   if(exact(body,['op'])&&body.op==='creditRead'){
+    const d=await rpc('get_my_ai_promo_credit',{});need(d?.contract==='GASBOLA_PROMO_CREDIT_V1'&&d.actor===user.id&&d.cashValue===false&&d.paymentsEnabled===false,'FORBIDDEN');return json(d);
    }
    if(exact(body,['op','dayUtc'])&&body.op==='billingRead'){
     need(typeof body.dayUtc==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(body.dayUtc));
@@ -118,7 +121,7 @@ export function handler(env,fetcher=fetch){
    }});
    return json(await ownStatus(body.requestId));
   }catch(e){
-   const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','RPC_DENIED'];
+   const safe=['AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
    return json({error:code,automaticRetry:false},code==='AUTH_REQUIRED'?401:code==='FORBIDDEN'||code==='RPC_DENIED'?403:code==='AI_REQUEST_UNCERTAIN'?503:400);
   }

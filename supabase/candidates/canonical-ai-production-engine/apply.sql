@@ -527,6 +527,99 @@ CREATE FUNCTION public.record_my_ai_billing_evidence(p_modality text,p_job uuid,
 REVOKE ALL ON FUNCTION gasbola_private.ai_billing_read(date),public.get_my_ai_billing_evidence(date),gasbola_private.ai_billing_record(text,uuid,text,text,text),public.record_my_ai_billing_evidence(text,uuid,text,text,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.ai_billing_read(date),public.get_my_ai_billing_evidence(date),gasbola_private.ai_billing_record(text,uuid,text,text,text),public.record_my_ai_billing_evidence(text,uuid,text,text,text) TO authenticated;
 
+
+-- Noncash pilot credits only. No customer payments, cash balance, redemption or transfer.
+CREATE TABLE gasbola_private.ai_credit_policy(
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton), enabled boolean NOT NULL DEFAULT false
+);
+INSERT INTO gasbola_private.ai_credit_policy DEFAULT VALUES;
+CREATE TABLE gasbola_private.ai_credit_price(
+ task_id text PRIMARY KEY REFERENCES gasbola_private.ai_skill_catalog(task_id),
+ units integer NOT NULL CHECK(units BETWEEN 1 AND 100000)
+);
+CREATE TABLE gasbola_private.ai_credit_account(
+ actor_id uuid PRIMARY KEY REFERENCES auth.users(id),
+ available bigint NOT NULL DEFAULT 0 CHECK(available BETWEEN 0 AND 1000000000),
+ held bigint NOT NULL DEFAULT 0 CHECK(held BETWEEN 0 AND 1000000000),
+ spent bigint NOT NULL DEFAULT 0 CHECK(spent BETWEEN 0 AND 1000000000)
+);
+CREATE TABLE gasbola_private.ai_credit_event(
+ actor_id uuid NOT NULL REFERENCES gasbola_private.ai_credit_account(actor_id),
+ modality text NOT NULL CHECK(modality IN ('PROMOTION','TEXT','MEDIA')),
+ request_id uuid NOT NULL, kind text NOT NULL CHECK(kind IN ('GRANT','HOLD','CAPTURE','RELEASE')),
+ units integer NOT NULL CHECK(units BETWEEN 1 AND 100000),
+ created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ PRIMARY KEY(actor_id,modality,request_id,kind),
+ CHECK((modality='PROMOTION')=(kind='GRANT'))
+);
+CREATE UNIQUE INDEX ai_credit_one_settlement ON gasbola_private.ai_credit_event(actor_id,modality,request_id) WHERE kind IN ('CAPTURE','RELEASE');
+ALTER TABLE gasbola_private.ai_credit_policy ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gasbola_private.ai_credit_price ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gasbola_private.ai_credit_account ENABLE ROW LEVEL SECURITY;
+ALTER TABLE gasbola_private.ai_credit_event ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gasbola_private.ai_credit_policy,gasbola_private.ai_credit_price,gasbola_private.ai_credit_account,gasbola_private.ai_credit_event FROM PUBLIC,anon,authenticated,service_role;
+-- Private atomic journal. Caller is a trusted trigger or own-admin promotion RPC, never a browser.
+CREATE FUNCTION gasbola_private.ai_credit_post(p_actor uuid,p_modality text,p_request uuid,p_kind text,p_units integer) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $credit_post$
+DECLARE a gasbola_private.ai_credit_account%ROWTYPE; e gasbola_private.ai_credit_event%ROWTYPE; hold_units integer;
+BEGIN
+ IF p_actor IS NULL OR p_request IS NULL OR p_units IS NULL OR p_units NOT BETWEEN 1 AND 100000 OR p_kind IS NULL OR p_kind NOT IN ('GRANT','HOLD','CAPTURE','RELEASE') OR p_modality IS NULL OR p_modality NOT IN ('PROMOTION','TEXT','MEDIA') OR (p_modality='PROMOTION')<>(p_kind='GRANT') THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023';END IF;
+ IF p_kind='GRANT' THEN INSERT INTO gasbola_private.ai_credit_account(actor_id) VALUES(p_actor) ON CONFLICT DO NOTHING;END IF;
+ SELECT * INTO a FROM gasbola_private.ai_credit_account WHERE actor_id=p_actor FOR UPDATE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'AI_CREDIT_INSUFFICIENT' USING ERRCODE='42501';END IF;
+ SELECT * INTO e FROM gasbola_private.ai_credit_event WHERE actor_id=p_actor AND modality=p_modality AND request_id=p_request AND kind=p_kind;
+ IF FOUND THEN
+  IF e.units<>p_units THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023';END IF;RETURN;
+ END IF;
+ IF p_kind IN ('CAPTURE','RELEASE') THEN
+  SELECT units INTO hold_units FROM gasbola_private.ai_credit_event WHERE actor_id=p_actor AND modality=p_modality AND request_id=p_request AND kind='HOLD';
+  IF NOT FOUND OR hold_units<>p_units OR a.held<p_units OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_event WHERE actor_id=p_actor AND modality=p_modality AND request_id=p_request AND kind IN ('CAPTURE','RELEASE')) THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023';END IF;
+ END IF;
+ IF p_kind='HOLD' AND a.available<p_units THEN RAISE EXCEPTION 'AI_CREDIT_INSUFFICIENT' USING ERRCODE='42501';END IF;
+ UPDATE gasbola_private.ai_credit_account SET
+ available=available+CASE WHEN p_kind IN ('GRANT','RELEASE') THEN p_units WHEN p_kind='HOLD' THEN -p_units ELSE 0 END,
+ held=held+CASE WHEN p_kind='HOLD' THEN p_units WHEN p_kind IN ('CAPTURE','RELEASE') THEN -p_units ELSE 0 END,
+ spent=spent+CASE WHEN p_kind='CAPTURE' THEN p_units ELSE 0 END
+ WHERE actor_id=p_actor;
+ INSERT INTO gasbola_private.ai_credit_event(actor_id,modality,request_id,kind,units) VALUES(p_actor,p_modality,p_request,p_kind,p_units);
+END $credit_post$;
+-- Same transaction as production reservation and settlement. Default off.
+CREATE FUNCTION gasbola_private.ai_credit_job_trigger() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $credit_trigger$
+DECLARE v_modality text:=CASE WHEN TG_TABLE_NAME='ai_gateway_jobs' THEN 'TEXT' ELSE 'MEDIA' END; job_state text; old_state text; price integer; policy_enabled boolean;
+BEGIN
+ IF TG_OP='INSERT' THEN
+  SELECT enabled INTO policy_enabled FROM gasbola_private.ai_credit_policy WHERE singleton FOR SHARE;
+  IF NOT policy_enabled THEN RETURN NEW;END IF;
+  SELECT units INTO price FROM gasbola_private.ai_credit_price WHERE task_id=NEW.task_id FOR SHARE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'AI_CREDIT_PRICE_REQUIRED' USING ERRCODE='42501';END IF;
+  PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'HOLD',price);
+ ELSE
+  job_state:=CASE WHEN v_modality='TEXT' THEN to_jsonb(NEW)->>'status' ELSE to_jsonb(NEW)->>'state' END;
+  old_state:=CASE WHEN v_modality='TEXT' THEN to_jsonb(OLD)->>'status' ELSE to_jsonb(OLD)->>'state' END;
+  IF job_state IS NOT DISTINCT FROM old_state THEN RETURN NEW;END IF;
+  SELECT units INTO price FROM gasbola_private.ai_credit_event WHERE actor_id=NEW.actor_id AND ai_credit_event.modality=v_modality AND request_id=NEW.request_id AND kind='HOLD';
+  IF FOUND THEN
+   IF job_state IN ('SUCCEEDED','IMPORTED') THEN PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'CAPTURE',price);
+   ELSIF job_state='PROVIDER_FAILED' THEN PERFORM gasbola_private.ai_credit_post(NEW.actor_id,v_modality,NEW.request_id,'RELEASE',price);
+   END IF;
+  END IF;
+ END IF;
+ RETURN NEW;
+END $credit_trigger$;
+CREATE TRIGGER ai_credit_text_job AFTER INSERT OR UPDATE OF status ON gasbola_private.ai_gateway_jobs FOR EACH ROW EXECUTE FUNCTION gasbola_private.ai_credit_job_trigger();
+CREATE TRIGGER ai_credit_media_job AFTER INSERT OR UPDATE OF state ON gasbola_private.ai_media_jobs FOR EACH ROW EXECUTE FUNCTION gasbola_private.ai_credit_job_trigger();
+-- Own-admin read only. Promotional issuance and activation remain offline deployment decisions.
+CREATE FUNCTION gasbola_private.ai_credit_read() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path='' AS $credit_read$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); a gasbola_private.ai_credit_account%ROWTYPE; e jsonb; enabled boolean;
+BEGIN
+ SELECT * INTO a FROM gasbola_private.ai_credit_account WHERE actor_id=actor;
+ SELECT p.enabled INTO enabled FROM gasbola_private.ai_credit_policy p WHERE singleton;
+ SELECT coalesce(jsonb_agg(jsonb_build_object('modality',j.modality,'requestId',j.request_id,'kind',j.kind,'units',j.units,'createdAt',j.created_at) ORDER BY j.created_at DESC,j.request_id DESC,j.kind),'[]'::jsonb) INTO e FROM (SELECT * FROM gasbola_private.ai_credit_event WHERE actor_id=actor ORDER BY created_at DESC,request_id DESC,kind LIMIT 40) j;
+ RETURN jsonb_build_object('contract','GASBOLA_PROMO_CREDIT_V1','actor',actor,'enabled',enabled,'available',coalesce(a.available,0),'held',coalesce(a.held,0),'spent',coalesce(a.spent,0),'events',e,'cashValue',false,'paymentsEnabled',false);
+END $credit_read$;
+CREATE FUNCTION public.get_my_ai_promo_credit() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $credit_public$ SELECT gasbola_private.ai_credit_read() $credit_public$;
+REVOKE ALL ON FUNCTION gasbola_private.ai_credit_post(uuid,text,uuid,text,integer),gasbola_private.ai_credit_job_trigger(),gasbola_private.ai_credit_read(),public.get_my_ai_promo_credit() FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.ai_credit_read(),public.get_my_ai_promo_credit() TO authenticated;
+
 -- Defense in depth: even future permissive storage policies cannot expose AI objects.
 CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');
 COMMIT;

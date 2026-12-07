@@ -40,6 +40,19 @@ RELEASE SAVEPOINT media_draft;
 RESET ROLE;
 UPDATE gasbola_private.integration_provider_policy SET model_id='deepseek-v4-flash',daily_calls=2,daily_budget_idr=100,revision=1 WHERE provider_id='AIPORT_TEXT';
 UPDATE gasbola_private.ai_execution_policy SET enabled=true,provider_id='AIPORT_TEXT',daily_budget_idr=100,estimated_idr_per_call=50,user_daily_calls=2,revision=3 WHERE singleton;
+-- Isolated promotional credit fixtures; no live grants or payments.
+UPDATE gasbola_private.ai_credit_policy SET enabled=true;
+INSERT INTO gasbola_private.ai_credit_price(task_id,units) VALUES('identity.playerBio',20),('identity.photo',40);
+SAVEPOINT credit_empty;
+SET LOCAL ROLE authenticated;
+DO $credit_empty$ BEGIN
+ BEGIN PERFORM public.reserve_ai_gateway_job(gen_random_uuid(),'identity.playerBio',null,repeat('a',64),3,1,50);RAISE EXCEPTION 'CREDIT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'AI_CREDIT_INSUFFICIENT' THEN RAISE;END IF;END;
+END $credit_empty$;
+RESET ROLE;
+ROLLBACK TO SAVEPOINT credit_empty;
+RELEASE SAVEPOINT credit_empty;
+SELECT gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PROMOTION','79800000-0000-4000-8000-000000000001','GRANT',80);
+SELECT gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PROMOTION','79800000-0000-4000-8000-000000000001','GRANT',80);
 SET LOCAL ROLE authenticated;
 DO $$ DECLARE q jsonb; BEGIN
  IF public.quote_ai_gateway_job('identity.playerBio',null)->>'estimatedIdr'<>'50' OR public.quote_ai_gateway_job('identity.playerBio',null)->>'model'<>'deepseek-v4-flash' THEN RAISE EXCEPTION 'QUOTE';END IF;
@@ -114,6 +127,17 @@ DO $media_acl$ BEGIN IF has_function_privilege('authenticated','public.claim_ai_
 
 
 
+
+SET LOCAL ROLE authenticated;
+DO $credit_balance$ DECLARE d jsonb; BEGIN
+ d:=public.get_my_ai_promo_credit();
+ IF d->>'available'<>'0' OR d->>'held'<>'20' OR d->>'spent'<>'60' OR d->>'cashValue'<>'false' OR d->>'paymentsEnabled'<>'false' OR jsonb_array_length(d->'events')<>6 THEN RAISE EXCEPTION 'CREDIT_BALANCE';END IF;
+ BEGIN PERFORM gasbola_private.ai_credit_post('19800000-0000-4000-8000-000000000001','PROMOTION',gen_random_uuid(),'GRANT',100);RAISE EXCEPTION 'CREDIT_GRANT_BYPASS';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+END $credit_balance$;
+RESET ROLE;
+DO $credit_acl$ BEGIN
+ IF has_table_privilege('authenticated','gasbola_private.ai_credit_event','SELECT') OR has_table_privilege('service_role','gasbola_private.ai_credit_account','UPDATE') OR has_function_privilege('authenticated','gasbola_private.ai_credit_post(uuid,text,uuid,text,integer)','EXECUTE') THEN RAISE EXCEPTION 'CREDIT_ACL';END IF;
+END $credit_acl$;
 -- Reconcile synthetic known receipt, without changing reservation or provider state.
 SET LOCAL ROLE authenticated;
 DO $billing_test$ DECLARE j uuid:='69800000-0000-4000-8000-000000000003'; r jsonb; h jsonb; BEGIN
