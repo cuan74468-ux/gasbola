@@ -9,6 +9,7 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "authEntry": true,
   "directDashboardOAuth": true,
   "originalJerseyAssets": true,
+  "originalIdentityMediaCandidate": true,
   "originalWriteCandidate": true,
   "originalMatchdayPilot": true,
   "originalServerRecoveryCandidate": true,

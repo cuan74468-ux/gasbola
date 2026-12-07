@@ -293,9 +293,11 @@ jobs:
           run_sql < "$access/test.sql"
           run_sql < "$access/rollback.sql"
           media=supabase/candidates/canonical-identity-media
-          run_sql < "$media/apply.sql"
+          cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
+          cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
+          run_sql < supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
           run_sql < "$media/test.sql"
-          run_sql < "$media/rollback.sql"
+          run_sql < supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
           run_sql < "$integration/rollback.sql"
           run_sql < "$social/test.sql"
           run_sql < supabase/rollback/20261207074316_gasbola_canonical_social_profiles_rollback.sql
