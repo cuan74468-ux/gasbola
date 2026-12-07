@@ -582,3 +582,7 @@ Native Canvas2D design workspace for player profiles and club creators. Editable
 ## AI creative workspace and reviewed canvas handoff
 
 Contextual brief/skill and results/review panels retain server locked prompts, role checks, explicit quote/consent and request-id recovery. Super Admin can open AI from Creative Studio without replacing the current canvas and add reviewed text up to 600 characters per layer or verified private image. Standalone AI workspace can create canvas on explicit insertion. Signed asset retrieval uses no credentials or redirects, 8 MiB bound, MIME, magic and SHA-256; video review/download only. Text TXT export and contextual apply retained. No paid execution activation or new secret. Canonical-data and reference-dependent routes remain blocked; regular-user AI access restricted. Live browser/provider UAT pending.
+
+## Creative Studio precision interaction — 2026-12-07
+
+Added corner resize with rotated geometry, proportional images, rotation handle, optional smart guides against artboard and visible layer bounds, keyboard undo/redo and responsive controls. Selection decorations remain preview-only; existing validation, asset limits, project format and demo watermark retained. Source-level geometry checks performed; CI and live device UAT still required. No database, provider, billing, paid dependency or routing changes.
