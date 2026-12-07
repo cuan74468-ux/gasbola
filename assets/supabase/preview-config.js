@@ -1,4 +1,4 @@
-/* Owner-approved sporting, onboarding, manual finance, Open Mabar, integration policy drafts and club operating defaults; no permanent cutover or provider execution. */
+/* Owner-approved sporting, onboarding, manual finance, Open Mabar, integration policy drafts, club defaults and private biography; no permanent cutover or provider execution. */
 window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "enabled": true,
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
@@ -21,5 +21,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalFinanceCandidate": true,
   "originalGuestCandidate": true,
   "originalIntegrationControlCandidate": true,
-  "originalClubDefaultsCandidate": true
+  "originalClubDefaultsCandidate": true,
+  "originalPlayerBioCandidate": true
 });
