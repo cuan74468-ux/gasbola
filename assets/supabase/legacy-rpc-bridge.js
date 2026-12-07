@@ -152,7 +152,7 @@ function compile(p,c,options={}){
   return out('record_club_external_match',{p_club:club,p_agenda:id(ag.id),p_revision:rev(ag.revision),p_for:num(p.scoreFor,0,99),p_against:num(p.scoreAgainst,0,99),p_players:players,p_motm:p.motm?id(p.motm):null,p_clean_sheet:p.cleanSheet?id(p.cleanSheet):null,p_goals:k?bool(k.goals):null,p_assists:k?bool(k.assists):null,p_reason:old?str(p.reason,3,180):str(p.reason??'',0,180)});
  }
  if(p.action==='guest.review'||p.action==='guest.remove'){
-  fields(p,['guestId','approve']);const g=get(c.guests,p.guestId,club),a=(c.agendas||[]).find(z=>z.club_id===club&&z.id===g.agenda_id);need(a,'FORBIDDEN');
+  need(match,'FORBIDDEN');fields(p,['guestId','approve']);const g=get(c.guests,p.guestId,club),a=(c.agendas||[]).find(z=>z.club_id===club&&z.id===g.agenda_id);need(a,'FORBIDDEN');
   const remove=p.action==='guest.remove';need(g.status===(remove?'APPROVED':'PENDING'),'INVALID_STATE');
   return out('manage_club_agenda_guest',{p_club:club,p_agenda:id(a.id),p_guest:id(g.id),p_expected_revision:rev(g.revision),p_action:remove?'REMOVE':bool(p.approve)?'APPROVE':'REJECT'});
  }
@@ -161,7 +161,7 @@ function compile(p,c,options={}){
   return out('save_club_season_plan',{p_club:club,p_season:id(s.id),p_revision:rev(s.revision),p_teams:null,p_duration:null,p_count:null,p_format:null,p_legs:null,p_days:null,p_venue:null,p_preparation:null});
  }
  if(p.action==='guest.configure'){
-  fields(p,['dayId','open','cap','cost','caption']);const a=get(c.agendas,p.dayId,club),open=bool(p.open);
+  need(match,'FORBIDDEN');fields(p,['dayId','open','cap','cost','caption']);const a=get(c.agendas,p.dayId,club),open=bool(p.open);
   if(!open)need(p.cap===undefined&&p.cost===undefined&&p.caption===undefined);
   return out('manage_club_agenda_guest',{p_club:club,p_agenda:id(a.id),p_action:'CONFIGURE',p_expected_revision:rev(a.revision),p_open:open,...(open?{p_cap:num(p.cap,1,a.capacity),p_caption:str(p.caption??'',0,180),p_cost:str(p.cost,1,100)}:{})});
  }

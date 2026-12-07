@@ -240,7 +240,13 @@ jobs:
           run_sql < supabase/candidates/canonical-invitation/test.sql
           run_sql < supabase/tests/club_finance_manual_ledger.sql
           finance=supabase/candidates/canonical-finance-journal
-          run_sql < "$finance/apply.sql"
+          cmp "$finance/apply.sql" supabase/migrations/20261207020915_gasbola_canonical_finance_journal.sql
+          run_sql < supabase/migrations/20261207020915_gasbola_canonical_finance_journal.sql
+          run_sql < "$finance/test.sql"
+          guest=supabase/candidates/canonical-open-mabar
+          run_sql < "$guest/apply.sql"
+          run_sql < "$guest/test.sql"
+          run_sql < "$guest/rollback.sql"
           run_sql < "$finance/test.sql"
           run_sql < "$finance/rollback.sql"
           run_sql < supabase/tests/club_finance_manual_ledger.sql
