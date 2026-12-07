@@ -610,3 +610,7 @@ Owner requests premium paid-access product positioning. Commercial target is one
 Founder superseded permanent free-core positioning. Live read-only audit: 5 auth users, 3 profiles, 3 regular clubs, 2 reconciled batches, no public tables without RLS. Existing private billing evidence is AI-specific. Updated existing masterplan and truthful pilot copy. Added account-level append-only access grant/revoke candidate with expiry, own status, admin-only mutation, idempotency and isolated SQL CI checks. Not installed; no checkout, pricing, club-license coverage or enforcement activated. No accounts blocked or database changed. Cutover still requires real-account UAT and source freeze/reconciliation evidence.
 
 Follow-up: CI 47782963760 exposed a legacy poster browser fixture with an authenticated profile but no uid field. Local studio now retains the existing legacy profile contract while requiring uid for the Supabase projection; no server privileges changed. Regression recheck pending.
+
+## Shared creative command workspace — 2026-12-07
+
+Consolidated creative cards into a common six-module workspace for design, publishing, recruitment, tactics, assets and AI. Retains role and demo isolation, explicit unavailable actions and local editor. Missing-profile media uses known membership identity or leaves unknown. Added common module count and overflow tests. No provider, billing, database or global routing changes. CI and live UAT pending.
