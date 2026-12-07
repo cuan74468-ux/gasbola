@@ -165,3 +165,18 @@ test('manual finance uses fenced journal, denies demo and member, and is gated o
   a.equal(calls.some(x=>x[0]==='manage_club_finance'),false);a.equal(storage.getItem(key),null);
  }
 });
+
+test('Open Mabar: candidate flag, verified offer, own withdrawal and owner-only configuration',async()=>{
+ for(const variant of ['disabled','demo','owner','member','guest','withdraw','private']){
+  const data=snapshot(variant==='demo'),offer=uuid(90),host=uuid(91),application=uuid(92);
+  data.clubs[0].role=variant==='member'?'MEMBER':'OWNER';data.agendas[0].capacity=4;
+  const calls=[],storage=memoryStorage(),status=(requestId=null,state='NONE',operation=null)=>({contract:'GASBOLA_MATCHDAY_RECOVERY_V1',requestId,status:state,operation});
+  const guestState={contract:'GASBOLA_CANONICAL_GUEST_STATE_V1',userId:user,paymentEnabled:false,guestOffers:variant==='private'?[]:[{id:offer,club_id:host,guest_open:true,status:'OPEN',remaining:2}],ownGuests:variant==='withdraw'?[{id:application,club_id:host,agenda_id:offer,status:'APPROVED',revision:1}]:[],guestApplicationAgendas:variant==='withdraw'?[{id:offer,club_id:host}]:[]};
+  const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:user,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:structuredClone(data)};if(n==='get_canonical_guest_state')return {data:guestState};if(n==='matchday_recovery_inspect')return {data:status()};if(['matchday_recovery_reserve','matchday_recovery_execute'].includes(n))return {data:status(args.p_args.p_request,n.endsWith('reserve')?'PENDING':'COMMITTED',args.p_rpc)};throw Error('unexpected '+n)}}}},config:{...cfg,originalWriteCandidate:true,originalMatchdayPilot:true,originalServerRecoveryCandidate:true,originalGuestCandidate:variant!=='disabled'},url,storage});
+  const v=await api.readOriginalWorkspace();
+  const p=variant==='withdraw'?cmd('guest.withdraw',v.epoch,{clubId:'',guestId:application}):['guest','private'].includes(variant)?cmd('guest.apply',v.epoch,{clubId:'',dayId:offer,position:'FW'}):cmd('guest.configure',v.epoch,{dayId:agenda,open:true,cap:2,cost:'Gratis',caption:''});
+  if(['owner','guest','withdraw'].includes(variant)){await api.mutateOriginal(p);const w=calls.filter(x=>x[0]==='matchday_recovery_reserve'||x[0]==='matchday_recovery_execute');a.equal(w.length,2);a.equal(w[0][1].p_rpc,'manage_club_agenda_guest');a.deepEqual(w[0][1],w[1][1]);a.equal(w[0][1].p_args.p_action,variant==='owner'?'CONFIGURE':variant==='guest'?'APPLY':'WITHDRAW')}
+  else{await a.rejects(api.mutateOriginal(p),/MATCHDAY_PILOT_SCOPE|FORBIDDEN/);a.equal(calls.some(x=>x[0]==='matchday_recovery_reserve'),false)}
+  a.equal(calls.some(x=>x[0]==='manage_club_agenda_guest'),false);a.equal(storage.getItem('gb.original.pending.v1:'+user),null);
+ }
+});
