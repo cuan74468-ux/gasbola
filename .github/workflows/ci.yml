@@ -188,7 +188,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207034725_gasbola_canonical_club_defaults.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql" || "$f" == "supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql" ]]; then continue; fi
-            if [[ "$f" == "supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql" || "$f" == "supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -293,8 +293,15 @@ jobs:
           run_sql < "$access/apply.sql"
           run_sql < "$access/test.sql"
           run_sql < "$access/rollback.sql"
+          media=supabase/candidates/canonical-identity-media
+          cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
+          cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
+          run_sql < supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
+          run_sql < "$media/test.sql"
           draft=supabase/candidates/canonical-business-draft
-          run_sql < "$draft/apply.sql"
+          cmp "$draft/apply.sql" supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
+          cmp "$draft/rollback.sql" supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql
+          run_sql < supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
           run_sql < "$draft/test.sql"
           # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
           race_db=gasbola_business_race_ci
@@ -364,12 +371,7 @@ jobs:
           SQL
           docker exec "$container" dropdb -U postgres "$race_db"
           echo 'BUSINESS_CONCURRENT_SAVE_AND_OWNER_REVOCATION_PASS'
-          run_sql < "$draft/rollback.sql"
-          media=supabase/candidates/canonical-identity-media
-          cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
-          cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
-          run_sql < supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
-          run_sql < "$media/test.sql"
+          run_sql < supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql
           run_sql < supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
           run_sql < "$integration/rollback.sql"
           run_sql < "$social/test.sql"
