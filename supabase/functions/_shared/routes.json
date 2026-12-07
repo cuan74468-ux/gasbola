@@ -1,0 +1,290 @@
+[
+  {
+    "id": "club.announcement",
+    "workflow": "agenda",
+    "capability": "TEXT",
+    "label": "Pengumuman klub",
+    "scope": "CLUB",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "identity.bio",
+    "workflow": "identity",
+    "capability": "TEXT",
+    "label": "Profil klub",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "identity.playerBio",
+    "workflow": "identity",
+    "capability": "TEXT",
+    "label": "Bio pemain",
+    "scope": "SELF",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "identity.brandGuide",
+    "workflow": "identity",
+    "capability": "TEXT",
+    "label": "Panduan identitas klub",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "recruitment.caption",
+    "workflow": "recruitment",
+    "capability": "TEXT",
+    "label": "Caption rekrutmen",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "recruitment.onboarding",
+    "workflow": "recruitment",
+    "capability": "TEXT",
+    "label": "Panduan anggota baru",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "agenda.mabar",
+    "workflow": "agenda",
+    "capability": "TEXT",
+    "label": "Publikasi Open Mabar",
+    "scope": "CLUB",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "agenda.training",
+    "workflow": "agenda",
+    "capability": "TEXT",
+    "label": "Rencana latihan",
+    "scope": "CLUB",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "competition.preview",
+    "workflow": "competition",
+    "capability": "TEXT",
+    "label": "Preview pertandingan",
+    "scope": "CLUB",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "competition.report",
+    "workflow": "competition",
+    "capability": "TEXT",
+    "label": "Laporan pertandingan",
+    "scope": "CLUB",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "competition.tactics",
+    "workflow": "competition",
+    "capability": "TEXT",
+    "label": "Analisis taktik",
+    "scope": "CLUB",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "finance.summary",
+    "workflow": "finance",
+    "capability": "TEXT",
+    "label": "Ringkasan keuangan",
+    "scope": "FINANCE",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "media.caption",
+    "workflow": "media",
+    "capability": "TEXT",
+    "label": "Caption publikasi",
+    "scope": "CLUB",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "media.bulletin",
+    "workflow": "media",
+    "capability": "TEXT",
+    "label": "Buletin klub",
+    "scope": "CLUB",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "media.calendar",
+    "workflow": "media",
+    "capability": "TEXT",
+    "label": "Rencana konten",
+    "scope": "CLUB",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "sponsor.proposal",
+    "workflow": "sponsor",
+    "capability": "TEXT",
+    "label": "Draf proposal sponsor",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "sponsor.contract",
+    "workflow": "sponsor",
+    "capability": "TEXT",
+    "label": "Draf perjanjian",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "sponsor.outreach",
+    "workflow": "sponsor",
+    "capability": "TEXT",
+    "label": "Pesan pendekatan sponsor",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "sponsor.deliveryReport",
+    "workflow": "sponsor",
+    "capability": "TEXT",
+    "label": "Laporan pemenuhan sponsor",
+    "scope": "OWNER",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "membership.offer",
+    "workflow": "membership",
+    "capability": "TEXT",
+    "label": "Informasi membership",
+    "scope": "OWNER",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "merchandise.listing",
+    "workflow": "merchandise",
+    "capability": "TEXT",
+    "label": "Deskripsi merchandise",
+    "scope": "OWNER",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "academy.program",
+    "workflow": "academy",
+    "capability": "TEXT",
+    "label": "Program akademi",
+    "scope": "OWNER",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "venue.offer",
+    "workflow": "venue",
+    "capability": "TEXT",
+    "label": "Penawaran lapangan",
+    "scope": "OWNER",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "development.plan",
+    "workflow": "development",
+    "capability": "TEXT",
+    "label": "Rencana pengembangan klub",
+    "scope": "OWNER",
+    "context": "USER_BRIEF",
+    "execution": "TEXT_PILOT_CANDIDATE"
+  },
+  {
+    "id": "report.narrative",
+    "workflow": "development",
+    "capability": "TEXT",
+    "label": "Narasi laporan faktual",
+    "scope": "CLUB",
+    "context": "CANONICAL_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "identity.photo",
+    "workflow": "identity",
+    "capability": "IMAGE",
+    "label": "Foto profil profesional",
+    "scope": "SELF",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "identity.logo",
+    "workflow": "identity",
+    "capability": "IMAGE",
+    "label": "Konsep logo klub",
+    "scope": "OWNER",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "identity.jersey",
+    "workflow": "identity",
+    "capability": "IMAGE",
+    "label": "Desain jersey",
+    "scope": "OWNER",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "recruitment.poster",
+    "workflow": "recruitment",
+    "capability": "IMAGE",
+    "label": "Visual rekrutmen",
+    "scope": "CLUB",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "media.poster",
+    "workflow": "media",
+    "capability": "IMAGE",
+    "label": "Visual pertandingan",
+    "scope": "CLUB",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "merchandise.photo",
+    "workflow": "merchandise",
+    "capability": "IMAGE",
+    "label": "Foto produk merchandise",
+    "scope": "OWNER",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  },
+  {
+    "id": "media.video",
+    "workflow": "media",
+    "capability": "VIDEO",
+    "label": "Video promosi klub",
+    "scope": "CLUB",
+    "context": "ASSET_REQUIRED",
+    "execution": "BLOCKED_PENDING_ADAPTER"
+  }
+]
