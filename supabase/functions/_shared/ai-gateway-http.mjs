@@ -68,6 +68,9 @@ export function handler(env,fetcher=fetch){
     need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
     return json(h);
    }
+   if(exact(body,['op'])&&body.op==='mediaControl'){
+    const d=await rpc('get_ai_media_control',{});need(d?.contract==='GASBOLA_MEDIA_CONTROL_V1'&&d.actor===user.id&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
+   }
    if(exact(body,['op'])&&body.op==='providerCheck'){
     const control=await rpc('get_ai_gateway_control',{});
     need(control?.contract==='GASBOLA_AI_CONTROL_V1'&&control.actor===user.id,'FORBIDDEN');

@@ -237,7 +237,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'];
+  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
@@ -277,7 +277,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    }
    if(!keys(input,'request,revision,change')||!uuid(input.request)||!revision(input.revision))throw Error('INVALID_INPUT');
    const z=input.change;
-   const valid=z?.kind==='DISABLE'?keys(z,'kind'):z?.kind==='GLOBAL'?keys(z,'kind,provider,dailyBudgetIdr,maxEstimatedIdr,userDailyCalls,maxTokens')&&providers.includes(z.provider)&&int(z.dailyBudgetIdr,1,1000000)&&int(z.maxEstimatedIdr,1,z.dailyBudgetIdr)&&int(z.userDailyCalls,1,20)&&int(z.maxTokens,64,2048):z?.kind==='TASK'?keys(z,'kind,task,model,estimatedIdr,maxTokens')&&Object.hasOwn(cat,z.task)&&cat[z.task].state==='TEXT_PILOT_CANDIDATE'&&model(z.model)&&int(z.estimatedIdr,1,1000000)&&int(z.maxTokens,64,2048):false;
+   const valid=['DISABLE','MEDIA_DISABLE'].includes(z?.kind)?keys(z,'kind'):z?.kind==='MEDIA_GLOBAL'?keys(z,'kind,dailyBudgetIdr')&&int(z.dailyBudgetIdr,1,1000000):z?.kind==='MEDIA_TASK'?keys(z,'kind,task,estimatedIdr')&&['identity.logo','identity.jersey','recruitment.poster','media.poster','media.video'].includes(z.task)&&int(z.estimatedIdr,1,1000000):z?.kind==='GLOBAL'?keys(z,'kind,provider,dailyBudgetIdr,maxEstimatedIdr,userDailyCalls,maxTokens')&&providers.includes(z.provider)&&int(z.dailyBudgetIdr,1,1000000)&&int(z.maxEstimatedIdr,1,z.dailyBudgetIdr)&&int(z.userDailyCalls,1,20)&&int(z.maxTokens,64,2048):z?.kind==='TASK'?keys(z,'kind,task,model,estimatedIdr,maxTokens')&&Object.hasOwn(cat,z.task)&&cat[z.task].state==='TEXT_PILOT_CANDIDATE'&&model(z.model)&&int(z.estimatedIdr,1,1000000)&&int(z.maxTokens,64,2048):false;
    if(!valid)throw Error('INVALID_INPUT');
    const d=unwrap(await client.rpc('save_ai_gateway_control',{p_request:input.request,p_revision:input.revision,p_change:z}));if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
    if(!keys(d,'revision,executionEnabled')||d.revision!==input.revision+1||d.executionEnabled!==false)throw Error('INVALID_RESPONSE');return {data:d};

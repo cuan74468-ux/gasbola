@@ -23,6 +23,20 @@ DO $$ DECLARE q jsonb; req uuid:='69800000-0000-4000-8000-000000000090'; change 
  BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),2,'{"kind":"ENABLE"}');RAISE EXCEPTION 'ENABLE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),2,'{"kind":"TASK","task":"identity.photo","model":"fake","estimatedIdr":1,"maxTokens":64}');RAISE EXCEPTION 'MEDIA_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
 END $$;
+SAVEPOINT media_draft;
+DO $media_control_test$ DECLARE d jsonb; r jsonb; req uuid:=gen_random_uuid(); BEGIN
+ r:=public.save_ai_gateway_control(req,2,'{"kind":"MEDIA_GLOBAL","dailyBudgetIdr":100}');
+ IF r->>'revision'<>'3' OR public.save_ai_gateway_control(req,2,'{"kind":"MEDIA_GLOBAL","dailyBudgetIdr":100}') IS DISTINCT FROM r THEN RAISE EXCEPTION 'MEDIA_DRAFT_REPLAY';END IF;
+ r:=public.save_ai_gateway_control(gen_random_uuid(),3,'{"kind":"MEDIA_TASK","task":"identity.logo","estimatedIdr":50}');
+ d:=public.get_ai_media_control();
+ IF r->>'revision'<>'4' OR d->>'mediaEnabled'<>'false' OR d->>'globalEnabled'<>'false' OR d->>'mediaBudgetIdr'<>'100' OR jsonb_array_length(d->'routes')<>7 OR d->'usage'->>'mediaCalls'<>'0' THEN RAISE EXCEPTION 'MEDIA_DRAFT_CONTROL';END IF;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),4,'{"kind":"MEDIA_TASK","task":"identity.photo","estimatedIdr":1}');RAISE EXCEPTION 'REFERENCE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),4,'{"kind":"MEDIA_TASK","task":"identity.logo","estimatedIdr":51}');RAISE EXCEPTION 'MEDIA_ESTIMATE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ BEGIN PERFORM public.save_ai_gateway_control(gen_random_uuid(),4,'{"kind":"MEDIA_ENABLE"}');RAISE EXCEPTION 'MEDIA_ENABLE_BYPASS';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
+ IF public.save_ai_gateway_control(gen_random_uuid(),4,'{"kind":"MEDIA_DISABLE"}')->>'revision'<>'5' THEN RAISE EXCEPTION 'MEDIA_DISABLE';END IF;
+END $media_control_test$;
+ROLLBACK TO SAVEPOINT media_draft;
+RELEASE SAVEPOINT media_draft;
 RESET ROLE;
 UPDATE gasbola_private.integration_provider_policy SET model_id='deepseek-v4-flash',daily_calls=2,daily_budget_idr=100,revision=1 WHERE provider_id='AIPORT_TEXT';
 UPDATE gasbola_private.ai_execution_policy SET enabled=true,provider_id='AIPORT_TEXT',daily_budget_idr=100,estimated_idr_per_call=50,user_daily_calls=2,revision=3 WHERE singleton;
