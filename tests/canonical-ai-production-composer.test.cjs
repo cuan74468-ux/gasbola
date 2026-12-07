@@ -45,3 +45,13 @@ test('media history is private, scoped and metadata-only',()=>{
 });
 
 test('cancelled text and media results are terminal scoped receipts',()=>{const id='69800000-0000-4000-8000-000000000001',task='identity.playerBio',base={requestId:id,task,clubId:null,estimatedIdr:50,reviewRequired:true,actualBillingVerified:false};a.equal(P.validStatus({...base,status:'CANCELLED',output:null},id,task,null),true);a.equal(P.validMediaStatus({...base,state:'CANCELLED',capability:'IMAGE',canImport:false,assetReady:false},id,task,null),true);});
+
+test('private handoff rejects external URLs, wrong hash and oversize',async()=>{
+ if(!globalThis.crypto)Object.defineProperty(globalThis,'crypto',{value:require('node:crypto').webcrypto});
+ const id='69800000-0000-4000-8000-000000000001',actor='19800000-0000-4000-8000-000000000001',bytes=Uint8Array.from([137,80,78,71,13,10,26,10,0,0,0,0]),digest=require('node:crypto').createHash('sha256').update(bytes).digest('hex'),d={requestId:id,expiresIn:60,reviewRequired:true,url:'https://vtguqdxzexxztocspakr.supabase.co/storage/v1/object/sign/gasbola-ai-private/ai-private/'+actor+'/'+id+'/'+digest+'.png?token=fake.test&download=gasbola-'+id+'.png'};
+ let calls=0;const f=async(_url,options)=>{calls++;a.equal(options.redirect,'error');a.equal(options.credentials,'omit');return new Response(bytes,{headers:{'content-type':'image/png','content-length':String(bytes.length)}})};
+ const file=await P.verifiedAsset(d,id,'IMAGE',f);a.equal(file.type,'image/png');a.equal(file.size,bytes.length);
+ await a.rejects(P.verifiedAsset({...d,url:d.url.replace('supabase.co','example.org')},id,'IMAGE',f));a.equal(calls,1);
+ await a.rejects(P.verifiedAsset({...d,url:d.url.replace(digest,'f'.repeat(64))},id,'IMAGE',f));await a.rejects(P.verifiedAsset(d,id,'VIDEO',f));
+ await a.rejects(P.verifiedAsset(d,id,'IMAGE',async()=>new Response(bytes,{headers:{'content-type':'image/png','content-length':'8388609'}})));
+});
