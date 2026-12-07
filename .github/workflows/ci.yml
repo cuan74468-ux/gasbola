@@ -288,6 +288,10 @@ jobs:
           run_sql < "$ai/test.sql"
           run_sql < supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
           run_sql < "$integration/test.sql"
+          access=supabase/candidates/canonical-service-entitlement
+          run_sql < "$access/apply.sql"
+          run_sql < "$access/test.sql"
+          run_sql < "$access/rollback.sql"
           run_sql < "$integration/rollback.sql"
           run_sql < "$social/test.sql"
           run_sql < supabase/rollback/20261207074316_gasbola_canonical_social_profiles_rollback.sql
