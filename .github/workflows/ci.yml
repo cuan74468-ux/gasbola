@@ -298,6 +298,10 @@ jobs:
           cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
           run_sql < supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
           run_sql < "$media/test.sql"
+          creative=supabase/candidates/canonical-creative-projects
+          run_sql < "$creative/apply.sql"
+          run_sql < "$creative/test.sql"
+          run_sql < "$creative/rollback.sql"
           draft=supabase/candidates/canonical-business-draft
           cmp "$draft/apply.sql" supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
           cmp "$draft/rollback.sql" supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql
