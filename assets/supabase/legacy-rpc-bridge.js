@@ -105,7 +105,7 @@ function compile(p,c,options={}){
  const cl=c.club;need(cl&&cl.legacyId===p.clubId&&cl.workspace_kind==='REGULAR'&&cl.status==='APPROVED'&&cl.member_status==='APPROVED','FORBIDDEN');const club=id(cl.id);
  if(p.action==='club.admission'){fields(p,['mode']);need(cl.role==='OWNER'&&['OPEN','CLOSED'].includes(p.mode),'FORBIDDEN');return out('manage_club_membership',{p_club:club,p_action:'CONFIGURE',p_expected_revision:rev(cl.revision),p_mode:p.mode})}
  const match=['OWNER','MATCH_ADMIN'].includes(cl.role);
- if(p.action==='club.invite.rotate'){fields(p,[]);need(cl.role==='OWNER'&&['OPEN','INVITE'].includes(cl.admission_mode),'FORBIDDEN');return out('rotate_club_invite',{p_club:club,p_revision:rev(cl.revision),p_mode:cl.admission_mode})}
+ if(p.action==='club.invite.rotate'){fields(p,['mode']);const mode=p.mode??cl.admission_mode;need(cl.role==='OWNER'&&['OPEN','INVITE'].includes(mode),'FORBIDDEN');return out('rotate_club_invite',{p_club:club,p_revision:rev(cl.revision),p_mode:mode})}
  if(p.action==='role.request'||p.action==='role.withdraw'){
   need(cl.role==='OWNER','FORBIDDEN');
   if(p.action==='role.request'){fields(p,['memberId','role']);const m=get(c.players,p.memberId,club),target=(c.memberships||[]).find(z=>z.id===m.membership_id&&z.club_id===club&&z.status==='APPROVED');need(target&&target.role!=='OWNER'&&target.role!==p.role&&['MEMBER','MATCH_ADMIN','TREASURER'].includes(p.role),'FORBIDDEN');return out('manage_club_role_request',{p_club:club,p_id:request,p_revision:-1,p_action:'REQUEST',p_member:id(target.id),p_role:p.role,p_reason:'Pengajuan peran pengurus klub'})}
