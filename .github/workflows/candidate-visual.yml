@@ -1,7 +1,7 @@
 name: Supabase candidate visual evidence
 on:
   push:
-    branches: [migration/supabase-foundation]
+    branches: [main]
     paths:
       - '.github/workflows/candidate-visual.yml'
       - 'tests/supabase-main-workspace-browser.cjs'
