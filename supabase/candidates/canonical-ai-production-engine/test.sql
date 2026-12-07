@@ -100,5 +100,8 @@ UPDATE gasbola_private.platform_admins SET active=false WHERE user_id='19800000-
 SET LOCAL ROLE authenticated;
 DO $history_revoked$ BEGIN BEGIN PERFORM public.list_my_ai_gateway_jobs('identity.playerBio',null,20);RAISE EXCEPTION 'HISTORY_REVOKED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $history_revoked$;
 RESET ROLE;
+DO $storage_guard$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname='gasbola_ai_private_worker_only' AND permissive='RESTRICTIVE' AND cmd='ALL') THEN RAISE EXCEPTION 'AI_STORAGE_GUARD';END IF;
+END $storage_guard$;
 SELECT 'CANONICAL_AI_GATEWAY_PASS' result;
 ROLLBACK;

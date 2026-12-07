@@ -354,4 +354,6 @@ END $media_transition$;
 REVOKE ALL ON FUNCTION gasbola_private.ai_media_scope(uuid,uuid,text,uuid),public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer),public.claim_ai_media_job(uuid,uuid,text),public.transition_ai_media_job(uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.reserve_ai_media_job(uuid,uuid,uuid,text,uuid,text,bigint,bigint,integer),public.claim_ai_media_job(uuid,uuid,text),public.transition_ai_media_job(uuid,uuid,text,jsonb) TO service_role;
 
+-- Defense in depth: even future permissive storage policies cannot expose AI objects.
+CREATE POLICY gasbola_ai_private_worker_only ON storage.objects AS RESTRICTIVE FOR ALL TO anon,authenticated USING (bucket_id IS DISTINCT FROM 'gasbola-ai-private') WITH CHECK (bucket_id IS DISTINCT FROM 'gasbola-ai-private');
 COMMIT;
