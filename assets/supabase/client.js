@@ -206,6 +206,28 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   })}finally{originalBusy=false}
  }
  // Two fixed, private jersey slots per approved regular club. Separate from general UAT writes.
+ const integrationCatalog=Object.freeze(Object.fromEntries([["GEMINI_TEXT","TEXT","Google Gemini"],["DEEPSEEK_TEXT","TEXT","DeepSeek"],["CLAUDE_TEXT","TEXT","Anthropic Claude"],["GEMINI_IMAGE","IMAGE","Google Gemini Image"],["FLUX_IMAGE","IMAGE","Black Forest Labs FLUX"],["SEEDREAM_IMAGE","IMAGE","BytePlus Seedream"],["SEEDANCE_VIDEO","VIDEO","BytePlus Seedance"],["VEO_VIDEO","VIDEO","Google Veo"],["DANA_MERCHANT","PAYMENT","DANA Bisnis"],["QRIS_PROVIDER","PAYMENT","QRIS provider"],["WHATSAPP","NOTIFICATION","WhatsApp Business"],["ASSET_STORAGE","STORAGE","Supabase Storage"],["PUBLISHING","PUBLISHING","Publishing provider"]].map(([id,capability,label])=>[id,Object.freeze({capability,label})])));
+ const integrationModel=v=>typeof v==='string'&&(v===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(v)&&!/^(sk-|AIza|sb_|eyJ)/i.test(v));
+ const integrationLimits=(calls,budget)=>Number.isSafeInteger(calls)&&calls>=0&&calls<=100&&Number.isSafeInteger(budget)&&budget>=0&&budget<=1000000&&(calls===0)===(budget===0);
+ const integrationProvider=(id,model)=>Object.hasOwn(integrationCatalog,id)&&integrationModel(model)&&(['TEXT','IMAGE','VIDEO'].includes(integrationCatalog[id].capability)||model==='');
+ async function integrationControl(input=null){
+  const scope=originalScope;
+  if(!identityOnly||config.originalWriteCandidate!==true||config.originalIntegrationControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   if(input===null){
+    const d=unwrap(await client.rpc('get_integration_control'));
+    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+    if(!d||Object.keys(d).sort().join(',')!=='contract,executionEnabled,paymentEnabled,providers,userId'||d.contract!=='GASBOLA_INTEGRATION_CONTROL_V1'||d.userId!==user.id||d.executionEnabled!==false||d.paymentEnabled!==false||!Array.isArray(d.providers)||d.providers.length!==Object.keys(integrationCatalog).length||new Set(d.providers.map(p=>p?.id)).size!==d.providers.length||d.providers.some(p=>!p||Object.keys(p).sort().join(',')!=='capability,credentialStatus,dailyBudgetIdr,dailyCalls,executionEnabled,id,label,modelId,revision,updatedAt'||!integrationProvider(p.id,p.modelId)||p.capability!==integrationCatalog[p.id].capability||p.label!==integrationCatalog[p.id].label||!integrationLimits(p.dailyCalls,p.dailyBudgetIdr)||p.executionEnabled!==false||p.credentialStatus!=='NOT_VERIFIED'||!revision(p.revision)||typeof p.updatedAt!=='string'||!Number.isFinite(Date.parse(p.updatedAt))))throw Error('INVALID_WORKSPACE_RESPONSE');
+    return {data:d};
+   }
+   if(!input||Object.keys(input).sort().join(',')!=='budget,calls,model,provider,request,revision'||!uuid(input.request)||!revision(input.revision)||!integrationProvider(input.provider,input.model)||!integrationLimits(input.calls,input.budget))throw Error('INVALID_INPUT');
+   const d=unwrap(await client.rpc('save_integration_policy',{p_provider:input.provider,p_revision:input.revision,p_request:input.request,p_model:input.model,p_calls:input.calls,p_budget:input.budget}));
+   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+   if(!d||Object.keys(d).sort().join(',')!=='executionEnabled,id,revision'||d.id!==input.provider||d.revision!==input.revision+1||d.executionEnabled!==false)throw Error('INVALID_RESPONSE');
+   return {data:d};
+  });
+ }
  async function originalJersey(club,slot,operation,blob=null){
   const scope=originalScope;
   if(!identityOnly||config.originalReadOnly!==true||config.originalJerseyAssets!==true||!scope||scope.demo||!['primary','secondary'].includes(slot)||!['read','save','remove'].includes(operation)||typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(club))throw Error('FORBIDDEN');
@@ -823,7 +845,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

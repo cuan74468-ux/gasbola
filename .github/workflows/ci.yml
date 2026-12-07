@@ -239,6 +239,10 @@ jobs:
           cmp "$direct_guard/rollback.sql" "supabase/rollback/20261206230919_gasbola_go_live_direct_write_guard_rollback.sql"
           run_sql < "supabase/migrations/20261206230919_gasbola_go_live_direct_write_guard.sql"
           run_sql < "$direct_guard/test.sql"
+          integration=supabase/candidates/canonical-integration-control
+          run_sql < "$integration/apply.sql"
+          run_sql < "$integration/test.sql"
+          run_sql < "$integration/rollback.sql"
           run_sql < supabase/candidates/canonical-invitation/test.sql
           run_sql < supabase/tests/club_finance_manual_ledger.sql
           finance=supabase/candidates/canonical-finance-journal

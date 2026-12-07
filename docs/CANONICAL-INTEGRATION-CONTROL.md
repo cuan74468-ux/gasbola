@@ -1,0 +1,8 @@
+# Canonical integration control (candidate)
+Scope: one Supabase database, admin-only persistent non-secret provider policy drafts, zero provider spend. The catalog is an allowlist of candidates, not certified commercial API access.
+- No key-entry form. Keys belong in Supabase Edge Function Secrets using fixed names and per-provider credentials; no keys in PostgreSQL policy rows, logs, client or Git.
+- No arbitrary URL, model invocation, payment webhook, worker or credits route. Every provider reports execution disabled and credentials not verified. Daily calls and IDR values are draft limits, not enforced spend limits until dispatch admission is built.
+- Provider changes: verified existing Super Admin, demo denial, revision CAS, actor/request replay, immutable audit record through RPC; tables deny direct access. UI flag absent/off.
+- Next: implement worker dispatch from immutable skill/task quote, strict provider-specific validation, verified credential health without returning secrets, global + per-provider + per-account budget reservation, actual cost reconciliation, durable artifact output, credit capture/release, no automatic retry on unknown outcome. Payments separate and only activate after merchant ownership, official API terms and authenticated status evidence. Manual workflows remain usable without AI.
+- Actual commercial availability, model access, pricing and payment methods are unverified; use official provider dashboard with founder approval. Do not enable a provider simply by saving a draft.
+- SQL candidate apply/test/rollback only on isolated CI. Production requires explicit approval; disable UI first on incident; rollback forbidden after policy history exists, repair forward.
