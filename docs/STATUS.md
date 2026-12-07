@@ -594,3 +594,7 @@ Reviewed founder's six mobile screenshots. Existing poster, bulletin and attribu
 ## Contextual multilayer sports production — 2026-12-07
 
 Prior precision CI 47779555625 PASS. Mobile production CI 47780122773 failed three browser paths after labels/sharing moved; restored established entry labels and updated interaction tests to exercise publication mode. Contextual multilayer editor now opens within the existing sports production panel using known player/club, stats, attributes, edition or recap facts; selected photo copied locally as a separate editable layer (original photo composition adjustments are not transferred). Quick original HD exporter and caption path retained. No AI execution, cloud storage or database mutation. CI/live validation pending.
+
+## Local Creative Studio permission parity — 2026-12-07
+
+Founder reported visible Creative Studio entry returning FORBIDDEN in an approved regular owner workspace. Read-only database audit confirmed two authenticated regular owners have approved club membership but no public.profiles row. Local editor requires an authenticated workspace identity only; removed unrelated profileExists gate and avoided default fabricated position in missing-profile design context. Existing role checks for club data, server mutations, AI and billing unchanged. Added starter manual studio entry and browser regressions covering sparse no-profile owner plus regular/demo owners. No database changes, no identity backfill or routing cutover. Prior contextual CI 47781512548 PASS; this patch CI/live UAT pending.

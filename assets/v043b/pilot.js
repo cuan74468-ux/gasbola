@@ -80,10 +80,11 @@ function creatorLeague(){return creatorPage('Kompetisi', seasonCards()+(privateS
 
 function aiDesignContext(){
  const c=mine()?.status==='APPROVED'||privateSetupActive()?club():null,m=playerCardModel(statClub)||playerCardModel('');
- return {player:m?.name||state.profile.name,identity:m?.identity||'',club:c?.name||'',venue:c?.venue||'',accent:c?.jerseyPrimary,demo:state.demo===true};
+ const hasProfile=!originalMode||feature('profileExists'),member=mine()?.status==='APPROVED'?mine():null;
+ return {player:hasProfile?(m?.name||state.profile.name):(member?.playerName||member?.name||state.profile.name),identity:hasProfile?(m?.identity||''):[member?.position,member?.jersey?'#'+member.jersey:''].filter(Boolean).join(' · '),club:c?.name||'',venue:c?.venue||'',accent:c?.jerseyPrimary,demo:state.demo===true};
 }
 function creativeDesignStudio(){
- if(!state?.profile||leaving||originalMode&&!feature('profileExists'))throw Error('FORBIDDEN');
+ if(!state?.profile?.uid||leaving)throw Error('FORBIDDEN');
  const snapshot=state,scope=cid,epoch=mediaEpoch,uid=state.profile.uid,context=aiDesignContext();
  configPanel('Creative Studio','<div id="gbCreativeDesign"></div><div id="gbCreativeAI" hidden></div>');
  const host=$('gbCreativeDesign'),aiHost=$('gbCreativeAI');
@@ -611,7 +612,7 @@ function starterModule(t){
  };
  const [title,desc]=modules[t];
  return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub untuk memulai.')+starterClubAction('Buat klub saya',true,t))+
- (t==='creative'?card('Mulai sekarang',btn('Profil pemain','gotoProfile')+btn('Papan taktik','tacticalBoard')+integrationTile('ai-player')+integrationTile('ai-poster')):'')+
+ (t==='creative'?card('Mulai sekarang',btn('Buka Creative Studio','creativeDesignStudio','',true)+btn('Profil pemain','gotoProfile')+btn('Papan taktik','tacticalBoard')+integrationTile('ai-player')+integrationTile('ai-poster')):'')+
  (t==='business'?card('Program usaha klub',businessCategories.map(([,label])=>row(label,'Rencana penawaran')).join('')+integrationTile('qris')+integrationTile('ticketing')):'')+
  (t==='finance'?card('Saldo kas tercatat','<h2>Rp0</h2>'+empty('Belum ada klub dan transaksi.')+empty('Tagihan belum lunas: Rp0')):'')+
  (t==='league'?card('Formasi',empty('Coba papan taktik sebelum membuat klub.')+btn('Papan taktik','tacticalBoard')):'');
