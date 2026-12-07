@@ -296,6 +296,74 @@ jobs:
           draft=supabase/candidates/canonical-business-draft
           run_sql < "$draft/apply.sql"
           run_sql < "$draft/test.sql"
+          # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
+          race_db=gasbola_business_race_ci
+          docker exec "$container" createdb -U postgres -T "$db" "$race_db"
+          race_sql() { docker exec -i "$container" psql -X -U postgres -d "$race_db" -v ON_ERROR_STOP=1 "$@"; }
+          race_sql <<'SQL'
+          INSERT INTO auth.users(id,aud,role,email,is_anonymous) VALUES ('19800000-0000-4000-8000-000000000001','authenticated','authenticated','draft-race@example.invalid',false);
+          INSERT INTO auth.sessions(id,user_id,not_after) VALUES ('29800000-0000-4000-8000-000000000001','19800000-0000-4000-8000-000000000001',now()+interval '1 hour'),('29800000-0000-4000-8000-000000000002','19800000-0000-4000-8000-000000000001',now()+interval '1 hour');
+          INSERT INTO public.clubs(id,name,sport,status,workspace_kind) VALUES ('39800000-0000-4000-8000-000000000001','Draft race fixture','FUTSAL','APPROVED','REGULAR');
+          INSERT INTO public.club_memberships(id,club_id,user_id,role,status) VALUES ('49800000-0000-4000-8000-000000000001','39800000-0000-4000-8000-000000000001','19800000-0000-4000-8000-000000000001','OWNER','APPROVED');
+          SQL
+          race_sql <<'SQL' &
+          SET application_name='gb-business-race-a';
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','19800000-0000-4000-8000-000000000001',true);
+          SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000001","session_id":"29800000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+          SELECT public.save_club_business_draft('39800000-0000-4000-8000-000000000001',0,'{"payment":"DANA","offers":[{"category":"MABAR","title":"Winner A","price":25000}]}');
+          SELECT pg_sleep(8);
+          COMMIT;
+          SQL
+          first_pid=$!
+          first_ready=0
+          for i in $(seq 1 60); do
+            if [[ "$(race_sql -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='gb-business-race-a' AND wait_event='PgSleep'")" == 1 ]]; then first_ready=1; break; fi
+            sleep 0.1
+          done
+          if [[ "$first_ready" != 1 ]]; then wait "$first_pid"; echo 'BUSINESS_RACE_FIRST_NOT_READY'; exit 1; fi
+          race_sql <<'SQL' &
+          SET application_name='gb-business-race-b';
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','19800000-0000-4000-8000-000000000001',true);
+          SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000001","session_id":"29800000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+          DO $race$ DECLARE r jsonb; BEGIN
+            BEGIN PERFORM public.save_club_business_draft('39800000-0000-4000-8000-000000000001',0,'{"payment":"TRANSFER","offers":[]}'); RAISE EXCEPTION 'BUSINESS_RACE_STALE_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+            r:=public.get_club_business_draft('39800000-0000-4000-8000-000000000001');
+            IF r->>'revision' IS DISTINCT FROM '1' OR r->'draft' IS DISTINCT FROM '{"payment":"DANA","offers":[{"category":"MABAR","title":"Winner A","price":25000}]}'::jsonb THEN RAISE EXCEPTION 'BUSINESS_RACE_DATA_LOST'; END IF;
+          END $race$;
+          COMMIT;
+          SQL
+          second_pid=$!
+          second_waiting=0
+          for i in $(seq 1 60); do
+            if [[ "$(race_sql -Atc "SELECT count(*) FROM pg_stat_activity WHERE application_name='gb-business-race-b' AND wait_event_type='Lock'")" == 1 ]]; then second_waiting=1; break; fi
+            sleep 0.1
+          done
+          wait "$first_pid"
+          wait "$second_pid"
+          [[ "$second_waiting" == 1 ]] || { echo 'BUSINESS_RACE_NO_OVERLAP'; exit 1; }
+          # Revoke the Owner while retaining the already-issued authenticated session.
+          race_sql <<'SQL'
+          UPDATE public.club_memberships SET status='INACTIVE' WHERE id='49800000-0000-4000-8000-000000000001';
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claim.sub','19800000-0000-4000-8000-000000000001',true);
+          SELECT set_config('request.jwt.claims','{"sub":"19800000-0000-4000-8000-000000000001","session_id":"29800000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+          DO $revoked$ BEGIN
+            BEGIN PERFORM public.get_club_business_draft('39800000-0000-4000-8000-000000000001'); RAISE EXCEPTION 'REVOKED_OWNER_READ'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'FORBIDDEN' THEN RAISE; END IF; END;
+            BEGIN PERFORM public.save_club_business_draft('39800000-0000-4000-8000-000000000001',1,'{"payment":"UNDECIDED","offers":[]}'); RAISE EXCEPTION 'REVOKED_OWNER_WRITE'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'FORBIDDEN' THEN RAISE; END IF; END;
+          END $revoked$;
+          RESET ROLE;
+          DO $verify$ BEGIN
+            IF (SELECT revision FROM gasbola_private.club_business_drafts WHERE club_id='39800000-0000-4000-8000-000000000001') IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'BUSINESS_RACE_REVISION_MUTATED'; END IF;
+          END $verify$;
+          COMMIT;
+          SQL
+          docker exec "$container" dropdb -U postgres "$race_db"
+          echo 'BUSINESS_CONCURRENT_SAVE_AND_OWNER_REVOCATION_PASS'
           run_sql < "$draft/rollback.sql"
           media=supabase/candidates/canonical-identity-media
           cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
