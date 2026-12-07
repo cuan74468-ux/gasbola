@@ -49,5 +49,7 @@
 .brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:not(#close){font-family:inherit;min-height:44px;font-weight:700;box-shadow:none;border-radius:var(--gb-control-radius)}
 .brand-app #dialog :is(.gb-layer-studio,.gb-content-studio,.gb-media-studio,.gb-ai-workspace,.gb-caption-composer) button:disabled{cursor:not-allowed}
 
-/* Preserve the minimum touch target even with fractional layout rounding. */
-.brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:45px;transform:none!important;transition-property:background-color,border-color,color}
+/* Session awards own their touch target: the generic button selector has higher
+   specificity because of its ID exclusions. Keep a 46px minimum despite fractional
+   viewport rounding; do not scale the hit area on press. */
+.brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:46px!important;transform:none!important;transition-property:background-color,border-color,color}
