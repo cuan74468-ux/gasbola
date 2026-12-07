@@ -5,9 +5,9 @@ const cfg={enabled:true,projectUrl:PROJECT,publishableKey:'sb_publishable_TEST_O
 const data=()=>({contract:'GASBOLA_AI_CONTROL_V1',actor:user,actualBillingVerified:false,policy:{enabled:false,provider:null,dailyBudgetIdr:0,maxEstimatedIdr:0,userDailyCalls:0,maxTokens:512,revision:0},routes:routes.map(x=>({task:x.id,capability:x.capability,state:x.execution,provider:null,model:null,estimatedIdr:null,maxTokens:null}))});
 const input={request,revision:0,change:{kind:'GLOBAL',provider:'GEMINI_TEXT',dailyBudgetIdr:100,maxEstimatedIdr:50,userDailyCalls:2,maxTokens:512}};
 function harness(options={}){
- const calls=[];let response=data(),actor=user,save={revision:1,executionEnabled:false};
- const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:{contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo:options.demo===true,clubs:[],platform:options.admin!==false}};if(n==='get_ai_gateway_control')return {data:response};if(n==='save_ai_gateway_control')return {data:save};throw Error('Unexpected '+n)}}}},config:{...cfg,...options.config},url,storage:{getItem:()=>null,setItem(){},removeItem(){}}});
- return {api,calls,setResponse:v=>response=v,setActor:v=>actor=v,setSave:v=>save=v};
+ const calls=[];let response=data(),actor=user,save={revision:1,executionEnabled:false},catalog={provider:'AIPORT_TEXT',catalogVerified:true,models:['deepseek-v4-flash'],actualBillingVerified:false,paidExecutionTested:false};
+ const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},functions:{invoke:async(n,args)=>{calls.push([n,args]);return {data:catalog}}},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:{contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo:options.demo===true,clubs:[],platform:options.admin!==false}};if(n==='get_ai_gateway_control')return {data:response};if(n==='save_ai_gateway_control')return {data:save};throw Error('Unexpected '+n)}}}},config:{...cfg,...options.config},url,storage:{getItem:()=>null,setItem(){},removeItem(){}}});
+ return {api,calls,setResponse:v=>response=v,setActor:v=>actor=v,setSave:v=>save=v,setCatalog:v=>catalog=v};
 }
 test('AI administration strictly gated and exact draft save',async()=>{
  for(const o of [{demo:true},{admin:false},{config:{originalAIGatewayControlCandidate:false}},{config:{originalWriteCandidate:false}}]){
@@ -27,4 +27,11 @@ test('AI control rejects forged actor, capability, duplicated routes and secrets
   const d=data();modify(d);h.setResponse(d);await a.rejects(h.api.aiGatewayControl(),/INVALID_WORKSPACE_RESPONSE/);
  }
  h.setActor(request);await a.rejects(h.api.aiGatewayControl(input),/WORKSPACE_CHANGED|SESSION_CHANGED/);
+});
+
+test('AIport account catalog check requires live admin scope and rejects secret-shaped model IDs',async()=>{
+ for(const o of [{demo:true},{admin:false},{config:{originalAIGatewayControlCandidate:false}}]){const h=harness(o);await h.api.readOriginalWorkspace();await a.rejects(h.api.aiProviderCheck(),/FORBIDDEN/);a.equal(h.calls.length,1)}
+ const h=harness();await h.api.readOriginalWorkspace();const d=await h.api.aiProviderCheck();a.deepEqual(d.models,['deepseek-v4-flash']);a.deepEqual(h.calls.at(-1),['ai-gateway',{body:{op:'providerCheck'}}]);
+ for(const z of [{...d,apiKey:'fake'},{...d,models:['aip_live_TEST_NOT_A_KEY']},{...d,models:['same','same']},{...d,paidExecutionTested:true}]){h.setCatalog(z);await a.rejects(h.api.aiProviderCheck(),/INVALID_WORKSPACE_RESPONSE/)}
+ h.setActor(request);await a.rejects(h.api.aiProviderCheck(),/WORKSPACE_CHANGED|SESSION_CHANGED/);
 });

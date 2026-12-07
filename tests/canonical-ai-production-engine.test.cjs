@@ -26,10 +26,10 @@ test('one primary credential, locked prompt, trusted claim and no duplicate disp
 
 test('AIport adapter uses fixed endpoint, locked JSON output, one scoped key and no implicit retry',async()=>{
  const G=await import('../supabase/functions/_shared/ai-gateway-core.mjs'),p=G.prepare(raw,scope),hash=await G.digest(p);
- const claim={admitted:true,actor,requestId,task:p.task,version:p.version,clubId:null,inputDigest:hash,provider:'AIPORT_TEXT',model:'deepseek-flash',maxTokens:256};
+ const claim={admitted:true,actor,requestId,task:p.task,version:p.version,clubId:null,inputDigest:hash,provider:'AIPORT_TEXT',model:'deepseek-v4-flash',maxTokens:256};
  const env={get:k=>({GASBOLA_AI_EXECUTION_ENABLED:'true',GASBOLA_AI_PRIMARY_PROVIDER:'AIPORT',GASBOLA_AI_PRIMARY_KEY:'aip_live_TEST_NOT_A_KEY'})[k]};
  const d=G.buildRequest(p,claim,env),b=JSON.parse(d.init.body);
- a.equal(d.url,'https://aiport.id/v1/chat/completions');a.equal(d.init.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');a.equal(d.init.redirect,'error');a.equal(b.model,'deepseek-flash');a.equal(b.max_tokens,256);a.equal(b.stream,false);a.match(b.messages[0].content,/LOCKED SKILL identity.playerBio/);a.doesNotMatch(d.init.body,/aip_live_TEST_NOT_A_KEY/);
+ a.equal(d.url,'https://aiport.id/v1/chat/completions');a.equal(d.init.headers.Authorization,'Bearer aip_live_TEST_NOT_A_KEY');a.equal(d.init.redirect,'error');a.equal(b.model,'deepseek-v4-flash');a.equal(b.max_tokens,256);a.equal(b.stream,false);a.match(b.messages[0].content,/LOCKED SKILL identity.playerBio/);a.doesNotMatch(d.init.body,/aip_live_TEST_NOT_A_KEY/);
  a.throws(()=>G.buildRequest(p,{...claim,model:'aip_live_TEST_NOT_A_KEY'},env),/AI_POLICY_INVALID/);
  a.throws(()=>G.buildRequest(p,claim,{get:k=>k==='GASBOLA_AI_PRIMARY_KEY'?'wrong-key':env.get(k)}),/AI_CREDENTIAL_NOT_READY/);
  const output={model:claim.model,choices:[{finish_reason:'stop',message:{role:'assistant',content:JSON.stringify({headline:'Pemain',bio:'Draf profil'})}}]};

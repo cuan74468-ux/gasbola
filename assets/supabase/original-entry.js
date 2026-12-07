@@ -47,5 +47,6 @@
  async function jersey(club,slot,operation,blob){if(closed||!established)throw Error('SESSION_REQUIRED');const a=await get();const result=await a.originalJersey(club,slot,operation,blob);if(closed)throw Error('SESSION_REQUIRED');return result}
  async function integrationControl(input=null){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.integrationControl(input);if(closed)throw Error('SESSION_REQUIRED');return result}
  async function aiGatewayControl(input=null){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiGatewayControl(input);if(closed)throw Error('SESSION_REQUIRED');return result}
- window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mutate,jersey,integrationControl,aiGatewayControl});
+ async function aiProviderCheck(){if(!writeCandidate||closed||!established)throw Error('FORBIDDEN');const a=await get();const result=await a.aiProviderCheck();if(closed)throw Error('SESSION_REQUIRED');return result}
+ window.GasbolaOriginalEntry=Object.freeze({read,logout,media,mutate,jersey,integrationControl,aiGatewayControl,aiProviderCheck});
 })();

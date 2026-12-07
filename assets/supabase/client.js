@@ -234,6 +234,20 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return {data:d};
   });
  }
+ async function aiProviderCheck(){
+  const scope=originalScope;
+  if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   if(typeof client.functions?.invoke!=='function')throw Error('AI_CATALOG_UNAVAILABLE');
+   const result=await client.functions.invoke('ai-gateway',{body:{op:'providerCheck'}});
+   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+   if(result?.error)throw Error('AI_CATALOG_UNAVAILABLE');
+   const d=result?.data;
+   if(!d||Object.keys(d).sort().join(',')!=='actualBillingVerified,catalogVerified,models,paidExecutionTested,provider'||d.provider!=='AIPORT_TEXT'||d.catalogVerified!==true||d.actualBillingVerified!==false||d.paidExecutionTested!==false||!Array.isArray(d.models)||!d.models.length||d.models.length>500||new Set(d.models).size!==d.models.length||d.models.some(m=>typeof m!=='string'||!/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(m)||/^(sk-|AIza|sb_|eyJ|aip_)/i.test(m)))throw Error('INVALID_WORKSPACE_RESPONSE');
+   return {data:d};
+  });
+ }
  async function aiGatewayControl(input=null){
   const scope=originalScope,cat={"club.announcement":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"identity.bio":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"identity.playerBio":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"identity.brandGuide":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"recruitment.caption":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"recruitment.onboarding":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"agenda.mabar":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"agenda.training":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"competition.preview":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"competition.report":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"competition.tactics":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"finance.summary":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"media.caption":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"media.bulletin":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"media.calendar":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"sponsor.proposal":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"sponsor.contract":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"sponsor.outreach":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"sponsor.deliveryReport":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"membership.offer":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"merchandise.listing":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"academy.program":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"venue.offer":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"development.plan":{"capability":"TEXT","state":"TEXT_PILOT_CANDIDATE"},"report.narrative":{"capability":"TEXT","state":"BLOCKED_PENDING_ADAPTER"},"identity.photo":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"identity.logo":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"identity.jersey":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"recruitment.poster":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"media.poster":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"merchandise.photo":{"capability":"IMAGE","state":"BLOCKED_PENDING_ADAPTER"},"media.video":{"capability":"VIDEO","state":"BLOCKED_PENDING_ADAPTER"}},providers=['GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT','AIPORT_TEXT'];
   const int=(x,a,b)=>Number.isSafeInteger(x)&&x>=a&&x<=b,model=x=>typeof x==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(x)&&!/^(sk-|AIza|sb_|eyJ|aip_)/i.test(x);
@@ -884,7 +898,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,aiGatewayControl,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,integrationControl,aiGatewayControl,aiProviderCheck,originalJersey,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
