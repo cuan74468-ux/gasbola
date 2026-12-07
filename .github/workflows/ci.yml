@@ -266,6 +266,11 @@ jobs:
           bio=supabase/candidates/canonical-player-bio
           run_sql < "$bio/apply.sql"
           run_sql < "$bio/test.sql"
+          social=supabase/candidates/canonical-social-profiles
+          run_sql < "$social/apply.sql"
+          run_sql < "$social/test.sql"
+          run_sql < "$social/rollback.sql"
+          run_sql < "$bio/test.sql"
           run_sql < "$bio/rollback.sql"
           run_sql < "$defaults/test.sql"
           run_sql < "$defaults/rollback.sql"
