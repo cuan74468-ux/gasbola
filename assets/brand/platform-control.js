@@ -1,13 +1,14 @@
 'use strict';(()=>{
-function mount(root,{current,invoke}){
+function mount(root,{current,invoke,connected=false}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  const button=(label,fn)=>{const n=el('button',label);n.type='button';n.onclick=fn;return n};
  const local=new Map([...root.querySelectorAll('[data-platform-local]')].map(n=>[n.dataset.platformLocal,n]));
  const sections=[['overview','Ringkasan'],['accounts','Pengguna'],['clubs','Klub'],['verification','Verifikasi klub & pengurus'],['content','Draf konten'],['services','AI & integrasi'],['audit','Audit transaksi']].filter(([id])=>!['verification','services'].includes(id)||local.has(id));
- const publicReader=()=>window.GASBOLA_SUPABASE_PREVIEW?.originalPlatformPublicContentCandidate===true;
+ const publicReader=()=>connected&&window.GASBOLA_SUPABASE_PREVIEW?.originalPlatformPublicContentCandidate===true;
  const kinds={HERO:'Hero',ANNOUNCEMENT:'Pengumuman',FAQ:'FAQ',CLOSING:'Penutup',OTHER:'Lainnya'};
  const nav=el('nav'),main=el('div'),body=el('section'),message=el('p');nav.className='gb-platform-sidebar';nav.setAttribute('aria-label','Administrasi platform');main.className='gb-platform-main';body.className='gb-platform-body';message.setAttribute('role','status');main.append(message,body);
- root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false;
+ root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false,dirty=()=>false;
+ const mayLeave=()=>!dirty()||confirm('Perubahan draf belum disimpan. Tinggalkan editor?');
  function edit(item=null){
   if(!current()||busy)return;
   const form=el('form'),heading=el('h2',item?'Edit draf':'Draf baru'),kind=el('select'),title=el('input'),text=el('textarea'),error=el('p'),save=el('button','Simpan draf');
@@ -16,10 +17,11 @@ function mount(root,{current,invoke}){
   kind.value=item?.kind||'ANNOUNCEMENT';title.value=item?.title||'';title.required=true;title.minLength=2;title.maxLength=120;text.value=item?.body||'';text.maxLength=1200;text.rows=5;error.setAttribute('role','alert');save.type='submit';save.className='primary';
   const id=item?.id||crypto.randomUUID();let attempt=null;
   const preview=el('article'),previewTitle=el('strong'),previewBody=el('p');preview.className='gb-platform-row';preview.append(el('h3','Pratinjau'),previewTitle,previewBody);const paint=()=>{previewTitle.textContent=title.value;previewBody.textContent=text.value};title.oninput=text.oninput=paint;paint();
-  form.append(heading,el('p','Perubahan draf tidak mengganti versi publik sampai Anda menerbitkannya.'),label('Jenis konten',kind),label('Judul',title),label('Isi',text),preview,error,save,button('Batal',()=>load()));
+  const baseline=JSON.stringify([kind.value,title.value,text.value]);dirty=()=>JSON.stringify([kind.value,title.value,text.value])!==baseline;
+  form.append(heading,el('p','Perubahan draf tidak mengganti versi publik sampai Anda menerbitkannya.'),label('Jenis konten',kind),label('Judul',title),label('Isi',text),preview,error,save,button('Batal',()=>{if(mayLeave()){dirty=()=>false;load()}}));
   body.replaceChildren(form);
   form.onsubmit=async e=>{e.preventDefault();if(!current()||busy)return;const input={op:'write',action:'SAVE',id,revision:item?.revision??-1,kind:kind.value,title:title.value.trim(),body:text.value};const key=JSON.stringify(input);if(!attempt||attempt.key!==key)attempt={key,request:crypto.randomUUID()};
-   busy=true;save.disabled=true;error.textContent='';try{await invoke({...input,request:attempt.request});if(current()){message.textContent='Draf tersimpan.';busy=false;await load()}}catch{if(current()){error.textContent='Penyimpanan belum terkonfirmasi. Segarkan daftar untuk memeriksa revisi; jangan membuat draf baru sebagai pengganti.'}}finally{busy=false;if(current()&&save.isConnected)save.disabled=false}
+   busy=true;save.disabled=true;error.textContent='';try{await invoke({...input,request:attempt.request});if(current()){message.textContent='Draf tersimpan.';dirty=()=>false;busy=false;await load()}}catch{if(current()){error.textContent='Penyimpanan belum terkonfirmasi. Segarkan daftar untuk memeriksa revisi; jangan membuat draf baru sebagai pengganti.'}}finally{busy=false;if(current()&&save.isConnected)save.disabled=false}
   };
  }
  async function lifecycle(item,action){
@@ -30,12 +32,13 @@ function mount(root,{current,invoke}){
   if(!current()||busy)return;const n=++seq,selected=section,at=offset;
   for(const b of nav.querySelectorAll('button[data-section]')){b.setAttribute('aria-pressed',String(b.dataset.section===selected));b.setAttribute('aria-current',b.dataset.section===selected?'page':'false')}
   if(local.has(selected)){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),local.get(selected));return;}
+  if(!connected){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),el('p',selected==='content'?'Editor CMS belum terhubung ke database. Website menggunakan konten bawaan; publikasi tidak tersedia.':'Data ini belum terhubung ke database administrasi. Tidak ada data simulasi yang ditampilkan.'));return;}
   body.replaceChildren(el('p','Memuat data platform…'));
   try{
    const d=await invoke({op:'read',section:selected,offset:at});if(!current()||n!==seq)return;
    body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]));
    if(selected==='overview'){const cards=el('div');cards.className='gb-platform-metrics';for(const [k,label] of [['accounts','Akun'],['profiles','Profil'],['activeClubs','Klub aktif'],['pendingClubs','Pengajuan klub'],['activeAdmins','Super Admin'],['drafts','Draf konten']]){const c=el('div');c.append(el('strong',String(d.counts[k]??'—')),el('span',label));cards.append(c)}body.append(cards);return}
-   if(selected==='content')body.append(button('Buat draf konten',()=>edit()),el('p',publicReader()?'Atur draf dan versi publik secara terpisah. Bank aset belum tersedia.':'Penyimpanan draf privat tersedia. Publikasi website belum diaktifkan; konten existing tetap digunakan. Bank aset belum tersedia.'));
+   if(selected==='content')body.append(button('Buat draf konten',()=>edit()),el('p',publicReader()?'Atur draf dan versi publik secara terpisah. Bank aset belum tersedia.':'Penyimpanan draf privat tersedia. Publikasi website belum diaktifkan; website menggunakan konten bawaan. Bank aset belum tersedia.'));
    if(!d.rows.length)body.append(el('p','Tidak ada data pada halaman ini.'));
    for(const item of d.rows){const row=el('article');row.className='gb-platform-row';
     if(selected==='clubs')row.append(el('strong',item.name),el('p',[item.city,item.sport,item.status,item.members+' anggota'].join(' · ')));
@@ -44,10 +47,11 @@ function mount(root,{current,invoke}){
     if(selected==='content'){row.append(el('strong',item.title),el('p',(kinds[item.kind]||item.kind)+' · '+item.status+' · Revisi '+item.revision));if(item.status==='DRAFT'){row.append(el('p',item.published_revision==null?'Belum terbit':item.published_revision===item.revision?'Terbit · revisi '+item.published_revision:'Versi publik '+item.published_revision+' · ada perubahan draf'),button('Edit draf',()=>edit(item)));if(publicReader())row.append(button('Terbitkan',()=>lifecycle(item,'PUBLISH')));row.append(button('Arsipkan',()=>lifecycle(item,'ARCHIVE')));if(item.published_revision!=null)row.append(button('Tarik publikasi',()=>lifecycle(item,'UNPUBLISH')))}else row.append(button('Pulihkan',()=>lifecycle(item,'RESTORE')))}
     body.append(row)
    }
+   if(selected==='clubs'&&local.has('club-actions'))body.append(local.get('club-actions'));
    const pager=el('div');pager.className='gb-platform-tabs';const prev=button('Sebelumnya',()=>{offset=Math.max(0,at-20);load()}),next=button('Berikutnya',()=>{offset=at+20;load()});prev.disabled=at===0;next.disabled=at+20>=d.total;pager.append(prev,el('span',(d.total?at+1:0)+'–'+Math.min(at+d.rows.length,d.total)+' dari '+d.total),next);body.append(pager);
   }catch{if(current()&&n===seq){body.replaceChildren(el('p','Data platform belum dapat dimuat. Akses dan koneksi harus diverifikasi.'),button('Coba lagi',load))}}
  }
- nav.append(el('strong','Control Center'));for(const [id,label] of sections){const b=button(label,()=>{if(busy||!current())return;section=id;offset=0;message.textContent='';load()});b.dataset.section=id;nav.append(b)}const back=button('Kembali ke ruang klub',()=>{});back.dataset.a='creatorRoute';back.dataset.id='home';back.onclick=e=>{if(busy||!current()){e.preventDefault();e.stopPropagation()}};back.className='gb-platform-back';nav.append(back);load();
+ nav.append(el('strong','Control Center'));for(const [id,label] of sections){const b=button(label,()=>{if(busy||!current()||!mayLeave())return;dirty=()=>false;section=id;offset=0;message.textContent='';load()});b.dataset.section=id;nav.append(b)}const back=button('Kembali ke ruang klub',()=>{});back.dataset.a='creatorRoute';back.dataset.id='home';back.onclick=e=>{if(busy||!current()||!mayLeave()){e.preventDefault();e.stopPropagation()}else dirty=()=>false;};back.className='gb-platform-back';nav.append(back);load();
 }
 window.GBPlatformControl=Object.freeze({mount});
 })();
