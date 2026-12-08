@@ -67,7 +67,7 @@
 .gb-club-overview-panel>summary:focus-visible{outline:2px solid var(--brand-emerald-dark);outline-offset:-3px;border-radius:8px}.gb-club-panel-copy small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}
 
 /* Club hub reference: dark cover/switcher block, circular crest and compact management panel. */
-.brand-app #screen[data-page=team]:has(.gb-club-hub){padding-top:10px}
+
 .brand-app #screen .gb-club-hub{gap:0}
 .gb-club-hub .gb-club-hero{--club-cover-h:clamp(128px,36vw,250px);--club-medal:92px;--club-inset:12px;position:relative;display:grid;gap:0;margin:0;background:#0b201b;border-radius:14px 14px 0 0;isolation:isolate}
 .gb-club-hub .gb-club-cover{height:var(--club-cover-h);border-radius:14px;position:relative}

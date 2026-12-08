@@ -1,7 +1,7 @@
 /* Mobile dashboard: scoped operational cards, preserve all existing routes and desktop rail. */
-.brand-app #screen[data-page=home]{--dash-surface:#fff;--dash-canvas:#f8fafc;--dash-text:#172a24;--dash-muted:#54665f;--dash-line:#dce6e1;--dash-green:#0f3d2e;--dash-accent:#087d59}
-:root[data-theme=dark] .brand-app #screen[data-page=home]{--dash-surface:#202522;--dash-canvas:#141414;--dash-text:#eaf3ec;--dash-muted:#b2c1b7;--dash-line:#3e5146;--dash-accent:#75dcae}
-.brand-app #screen[data-page=home]:has(.gb-dash-club){background:var(--dash-canvas)}
+.brand-app #screen[data-page=home]{--dash-surface:var(--bg-surface);--dash-canvas:var(--bg-obsidian);--dash-text:var(--text-chrome);--dash-muted:var(--text-muted);--dash-line:var(--border-metallic);--dash-green:var(--gb-pitch);--dash-accent:var(--brand-emerald)}
+
+
 .brand-app #screen[data-page=home]>.gb-dash-club,.brand-app #screen[data-page=home]>.gb-dash-hero,.brand-app #screen[data-page=home]>.gb-dash-metrics,.brand-app #screen[data-page=home]>.gb-dash-operations{grid-column:1/-1;min-width:0;margin:0 0 12px}
 .brand-app #screen .gb-dash-club{display:flex;align-items:center;gap:11px;border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);background:var(--dash-surface);padding:10px 12px;color:var(--dash-text)}
 .gb-dash-crest{flex:none}.brand-app #screen .gb-dash-crest .avatar{width:42px;height:42px;border-radius:9px;background:#e3f0e7;color:#0f3d2e;font-size:14px}
@@ -27,7 +27,7 @@
 .gb-dash-metric{scroll-snap-align:start;display:grid;align-content:start;gap:7px;min-width:0;min-height:105px;padding:12px 11px;background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);box-shadow:none;color:var(--dash-text)}
 .gb-dash-metric small{font-size:11px;font-weight:650;color:var(--dash-muted)}.gb-dash-metric strong{font-size:16px;font-weight:800;line-height:1.2;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}.gb-dash-metric span{font-size:10px;color:var(--dash-muted);line-height:1.4;overflow-wrap:anywhere}
 .gb-dash-metric progress{width:100%;height:4px;border:0;border-radius:8px;appearance:none;background:var(--dash-line);accent-color:#10b981;overflow:hidden}.gb-dash-metric progress::-webkit-progress-bar{background:var(--dash-line)}.gb-dash-metric progress::-webkit-progress-value{background:#10b981}.gb-dash-metric progress::-moz-progress-bar{background:#10b981}
-.brand-app #screen .gb-dash-operations{background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:11px;padding:12px;color:var(--dash-text);box-shadow:0 3px 9px #19352608}
+.brand-app #screen .gb-dash-operations{background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);padding:12px;color:var(--dash-text);box-shadow:0 3px 9px #19352608}
 .gb-dash-section-head{display:flex;justify-content:space-between;align-items:center;gap:8px}.brand-app #screen .gb-dash-section-head h2{margin:0}.brand-app #screen .gb-dash-section-head .gb-dash-action{background:transparent;color:var(--dash-accent);border:0;box-shadow:none;padding-inline:5px;flex:none}
 .gb-dash-player-list{margin:0;padding:4px 0;list-style:none}.gb-dash-player{display:grid;grid-template-columns:34px minmax(0,1fr) auto;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid var(--dash-line);min-width:0}
 .brand-app #screen .gb-dash-player-photo .avatar{width:32px;height:32px;border-radius:50%;font-size:11px;background:#e0eee5;color:#135333}
@@ -43,7 +43,7 @@
 .brand-app .app>header .gb-header-notifications{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:0;border-radius:50%;color:inherit;background:transparent}
 .brand-app #screen[data-page=home]:has(.gb-dash-club)>.gb-dashboard-identity{margin-top:5px}
 @media(max-width:767px){
- .brand-app #screen[data-page=home]:has(.gb-dash-club){padding-inline:12px;min-width:0}
+
  .brand-app #screen[data-page=home]:has(.gb-dash-club)>.workspace-context{margin-bottom:6px;padding:4px 0 6px;font-size:11px}
  .brand-app .app>header .gb-header-notifications{min-width:44px;min-height:44px}
  .brand-app #nav.gb-dash-mobile-nav{background:#fff;border-color:#dce6e1}
@@ -79,7 +79,7 @@
 
 /* One active-club context; retain the existing context in the DOM for accessibility and non-home routes. */
 .brand-app #screen[data-page=home]:has(.gb-dash-club)>.workspace-context{position:absolute;width:1px;height:1px;padding:0;margin:0;overflow:hidden;clip-path:inset(50%);border:0;white-space:nowrap}
-.brand-app #screen[data-page=home]>.gb-dash-season{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--dash-line);border-radius:10px;background:var(--dash-surface);color:var(--dash-text);margin:0 0 12px;min-width:0}
+.brand-app #screen[data-page=home]>.gb-dash-season{grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);background:var(--dash-surface);color:var(--dash-text);margin:0 0 12px;min-width:0}
 .gb-dash-season>div{display:grid;gap:4px;min-width:0}.gb-dash-season small{font-size:10px;font-weight:700;color:var(--dash-muted)}.gb-dash-season strong{font-size:14px;overflow-wrap:anywhere}.gb-dash-season span{font-size:11px;color:var(--dash-muted)}
 .brand-app #screen .gb-dash-season button{flex:none;background:transparent!important;border:1px solid var(--dash-line)!important;color:var(--dash-accent)!important;box-shadow:none!important}
 .brand-app #screen .gb-dash-season button span{color:inherit}
@@ -109,15 +109,15 @@
 .brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child:not(.gb-integration-tile){background:var(--dash-accent,#1769a4)!important;color:#fff!important;border-color:transparent!important}
 .brand-app #screen[data-page=home] .gb-dashboard-links>button:first-child:not(.gb-integration-tile) *{color:inherit!important}
 .brand-app #screen[data-page=home]>.gb-dash-greeting,.brand-app #screen[data-page=home]>.gb-dash-main-grid,.brand-app #screen[data-page=home]>.gb-dash-content-grid{grid-column:1/-1;min-width:0;margin:0 0 12px}
-.brand-app #screen[data-page=home] .gb-dash-greeting h1{font-family:inherit;text-transform:none;letter-spacing:-.025em;font-size:clamp(19px,3vw,25px);line-height:1.25;margin:0;color:var(--dash-text)}
+.brand-app #screen[data-page=home] .gb-dash-greeting h1{margin:0;color:var(--text-chrome)}
 .brand-app #screen[data-page=home] .gb-dash-greeting p{font-size:12px;color:var(--dash-muted);margin:4px 0 0}
 .gb-dash-main-grid,.gb-dash-content-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 .brand-app #screen[data-page=home] .gb-dash-main-grid>.gb-dash-hero{margin:0;min-width:0}
 .gb-dash-main-grid>.gb-dash-metrics,.gb-dash-content-grid>.gb-dash-operations,.gb-dash-side{min-width:0;margin:0}
 .gb-dash-side{display:grid;gap:12px}
-.brand-app #screen[data-page=home] .gb-dash-side>.gb-dash-season{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:10px;color:var(--dash-text)}
-.gb-dash-module-section,.gb-dash-community{background:var(--dash-surface);color:var(--dash-text);border:1px solid var(--dash-line);border-radius:10px;padding:12px;min-width:0}
-.brand-app #screen .gb-dash-module-section h2{font-family:inherit;font-size:15px;text-transform:none;letter-spacing:0;color:var(--dash-text);margin:0 0 10px}
+.brand-app #screen[data-page=home] .gb-dash-side>.gb-dash-season{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:12px;background:var(--dash-surface);border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);color:var(--dash-text)}
+.gb-dash-module-section,.gb-dash-community{background:var(--dash-surface);color:var(--dash-text);border:1px solid var(--dash-line);border-radius:var(--gb-panel-radius);padding:12px;min-width:0}
+.brand-app #screen .gb-dash-module-section h2{font-family:inherit;font-size:var(--gb-section-title-size);font-weight:800;letter-spacing:-.025em;color:var(--text-chrome);margin:0 0 10px}
 .gb-dash-module-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .brand-app #screen[data-page=home] .gb-dash-module-grid button.gb-dash-module{display:flex;align-items:center;justify-content:flex-start;gap:8px;min-height:44px;padding:8px 10px;margin:0;min-width:0;width:100%;white-space:normal;text-align:left;background:var(--dash-surface)!important;color:var(--dash-text)!important;border:1px solid var(--dash-line)!important;border-radius:7px;box-shadow:none!important;font-size:12px;line-height:1.35}
 .gb-dash-module svg{width:19px;height:19px;flex:none;color:var(--dash-accent)}.gb-dash-module span{min-width:0;overflow-wrap:anywhere;color:inherit!important}
@@ -153,7 +153,7 @@
    The existing role checks, data source and action handlers stay unchanged. */
 .brand-app #screen[data-page=home]:has(.gb-dash-club){--dash-canvas:#ecfbf5;--dash-text:#101c18;--dash-muted:#526a60;--dash-line:#cbded5}
 :root[data-theme=dark] .brand-app #screen[data-page=home]:has(.gb-dash-club){--dash-canvas:#141414;--dash-text:#eaf3ec;--dash-muted:#b2c1b7;--dash-line:#3e5146}
-.brand-app #screen[data-page=home] .gb-dash-club{padding:12px 14px;gap:13px;border-radius:13px}
+.brand-app #screen[data-page=home] .gb-dash-club{padding:12px 14px;gap:13px;border-radius:var(--gb-panel-radius)}
 .brand-app #screen[data-page=home] .gb-dash-crest .avatar{width:42px;height:42px;border-radius:9px;overflow:hidden;box-shadow:0 2px 5px #0e3d2e26}
 .brand-app #screen[data-page=home] .gb-dash-club-text small{font-size:12px;font-weight:500}
 .brand-app #screen[data-page=home] .gb-dash-club-text strong{font-size:17px;line-height:1.25;font-weight:750}
@@ -193,13 +193,13 @@
 .gb-dash-ring-track{stroke:var(--dash-line)}.gb-dash-ring-value{stroke:#087d59}
 :root[data-theme=dark] .gb-dash-ring-value{stroke:#75dcae}
 @media(max-width:767px){
- .brand-app #screen[data-page=home]:has(.gb-dash-club){padding:12px 16px 20px}
- .brand-app #screen[data-page=home] .gb-dash-greeting h1{font-size:clamp(20px,5.6vw,24px);font-weight:760}
+
+
  .brand-app #screen[data-page=home] .gb-dash-greeting p{font-size:13px;margin-top:3px}
  .brand-app #screen[data-page=home]>.gb-dash-greeting,.brand-app #screen[data-page=home]>.gb-dash-club,.brand-app #screen[data-page=home]>.gb-dash-main-grid{margin-bottom:11px}
  .gb-dash-metric-track{grid-auto-columns:minmax(136px,38%);gap:10px;padding:1px 1px 7px}
- .brand-app .app:has(>#screen[data-page=home] .gb-dash-club)>header.site-header{background:#0c211b;color:#d6e4dd;padding-inline:16px;border-color:#183b2e}
- .brand-app .app:has(>#screen[data-page=home] .gb-dash-club)>header.site-header #signout{background:transparent;color:#c4d4cc;border:0;box-shadow:none;min-width:44px;padding:0}
+
+
  .brand-app #nav.gb-dash-mobile-nav button{color:#15251f}
  .brand-app #nav.gb-dash-mobile-nav button[aria-current=page]{color:#087d59;background:#ddf5e9;border-top:2px solid #087d59}
  .brand-app #nav.gb-dash-mobile-nav button[data-tab] svg{width:23px;height:23px}
@@ -207,7 +207,7 @@
  :root[data-theme=dark] .brand-app #nav.gb-dash-mobile-nav button[aria-current=page]{background:#254638;color:#98e7bd;border-color:#75dcae}
 }
 @media(max-width:350px){
- .brand-app #screen[data-page=home]:has(.gb-dash-club){padding-inline:12px}
+
  .brand-app #screen[data-page=home] .gb-dash-hero{padding:13px}
  .gb-dash-hero-club{order:3;flex:0 1 auto;max-width:100%}
  .gb-dash-kicker{font-size:10px}
@@ -216,6 +216,6 @@
 
 .gb-dash-community summary{cursor:pointer;min-height:44px;align-content:center;font-size:13px;font-weight:700;color:var(--dash-text)}.gb-dash-community:not([open]){padding-block:6px}.gb-dash-community summary:focus-visible{outline:2px solid var(--dash-accent);outline-offset:2px}
 
-.brand-app #screen .gb-dash-community h2{font:700 14px/1.3 inherit;font-size:14px;font-weight:700;margin:0;color:var(--dash-text)}.brand-app #screen .gb-dash-community button{min-height:44px;padding:7px 8px;font-size:12px;line-height:1.3}
+.brand-app #screen .gb-dash-community h2{font-family:inherit;font-size:var(--gb-section-title-size);font-weight:800;letter-spacing:-.025em;margin:0;color:var(--text-chrome)}.brand-app #screen .gb-dash-community button{min-height:44px;padding:7px 8px;font-size:12px;line-height:1.3}
 
 .brand-app #screen[data-page=home] .gb-dash-module-grid button[data-requires-club]:disabled{opacity:.58;cursor:not-allowed}

@@ -79,8 +79,8 @@
 .brand-app #screen[data-page=business],.brand-app #nav [data-tab=business]{--gb-section-accent:var(--gb-amber)}
 .brand-app #screen[data-page=finance],.brand-app #nav [data-tab=finance]{--gb-section-accent:var(--brand-emerald)}
 .brand-app #screen[data-page=profile],.brand-app #nav [data-tab=profile]{--gb-section-accent:var(--gb-cyan)}
-.brand-app #screen>h1::before{background:var(--gb-section-accent,var(--brand-emerald))}
- .brand-app #screen>:is(.card,.football-section,.cms-workspace)>h2{border-inline-start:3px solid var(--gb-section-accent,var(--brand-emerald));padding-inline-start:8px}
+.brand-app #screen>h1::before{background:var(--brand-emerald)}
+ .brand-app #screen>:is(.card,.football-section,.cms-workspace)>h2{border-inline-start:3px solid var(--brand-emerald);padding-inline-start:8px}
 .brand-app #nav button:not([aria-current=page]) svg{color:var(--gb-section-accent,#b5b5b5)}
 /* Fixed dark navigation needs high contrast even in light page mode. */
 .brand-app #nav [data-tab=schedule]:not([aria-current=page]) svg{color:#65c6ff}

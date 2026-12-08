@@ -16,7 +16,7 @@
 .brand-app #nav button{background:transparent;color:#d3d3d3;border-radius:10px;min-height:56px}
 .brand-app #nav button[aria-current=page]{background:#303030;color:#a8f4c7}
 .brand-app #nav button:focus-visible,.brand-app .app>header button:focus-visible,.brand-admin>header button:focus-visible{outline-color:#a8f4c7}
-.brand-app #screen{padding:16px clamp(12px,3vw,24px)}
+.brand-app #screen{padding:16px clamp(12px,3vw,24px);background:var(--bg-obsidian);color:var(--text-chrome)}
 .workspace-context{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;color:var(--text-muted);font-size:.75rem;font-weight:650;margin:0 0 14px;overflow-wrap:anywhere}
 .workspace-role{padding:5px 9px;border:1px solid var(--border-metallic);border-radius:99px;color:var(--brand-lime);background:var(--bg-elevated)}
 .brand-app .card,.brand-app .cms-workspace,.brand-admin .card,.brand-admin .admin-sidebar,.brand-admin .admin-overview,.brand-admin .metrics div{border:1px solid var(--border-metallic);border-radius:14px}
@@ -172,7 +172,7 @@
 .brand-app #screen {
   font-size:.88rem;line-height:1.5;
 }
-.brand-app #screen > h1 {
+.brand-app #screen > h1,.brand-app #screen > .gb-dash-greeting h1 {
   font-size:var(--gb-page-title-size);font-weight:800;letter-spacing:-.035em;
   margin-block:0 var(--gb-panel-gap);line-height:1.2;
 }
