@@ -144,3 +144,10 @@ test('installed platform console is enabled without public CMS publication',()=>
  a.equal(cfg.originalPlatformConsoleCandidate,true);
  a.equal(cfg.originalPlatformPublicContentCandidate,false);
 });
+
+
+test('installed AIport preset UI enabled independently of public CMS',()=>{
+ const window={};vm.runInNewContext(read('preview-config.js'),{window});
+ a.equal(window.GASBOLA_SUPABASE_PREVIEW.originalAIDefaultSetupCandidate,true);
+ a.equal(window.GASBOLA_SUPABASE_PREVIEW.originalPlatformPublicContentCandidate,false);
+});
