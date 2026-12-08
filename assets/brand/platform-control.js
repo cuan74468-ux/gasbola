@@ -2,19 +2,21 @@
 const guards=new WeakMap();
 function canLeave(root){return !root||!guards.has(root)||guards.get(root).leave()}
 function hasPending(root){return !!(root&&guards.get(root)?.pending())}
-function mount(root,{current,invoke,connected=false}){
+function selectService(root,id){guards.get(root)?.selectService(id)}
+function mount(root,{current,invoke,connected=false,services=[],openService=()=>{},leaveService=()=>true}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  const button=(label,fn)=>{const n=el('button',label);n.type='button';n.onclick=fn;return n};
  const local=new Map([...root.querySelectorAll('[data-platform-local]')].map(n=>[n.dataset.platformLocal,n]));
  const sections=[['overview','Ringkasan'],['accounts','Pengguna'],['clubs','Klub'],['verification','Verifikasi klub & pengurus'],['content','Draf konten'],['services','AI & integrasi'],['audit','Audit transaksi']].filter(([id])=>!['verification','services'].includes(id)||local.has(id));
- const groups=[['Operasional',['overview','accounts','clubs','verification']],['Website',['content']],['Layanan & sistem',['services','audit']]];
+ const groups=[['Operasional',['overview','accounts','clubs','verification']],['Website',['content']],['AI & integrasi',services.length?services.map(s=>s[0]):['services']],['Sistem',['audit']]];
  const publicReader=()=>connected&&window.GASBOLA_SUPABASE_PREVIEW?.originalPlatformPublicContentCandidate===true;
  const kinds={HERO:'Hero',ANNOUNCEMENT:'Pengumuman',FAQ:'FAQ',CLOSING:'Penutup',OTHER:'Lainnya'};
  const nav=el('nav'),main=el('div'),body=el('section'),message=el('p');nav.className='gb-platform-sidebar';nav.setAttribute('aria-label','Administrasi platform');main.className='gb-platform-main';body.className='gb-platform-body';message.setAttribute('role','status');main.append(message,body);
  root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false,dirty=()=>false;
  const mayLeave=()=>!dirty()||confirm('Perubahan draf belum disimpan. Tinggalkan editor?');
- guards.set(root,{pending:()=>busy||dirty(),leave:()=>{if(busy){message.textContent='Penyimpanan sedang berlangsung.';return false}if(!mayLeave())return false;dirty=()=>false;return true}});
- function go(id){if(!current()||!canLeave(root)||!sections.some(s=>s[0]===id))return;section=id;offset=0;message.textContent='';load()}
+ const setActive=id=>{for(const b of nav.querySelectorAll('button[data-section]')){b.setAttribute('aria-pressed',String(b.dataset.section===id));b.setAttribute('aria-current',b.dataset.section===id?'page':'false')}};
+ guards.set(root,{selectService:id=>setActive(id||section),pending:()=>busy||dirty(),leave:()=>{if(busy){message.textContent='Penyimpanan sedang berlangsung.';return false}if(!mayLeave())return false;dirty=()=>false;return true}});
+ function go(id){if(!current()||!canLeave(root)||!leaveService())return;if(services.some(s=>s[0]===id)){setActive(id);openService(id);return}if(id==='services'&&services.length){setActive(services[0][0]);openService(services[0][0]);return}if(!sections.some(s=>s[0]===id))return;section=id;offset=0;message.textContent='';load();window.scrollTo(0,0)}
  function shortcuts(){const box=el('div');box.className='gb-platform-shortcuts';box.append(el('h3','Tindakan cepat'));for(const [id,label,desc] of [['verification','Tinjau pengajuan','Klub dan pengurus'],['clubs','Kelola klub','Identitas dan status operasional'],['services','Kelola layanan','Integrasi, AI dan biaya'],['content','Kelola konten website',connected?'Draf dan versi publik':'Database CMS belum terhubung']]){if(!sections.some(s=>s[0]===id))continue;const b=button(label,()=>go(id));b.append(el('small',desc));box.append(b)}return box}
  function edit(item=null){
   if(!current()||busy)return;
@@ -37,7 +39,7 @@ function mount(root,{current,invoke,connected=false}){
  }
  async function load(){
   if(!current()||busy)return;const n=++seq,selected=section,at=offset;
-  for(const b of nav.querySelectorAll('button[data-section]')){b.setAttribute('aria-pressed',String(b.dataset.section===selected));b.setAttribute('aria-current',b.dataset.section===selected?'page':'false')}
+  setActive(selected);
   if(local.has(selected)){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),local.get(selected));if(selected==='overview')body.append(shortcuts());return;}
   if(!connected){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),el('p',selected==='content'?'Editor CMS belum terhubung ke database. Website menggunakan konten bawaan; publikasi tidak tersedia.':'Data ini belum terhubung ke database administrasi. Tidak ada data simulasi yang ditampilkan.'));return;}
   body.replaceChildren(el('p','Memuat data platform…'));
@@ -60,7 +62,7 @@ function mount(root,{current,invoke,connected=false}){
    const pager=el('div');pager.className='gb-platform-tabs';const prev=button('Sebelumnya',()=>{offset=Math.max(0,at-20);load()}),next=button('Berikutnya',()=>{offset=at+20;load()});prev.disabled=at===0;next.disabled=at+20>=d.total;pager.append(prev,el('span',(d.total?at+1:0)+'–'+Math.min(at+d.rows.length,d.total)+' dari '+d.total),next);body.append(pager);
   }catch{if(current()&&n===seq){body.replaceChildren(el('p','Data platform belum dapat dimuat. Akses dan koneksi harus diverifikasi.'),button('Coba lagi',load))}}
  }
- nav.append(el('strong','Pusat kendali'));for(const [group,ids] of groups){const heading=el('span',group);heading.className='gb-platform-nav-group';nav.append(heading);for(const [id,label] of sections.filter(([id])=>ids.includes(id))){const b=button(label,()=>go(id));b.dataset.section=id;nav.append(b)}}const back=button('Kembali ke ruang klub',()=>{});back.dataset.a='creatorRoute';back.dataset.id='home';back.onclick=e=>{if(!current()||!canLeave(root)){e.preventDefault();e.stopPropagation()}};back.className='gb-platform-back';nav.append(back);load();
+ nav.append(el('strong','Pusat kendali'));for(const [group,ids] of groups){const heading=el('span',group);heading.className='gb-platform-nav-group';nav.append(heading);for(const [id,label] of [...sections,...services].filter(([id])=>ids.includes(id))){const b=button(label,()=>go(id));b.dataset.section=id;nav.append(b)}}const back=button('Kembali ke ruang klub',()=>{});back.dataset.a='creatorRoute';back.dataset.id='home';back.onclick=e=>{if(!current()||!canLeave(root)||!leaveService()){e.preventDefault();e.stopPropagation()}};back.className='gb-platform-back';nav.append(back);load();
 }
-window.GBPlatformControl=Object.freeze({mount,canLeave,hasPending});
+window.GBPlatformControl=Object.freeze({mount,canLeave,hasPending,selectService});
 })();

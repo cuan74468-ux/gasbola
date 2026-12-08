@@ -1,7 +1,7 @@
 /* Page-mode configuration reuses native non-modal host; confirmation dialogs remain modal. */
 .gb-config-brand{display:none}
-body.brand-app:has(#dialog.gb-config-page[open]) .app{display:contents!important}
-body.brand-app:has(#dialog.gb-config-page[open]) .app>:not(#notice){display:none!important}
+body.brand-app:has(#dialog.gb-config-page[open]:not(.gb-admin-inline)) .app{display:contents!important}
+body.brand-app:has(#dialog.gb-config-page[open]:not(.gb-admin-inline)) .app>:not(#notice){display:none!important}
 body.brand-app:has(#dialog.gb-config-page[open]) #notice{z-index:20;bottom:76px;left:50%;right:auto;transform:translateX(-50%);width:min(92%,550px)}
 body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display:block;box-sizing:border-box;width:100%;max-width:none;min-height:100vh;min-height:100dvh;max-height:none;margin:0;border:0;border-radius:0;overflow:visible;background:var(--bg-obsidian,#171917);color:var(--text-chrome,#f2f2f2);overscroll-behavior:auto}
 .brand-app #dialog.gb-config-page>header{position:sticky;top:0;z-index:8;display:grid;grid-template-columns:minmax(130px,1fr) minmax(0,2fr) 48px;gap:12px;align-items:center;padding:12px clamp(10px,3vw,36px);background:var(--gb-chrome);color:var(--gb-chrome-text);border-bottom:1px solid var(--gb-chrome-line)}
