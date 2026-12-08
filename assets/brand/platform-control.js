@@ -3,6 +3,7 @@ const guards=new WeakMap();
 function canLeave(root){return !root||!guards.has(root)||guards.get(root).leave()}
 function hasPending(root){return !!(root&&guards.get(root)?.pending())}
 function selectService(root,id){guards.get(root)?.selectService(id)}
+function go(root,id){guards.get(root)?.go(id)}
 function mount(root,{current,invoke,connected=false,services=[],openService=()=>{},leaveService=()=>true}){
  const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
  const button=(label,fn)=>{const n=el('button',label);n.type='button';n.onclick=fn;return n};
@@ -15,7 +16,7 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
  root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false,dirty=()=>false;
  const mayLeave=()=>!dirty()||confirm('Perubahan draf belum disimpan. Tinggalkan editor?');
  const setActive=id=>{for(const b of nav.querySelectorAll('button[data-section]')){b.setAttribute('aria-pressed',String(b.dataset.section===id));b.setAttribute('aria-current',b.dataset.section===id?'page':'false')}};
- guards.set(root,{selectService:id=>setActive(id||section),pending:()=>busy||dirty(),leave:()=>{if(busy){message.textContent='Penyimpanan sedang berlangsung.';return false}if(!mayLeave())return false;dirty=()=>false;return true}});
+ guards.set(root,{go,selectService:id=>setActive(id||section),pending:()=>busy||dirty(),leave:()=>{if(busy){message.textContent='Penyimpanan sedang berlangsung.';return false}if(!mayLeave())return false;dirty=()=>false;return true}});
  function go(id){if(!current()||!canLeave(root)||!leaveService())return;if(services.some(s=>s[0]===id)){setActive(id);openService(id);return}if(id==='services'&&services.length){setActive(services[0][0]);openService(services[0][0]);return}if(!sections.some(s=>s[0]===id))return;section=id;offset=0;message.textContent='';load();window.scrollTo(0,0)}
  function shortcuts(){const box=el('div');box.className='gb-platform-shortcuts';box.append(el('h3','Tindakan cepat'));for(const [id,label,desc] of [['verification','Tinjau pengajuan','Klub dan pengurus'],['clubs','Kelola klub','Identitas dan status operasional'],['services','Kelola layanan','Integrasi, AI dan biaya'],['content','Kelola konten website',connected?'Draf dan versi publik':'Database CMS belum terhubung']]){if(!sections.some(s=>s[0]===id))continue;const b=button(label,()=>go(id));b.append(el('small',desc));box.append(b)}return box}
  function edit(item=null){
@@ -41,7 +42,7 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
   if(!current()||busy)return;const n=++seq,selected=section,at=offset;
   setActive(selected);
   if(local.has(selected)){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),local.get(selected));if(selected==='overview')body.append(shortcuts());return;}
-  if(!connected){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),el('p',selected==='content'?'Editor CMS belum terhubung ke database. Website menggunakan konten bawaan; publikasi tidak tersedia.':'Data ini belum terhubung ke database administrasi. Tidak ada data simulasi yang ditampilkan.'));return;}
+  if(!connected){body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]),el('p',selected==='content'?'Editor CMS belum terhubung ke database. Website menggunakan konten bawaan; publikasi tidak tersedia.':selected==='accounts'?'Registri pengguna belum tersedia. Pengaturan akun tidak dapat dilakukan sebelum koneksi administrasi aktif.':'Riwayat audit terpusat belum tersedia. Tidak ada data simulasi yang ditampilkan.'));return;}
   body.replaceChildren(el('p','Memuat data platform…'));
   try{
    const d=await invoke({op:'read',section:selected,offset:at});if(!current()||n!==seq)return;
@@ -64,5 +65,5 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
  }
  nav.append(el('strong','Pusat kendali'));for(const [group,ids] of groups){const heading=el('span',group);heading.className='gb-platform-nav-group';nav.append(heading);for(const [id,label] of [...sections,...services].filter(([id])=>ids.includes(id))){const b=button(label,()=>go(id));b.dataset.section=id;nav.append(b)}}const back=button('Kembali ke ruang klub',()=>{});back.dataset.a='creatorRoute';back.dataset.id='home';back.onclick=e=>{if(!current()||!canLeave(root)||!leaveService()){e.preventDefault();e.stopPropagation()}};back.className='gb-platform-back';nav.append(back);load();
 }
-window.GBPlatformControl=Object.freeze({mount,canLeave,hasPending,selectService});
+window.GBPlatformControl=Object.freeze({mount,canLeave,hasPending,selectService,go});
 })();
