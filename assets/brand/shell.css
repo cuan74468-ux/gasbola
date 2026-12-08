@@ -72,23 +72,10 @@
 /* Sport workspace: color identifies function, not success/failure unless explicitly stated. */
 :root{--gb-blue:#0879bd;--gb-violet:#7548c5;--gb-amber:#b66a00;--gb-cyan:#087e8b;--gb-coral:#b94856}
 :root[data-theme=dark]{--gb-blue:#65c6ff;--gb-violet:#b9a0ff;--gb-amber:#ffca69;--gb-cyan:#59dbe4;--gb-coral:#ff9fa9}
-.brand-app #screen[data-page=members],.brand-app #nav [data-tab=members]{--gb-section-accent:var(--gb-cyan)}
-.brand-app #screen[data-page=league],.brand-app #nav [data-tab=league]{--gb-section-accent:var(--gb-violet)}
-.brand-app #screen[data-page=schedule],.brand-app #nav [data-tab=schedule]{--gb-section-accent:var(--gb-blue)}
-.brand-app #screen[data-page=creative],.brand-app #nav [data-tab=creative]{--gb-section-accent:var(--gb-coral)}
-.brand-app #screen[data-page=business],.brand-app #nav [data-tab=business]{--gb-section-accent:var(--gb-amber)}
-.brand-app #screen[data-page=finance],.brand-app #nav [data-tab=finance]{--gb-section-accent:var(--brand-emerald)}
-.brand-app #screen[data-page=profile],.brand-app #nav [data-tab=profile]{--gb-section-accent:var(--gb-cyan)}
-.brand-app #screen>h1::before{background:var(--gb-section-accent,var(--brand-emerald))}
- .brand-app #screen>:is(.card,.football-section,.cms-workspace)>h2{border-inline-start:3px solid var(--gb-section-accent,var(--brand-emerald));padding-inline-start:8px}
-.brand-app #nav button:not([aria-current=page]) svg{color:var(--gb-section-accent,#b5b5b5)}
+.brand-app #screen>h1::before{background:var(--brand-emerald)}
+ .brand-app #screen>:is(.card,.football-section,.cms-workspace)>h2{border-inline-start:3px solid var(--brand-emerald);padding-inline-start:8px}
+.brand-app #nav button:not([aria-current=page]) svg{color:inherit}
 /* Fixed dark navigation needs high contrast even in light page mode. */
-.brand-app #nav [data-tab=schedule]:not([aria-current=page]) svg{color:#65c6ff}
-.brand-app #nav [data-tab=members]:not([aria-current=page]) svg,.brand-app #nav [data-tab=profile]:not([aria-current=page]) svg{color:#59dbe4}
-.brand-app #nav [data-tab=league]:not([aria-current=page]) svg{color:#b9a0ff}
-.brand-app #nav [data-tab=creative]:not([aria-current=page]) svg{color:#ff9fa9}
-.brand-app #nav [data-tab=business]:not([aria-current=page]) svg{color:#ffca69}
-.brand-app #nav [data-tab=finance]:not([aria-current=page]) svg{color:#75e0a9}
 .brand-admin #content[data-admin-tab=queue]{--gb-section-accent:var(--gb-amber)}
 .brand-admin #content[data-admin-tab=clubs]{--gb-section-accent:var(--gb-blue)}
 .brand-admin #content[data-admin-tab=accounts]{--gb-section-accent:var(--gb-cyan)}
@@ -121,11 +108,11 @@
 
 /* Auth: compact identity, one active authentication method, transparent future availability. */
 .brand-auth.site-page>main{max-width:440px;padding:20px 16px}
-.brand-auth .login-card{padding:clamp(18px,5vw,26px);border-radius:12px;box-shadow:var(--gb-shadow);background:var(--bg-surface);color:var(--text-chrome)}
+.brand-auth .login-card{padding:clamp(18px,5vw,26px);border-radius:var(--gb-panel-radius);box-shadow:var(--gb-shadow);background:var(--bg-surface);color:var(--text-chrome)}
 .brand-auth .gb-auth-brand{display:flex;align-items:center;justify-content:center;gap:10px;margin-bottom:18px}
 .brand-auth .gb-auth-brand .login-crest{width:44px;height:44px;margin:0;border-radius:9px}
 .brand-auth .gb-auth-brand span{font-size:19px;letter-spacing:-.035em;font-weight:800;color:var(--text-chrome)}
-.brand-auth .login-card h1{font-size:clamp(23px,6vw,27px);margin:0 0 8px}
+.brand-auth .login-card h1{font-size:var(--gb-page-title-size);margin:0 0 8px}
 .brand-auth #description{margin:0 0 14px;line-height:1.5;color:var(--text-muted);font-size:13px}
 .brand-auth #status{margin:12px 0 8px;padding:9px 10px;background:var(--bg-elevated);color:var(--text-chrome);font-size:12px;line-height:1.45;border-radius:7px}
 .brand-auth #google{min-height:48px;margin:8px 0;border:1px solid #a9b9ad!important;background:#fff!important;color:#173126!important;box-shadow:none!important;border-radius:8px;font-size:14px}

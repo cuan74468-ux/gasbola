@@ -1,16 +1,16 @@
-/* GASBOLA unified component contract. Shared tokens live in theme.css.
+/* GASBOLA unified component contract. Beranda is the visual reference; shared tokens live in theme.css.
    Layout, pitch diagrams, poster export canvases, specific match controls and loader stay component-owned.
    Do not add page-local generic button foreground/background overrides. */
 :is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-public,.brand-preview,.brand-offline){font-family:"Plus Jakarta Sans",system-ui,-apple-system,"Segoe UI",sans-serif}
 :is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-policy main,.brand-preview main,.brand-offline main) :is(h1,h2,h3):not(.football-number):not(.clock){font-family:inherit;letter-spacing:-.018em;text-transform:none;line-height:1.3}
 :is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-policy main,.brand-preview main,.brand-offline main) :is(p,li,label,small){overflow-wrap:anywhere}
-:is(.brand-app,.brand-admin,.brand-auth,.brand-preview,.brand-offline) :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--brand-lime);outline-offset:3px}
+:is(.brand-app,.brand-admin,.brand-auth,.brand-policy,.brand-public,.brand-preview,.brand-offline) :is(button,a,input,select,textarea,summary):focus-visible{outline:2px solid var(--brand-lime);outline-offset:3px}
 :is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button,.share-link,a.primary):not(.gb-trash,.cms-remove,.remove-league-day,.gb-step,.gb-game-switch,.gb-seg-btn,[role=switch],[role=tab],#close){min-height:44px;white-space:normal;overflow-wrap:anywhere}
 :is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button.primary,a.primary,.share-link){background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius);box-shadow:none}
 :is(.brand-app #screen,.brand-app #dialog,.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(button.primary,a.primary,.share-link) :is(span,svg):not([class*=badge]){color:inherit}
 :is(.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) button:not(.primary,[aria-pressed=true],#google,.gb-trash,.cms-remove){background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius)}
 :is(.brand-admin main,.brand-admin #dialog,.brand-auth main,.brand-preview main) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file]),select,textarea){min-height:44px;max-width:100%;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius)}
-:is(.brand-app #screen,.brand-admin main,.brand-preview main) .card{border-radius:var(--gb-radius);box-shadow:var(--gb-shadow);min-width:0}
+:is(.brand-app #screen,.brand-admin main,.brand-preview main) .card{border-radius:var(--gb-panel-radius);box-shadow:var(--gb-shadow);min-width:0}
 :is(.brand-app,.brand-admin,.brand-public) dialog{border-radius:var(--gb-radius);max-width:calc(100% - 16px)}
 .brand-app dialog.gb-config-page{max-width:none}
 :is(.brand-app,.brand-admin,.brand-preview) :is(.error,#formError){color:var(--gb-error)}
@@ -41,7 +41,7 @@
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-studio-hint,.gb-layer-hint,#posterStatus,.gb-pro-editor-bar,.gb-layer-stagebar){color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) label{color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) select{background:var(--gb-studio-control);color:var(--gb-studio-ink);border-color:var(--gb-studio-control-line);color-scheme:dark}
-.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top,.gb-creator-hero){background:var(--gb-studio-hero);color:var(--gb-studio-ink);border-color:var(--gb-studio-line)}
+.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top,.gb-creator-hero){background:var(--gb-pitch);color:var(--gb-on-pitch);border-color:#276b54}
 .brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) :is(h2,h3){color:var(--gb-studio-ink)}
 .brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) p{color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output,.gb-caption-composer) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),textarea,select){background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-control-radius);min-width:0}
@@ -53,3 +53,8 @@
    specificity because of its ID exclusions. Keep a 46px minimum despite fractional
    viewport rounding; do not scale the hit area on press. */
 .brand-app #dialog .gb-award-row button,.brand-app #screen .gb-award-row button{min-height:46px!important;transform:none!important;transition-property:background-color,border-color,color}
+
+/* Public and administrative surfaces share Beranda tokens; promotional headline and preview artwork retain their own layout. */
+:is(.brand-auth,.brand-policy,.brand-public,.brand-admin,.brand-preview,.brand-offline){background:var(--bg-obsidian);color:var(--text-chrome)}
+.brand-policy main h1,.brand-offline h1,.brand-admin main>h1{font-size:var(--gb-page-title-size);font-weight:800}
+.brand-public.landing-reference .hero-actions a.google-cta{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius)}
