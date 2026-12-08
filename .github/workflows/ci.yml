@@ -46,6 +46,8 @@ jobs:
           path: ${{ runner.temp }}/gasbola-dashboard-qa/*.png
           if-no-files-found: error
           retention-days: 7
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/pilot-invitation-browser.cjs
       # Historical transport regression only, never a deployment artifact.
       - name: Select historical fixture policy for legacy regression tests
         id: historical_policy
@@ -75,8 +77,6 @@ jobs:
         run: node tests/pilot-guest-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
         run: node tests/pilot-media-browser.cjs
-      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
-        run: node tests/pilot-invitation-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
         run: node tests/pilot-formats-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
