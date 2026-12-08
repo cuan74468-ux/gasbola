@@ -32,7 +32,7 @@
 .brand-app #screen[data-page=profile]>.gb-career-profile{grid-column:1/-1;display:grid;gap:var(--gb-panel-gap);min-width:0}
 .gb-career-profile .career-card .player-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,25%);align-items:center;min-height:0}
 .gb-career-profile .career-card .player-stage .avatar{width:100%;height:auto;aspect-ratio:1;min-height:0;max-width:200px;justify-self:end;border-radius:var(--gb-panel-radius);overflow:hidden}
-.gb-career-profile .career-card .player-stage .avatar img{width:100%;height:100%;object-fit:contain}
+.gb-career-profile .career-card .player-stage .avatar:not(:has(img)){width:72px;height:72px;max-width:100%;min-height:0}.gb-career-profile .career-card .player-stage .avatar img{width:100%;height:100%;object-fit:contain}
 .gb-career-profile .career-card .player-identity{padding:0;min-width:0;overflow-wrap:anywhere}
 .brand-app #screen[data-page=profile] .gb-career-profile .career-card>.actions button:first-child{grid-column:auto}
 .gb-career-scope{display:flex;align-items:end;flex-wrap:wrap;gap:8px;min-width:0}
