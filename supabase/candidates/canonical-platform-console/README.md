@@ -1,0 +1,3 @@
+# Canonical platform control candidate
+
+Default OFF. Apply only with specific production approval after isolated tests. Uses existing integration_admin_actor() (verified live session + active platform admin). Read directory/overview/transaction journal without email, token or metadata. Content is private draft only, create/read/update/archive/restore, revision fence and request replay. No public publish, asset upload, club/account mutations, entitlement changes, payment or provider activation. Existing review and integration UI retained. Rollback disable feature flag, drop RPCs, retain private tables and audit. Reinstall requires deliberate reconciliation of retained tables; no destructive rollback. No new migration history until approval.
