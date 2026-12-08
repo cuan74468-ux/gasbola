@@ -4,11 +4,11 @@
  if(cfg?.authEntry!==true)return;
  const $=id=>document.getElementById(id),status=t=>{$('status').textContent=t};
  // Match the workspace routing prerequisites before initiating OAuth.
- if(typeof window.GASBOLA_RELEASE_POLICY?.supabaseOnly!=='boolean'||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'){$('google').disabled=true;status('Layanan masuk belum tersedia. Coba muat ulang halaman.');return}
+ if(typeof window.GASBOLA_RELEASE_POLICY?.supabaseOnly!=='boolean'||typeof window.GASBOLA_RELEASE_GATE?.ready!=='function'||typeof window.GASBOLA_RELEASE_GATE?.destination!=='function'){$('google').disabled=true;status('Layanan masuk belum tersedia. Coba muat ulang halaman.');return}
  const project='https://vtguqdxzexxztocspakr.supabase.co';
  const ready=window.GASBOLA_RELEASE_GATE?.ready(cfg)===true;
- const adminIntent=()=>{try{const t=Number(sessionStorage.getItem('gb.admin.intent'));return t>0&&Date.now()>=t&&Date.now()-t<1800000}catch{return false}};
- const workspace=ready?'app.html?uat=original-write#home':'app.html?uat=original#home';
+ const gate=window.GASBOLA_RELEASE_GATE;
+ const adminIntent=()=>gate.hasAdminIntent(sessionStorage);
  // Direct callback is enabled only after the exact dashboard URL is allowlisted in Supabase Auth.
  // Write-candidate OAuth must return through the existing verified callback, which selects the candidate route after authentication.
  const redirectTo=cfg.directDashboardOAuth===true&&!ready&&!adminIntent()?new URL('app.html?uat=original',location.href).href:cfg.redirectTo;
@@ -16,7 +16,7 @@
  let client=null,busy=false;
  const signedOut=t=>{$('profile').hidden=true;$('google').hidden=false;$('google').disabled=!client;$('googleLabel').textContent='Masuk dengan Google';$('name').textContent='';$('email').textContent='';status(t)};
  function show(user){if(!user?.id||user.is_anonymous||!user.email_confirmed_at){signedOut('Gunakan akun Google yang terverifikasi.');return}
-  $('google').hidden=true;status('Membuka GASBOLA…');let destination=workspace;if(adminIntent()){try{sessionStorage.removeItem('gb.admin.intent')}catch{}destination=workspace.replace('#home','#platform')}location.replace(destination);
+  $('google').hidden=true;status('Membuka GASBOLA…');location.replace(gate.destination(cfg,sessionStorage));
  }
  $('google').onclick=async()=>{if(!client||busy)return;busy=true;$('google').disabled=true;$('googleLabel').textContent='Menghubungkan…';status('Menghubungkan ke Google…');try{const r=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo,scopes:'openid email profile',queryParams:{prompt:'select_account'}}});if(r.error)throw r.error}catch{busy=false;signedOut('Belum berhasil masuk. Silakan coba lagi.')}};
  $('logout').onclick=async()=>{if(!client||busy)return;busy=true;$('logout').disabled=true;try{const r=await client.auth.signOut({scope:'local'});if(r.error)throw r.error;signedOut('Anda sudah keluar.')}catch{status('Sesi belum berhasil dicabut. Coba keluar kembali.')}finally{busy=false;$('logout').disabled=false}};
