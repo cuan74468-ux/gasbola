@@ -59,9 +59,12 @@ const creatorRoutes=[
 function canonicalPlatformAllowed(){return !!(originalMode&&state?.platform===true&&state.demo!==true)}
 function setupProfileRequired(){return !!(state&&originalMode&&feature('originalOnboarding')&&canCreateClub()&&!feature('profileExists'))}
 function routeFallback(t){return t==='club-setup'&&setupProfileRequired()?'profile':'home'}
-function routeAllowed(t){if(t==='platform')return canonicalPlatformAllowed();if(t==='club-setup')return (!originalMode||feature('originalOnboarding'))&&!!(state&&canCreateClub())&&!setupProfileRequired();if(['home','team','schedule','profile'].includes(t))return true;if(t==='creator'&&canStartCreator())return true;const x=creatorRoutes.find(x=>x[0]===t);return !!(state&&cid&&x&&feature('creatorDrafts')&&can(...x[2].split(',')))}
+function personalCreativeAllowed(){return !!(originalMode&&state?.profile?.uid&&state.originalWriteCandidate===true&&state.demo!==true&&window.GASBOLA_SUPABASE_PREVIEW?.originalCreativeProjectsCandidate===true)}
+function clubCreativeAllowed(){return !!(state&&cid&&feature('creatorDrafts')&&can('OWNER','MATCH_ADMIN'))}
+function personalCreativeMode(){return personalCreativeAllowed()&&!clubCreativeAllowed()}
+function routeAllowed(t){if(t==='creative'&&personalCreativeAllowed())return true;if(t==='platform')return canonicalPlatformAllowed();if(t==='club-setup')return (!originalMode||feature('originalOnboarding'))&&!!(state&&canCreateClub())&&!setupProfileRequired();if(['home','team','schedule','profile'].includes(t))return true;if(t==='creator'&&canStartCreator())return true;const x=creatorRoutes.find(x=>x[0]===t);return !!(state&&cid&&x&&feature('creatorDrafts')&&can(...x[2].split(',')))}
 function starterWorkspace(){return !!(state&&!cid&&canStartCreator()&&feature('privateCreatorSetup'))}
-function previewRoute(t){return starterWorkspace()&&creatorRoutes.some(x=>x[0]===t)}
+function previewRoute(t){if(t==='creative'&&personalCreativeAllowed())return false;return starterWorkspace()&&creatorRoutes.some(x=>x[0]===t)}
 function workspaceRouteAllowed(t){return routeAllowed(t)||previewRoute(t)}
 // One catalog for sidebar and canonical dashboard. No club is an availability state, not a different product or permission grant.
 function creatorNavigation(){const waiting=originalMode&&!cid&&canStartCreator();return creatorRoutes.map(([id,label,roles,icon])=>({id,label,icon,enabled:workspaceRouteAllowed(id)})).filter(x=>x.enabled||waiting)}
@@ -97,10 +100,10 @@ function aiDesignContext(){
 function creativeProjectLibrary(context,active,scope){if(!originalMode||!state?.originalWriteCandidate||state.demo===true||window.GASBOLA_SUPABASE_PREVIEW?.originalCreativeProjectsCandidate!==true||!window.GBCreativeProjectLibrary||!window.GasbolaOriginalEntry?.creativeProject)return null;const clubId=scope||null;if(clubId&&!can('OWNER'))return null;return GBCreativeProjectLibrary.create({clubId,current:active,validate:GBCreativeStudio.validate,invoke:input=>window.GasbolaOriginalEntry.creativeProject(input)})}
 function creativeDesignStudio(kind='player'){
  if(!state?.profile||leaving||originalMode&&!state.profile.uid)throw Error('FORBIDDEN');
- const snapshot=state,scope=cid,epoch=mediaEpoch,uid=state.profile.uid,context=aiDesignContext();
+ const snapshot=state,selectedClub=cid,personal=personalCreativeMode(),scope=personal?null:cid,epoch=mediaEpoch,uid=state.profile.uid,context=aiDesignContext();if(personal){context.club='';context.venue='';delete context.accent}
  configPanel('Creative Studio','<div id="gbCreativeDesign"></div><div id="gbCreativeAI" hidden></div>');
  const host=$('gbCreativeDesign'),aiHost=$('gbCreativeAI');
- const active=()=>!leaving&&state===snapshot&&cid===scope&&mediaEpoch===epoch&&state?.profile.uid===uid&&$('dialog').open&&host.isConnected;
+ const active=()=>!leaving&&state===snapshot&&cid===selectedClub&&mediaEpoch===epoch&&state?.profile.uid===uid&&$('dialog').open&&host.isConnected;
  let api,opening=false;
  const openAI=async()=>{if(opening||!active()||!aiControlAllowed())return;opening=true;aiHost.hidden=false;host.hidden=true;aiHost.textContent='Memuat locked skills…';
   const back=()=>{aiHost.replaceChildren();aiHost.hidden=true;host.hidden=false;};
@@ -112,6 +115,7 @@ function creativeDesignStudio(kind='player'){
 }
 
 function creatorCreative(){
+ if(personalCreativeMode())return '<h1>Studio kreatif</h1><section class="gb-creator-hero gb-creative-command"><div><small>STUDIO PRIBADI</small><h2>Karya saya</h2><p>Buat desain, simpan proyek privat, dan buka kembali karya Anda tanpa perlu memiliki klub.</p></div><div class="gb-creative-launch">'+btn('Buka Creative Studio','creativeDesignStudio','',true)+'</div></section>'+card('Mulai berkarya',empty('Gunakan editor desain untuk membuat poster profil atau desain sendiri. Karya pribadi tidak dipublikasikan otomatis.')+btn('Poster pemain','creativeDesignStudio','player')+btn('Profil saya','gotoProfile')+btn('Papan taktik','tacticalBoard'));
  const priv=privateSetupActive(),c=club(),owner=can('OWNER');
  const icons={design:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M8 3v18M8 9h13"/>',publish:'<path d="M4 12v5h5l11-6V5L4 12zM9 17l2 4"/>',promotion:'<circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2M20 4v6M17 7h6"/>',tactics:'<rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 12h18"/><circle cx="12" cy="12" r="3"/>',asset:'<path d="M3 7V5h7l2 2h9v14H3z"/><path d="M7 15h10"/>',ai:'<path d="m12 3 2.7 6.3L21 12l-6.3 2.7L12 21l-2.7-6.3L3 12l6.3-2.7L12 3z"/>'};
  const block=(k,n,title,desc,actions)=>'<section class="gb-creative-module" data-creative-module="'+k+'"><div class="gb-creative-module-head"><span class="gb-creative-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[k]+'</svg></span><small>'+n+'</small></div><h2>'+E(title)+'</h2><p>'+E(desc)+'</p><div class="gb-creative-module-actions">'+actions+'</div></section>';
@@ -127,12 +131,12 @@ function creatorCreative(){
 }
 
 function manualAnnouncementPanel(){
- if(!state||leaving||!routeAllowed('creative')||privateSetupActive()||club()?.status!=='APPROVED')throw Error('FORBIDDEN');
+ if(!state||leaving||!clubCreativeAllowed()||privateSetupActive()||club()?.status!=='APPROVED')throw Error('FORBIDDEN');
  const snapshot=state,scope=cid,uid=state.profile.uid,name=club().name;
  configPanel('Buat pengumuman klub',empty('Draf manual pada perangkat ini. Jangan cantumkan nomor pribadi, kode undangan atau data internal tanpa izin. Tidak disimpan ke server.')+
  '<form id="gbManualAnnouncement"><label>Judul<input name="subject" required minlength="3" maxlength="100" placeholder="Contoh: Latihan rutin"></label><label>Isi pengumuman<textarea name="message" required minlength="5" maxlength="1200" rows="7" placeholder="Isi jadwal dan informasi yang sudah dikonfirmasi."></textarea></label><label>Ajakan (opsional)<input name="action" maxlength="160" placeholder="Contoh: Konfirmasi ke pengurus klub"></label><p role="alert" id="gbManualAnnouncementError" class="error"></p><button type="submit" class="primary">Tinjau caption</button></form>');
  const form=$('gbManualAnnouncement');
- form.onsubmit=event=>{event.preventDefault();if(!form.isConnected||!$('dialog').open||busy||leaving||state!==snapshot||cid!==scope||state.profile.uid!==uid||!routeAllowed('creative')||privateSetupActive()||!form.reportValidity())return;
+ form.onsubmit=event=>{event.preventDefault();if(!form.isConnected||!$('dialog').open||busy||leaving||state!==snapshot||cid!==scope||state.profile.uid!==uid||!clubCreativeAllowed()||privateSetupActive()||!form.reportValidity())return;
   try{const data=Object.fromEntries(new FormData(form));shareText('Bagikan pengumuman',GBShare.announcementCaption({clubName:name,...data}))}catch(e){if(form.isConnected)$('gbManualAnnouncementError').textContent='Periksa judul dan isi pengumuman.'}
  };
 }
