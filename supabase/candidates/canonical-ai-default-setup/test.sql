@@ -1,0 +1,30 @@
+BEGIN;
+INSERT INTO auth.users(id,aud,role,email,is_anonymous) VALUES ('19600000-0000-4000-8000-000000000001','authenticated','authenticated','preset-admin@example.invalid',false),('19600000-0000-4000-8000-000000000002','authenticated','authenticated','preset-member@example.invalid',false);
+INSERT INTO auth.sessions(id,user_id,not_after) VALUES ('29600000-0000-4000-8000-000000000001','19600000-0000-4000-8000-000000000001',now()+interval '1 hour'),('29600000-0000-4000-8000-000000000002','19600000-0000-4000-8000-000000000002',now()+interval '1 hour');
+INSERT INTO gasbola_private.platform_admins(user_id,active) VALUES('19600000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19600000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19600000-0000-4000-8000-000000000001","session_id":"29600000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+SAVEPOINT conflict_fixture;
+SELECT public.save_integration_policy('AIPORT_TEXT',0,gen_random_uuid(),'gemini-3.1-flash-lite',1,100);
+DO $test$ BEGIN
+ BEGIN PERFORM public.save_ai_default_setup(gen_random_uuid());RAISE EXCEPTION 'PARTIAL_BATCH_ACCEPTED';EXCEPTION WHEN serialization_failure THEN NULL;END;
+ IF public.get_ai_gateway_control()->'policy'->>'revision'<>'0' THEN RAISE EXCEPTION 'ATOMIC_ROLLBACK_FAILED';END IF;
+END $test$;
+ROLLBACK TO SAVEPOINT conflict_fixture;
+RELEASE SAVEPOINT conflict_fixture;
+DO $test$ DECLARE req uuid:=gen_random_uuid();r jsonb;g jsonb;m jsonb;c jsonb;BEGIN
+ r:=public.save_ai_default_setup(req);
+ IF r->>'revision'<>'40' OR r->>'changes'<>'41' OR r->>'executionEnabled'<>'false' OR public.save_ai_default_setup(req) IS DISTINCT FROM r THEN RAISE EXCEPTION 'PRESET_REPLAY';END IF;
+ g:=public.get_ai_gateway_control();m:=public.get_ai_media_control();c:=public.get_my_ai_promo_credit();
+ IF g->'policy'->>'dailyBudgetIdr'<>'50000' OR g->'policy'->>'enabled'<>'false' OR (SELECT count(*) FROM jsonb_array_elements(g->'routes') x WHERE x->>'model' IS NOT NULL)<>14 OR m->>'mediaEnabled'<>'false' OR m->>'mediaBudgetIdr'<>'30000' OR c->>'enabled'<>'false' OR (SELECT count(*) FROM jsonb_array_elements(c->'prices') x WHERE x->>'units' IS NOT NULL)<>19 THEN RAISE EXCEPTION 'PRESET_READBACK';END IF;
+ IF NOT(c->'prices' @> '[{"task":"media.video","units":900},{"task":"identity.logo","units":36},{"task":"sponsor.proposal","units":18},{"task":"club.announcement","units":3}]'::jsonb) THEN RAISE EXCEPTION 'PRESET_PRICE';END IF;
+ BEGIN PERFORM public.save_ai_default_setup(gen_random_uuid());RAISE EXCEPTION 'OVERWRITE_ALLOWED';EXCEPTION WHEN serialization_failure THEN NULL;END;
+END $test$;
+SELECT set_config('request.jwt.claim.sub','19600000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"19600000-0000-4000-8000-000000000002","session_id":"29600000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+DO $test$ BEGIN BEGIN PERFORM public.save_ai_default_setup(gen_random_uuid());RAISE EXCEPTION 'MEMBER_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $test$;
+RESET ROLE;
+DO $test$ BEGIN IF has_function_privilege('anon','public.save_ai_default_setup(uuid)','EXECUTE') OR (SELECT count(*) FROM gasbola_private.ai_policy_audit)<>40 OR (SELECT count(*) FROM gasbola_private.ai_credit_event)<>0 THEN RAISE EXCEPTION 'ACL_OR_AUDIT';END IF;END $test$;
+ROLLBACK;
+SELECT 'AI_DEFAULT_SETUP_ATOMIC_PASS';
