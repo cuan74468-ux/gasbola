@@ -8,9 +8,9 @@ VALUES ('19500000-0000-4000-8000-000000000001','19500000-0000-4000-8000-00000000
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','19500000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claims','{"sub":"19500000-0000-4000-8000-000000000002","session_id":"29500000-0000-4000-8000-000000000002","is_anonymous":false}',true);
-DO $ BEGIN
+DO $$ BEGIN
  IF public.get_service_access()->>'status' IS DISTINCT FROM 'EXPIRED' THEN RAISE EXCEPTION 'EXPIRED_STATUS';END IF;
-END $;
+END $$;
 SELECT set_config('request.jwt.claim.sub','19500000-0000-4000-8000-000000000001',true);
 SELECT set_config('request.jwt.claims','{"sub":"19500000-0000-4000-8000-000000000001","session_id":"29500000-0000-4000-8000-000000000001","is_anonymous":false}',true);
 DO $$ DECLARE req uuid:='69500000-0000-4000-8000-000000000001'; expiry timestamptz:=now()+interval '30 days'; r jsonb; BEGIN
@@ -38,15 +38,15 @@ SELECT set_config('request.jwt.claims','{"sub":"19500000-0000-4000-8000-00000000
 DO $$ BEGIN IF public.get_service_access()->>'status'<>'REVOKED' THEN RAISE EXCEPTION 'REVOKED_STATUS';END IF;END $$;
 RESET ROLE;
 -- Replay of the grant must not create another event; revoke remains latest.
-DO $ BEGIN
+DO $$ BEGIN
  IF (SELECT count(*) FROM gasbola_private.service_access_events WHERE target_id='19500000-0000-4000-8000-000000000002')<>3 THEN RAISE EXCEPTION 'DUPLICATE_OR_MISSING_EVENTS';END IF;
  BEGIN UPDATE gasbola_private.service_access_events SET reason='Tampered reason' WHERE request_id='69500000-0000-4000-8000-000000000001';RAISE EXCEPTION 'UPDATE_ALLOWED';EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END;
  BEGIN DELETE FROM gasbola_private.service_access_events WHERE request_id='69500000-0000-4000-8000-000000000001';RAISE EXCEPTION 'DELETE_ALLOWED';EXCEPTION WHEN SQLSTATE '55000' THEN NULL;END;
-END $;
+END $$;
 SET LOCAL ROLE anon;
 DO $$ BEGIN BEGIN PERFORM public.get_service_access();RAISE EXCEPTION 'ANON_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN PERFORM public.record_service_access('19500000-0000-4000-8000-000000000002',gen_random_uuid(),'REVOKE',NULL,'Anonymous revoke');RAISE EXCEPTION 'ANON_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
-END $;
+END $$;
 RESET ROLE;
 ROLLBACK;
