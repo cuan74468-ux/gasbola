@@ -1,0 +1,50 @@
+'use strict';(()=>{
+function mount(root,{current,invoke}){
+ const el=(tag,text)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;return n};
+ const button=(label,fn)=>{const n=el('button',label);n.type='button';n.onclick=fn;return n};
+ const sections=[['overview','Ringkasan'],['clubs','Klub'],['accounts','Pengguna'],['content','Draf konten'],['audit','Audit transaksi']];
+ const kinds={HERO:'Hero',ANNOUNCEMENT:'Pengumuman',FAQ:'FAQ',CLOSING:'Penutup',OTHER:'Lainnya'};
+ const nav=el('div'),body=el('section'),message=el('p');nav.className='gb-platform-tabs';body.className='gb-platform-body';message.setAttribute('role','status');
+ root.className='gb-platform-console';root.replaceChildren(nav,message,body);let section='overview',offset=0,seq=0,busy=false;
+ function edit(item=null){
+  if(!current()||busy)return;
+  const form=el('form'),heading=el('h2',item?'Edit draf':'Draf baru'),kind=el('select'),title=el('input'),text=el('textarea'),error=el('p'),save=el('button','Simpan draf');
+  const label=(name,control)=>{const n=el('label',name);n.append(control);return n};
+  for(const [key,name] of Object.entries(kinds)){const opt=el('option',name);opt.value=key;kind.append(opt)}
+  kind.value=item?.kind||'ANNOUNCEMENT';title.value=item?.title||'';title.required=true;title.minLength=2;title.maxLength=120;text.value=item?.body||'';text.maxLength=1200;text.rows=5;error.setAttribute('role','alert');save.type='submit';save.className='primary';
+  const id=item?.id||crypto.randomUUID();let attempt=null;
+  const preview=el('article'),previewTitle=el('strong'),previewBody=el('p');preview.className='gb-platform-row';preview.append(el('h3','Pratinjau'),previewTitle,previewBody);const paint=()=>{previewTitle.textContent=title.value;previewBody.textContent=text.value};title.oninput=text.oninput=paint;paint();
+  form.append(heading,el('p','Perubahan draf tidak mengganti versi publik sampai Anda menerbitkannya.'),label('Jenis konten',kind),label('Judul',title),label('Isi',text),preview,error,save,button('Batal',()=>load()));
+  body.replaceChildren(form);
+  form.onsubmit=async e=>{e.preventDefault();if(!current()||busy)return;const input={op:'write',action:'SAVE',id,revision:item?.revision??-1,kind:kind.value,title:title.value.trim(),body:text.value};const key=JSON.stringify(input);if(!attempt||attempt.key!==key)attempt={key,request:crypto.randomUUID()};
+   busy=true;save.disabled=true;error.textContent='';try{await invoke({...input,request:attempt.request});if(current()){message.textContent='Draf tersimpan.';busy=false;await load()}}catch{if(current()){error.textContent='Penyimpanan belum terkonfirmasi. Segarkan daftar untuk memeriksa revisi; jangan membuat draf baru sebagai pengganti.'}}finally{busy=false;if(current()&&save.isConnected)save.disabled=false}
+  };
+ }
+ async function lifecycle(item,action){
+  if(!current()||busy||!confirm(({ARCHIVE:'Arsipkan dan tarik konten dari publik? Riwayat tetap disimpan.',RESTORE:'Pulihkan sebagai draf privat?',PUBLISH:'Terbitkan versi draf ini ke halaman publik?',UNPUBLISH:'Tarik konten dari halaman publik?'})[action]))return;
+  busy=true;try{await invoke({op:'write',action,id:item.id,revision:item.revision,kind:item.kind,title:item.title,body:item.body,request:crypto.randomUUID()});if(current()){message.textContent='Status draf diperbarui.';busy=false;await load()}}catch{if(current())message.textContent='Status belum terkonfirmasi. Segarkan daftar sebelum mengulangi.'}finally{busy=false}
+ }
+ async function load(){
+  if(!current()||busy)return;const n=++seq,selected=section,at=offset;
+  for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.section===selected));
+  body.replaceChildren(el('p','Memuat data platform…'));
+  try{
+   const d=await invoke({op:'read',section:selected,offset:at});if(!current()||n!==seq)return;
+   body.replaceChildren(el('h2',sections.find(s=>s[0]===selected)[1]));
+   if(selected==='overview'){const cards=el('div');cards.className='gb-platform-metrics';for(const [k,label] of [['accounts','Akun'],['profiles','Profil'],['activeClubs','Klub aktif'],['pendingClubs','Pengajuan klub'],['activeAdmins','Super Admin'],['drafts','Draf konten']]){const c=el('div');c.append(el('strong',String(d.counts[k]??'—')),el('span',label));cards.append(c)}body.append(cards);return}
+   if(selected==='content')body.append(button('Buat draf konten',()=>edit()),el('p','Atur draf dan versi publik secara terpisah. Bank aset belum tersedia.'));
+   if(!d.rows.length)body.append(el('p','Tidak ada data pada halaman ini.'));
+   for(const item of d.rows){const row=el('article');row.className='gb-platform-row';
+    if(selected==='clubs')row.append(el('strong',item.name),el('p',[item.city,item.sport,item.status,item.members+' anggota'].join(' · ')));
+    if(selected==='accounts')row.append(el('strong',item.name||'Profil belum lengkap'),el('p',(item.platform_admin?'Super Admin · ':'')+(item.has_profile?'Profil tersedia':'Belum ada profil')+' · '+item.memberships+' keanggotaan'));
+    if(selected==='audit')row.append(el('strong',item.operation),el('p',item.status+' · '+new Date(item.updated_at).toLocaleString('id-ID')));
+    if(selected==='content'){row.append(el('strong',item.title),el('p',(kinds[item.kind]||item.kind)+' · '+item.status+' · Revisi '+item.revision));if(item.status==='DRAFT'){row.append(el('p',item.published_revision==null?'Belum terbit':item.published_revision===item.revision?'Terbit · revisi '+item.published_revision:'Versi publik '+item.published_revision+' · ada perubahan draf'),button('Edit draf',()=>edit(item)),button('Terbitkan',()=>lifecycle(item,'PUBLISH')),button('Arsipkan',()=>lifecycle(item,'ARCHIVE')));if(item.published_revision!=null)row.append(button('Tarik publikasi',()=>lifecycle(item,'UNPUBLISH')))}else row.append(button('Pulihkan',()=>lifecycle(item,'RESTORE')))}
+    body.append(row)
+   }
+   const pager=el('div');pager.className='gb-platform-tabs';const prev=button('Sebelumnya',()=>{offset=Math.max(0,at-20);load()}),next=button('Berikutnya',()=>{offset=at+20;load()});prev.disabled=at===0;next.disabled=at+20>=d.total;pager.append(prev,el('span',(d.total?at+1:0)+'–'+Math.min(at+d.rows.length,d.total)+' dari '+d.total),next);body.append(pager);
+  }catch{if(current()&&n===seq){body.replaceChildren(el('p','Data platform belum dapat dimuat. Akses dan koneksi harus diverifikasi.'),button('Coba lagi',load))}}
+ }
+ for(const [id,label] of sections){const b=button(label,()=>{if(busy)return;section=id;offset=0;message.textContent='';load()});b.dataset.section=id;nav.append(b)}load();
+}
+window.GBPlatformControl=Object.freeze({mount});
+})();

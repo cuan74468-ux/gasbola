@@ -251,6 +251,11 @@ jobs:
           cmp "$integration/rollback.sql" supabase/rollback/20261207033608_gasbola_canonical_integration_control_rollback.sql
           run_sql < supabase/migrations/20261207033608_gasbola_canonical_integration_control.sql
           run_sql < "$integration/test.sql"
+          console=supabase/candidates/canonical-platform-console
+          run_sql < "$console/apply.sql"
+          run_sql < "$console/test.sql"
+          run_sql < "$console/rollback.sql"
+          run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NOT NULL" | grep -qx t
           ai=supabase/candidates/canonical-ai-production-engine
           run_sql < "$ai/apply.sql"
           run_sql < "$ai/test.sql"

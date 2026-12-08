@@ -1,0 +1,3 @@
+# Canonical platform control candidate
+
+Default OFF. Separate production approval after isolated tests. Existing admin/session guard. Directories, journal and CMS audit, private drafts with create/read/update/archive/restore, explicit publish/unpublish using a restricted public snapshot table, separate draft revision, single hero/closing slot and bounded public records. Canonical landing reader replaces legacy CMS reader only when flag enabled. No asset upload, account or club mutations, payment/provider activation. Rollback disables endpoints and public select without destroying records; reinstall requires deliberate reconciliation.
