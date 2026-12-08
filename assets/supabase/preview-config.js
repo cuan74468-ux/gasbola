@@ -26,5 +26,6 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalPlayerBioCandidate": true,
   "originalSocialCandidate": true,
   "originalAIGatewayControlCandidate": true,
-  "originalBusinessDraftCandidate": true
+  "originalBusinessDraftCandidate": true,
+  "originalCreativeProjectsCandidate": true
 });

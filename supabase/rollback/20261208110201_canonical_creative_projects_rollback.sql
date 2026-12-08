@@ -1,0 +1,18 @@
+BEGIN;
+DO $body$ BEGIN IF EXISTS(SELECT 1 FROM gasbola_private.creative_projects) OR EXISTS(SELECT 1 FROM gasbola_private.creative_assets) OR EXISTS(SELECT 1 FROM storage.objects WHERE bucket_id='gasbola-creative') THEN RAISE EXCEPTION 'CREATIVE_DATA_EXISTS';END IF;END $body$;
+DROP POLICY gasbola_creative_delete ON storage.objects;
+DROP POLICY gasbola_creative_insert ON storage.objects;
+DROP POLICY gasbola_creative_read ON storage.objects;
+DROP POLICY gasbola_creative_delete_guard ON storage.objects;
+DROP POLICY gasbola_creative_update_guard ON storage.objects;
+DROP POLICY gasbola_creative_insert_guard ON storage.objects;
+DROP POLICY gasbola_creative_read_guard ON storage.objects;
+DROP POLICY gasbola_creative_anon_guard ON storage.objects;
+DROP FUNCTION public.creative_project_command(uuid,uuid,text,integer,text,jsonb,uuid);
+DROP FUNCTION gasbola_private.creative_command(uuid,uuid,text,integer,text,jsonb,uuid);
+DROP FUNCTION gasbola_private.creative_object_allowed(text,text,text);
+DROP FUNCTION gasbola_private.creative_validate(jsonb,uuid);
+DROP FUNCTION gasbola_private.creative_actor(uuid,boolean);
+DROP TABLE gasbola_private.creative_assets;
+DROP TABLE gasbola_private.creative_projects;
+COMMIT;

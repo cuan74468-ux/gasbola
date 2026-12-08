@@ -210,6 +210,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207041057_gasbola_canonical_player_bio.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql" || "$f" == "supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql" || "$f" == "supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261208110201_canonical_creative_projects.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -328,16 +329,18 @@ jobs:
           cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
           run_sql < supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
           run_sql < "$media/test.sql"
-          creative=supabase/candidates/canonical-creative-projects
-          run_sql < "$creative/apply.sql"
-          run_sql < "$creative/test.sql"
-          bash "$creative/concurrency-ci.sh" "$container" "$db"
-          run_sql < "$creative/rollback.sql"
           draft=supabase/candidates/canonical-business-draft
           cmp "$draft/apply.sql" supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
           cmp "$draft/rollback.sql" supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql
           run_sql < supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
           run_sql < "$draft/test.sql"
+          creative=supabase/candidates/canonical-creative-projects
+          cmp "$creative/apply.sql" supabase/migrations/20261208110201_canonical_creative_projects.sql
+          cmp "$creative/rollback.sql" supabase/rollback/20261208110201_canonical_creative_projects_rollback.sql
+          run_sql < supabase/migrations/20261208110201_canonical_creative_projects.sql
+          run_sql < "$creative/test.sql"
+          bash "$creative/concurrency-ci.sh" "$container" "$db"
+          run_sql < supabase/rollback/20261208110201_canonical_creative_projects_rollback.sql
           # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
           race_db=gasbola_business_race_ci
           docker exec "$container" createdb -U postgres -T "$db" "$race_db"
