@@ -213,6 +213,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261208110201_canonical_creative_projects.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -341,6 +342,12 @@ jobs:
           run_sql < supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql
           run_sql < "$console/test.sql"
           run_sql < "$access/test.sql"
+          cmp supabase/candidates/canonical-admin-closure/apply.sql supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
+          cmp supabase/candidates/canonical-admin-closure/rollback.sql supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
+          run_sql < supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
+          run_sql < supabase/candidates/canonical-admin-closure/test.sql
+          run_sql < supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
+          run_sql < "$console/test.sql"
           run_sql < supabase/rollback/20261208121932_gasbola_canonical_platform_console_and_service_entitlement_rollback.sql
           run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NOT NULL AND to_regprocedure('public.get_service_access()') IS NULL AND to_regclass('gasbola_private.service_access_events') IS NULL" | grep -qx t
           echo 'Installed platform console and entitlement migration/rollback passed'
