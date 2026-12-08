@@ -30,6 +30,8 @@ DO $$ DECLARE id uuid:=gen_random_uuid();req uuid:=gen_random_uuid();r jsonb;BEG
  r:=public.save_platform_content('UNPUBLISH',id,gen_random_uuid(),5,'FAQ','Draf privat','Jangan terbit');
  IF EXISTS(SELECT 1 FROM public.platform_content_publications p WHERE p.id=(r->>'id')::uuid) THEN RAISE EXCEPTION 'UNPUBLISH';END IF;
  IF NOT(public.get_platform_control('audit')->'rows' @> '[{"operation":"CONTENT_UNPUBLISH","source":"CMS"}]'::jsonb) THEN RAISE EXCEPTION 'CMS_AUDIT';END IF;
+ r:=public.save_platform_content('PUBLISH',id,gen_random_uuid(),6,'FAQ','Draf privat','Jangan terbit');
+ r:=public.save_platform_content('SAVE',id,gen_random_uuid(),7,'FAQ','Draf rahasia berikutnya','Tidak publik');
  BEGIN PERFORM public.get_platform_control('accounts',0,21);RAISE EXCEPTION 'LIMIT_ACCEPTED';EXCEPTION WHEN invalid_parameter_value THEN NULL;END;
  BEGIN PERFORM count(*) FROM gasbola_private.platform_content_drafts;RAISE EXCEPTION 'DIRECT_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $$;
@@ -42,7 +44,7 @@ END $;
 RESET ROLE;
 SET LOCAL ROLE anon;
 DO $ BEGIN
- PERFORM count(*) FROM public.platform_content_publications;
+ IF NOT EXISTS(SELECT 1 FROM public.platform_content_publications WHERE title='Draf privat' AND revision=7) OR EXISTS(SELECT 1 FROM public.platform_content_publications WHERE title='Draf rahasia berikutnya') THEN RAISE EXCEPTION 'PUBLIC_PROJECTION_ISOLATION';END IF;
  BEGIN PERFORM count(*) FROM gasbola_private.platform_content_drafts;RAISE EXCEPTION 'ANON_DRAFT_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN DELETE FROM public.platform_content_publications;RAISE EXCEPTION 'ANON_PUBLISH_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
 END $;
@@ -53,6 +55,6 @@ SELECT set_config('request.jwt.claim.sub','19500000-0000-4000-8000-000000000001'
 SELECT set_config('request.jwt.claims','{"sub":"19500000-0000-4000-8000-000000000001","session_id":"29500000-0000-4000-8000-000000000001","is_anonymous":false}',true);
 DO $$ BEGIN BEGIN PERFORM public.get_platform_control('overview');RAISE EXCEPTION 'REVOKED_ADMIN';EXCEPTION WHEN insufficient_privilege THEN NULL;END;END $$;
 RESET ROLE;
-DO $$ BEGIN IF has_function_privilege('anon','public.get_platform_control(text,integer,integer)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.platform_content_drafts','SELECT') OR (SELECT count(*) FROM gasbola_private.platform_content_audit)<>7 THEN RAISE EXCEPTION 'ACL_OR_AUDIT';END IF;END $$;
+DO $$ BEGIN IF has_function_privilege('anon','public.get_platform_control(text,integer,integer)','EXECUTE') OR has_table_privilege('authenticated','gasbola_private.platform_content_drafts','SELECT') OR (SELECT count(*) FROM gasbola_private.platform_content_audit)<>9 THEN RAISE EXCEPTION 'ACL_OR_AUDIT';END IF;END $$;
 ROLLBACK;
 SELECT 'PLATFORM_CONSOLE_CRUD_AND_ACL_PASS';
