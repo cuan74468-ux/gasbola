@@ -1,0 +1,114 @@
+{
+  "version": "2.0.0",
+  "asOf": "2026-12-08",
+  "source": "https://aiport.id/pricing",
+  "docs": "https://aiport.id/docs",
+  "provider": "AIPORT_TEXT",
+  "creditReferenceIdr": 500,
+  "markupPercent": 200,
+  "paymentEnabled": false,
+  "executionEnabled": false,
+  "pricingMode": "SNAPSHOT_REVIEW_BEFORE_LAUNCH",
+  "services": [
+    {
+      "id": "text.standard",
+      "model": "gemini-3.1-flash-lite",
+      "reserveIdr": 100,
+      "status": "PRESET_DRAFT",
+      "credits": 1,
+      "saleReferenceIdr": 500
+    },
+    {
+      "id": "text.professional",
+      "model": "gemini-3.7-flash",
+      "reserveIdr": 600,
+      "status": "PRESET_DRAFT",
+      "credits": 4,
+      "saleReferenceIdr": 2000
+    },
+    {
+      "id": "image.standard",
+      "model": "nano-banana-2.1",
+      "baseIdr": 475,
+      "reserveIdr": 550,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 4,
+      "saleReferenceIdr": 2000
+    },
+    {
+      "id": "image.premium",
+      "model": "gpt-image-2",
+      "baseIdr": 1007,
+      "reserveIdr": 1200,
+      "status": "PRESET_DRAFT",
+      "credits": 8,
+      "saleReferenceIdr": 4000
+    },
+    {
+      "id": "video.480p.4s",
+      "model": "minimax-h3-multimodal",
+      "resolution": "480p",
+      "seconds": 4,
+      "baseIdr": 1520,
+      "reserveIdr": 1673,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 11,
+      "saleReferenceIdr": 5500
+    },
+    {
+      "id": "video.720p.4s",
+      "model": "minimax-h3-multimodal",
+      "resolution": "720p",
+      "seconds": 4,
+      "baseIdr": 1900,
+      "reserveIdr": 2090,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 13,
+      "saleReferenceIdr": 6500
+    },
+    {
+      "id": "video.720p.6s",
+      "model": "minimax-h3-multimodal",
+      "resolution": "720p",
+      "seconds": 6,
+      "baseIdr": 2850,
+      "reserveIdr": 3136,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 19,
+      "saleReferenceIdr": 9500
+    },
+    {
+      "id": "video.720p.8s",
+      "model": "minimax-h3-multimodal",
+      "resolution": "720p",
+      "seconds": 8,
+      "baseIdr": 3800,
+      "reserveIdr": 4180,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 26,
+      "saleReferenceIdr": 13000
+    },
+    {
+      "id": "video.1080p.8s",
+      "model": "minimax-h3-multimodal",
+      "resolution": "1080p",
+      "seconds": 8,
+      "baseIdr": 7600,
+      "reserveIdr": 8360,
+      "status": "ADAPTER_REQUIRED",
+      "credits": 51,
+      "saleReferenceIdr": 25500
+    },
+    {
+      "id": "video.premium.720p.8s",
+      "model": "seedance-2.0-fast",
+      "resolution": "720p",
+      "seconds": 8,
+      "baseIdr": 25840,
+      "reserveIdr": 30000,
+      "status": "OPTIONAL_NOT_PRESET",
+      "credits": 180,
+      "saleReferenceIdr": 90000
+    }
+  ]
+}
