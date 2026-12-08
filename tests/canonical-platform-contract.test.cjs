@@ -19,3 +19,9 @@ test('draft and public version are separate lifecycle states',()=>{
  for(const [row,state] of [[{status:'DRAFT',revision:0,published_revision:null},'UNPUBLISHED'],[{status:'DRAFT',revision:1,published_revision:1},'PUBLISHED'],[{status:'DRAFT',revision:2,published_revision:1},'CHANGED'],[{status:'ARCHIVED',revision:3,published_revision:null},'ARCHIVED']])a.equal(P.status('content',row),state);
  a.equal(P.status('accounts',{platform_admin:true}),'ADMIN');a.equal(P.status('clubs',{status:'APPROVED'}),'APPROVED');
 });
+
+test('optional account service record is validated, backward compatible and distinct from access enforcement',()=>{
+ const input={op:'read',section:'accounts',offset:0},data={contract:'GASBOLA_PLATFORM_CONTROL_V1',userId:user,section:'accounts',offset:0,total:1,counts:{}};
+ for(const row of [{id},{id,service_record:'NONE',service_valid_until:null},{id,service_record:'ACTIVE',service_valid_until:'2027-01-01T00:00:00Z'},{id,service_record:'REVOKED',service_valid_until:null}])a.equal(P.response(input,{...data,rows:[row]},user).rows[0],row);
+ for(const row of [{id,service_record:'PAID',service_valid_until:null},{id,service_record:'ACTIVE',service_valid_until:null},{id,service_record:'NONE',service_valid_until:'2027-01-01T00:00:00Z'}])a.throws(()=>P.response(input,{...data,rows:[row]},user),/INVALID_RESPONSE/);
+});

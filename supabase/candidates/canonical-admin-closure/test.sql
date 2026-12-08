@@ -1,0 +1,31 @@
+BEGIN;
+INSERT INTO auth.users(id,aud,role,email,is_anonymous) VALUES ('19700000-0000-4000-8000-000000000001','authenticated','authenticated','closure-admin@example.invalid',false),('19700000-0000-4000-8000-000000000002','authenticated','authenticated','closure-user@example.invalid',false);
+INSERT INTO auth.sessions(id,user_id,not_after) VALUES ('29700000-0000-4000-8000-000000000001','19700000-0000-4000-8000-000000000001',now()+interval '1 hour'),('29700000-0000-4000-8000-000000000002','19700000-0000-4000-8000-000000000002',now()+interval '1 hour');
+INSERT INTO gasbola_private.platform_admins(user_id,active) VALUES('19700000-0000-4000-8000-000000000001',true);
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000001","session_id":"29700000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+DO $test$ DECLARE target uuid:='19700000-0000-4000-8000-000000000002'; cid uuid:=gen_random_uuid(); d jsonb; BEGIN
+ d:=public.get_platform_control('accounts');
+ IF NOT(d->'rows' @> jsonb_build_array(jsonb_build_object('id',target,'service_record','NONE','service_valid_until',NULL))) THEN RAISE EXCEPTION 'INITIAL_RECORD';END IF;
+ PERFORM public.record_service_access(target,gen_random_uuid(),'GRANT',now()+interval '30 days','Test record only');
+ d:=public.get_platform_control('accounts');
+ IF NOT(d->'rows' @> jsonb_build_array(jsonb_build_object('id',target,'service_record','ACTIVE'))) THEN RAISE EXCEPTION 'ACTIVE_RECORD';END IF;
+ PERFORM public.record_service_access(target,gen_random_uuid(),'REVOKE',NULL,'Test revoke');
+ IF NOT(public.get_platform_control('accounts')->'rows' @> jsonb_build_array(jsonb_build_object('id',target,'service_record','REVOKED'))) THEN RAISE EXCEPTION 'REVOKED_RECORD';END IF;
+ IF NOT(public.get_platform_control('audit')->'rows' @> '[{"operation":"SERVICE_REVOKE","source":"SERVICE"}]'::jsonb) THEN RAISE EXCEPTION 'SERVICE_AUDIT';END IF;
+ PERFORM public.save_platform_content('SAVE',cid,gen_random_uuid(),-1,'FAQ','Private draft','Body');
+ BEGIN PERFORM public.save_platform_content('PUBLISH',cid,gen_random_uuid(),0,'FAQ','Private draft','Body');RAISE EXCEPTION 'PUBLIC_PUBLISH_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ BEGIN PERFORM gasbola_private.platform_content_save('PUBLISH',cid,gen_random_uuid(),0,'FAQ','Private draft','Body');RAISE EXCEPTION 'PRIVATE_PUBLISH_ALLOWED';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF EXISTS(SELECT 1 FROM public.platform_content_publications WHERE id=cid) THEN RAISE EXCEPTION 'PUBLISHED';END IF;
+ PERFORM public.save_platform_content('ARCHIVE',cid,gen_random_uuid(),0,'FAQ','Private draft','Body');
+ PERFORM public.save_platform_content('RESTORE',cid,gen_random_uuid(),1,'FAQ','Private draft','Body');
+END $test$;
+SELECT set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"19700000-0000-4000-8000-000000000002","session_id":"29700000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+DO $test$ BEGIN
+ BEGIN PERFORM public.get_platform_control('accounts');RAISE EXCEPTION 'MEMBER_DIRECTORY';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
+ IF public.get_service_access()->>'enforcementEnabled' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'ENFORCEMENT';END IF;
+END $test$;
+ROLLBACK;
+SELECT 'ADMIN_CLOSURE_DEFAULT_OFF_PASS';
