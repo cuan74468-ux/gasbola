@@ -47,6 +47,7 @@ function mount(root,{current,invoke,connected=false}){
     if(selected==='content'){row.append(el('strong',item.title),el('p',(kinds[item.kind]||item.kind)+' · '+item.status+' · Revisi '+item.revision));if(item.status==='DRAFT'){row.append(el('p',item.published_revision==null?'Belum terbit':item.published_revision===item.revision?'Terbit · revisi '+item.published_revision:'Versi publik '+item.published_revision+' · ada perubahan draf'),button('Edit draf',()=>edit(item)));if(publicReader())row.append(button('Terbitkan',()=>lifecycle(item,'PUBLISH')));row.append(button('Arsipkan',()=>lifecycle(item,'ARCHIVE')));if(item.published_revision!=null)row.append(button('Tarik publikasi',()=>lifecycle(item,'UNPUBLISH')))}else row.append(button('Pulihkan',()=>lifecycle(item,'RESTORE')))}
     body.append(row)
    }
+   if(selected==='clubs'&&local.has('club-actions'))body.append(local.get('club-actions'));
    const pager=el('div');pager.className='gb-platform-tabs';const prev=button('Sebelumnya',()=>{offset=Math.max(0,at-20);load()}),next=button('Berikutnya',()=>{offset=at+20;load()});prev.disabled=at===0;next.disabled=at+20>=d.total;pager.append(prev,el('span',(d.total?at+1:0)+'–'+Math.min(at+d.rows.length,d.total)+' dari '+d.total),next);body.append(pager);
   }catch{if(current()&&n===seq){body.replaceChildren(el('p','Data platform belum dapat dimuat. Akses dan koneksi harus diverifikasi.'),button('Coba lagi',load))}}
  }
