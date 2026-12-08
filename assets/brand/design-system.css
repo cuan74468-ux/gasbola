@@ -41,7 +41,7 @@
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-studio-hint,.gb-layer-hint,#posterStatus,.gb-pro-editor-bar,.gb-layer-stagebar){color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) label{color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-stage,.gb-studio-stage) :is(.gb-layer-stagebar,.gb-pro-editor-bar) select{background:var(--gb-studio-control);color:var(--gb-studio-ink);border-color:var(--gb-studio-control-line);color-scheme:dark}
-.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top,.gb-creator-hero){background:var(--gb-studio-hero);color:var(--gb-studio-ink);border-color:var(--gb-studio-line)}
+.brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top,.gb-creator-hero){background:var(--gb-pitch);color:var(--gb-on-pitch);border-color:#276b54}
 .brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) :is(h2,h3){color:var(--gb-studio-ink)}
 .brand-app #dialog :is(.gb-layer-top,.gb-ai-workspace-top) p{color:var(--gb-studio-muted)}
 .brand-app #dialog :is(.gb-layer-controls,.gb-layer-sidebar,.gb-layer-inspector,.gb-studio-tools,.gb-ai-brief,.gb-ai-output,.gb-caption-composer) :is(input:not([type=checkbox],[type=radio],[type=range],[type=file],[type=color]),textarea,select){background:var(--bg-surface);color:var(--text-chrome);border-color:var(--border-metallic);border-radius:var(--gb-control-radius);min-width:0}
