@@ -47,6 +47,9 @@ async function checkSignIn(browser, url) {
   await page.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:1})));
   await page.reload();
   await page.getByText('Sesi berakhir. Masuk kembali.',{exact:true}).waitFor();
+  await page.getByRole('heading',{name:'Masuk ke ruang klub'}).waitFor();
+  a.equal(await page.getByRole('button',{name:'Keluar'}).count(),0);
+  a.equal(await page.getByRole('link',{name:'Masuk dengan Google'}).getAttribute('href'),'auth.html');
   await page.close();
 }
 (async()=>{await new Promise(r=>server.listen(0,'127.0.0.1',r));const b=await chromium.launch();try{for(const [role,demo] of [['OWNER',false],['OWNER',true],['MEMBER',false],['MATCH_ADMIN',false],['TREASURER',false],['',false]]){const p=await b.newPage({viewport:{width:360,height:800}}),data=fixture(role,demo),errors=[],writes=[];if (role) {
