@@ -23,7 +23,38 @@
 .brand-app #screen[data-page=profile] .career-card .career-grid strong{display:block;color:#f5faf5!important;font-size:clamp(19px,5vw,32px);font-weight:850;line-height:1.1;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
 .brand-app #screen[data-page=profile] .career-card .career-grid small{display:block;color:#bed0c4!important;font-size:11px;margin-top:4px}
 .brand-app #screen[data-page=profile] .career-card .football-heading{color:#d6e8dc;font-size:10px;letter-spacing:.12em}
-.brand-app #screen[data-page=profile] .career-card .football-position{color:var(--gb-studio-accent)!important}
+.brand-app #screen[data-page=profile] .career-card .football-position{color:var(--gb-on-pitch-muted)!important}
 .brand-app #screen[data-page=profile] .career-card>.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;padding:10px 12px 14px;margin:0;background:var(--gb-pitch)}
 .brand-app #screen[data-page=profile] .career-card>.actions button{min-width:0;min-height:44px;width:100%;margin:0;white-space:normal;font-size:12px;line-height:1.25;background:#263b30;color:#f4f7f3;border:1px solid #496456;box-shadow:none;border-radius:8px}
 .brand-app #screen[data-page=profile] .career-card>.actions button:first-child{grid-column:1/-1;background:var(--gb-action);border-color:var(--gb-action);color:var(--gb-action-text);font-weight:800}
+
+/* Career narrative: reuse Beranda surfaces and component tokens. No new data or route. */
+.brand-app #screen[data-page=profile]>.gb-career-profile{grid-column:1/-1;display:grid;gap:var(--gb-panel-gap);min-width:0}
+.gb-career-profile .career-card .player-stage{display:grid;grid-template-columns:minmax(0,1fr) minmax(84px,25%);align-items:center;min-height:0}
+.gb-career-profile .career-card .player-stage .avatar{width:100%;height:auto;aspect-ratio:1;min-height:0;max-width:200px;justify-self:end;border-radius:var(--gb-panel-radius);overflow:hidden}
+.gb-career-profile .career-card .player-stage .avatar img{width:100%;height:100%;object-fit:cover}
+.gb-career-profile .career-card .player-identity{padding:0;min-width:0;overflow-wrap:anywhere}
+.brand-app #screen[data-page=profile] .gb-career-profile .career-card>.actions button:first-child{grid-column:auto}
+.gb-career-scope{display:flex;align-items:end;flex-wrap:wrap;gap:8px;min-width:0}
+.gb-career-scope>label{flex:1 1 190px;min-width:0;margin:0}
+.gb-career-chapter{min-width:0;display:grid;gap:10px}
+.gb-career-chapter>header{padding:4px 0 0}
+.gb-career-chapter>header h2{margin:0;color:var(--text-chrome);font-size:var(--gb-page-title-size);font-weight:800;letter-spacing:-.035em;line-height:1.2}
+.gb-career-chapter>header p{margin:4px 0 0;color:var(--text-muted);font-size:.82rem}
+.gb-career-content{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--gb-panel-gap);min-width:0;align-items:start}
+.brand-app #screen .gb-career-profile :is(.football-section,.card,.gb-pro-panel,.gb-career-account){min-width:0;background:var(--bg-surface);color:var(--text-chrome);border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius);padding:var(--gb-panel-pad);margin:0;box-shadow:none}
+.gb-career-profile :is(.football-section,.card)>h2{font-family:inherit;font-size:var(--gb-section-title-size);font-weight:800;letter-spacing:-.025em;margin:0 0 8px}
+.gb-career-profile .gb-career-intro{color:var(--text-muted);font-size:.83rem;margin:0 0 12px}
+.gb-career-timeline{list-style:none;margin:0;padding:0;display:grid}
+.gb-career-timeline li{display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:10px;align-items:start;padding:12px 0;border-bottom:1px solid var(--border-metallic)}
+.gb-career-timeline li:last-child{border-bottom:0}
+.gb-career-dot{width:9px;height:9px;margin-top:6px;border-radius:50%;background:var(--brand-emerald)}
+.gb-career-timeline strong,.gb-career-timeline small{display:block;overflow-wrap:anywhere}
+.gb-career-timeline small{color:var(--text-muted);margin-top:4px;font-size:.75rem}
+.gb-career-result{font-weight:800;font-variant-numeric:tabular-nums;color:var(--text-chrome)}
+.gb-career-start{border:1px dashed var(--border-metallic);border-radius:var(--gb-panel-radius);padding:var(--gb-panel-pad);background:var(--bg-elevated)}
+.gb-career-start p{color:var(--text-muted);font-size:.83rem;margin:6px 0 10px}
+.gb-career-account>summary{cursor:pointer;font-weight:800;min-height:44px;display:list-item;padding:10px 0;color:var(--text-chrome)}
+.gb-career-account[open]>summary{margin-bottom:10px}
+@media(min-width:960px){.gb-career-content{grid-template-columns:repeat(2,minmax(0,1fr))}.gb-career-content>.gb-pro-panel{grid-column:1/-1}.gb-career-chapter[data-career-chapter=journey] .gb-career-content>section:first-child{grid-column:1/-1}}
+@media(max-width:480px){.gb-career-profile .career-card .player-stage{grid-template-columns:minmax(0,1fr) minmax(76px,30%)}.gb-career-profile .career-card .player-stage .avatar{max-width:110px}}
