@@ -20,8 +20,8 @@ test('canonical release requires all independent flags, no partial activation',(
 test('native candidate policy is on; every entrypoint loads identical gate before use',()=>{
  const window={};vm.runInNewContext(read('release-policy.js'),{window});a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,true);
  let version=null;
- for(const file of ['app.html','auth.html','supabase-preview.html']){
-  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=supabase-native1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
+ for(const file of ['app.html','auth.html','supabase-preview.html','index.html']){
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-runtime1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
   a.ok(policy>=0);a.ok(config&&config.index>policy);if(version===null)version=config[1];a.equal(config[1],version,'all entrypoints must use the same config cache version');
   if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate3')>config.index);
  }
@@ -79,8 +79,8 @@ test('public CMS and legacy operator never use GAS after canonical cutover or po
  }
  for(const [file,script] of [['index.html','public-cms.js'],['ruang-pengelola-8e51c9a6d0f34b72.html','admin.js']]){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  a.ok(html.indexOf('release-policy.js?v=supabase-native1')>=0);
-  a.ok(html.indexOf('release-policy.js?v=supabase-native1')<html.indexOf(script));
+  a.ok(html.indexOf('release-policy.js?v=canonical-runtime1')>=0);
+  a.ok(html.indexOf('release-policy.js?v=canonical-runtime1')<html.indexOf(script));
  }
 });
 
@@ -93,7 +93,7 @@ test('legacy endpoint is not initialized without explicit legacy policy and gate
  const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
  vm.runInNewContext(source,{window});a.match(window.GASBOLA_AUTH_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\//);
  for(const file of ['app.html','auth.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
-  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=supabase-native1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-runtime1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
   a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
  }
 });
@@ -126,4 +126,13 @@ test('native candidate fresh route ignores absent legacy and Supabase session ma
  const ctx=vm.createContext({window,URL,URLSearchParams,location,sessionStorage:{getItem:()=>null},history:{replaceState(_a,_b,next){url=next}}});
  vm.runInContext(read('release-policy.js'),ctx);vm.runInContext(read('app-config.js'),ctx);
  a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,true);a.equal(window.GASBOLA_APP_BACKEND.mode,'supabase-original-write-candidate');a.match(url,/uat=original-write/);
+});
+
+
+test('one routing contract for OAuth and existing sessions; intent is consumed once and expires',()=>{
+ const window={};vm.runInNewContext(read('release-policy.js'),{window});const g=window.GASBOLA_RELEASE_GATE;
+ const make=value=>({value,getItem(){return this.value},removeItem(){this.value=null}});
+ const fresh=make(String(Date.now()));a.equal(g.destination(enabled,fresh),'app.html?uat=original-write#platform');a.equal(g.destination(enabled,fresh),'app.html?uat=original-write#home');
+ const expired=make(String(Date.now()-1800001));a.equal(g.destination(enabled,expired),'app.html?uat=original-write#home');a.equal(expired.value,null);
+ a.equal(g.workspace({...enabled,originalWriteCandidate:false},'platform'),'app.html?uat=original#platform');a.equal(g.workspace(enabled,'https://example.invalid'),'app.html?uat=original-write#home');
 });
