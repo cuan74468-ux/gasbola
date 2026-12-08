@@ -17,8 +17,8 @@ test('canonical business draft owner saves by revision and readback without fina
  a.ok(h.calls.every(x=>['get_original_workspace_rows','get_club_business_draft','save_club_business_draft'].includes(x[0])));
  h.external();await a.rejects(h.api.businessDraftWrite({clubId:club,rev:next.epoch,draft}),/STALE/);
 });
-test('canonical business draft rejects demo, read-only, unapproved, other club and non-owner without save',async()=>{
- for(const cfg of [{enabled:false},{writable:false},{demo:true},{role:'MEMBER'},{status:'PENDING'}]){
+test('canonical business draft rejects demo, read-only, rejected, other club and non-owner without save',async()=>{
+ for(const cfg of [{enabled:false},{writable:false},{demo:true},{role:'MEMBER'},{status:'REJECTED'}]){
   const h=harness(cfg),v=await h.api.readOriginalWorkspace();await a.rejects(h.api.businessDraftWrite({clubId:club,rev:v.epoch,draft}),/FORBIDDEN/);a.equal(h.calls.filter(x=>x[0]==='save_club_business_draft').length,0);
  }
  const h=harness(),v=await h.api.readOriginalWorkspace();
@@ -34,3 +34,5 @@ test('uncertain draft write requires a fresh authoritative read, never blind rep
  const next=await h.api.readOriginalWorkspace();a.equal(next.rows.businessDrafts[0].revision,1);a.deepEqual(next.rows.businessDrafts[0].draft,draft);a.equal(h.calls.filter(x=>x[0]==='save_club_business_draft').length,1);
  }
 });
+
+test('pending owner can prepare business draft without club approval or payment',async()=>{const h=harness({status:'PENDING'}),v=await h.api.readOriginalWorkspace();a.equal(v.rows.businessDrafts[0].revision,0);const saved=await h.api.businessDraftWrite({clubId:club,rev:v.epoch,draft});a.equal(saved.revision,1);a.deepEqual(saved.draft,draft);const fresh=await h.api.readOriginalWorkspace();a.deepEqual(fresh.rows.businessDrafts[0].draft,draft);a.ok(h.calls.every(x=>['get_original_workspace_rows','get_club_business_draft','save_club_business_draft'].includes(x[0])))});
