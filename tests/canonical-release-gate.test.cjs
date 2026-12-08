@@ -136,3 +136,11 @@ test('one routing contract for OAuth and existing sessions; intent is consumed o
  const expired=make(String(Date.now()-1800001));a.equal(g.destination(enabled,expired),'app.html?uat=original-write#home');a.equal(expired.value,null);
  a.equal(g.workspace({...enabled,originalWriteCandidate:false},'platform'),'app.html?uat=original#platform');a.equal(g.workspace(enabled,'https://example.invalid'),'app.html?uat=original-write#home');
 });
+
+
+test('installed platform console is enabled without public CMS publication',()=>{
+ const window={};vm.runInNewContext(read('preview-config.js'),{window});
+ const cfg=window.GASBOLA_SUPABASE_PREVIEW;
+ a.equal(cfg.originalPlatformConsoleCandidate,true);
+ a.equal(cfg.originalPlatformPublicContentCandidate,false);
+});

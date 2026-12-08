@@ -27,5 +27,7 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalSocialCandidate": true,
   "originalAIGatewayControlCandidate": true,
   "originalBusinessDraftCandidate": true,
-  "originalCreativeProjectsCandidate": true
+  "originalCreativeProjectsCandidate": true,
+  "originalPlatformConsoleCandidate": true,
+  "originalPlatformPublicContentCandidate": false
 });

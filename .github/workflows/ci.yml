@@ -211,6 +211,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261207074316_gasbola_canonical_social_profiles.sql" || "$f" == "supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql" || "$f" == "supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261208110201_canonical_creative_projects.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -272,10 +273,6 @@ jobs:
           run_sql < supabase/migrations/20261207033608_gasbola_canonical_integration_control.sql
           run_sql < "$integration/test.sql"
           console=supabase/candidates/canonical-platform-console
-          run_sql < "$console/apply.sql"
-          run_sql < "$console/test.sql"
-          run_sql < "$console/rollback.sql"
-          run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NOT NULL" | grep -qx t
           ai=supabase/candidates/canonical-ai-production-engine
           run_sql < "$ai/apply.sql"
           run_sql < "$ai/test.sql"
@@ -321,9 +318,6 @@ jobs:
           run_sql < supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
           run_sql < "$integration/test.sql"
           access=supabase/candidates/canonical-service-entitlement
-          run_sql < "$access/apply.sql"
-          run_sql < "$access/test.sql"
-          run_sql < "$access/rollback.sql"
           media=supabase/candidates/canonical-identity-media
           cmp "$media/apply.sql" supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
           cmp "$media/rollback.sql" supabase/rollback/20261207093623_gasbola_canonical_identity_media_rollback.sql
@@ -340,6 +334,13 @@ jobs:
           run_sql < supabase/migrations/20261208110201_canonical_creative_projects.sql
           run_sql < "$creative/test.sql"
           bash "$creative/concurrency-ci.sh" "$container" "$db"
+          # Replay the installed combined migration exactly once, in production order.
+          run_sql < supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql
+          run_sql < "$console/test.sql"
+          run_sql < "$access/test.sql"
+          run_sql < supabase/rollback/20261208121932_gasbola_canonical_platform_console_and_service_entitlement_rollback.sql
+          run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NOT NULL AND to_regprocedure('public.get_service_access()') IS NULL AND to_regclass('gasbola_private.service_access_events') IS NULL" | grep -qx t
+          echo 'Installed platform console and entitlement migration/rollback passed'
           run_sql < supabase/rollback/20261208110201_canonical_creative_projects_rollback.sql
           # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
           race_db=gasbola_business_race_ci
