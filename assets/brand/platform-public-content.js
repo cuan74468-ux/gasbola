@@ -1,6 +1,6 @@
 'use strict';(()=>{
  const cfg=window.GASBOLA_SUPABASE_PREVIEW;
- if(cfg?.originalPlatformConsoleCandidate!==true||cfg.projectUrl!=='https://vtguqdxzexxztocspakr.supabase.co'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg.publishableKey||''))return;
+ if(cfg?.originalPlatformPublicContentCandidate!==true||cfg.projectUrl!=='https://vtguqdxzexxztocspakr.supabase.co'||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg.publishableKey||''))return;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
  const url=cfg.projectUrl+'/rest/v1/platform_content_publications?select=kind,title,body,revision,published_at&order=published_at.desc,id.asc&limit=50';
  const make=(tag,text)=>{const n=document.createElement(tag);n.textContent=text;return n};
