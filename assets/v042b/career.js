@@ -67,5 +67,14 @@
       rate('Kontribusi gol / assist','G+A',matches,m=>m.stats[1]>0||m.stats[2]>0)
     ];
   }
-  return {own,performance,clubSummary,attributes};
+  function milestones(perf){
+    const chronological=list(perf?.matches).filter(m=>typeof m.date==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(m.date)).slice().sort((a,b)=>(a.date+'T'+(a.time||'')).localeCompare(b.date+'T'+(b.time||'')));
+    return [
+      ['Debut tercatat',chronological[0]],
+      ['Gol pertama tercatat',chronological.find(m=>m.stats?.[1]>0)],
+      ['Assist pertama tercatat',chronological.find(m=>m.stats?.[2]>0)],
+      ['MOTM pertama tercatat',chronological.find(m=>m.stats?.[5]>0)]
+    ].filter(x=>x[1]).sort((a,b)=>(a[1].date+'T'+(a[1].time||'')).localeCompare(b[1].date+'T'+(b[1].time||'')));
+  }
+  return {own,performance,clubSummary,attributes,milestones};
 });
