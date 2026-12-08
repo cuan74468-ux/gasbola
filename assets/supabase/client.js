@@ -1,5 +1,5 @@
 /* GASBOLA migration adapter. No GAS fallback, no service key, no role from user_metadata. */
-(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GasbolaSupabase=api;})(typeof globalThis==='object'?globalThis:this,function(){
+(function(root,factory){const api=factory(typeof module==='object'&&module.exports?require('./platform-contract.js'):root.GBPlatformContract);if(typeof module==='object'&&module.exports)module.exports=api;else root.GasbolaSupabase=api;})(typeof globalThis==='object'?globalThis:this,function(platformContract){
 'use strict';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const STORAGE_KEY='gb.supabase.preview.auth.v1';
@@ -225,16 +225,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!input||typeof input!=='object')throw Error('INVALID_INPUT');
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
-   let result;
-   if(input.op==='read'){
-    if(!['overview','clubs','accounts','audit','content'].includes(input.section)||!Number.isInteger(input.offset)||input.offset<0||input.offset>1000000)throw Error('INVALID_INPUT');
-    result=unwrap(await client.rpc('get_platform_control',{p_section:input.section,p_offset:input.offset,p_limit:20}));
-    if(!result||result.contract!=='GASBOLA_PLATFORM_CONTROL_V1'||result.userId!==user.id||result.section!==input.section||result.offset!==input.offset||!Number.isSafeInteger(result.total)||result.total<0||!Array.isArray(result.rows)||result.rows.length>20||!result.counts||typeof result.counts!=='object')throw Error('INVALID_RESPONSE');
-   }else if(input.op==='write'){
-    if(!['SAVE','ARCHIVE','RESTORE','PUBLISH','UNPUBLISH'].includes(input.action)||!uuid(input.id)||!uuid(input.request)||!Number.isSafeInteger(input.revision)||input.revision< -1||typeof input.title!=='string'||input.title.length>120||typeof input.body!=='string'||input.body.length>1200||!['HERO','ANNOUNCEMENT','FAQ','CLOSING','OTHER'].includes(input.kind))throw Error('INVALID_INPUT');
-    result=unwrap(await client.rpc('save_platform_content',{p_action:input.action,p_id:input.id,p_request:input.request,p_revision:input.revision,p_kind:input.kind,p_title:input.title,p_body:input.body}));
-    if(!result||result.contract!=='GASBOLA_PLATFORM_CONTENT_V1'||result.userId!==user.id||result.id!==input.id||result.revision!==input.revision+1||result.status!==(input.action==='ARCHIVE'?'ARCHIVED':'DRAFT'))throw Error('INVALID_RESPONSE');
-   }else throw Error('INVALID_INPUT');
+   if(!platformContract)throw Error('PLATFORM_CONTRACT_UNAVAILABLE');
+   const call=platformContract.request(input),result=platformContract.response(input,unwrap(await client.rpc(call.name,call.args)),user.id);
    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');return {data:result};
   });
  }
