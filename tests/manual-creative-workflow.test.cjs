@@ -11,5 +11,5 @@ test('manual integration information is reachable but provider actions remain bl
  const s=fs.readFileSync('assets/v043b/pilot.js','utf8'),guard=s.match(/if\(originalMode&&\[([^\]]+)\]\.includes\(a\)\)\{notice\(error\(Error\('MIGRATION_READ_ONLY'\)\)\);return\}/);
  a.ok(guard);a.doesNotMatch(guard[1],/pilotIntegration|manualAnnouncement/);a.match(guard[1],/studioText/);a.match(guard[1],/visualBrief/);a.match(guard[1],/privateLibrary/);
  const panel=s.slice(s.indexOf('function manualAnnouncementPanel'),s.indexOf('function creatorFinance'));
- a.match(panel,/routeAllowed\('creative'\)/);a.match(panel,/state!==snapshot/);a.match(panel,/club\(\)\?\.status!=='APPROVED'/);a.doesNotMatch(panel,/\b(?:api|mutate|fetch)\(/);
+ a.match(panel,/!clubCreativeAllowed\(\)/);a.doesNotMatch(panel,/routeAllowed\('creative'\)/);a.match(s,/function clubCreativeAllowed\(\)\{return !!\(state&&cid&&feature\('creatorDrafts'\)&&can\('OWNER','MATCH_ADMIN'\)\)\}/);a.match(panel,/state!==snapshot/);a.match(panel,/club\(\)\?\.status!=='APPROVED'/);a.doesNotMatch(panel,/\b(?:api|mutate|fetch)\(/);
 });

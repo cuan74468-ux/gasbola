@@ -58,6 +58,9 @@
  .brand-app #nav.gb-dash-mobile-nav:is(.gb-mobile-creative,.gb-mobile-finance) [data-tab=business],.brand-app #nav.gb-dash-mobile-nav:is(.gb-mobile-creative,.gb-mobile-finance) .gb-start-nav{display:none!important}
  .brand-app #nav.gb-dash-mobile-nav:is(.gb-mobile-creative,.gb-mobile-finance){grid-template-columns:repeat(5,minmax(0,1fr))!important}
  .brand-app #nav.gb-dash-mobile-nav.gb-mobile-creative.gb-mobile-finance{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ /* A new account must retain both club creation and personal creation. */
+ .brand-app #nav.gb-dash-mobile-nav.gb-has-start.gb-mobile-creative .gb-start-nav{display:flex!important}
+ .brand-app #nav.gb-dash-mobile-nav.gb-has-start.gb-mobile-creative{grid-template-columns:repeat(6,minmax(0,1fr))!important}
  .brand-app #nav.gb-dash-mobile-nav button[data-tab]{min-width:0;padding-inline:0;gap:3px}
  .brand-app #nav.gb-dash-mobile-nav .gb-nav-label{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
  .brand-app #nav.gb-dash-mobile-nav [data-tab=creative] .gb-nav-label{font-size:9px}
