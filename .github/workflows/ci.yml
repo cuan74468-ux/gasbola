@@ -259,6 +259,10 @@ jobs:
           ai=supabase/candidates/canonical-ai-production-engine
           run_sql < "$ai/apply.sql"
           run_sql < "$ai/test.sql"
+          preset=supabase/candidates/canonical-ai-default-setup
+          run_sql < "$preset/apply.sql"
+          run_sql < "$preset/test.sql"
+          run_sql < "$preset/rollback.sql"
           run_sql < "$ai/rollback.sql"
           run_sql < "$integration/test.sql"
           run_sql < "$integration/rollback.sql"
