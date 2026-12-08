@@ -7,6 +7,7 @@ if(typeof window.GASBOLA_RELEASE_POLICY?.supabaseOnly!=='boolean'||typeof window
 }
 if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
  const source=new URL(location.href),target=new URL('auth.html',location.href),workspace=window.GASBOLA_RELEASE_GATE?.ready(config)===true?'app.html?uat=original-write#home':'app.html?uat=original#home';
+ const adminIntent=()=>{try{const t=Number(sessionStorage.getItem('gb.admin.intent'));return t>0&&Date.now()>=t&&Date.now()-t<1800000}catch{return false}};
  const fail=()=>{target.searchParams.set('error','login_failed');location.replace(target.href)};
  const finish=async()=>{
   if(source.searchParams.has('error')||source.searchParams.has('error_code')){fail();return}
@@ -17,7 +18,7 @@ if(config?.authEntry===true&&apiFactory?.configValid(config,location.href)){
    const adapter=apiFactory.create({sdk:window.supabase,config,url:location.href,storage:sessionStorage});
    const user=await adapter.signedIn();
    if(!user?.id||user.is_anonymous||!user.email_confirmed_at){fail();return}
-   location.replace(workspace);
+   let destination=workspace;if(adminIntent()){try{sessionStorage.removeItem('gb.admin.intent')}catch{}destination=workspace.replace('#home','#platform')}location.replace(destination);
   }catch{fail()}
  };
  finish();return
