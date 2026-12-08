@@ -40,14 +40,14 @@ SELECT set_config('request.jwt.claims','{"sub":"19500000-0000-4000-8000-00000000
 DO $$ BEGIN
  BEGIN PERFORM public.get_platform_control('accounts');RAISE EXCEPTION 'MEMBER_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN PERFORM public.save_platform_content('SAVE',gen_random_uuid(),gen_random_uuid(),-1,'FAQ','Uji','');RAISE EXCEPTION 'MEMBER_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
-END $;
+END $$;
 RESET ROLE;
 SET LOCAL ROLE anon;
-DO $ BEGIN
+DO $$ BEGIN
  IF NOT EXISTS(SELECT 1 FROM public.platform_content_publications WHERE title='Draf privat' AND revision=7) OR EXISTS(SELECT 1 FROM public.platform_content_publications WHERE title='Draf rahasia berikutnya') THEN RAISE EXCEPTION 'PUBLIC_PROJECTION_ISOLATION';END IF;
  BEGIN PERFORM count(*) FROM gasbola_private.platform_content_drafts;RAISE EXCEPTION 'ANON_DRAFT_READ';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  BEGIN DELETE FROM public.platform_content_publications;RAISE EXCEPTION 'ANON_PUBLISH_WRITE';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
-END $;
+END $$;
 RESET ROLE;
 UPDATE gasbola_private.platform_admins SET active=false WHERE user_id='19500000-0000-4000-8000-000000000001';
 SET LOCAL ROLE authenticated;
