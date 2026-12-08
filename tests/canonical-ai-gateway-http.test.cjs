@@ -62,3 +62,21 @@ test('AIport catalog preflight is admin scoped, fixed-host, and never submits ge
  const q=await (await h(req({op:'quote',...raw}))).json();a.equal(q.quote.model,'deepseek-v4-flash');available=false;
  a.equal((await (await h(req({op:'run',...raw,quote:q.quote,requestId,confirmed:true}))).json()).error,'AI_MODEL_UNAVAILABLE');a.equal(catalogCalls,3);a.equal(otherCalls,0);
 });
+
+
+test('AIport catalog setup works with execution off and fails closed on bad credentials or revoked admin',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ let key='aip_live_TEST_NOT_A_KEY',admin=true,revoke=false,catalogCalls=0,unexpected=0;
+ const setupEnv={get:k=>k==='GASBOLA_AI_PRIMARY_KEY'?key:k==='GASBOLA_AI_PRIMARY_PROVIDER'?'AIPORT':k==='GASBOLA_AI_EXECUTION_ENABLED'||k==='GASBOLA_AI_MEDIA_ENABLED'?'false':env.get(k)};
+ const mock=async(url,opt)=>{
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);
+  if(url==='https://aiport.id/v1/models'){catalogCalls++;a.equal(opt.method,'GET');a.equal(opt.redirect,'error');if(revoke)admin=false;return response({object:'list',data:[{object:'model',id:'gemini-3.1-flash-lite'}]});}
+  unexpected++;throw Error('Unexpected external or mutation call');
+ };
+ const h=handler(setupEnv,mock);
+ const ok=await h(req({op:'providerCheck'}));a.equal(ok.status,200);a.equal((await ok.json()).paidExecutionTested,false);a.equal(catalogCalls,1);
+ a.equal((await (await h(req({op:'quote',...raw}))).json()).error,'AI_EXECUTION_DISABLED');
+ key='';a.deepEqual(await (await h(req({op:'providerCheck'}))).json(),{error:'AI_CREDENTIAL_NOT_READY',automaticRetry:false});a.equal(catalogCalls,1);
+ key='aip_live_TEST_NOT_A_KEY';revoke=true;const denied=await h(req({op:'providerCheck'}));a.equal(denied.status,403);a.deepEqual(await denied.json(),{error:'FORBIDDEN',automaticRetry:false});a.equal(catalogCalls,2);a.equal(unexpected,0);
+});
