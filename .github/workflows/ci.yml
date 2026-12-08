@@ -33,11 +33,7 @@ jobs:
           openssl dgst -sha384 -binary "$sdk_dir/npm-sdk.js" | openssl base64 -A
           printf '\n'
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
-        run: node tests/supabase-preview-browser.cjs
-      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/supabase-auth-entry-browser.cjs
-      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
-        run: node tests/supabase-main-workspace-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/supabase-original-workspace-browser.cjs
         env:
@@ -50,6 +46,17 @@ jobs:
           path: ${{ runner.temp }}/gasbola-dashboard-qa/*.png
           if-no-files-found: error
           retention-days: 7
+      # Historical transport regression only, never a deployment artifact.
+      - name: Select historical fixture policy for legacy regression tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp assets/supabase/release-policy.js "$RUNNER_TEMP/gasbola-native-release-policy.js"
+          node -e 'const fs=require("node:fs"),p="assets/supabase/release-policy.js",s=fs.readFileSync(p,"utf8");if(!s.includes("supabaseOnly:true"))throw Error("NATIVE_POLICY_REQUIRED");fs.writeFileSync(p,s.replace("supabaseOnly:true","supabaseOnly:false"))'
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-preview-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/supabase-main-workspace-browser.cjs
       - run: node tests/browser-smoke.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/v3-browser.cjs
@@ -135,6 +142,15 @@ jobs:
           path: ${{ runner.temp }}/gasbola-studio-qa/*.png
           if-no-files-found: error
           retention-days: 7
+
+      - name: Restore native candidate policy after historical regression
+        if: always()
+        shell: bash
+        run: |
+          if [[ -f "$RUNNER_TEMP/gasbola-native-release-policy.js" ]]; then
+            cp "$RUNNER_TEMP/gasbola-native-release-policy.js" assets/supabase/release-policy.js
+          fi
+          git diff --exit-code -- assets/supabase/release-policy.js
 
   recovery-sql:
     name: Isolated PostgreSQL receipt recovery

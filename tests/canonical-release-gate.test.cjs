@@ -17,11 +17,11 @@ test('canonical release requires all independent flags, no partial activation',(
  a.equal(mode('').mode,'legacy');a.equal(mode('',{session:true}).mode,'supabase-original-write-candidate');a.match(mode('',{session:true}).url,/uat=original-write/);for(const k of flags)a.equal(mode('',{session:true,cfg:{...enabled,[k]:false}}).mode,'supabase-original-read');a.equal(mode('?uat=original',{session:true}).mode,'supabase-original-read');
  a.equal(mode('?uat=original&uat=original-write',{cutover:true}).mode,'invalid-uat');
 });
-test('live policy is intentionally off; every entrypoint loads identical gate before use',()=>{
- const window={};vm.runInNewContext(read('release-policy.js'),{window});a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,false);
+test('native candidate policy is on; every entrypoint loads identical gate before use',()=>{
+ const window={};vm.runInNewContext(read('release-policy.js'),{window});a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,true);
  let version=null;
  for(const file of ['app.html','auth.html','supabase-preview.html']){
-  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=supabase-native1'),config=html.match(/preview-config\.js\?v=([^"']+)/);
   a.ok(policy>=0);a.ok(config&&config.index>policy);if(version===null)version=config[1];a.equal(config[1],version,'all entrypoints must use the same config cache version');
   if(file==='app.html')a.ok(html.indexOf('app-config.js?v=canonical-gate3')>config.index);
  }
@@ -79,8 +79,8 @@ test('public CMS and legacy operator never use GAS after canonical cutover or po
  }
  for(const [file,script] of [['index.html','public-cms.js'],['ruang-pengelola-8e51c9a6d0f34b72.html','admin.js']]){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8');
-  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')>=0);
-  a.ok(html.indexOf('release-policy.js?v=canonical-gate1')<html.indexOf(script));
+  a.ok(html.indexOf('release-policy.js?v=supabase-native1')>=0);
+  a.ok(html.indexOf('release-policy.js?v=supabase-native1')<html.indexOf(script));
  }
 });
 
@@ -93,7 +93,7 @@ test('legacy endpoint is not initialized without explicit legacy policy and gate
  const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
  vm.runInNewContext(source,{window});a.match(window.GASBOLA_AUTH_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\//);
  for(const file of ['app.html','auth.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
-  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-gate1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
+  const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=supabase-native1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
   a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
  }
 });
@@ -118,4 +118,12 @@ test('canonical session marker fences legacy operator even before cutover',()=>{
  const elements=Object.fromEntries(['workspace','actions','gate','status','canonicalPlatformLink'].map(id=>[id,{hidden:false,textContent:''}]));let calls=0;const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
  vm.runInNewContext(fs.readFileSync(path.join(__dirname,'../assets/v040/admin.js'),'utf8'),{window,sessionStorage:{getItem:k=>k==='gb.supabase.preview.auth.v1'?'fixture':null},document:{getElementById:id=>elements[id]},fetch(){calls++;throw Error('Unexpected GAS request')}});
  a.equal(calls,0);a.equal(elements.workspace.hidden,true);a.equal(elements.canonicalPlatformLink.hidden,false);
+});
+
+// Exercise the committed policy without an existing session.
+test('native candidate fresh route ignores absent legacy and Supabase session markers',()=>{
+ const window={GASBOLA_SUPABASE_PREVIEW:enabled};const location={href:'https://example.invalid/app.html'};let url=location.href;
+ const ctx=vm.createContext({window,URL,URLSearchParams,location,sessionStorage:{getItem:()=>null},history:{replaceState(_a,_b,next){url=next}}});
+ vm.runInContext(read('release-policy.js'),ctx);vm.runInContext(read('app-config.js'),ctx);
+ a.equal(window.GASBOLA_RELEASE_POLICY.supabaseOnly,true);a.equal(window.GASBOLA_APP_BACKEND.mode,'supabase-original-write-candidate');a.match(url,/uat=original-write/);
 });
