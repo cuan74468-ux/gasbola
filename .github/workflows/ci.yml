@@ -215,7 +215,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
-            if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" || "$f" == "supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql" || "$f" == "supabase/migrations/20261209072114_gasbola_canonical_official_formation.sql" || "$f" == "supabase/migrations/20261209082521_gasbola_canonical_manual_fixtures_squad_logos_match_discipline.sql" || "$f" == "supabase/migrations/20261209104920_gasbola_canonical_fixture_formation_discipline_policy.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" || "$f" == "supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql" || "$f" == "supabase/migrations/20261209072114_gasbola_canonical_official_formation.sql" || "$f" == "supabase/migrations/20261209082521_gasbola_canonical_manual_fixtures_squad_logos_match_discipline.sql" || "$f" == "supabase/migrations/20261209104920_gasbola_canonical_fixture_formation_discipline_policy.sql" || "$f" == "supabase/migrations/20261209110421_gasbola_canonical_eligible_fixture_formation.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -405,9 +405,14 @@ jobs:
           run_sql < "$fixture_formation/test.sql"
           run_sql < "$rules/test.sql"
           eligibility=supabase/candidates/canonical-eligible-fixture-formation
-          run_sql < "$eligibility/apply.sql"
+          run_sql < supabase/migrations/20261209110421_gasbola_canonical_eligible_fixture_formation.sql
           run_sql < "$eligibility/test.sql"
-          run_sql < "$eligibility/rollback.sql"
+          substitutions=supabase/candidates/canonical-live-substitution
+          run_sql < "$substitutions/apply.sql"
+          run_sql < "$substitutions/test.sql"
+          run_sql < "$substitutions/rollback.sql"
+          echo 'CANONICAL_LIVE_SUBSTITUTION_ROLLBACK_PASS'
+          run_sql < supabase/rollback/20261209110421_gasbola_canonical_eligible_fixture_formation_rollback.sql
           run_sql < supabase/rollback/20261209104920_gasbola_canonical_fixture_formation_discipline_policy_rollback.sql
           run_sql < supabase/candidates/canonical-match-discipline/rollback.sql
           echo 'CANONICAL_FORMATION_POLICY_COMBINED_ROLLBACK_PASS'

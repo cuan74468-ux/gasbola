@@ -1,0 +1,3 @@
+# Canonical live substitution candidate
+
+Records outgoing and incoming on the existing match_events table, with same-fixture FK and no assist or score effect. Existing journal RPC p_assist is a transport argument only for incoming. Record requires a committed kickoff; active discipline rules and sequence checks apply. Both players must be confirmed as played at finalization. Rolling reentry is supported based on recorded sequence, but initial starting lineup, live occupancy/count and sport-specific substitution limits are not established. Never reconstruct unrecorded history. UI feature flag default-off; guard rollback against any recorded substitution history. Candidate requires CI and owner-approved install.

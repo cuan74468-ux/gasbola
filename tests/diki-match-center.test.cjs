@@ -124,3 +124,8 @@ test('formation eligibility excludes only suspended players of this fixture and 
  a.deepEqual(Array.from(pick(f,'A'),p=>p.id),['q']);a.deepEqual(Array.from(pick(f,'B'),p=>p.id),['r']);
  a.deepEqual(Array.from(pick({...f,formationEligibleOnly:false},'A'),p=>p.id),['p','q']);a.deepEqual(Array.from(pick({fixtureLineup:[]},'A')),[]);
 });
+
+test('substitution uses incoming identity without goals or assists',()=>{
+ const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['out','in'],events:[{kind:'SUBSTITUTION',memberId:'out',incomingId:'in',assistId:null,teamId:'A'}]};
+ a.deepEqual(F.score(f),{home:0,away:0});for(const id of ['out','in']){const x=F.stats([{fixtures:[f]}],id);a.equal(x.main,1);a.equal(x.assists,0);a.equal(x.goals,0)}
+});
