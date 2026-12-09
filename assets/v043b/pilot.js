@@ -1521,7 +1521,7 @@ function lockedLineupState(c,f){
 function recordedPlayingState(f){
  const active=new Set(),out=new Set();
  for(const e of f.events||[]){
-  if(e.kind==='SUBSTITUTION'&&e.memberId&&e.incomingId){active.delete(e.memberId);out.add(e.memberId);out.delete(e.incomingId);active.add(e.incomingId)}
+  if(['SUBSTITUTION','DISMISSAL_REPLACEMENT'].includes(e.kind)&&e.memberId&&e.incomingId){active.delete(e.memberId);out.add(e.memberId);out.delete(e.incomingId);active.add(e.incomingId)}
   else if(['GOAL','OWN_GOAL','SAVE','ASSIST'].includes(e.kind)){if(e.memberId&&!out.has(e.memberId))active.add(e.memberId);if(e.assistId&&!out.has(e.assistId))active.add(e.assistId)}
  }
  return {active,out};
