@@ -57,6 +57,12 @@ begin
  perform public.matchday_recovery_reserve('edit_club_competition_teams',args);response:=public.matchday_recovery_execute('edit_club_competition_teams',args);
  if response->>'status'<>'COMMITTED' or public.matchday_recovery_execute('edit_club_competition_teams',args) is distinct from response then raise exception 'STARTER_SAVE_REPLAY_FAILED %',response;end if;
  if not exists(select 1 from public.match_fixtures where id=f and starting_lineup=lineup and lineup_locked_at is null) then raise exception 'STARTER_SAVE_WRONG';end if;
+ args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_revision',(select revision from public.club_competitions where id=z),'p_teams',jsonb_build_array(jsonb_build_object('fixture',f,'lineup',null)));
+ perform public.matchday_recovery_reserve('edit_club_competition_teams',args);response:=public.matchday_recovery_execute('edit_club_competition_teams',args);
+ if response->>'status'<>'COMMITTED' or public.matchday_recovery_execute('edit_club_competition_teams',args) is distinct from response or not exists(select 1 from public.match_fixtures where id=f and starting_lineup is null and lineup_locked_at is null) then raise exception 'STARTER_CLEAR_FAILED %',response;end if;
+ args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_revision',(select revision from public.club_competitions where id=z),'p_teams',jsonb_build_array(jsonb_build_object('fixture',f,'lineup',lineup)));
+ perform public.matchday_recovery_reserve('edit_club_competition_teams',args);
+ if public.matchday_recovery_execute('edit_club_competition_teams',args)->>'status'<>'COMMITTED' then raise exception 'STARTER_RESAVE_FAILED';end if;
  args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f),'p_action','ADD','p_event',goal_id,'p_kind','GOAL','p_participant',h,'p_minute',0);
  perform public.matchday_recovery_reserve('manage_club_matchday',args);
  if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'FAILED' then raise exception 'PRE_KICKOFF_GOAL_ACCEPTED';end if;
@@ -98,5 +104,14 @@ begin
  if not exists(select 1 from public.match_fixtures where id=f and home_score=1 and away_score=0 and lineup_locked_at=lock_at) or exists(select 1 from public.fixture_participants where fixture_id=f and participant_id=aw2 and played) then raise exception 'LINEUP_FINAL_HISTORY_WRONG';end if;
 end $$;
 reset role;
+do $$ declare f uuid; pid uuid; begin
+ select id into f from public.match_fixtures where starting_lineup is not null and lineup_locked_at is not null;
+ select participant_id into pid from public.fixture_participants where fixture_id=f limit 1;
+ if f is null or pid is null then raise exception 'GUARD_TEST_FIXTURE_MISSING'; end if;
+ begin delete from public.fixture_participants where fixture_id=f and participant_id=pid; raise exception 'LOCKED_ROSTER_DELETE_ACCEPTED'; exception when sqlstate '55000' then if SQLERRM<>'STARTING_LINEUP_ROSTER_LOCKED' then raise; end if; end;
+ begin update public.match_fixtures set starting_lineup=null,lineup_locked_at=null where id=f; raise exception 'LOCKED_LINEUP_RESET_ACCEPTED'; exception when sqlstate '55000' then if SQLERRM<>'STARTING_LINEUP_LOCKED' then raise; end if; end;
+ begin delete from public.match_fixtures where id=f; raise exception 'LOCKED_FIXTURE_DELETE_ACCEPTED'; exception when sqlstate '55000' then if SQLERRM<>'STARTING_LINEUP_ROSTER_LOCKED' then raise; end if; end;
+ begin update public.competition_participants set team_id=(select away_team_id from public.match_fixtures where id=f) where id=pid and team_id<>(select away_team_id from public.match_fixtures where id=f); if not found then update public.competition_participants set team_id=(select home_team_id from public.match_fixtures where id=f) where id=pid; end if; raise exception 'LOCKED_PLAYER_TEAM_CHANGE_ACCEPTED'; exception when sqlstate '55000' then if SQLERRM<>'STARTING_LINEUP_ROSTER_LOCKED' then raise; end if; end;
+end $$;
 select 'CANONICAL_STARTING_LINEUP_PASS';
 rollback;
