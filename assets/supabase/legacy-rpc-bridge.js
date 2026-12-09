@@ -5,7 +5,7 @@
 // Revisions and UUIDs must come from the verified canonical read projection,
 // never from a user-supplied role or a guessed legacy ID.
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.admission','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.formation','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw','external.result','match.sessionMotm','guest.review','guest.remove','season.clearPlan','club.request','club.join','club.withdraw','club.review','role.request','role.withdraw','role.review','club.invite.rotate','guest.apply','guest.withdraw']);
+const actions=Object.freeze(['profile.save','roster.add','roster.rename','roster.status','day.adminRsvp','day.rsvp','day.close','day.reopen','day.cancel','day.archive','day.restore','season.close','season.reopen','season.cancel','season.archive','season.unarchive','season.add','season.absence','season.replace','season.restore','season.join','season.leave','day.create','day.edit','season.create','season.edit','season.admission','club.edit','club.admission','club.careerDefaults','match.clock','match.event','match.edit','match.void','match.finish','match.reopen','competition.teams','competition.formation','competition.reschedule','competition.swap','competition.addFixture','competition.removeFixture','season.plan','plan.configure','plan.formation','plan.formationClear','competition.create','competition.roster','match.replace','match.replace.undo','guest.configure','member.identity','cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','member.review','member.status','member.withdraw','external.result','match.sessionMotm','guest.review','guest.remove','season.clearPlan','club.request','club.join','club.withdraw','club.review','role.request','role.withdraw','role.review','club.invite.rotate','guest.apply','guest.withdraw']);
 const extensionActions=Object.freeze(["profile.bio","profile.social","club.settings","club.social","club.businessDraft","club.setup.enable","formation.save","sparring.create","sparring.challenge","sparring.review","sparring.cancel","platform.club.edit","platform.club.status","member.photoVisibility"]);
 const fail=code=>{throw Error(code)};
 function need(ok,code='INVALID_INPUT'){if(!ok)fail(code)}
@@ -181,7 +181,7 @@ function compile(p,c,options={}){
   if(!open)need(p.cap===undefined&&p.cost===undefined&&p.caption===undefined);
   return out('manage_club_agenda_guest',{p_club:club,p_agenda:id(a.id),p_action:'CONFIGURE',p_expected_revision:rev(a.revision),p_open:open,...(open?{p_cap:num(p.cap,1,a.capacity),p_caption:str(p.caption??'',0,180),p_cost:str(p.cost,1,100)}:{})});
  }
- if(['season.plan','plan.configure','plan.formation','competition.create'].includes(p.action)){
+ if(['season.plan','plan.configure','plan.formation','plan.formationClear','competition.create'].includes(p.action)){
   const isSeason=Boolean(p.seasonId);need(isSeason!==Boolean(p.dayId));const parent=get(isSeason?c.seasons:c.agendas,isSeason?p.seasonId:p.dayId,club),parentId=id(parent.id),revision=rev(parent.revision);
   const n=parent.plan_teams,format=v=>{const z=v==='CUSTOM'?'':v;need(['','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE'].includes(z));return z};
   const cleanDays=days=>{need(Array.isArray(days)&&days.length>=1&&days.length<=120);const v=days.map(d=>{plain(d,['date','time']);stamp(d.date,d.time);return {date:d.date,time:d.time}});need(new Set(v.map(d=>d.date)).size===v.length);return v.sort((a,b)=>a.date.localeCompare(b.date))};
@@ -191,13 +191,22 @@ function compile(p,c,options={}){
   const existing={n,duration:parent.plan_duration_minutes,count:parent.plan_match_count,format:parent.plan_format,legs:parent.plan_legs};
   const save=(q,preparation)=>{const args=planArgs(q,preparation);return isSeason?out('save_club_season_plan',{p_club:club,p_season:parentId,p_revision:revision,...args,p_days:cleanDays(q.days),p_venue:str(q.venue,1,160)}):out('save_club_agenda_plan',{p_club:club,p_agenda:parentId,p_expected_revision:revision,...args})};
   if(p.action==='season.plan'){
-   need(isSeason);fields(p,['seasonId','leaguePlan']);const q=plain(p.leaguePlan,['n','duration','count','format','legs','days','venue','name']);
+   need(isSeason);fields(p,['seasonId','leaguePlan','preparation']);const q=plain(p.leaguePlan,['n','duration','count','format','legs','days','venue','name']);
    if(q.name!==undefined)need(q.name===parent.name,'UNMAPPED_LEGACY_FIELD');
-   // Do not silently truncate existing squad preparation.
-   need(!parent.team_preparation||parent.team_preparation.teams.length===q.n,'DRAFT_RECONCILIATION_REQUIRED');return save(q,parent.team_preparation??null);
+   const old=parent.team_preparation;
+   if(old&&old.teams.length!==q.n){
+    need(p.preparation&&p.preparation.playersPerTeam===old.playersPerTeam,'DRAFT_RECONCILIATION_REQUIRED');const next=prep(p.preparation,q.n);
+    need(old.teams.slice(0,q.n).every((t,i)=>t.label===next.teams[i].label&&t.color===next.teams[i].color),'DRAFT_RECONCILIATION_REQUIRED');
+    need(!(c.formationDrafts||[]).some(z=>z.club_id===club&&z.season_id===parent.id&&z.team_slot>q.n),'DRAFT_RECONCILIATION_REQUIRED');
+    return save(q,next);
+   }
+   need(p.preparation===undefined,'UNMAPPED_LEGACY_FIELD');return save(q,old??null);
   }
   if(p.action==='plan.configure'){
    fields(p,['seasonId','dayId','preparation']);need(n!=null,'PLAN_REQUIRED');return save({...existing,days:oldDays,venue:parent.plan_venue},p.preparation);
+  }
+  if(p.action==='plan.formationClear'){
+   fields(p,['seasonId','dayId','teamId','reason']);need(/^T[1-8]$/.test(p.teamId),'INVALID_INPUT');const slot=Number(p.teamId.slice(1));need((c.formationDrafts||[]).some(z=>z.club_id===club&&(isSeason?z.season_id===parentId:z.agenda_id===parentId)&&z.team_slot===slot),'DRAFT_NOT_FOUND');return out('manage_club_formation_draft',{p_club:club,p_season:isSeason?parentId:null,p_agenda:isSeason?null:parentId,p_revision:revision,p_slot:slot,p_action:'CLEAR',p_points:null,p_reason:str(p.reason,3,180)});
   }
   if(p.action==='plan.formation'){
    fields(p,['seasonId','dayId','teamId','points']);need(/^T[1-8]$/.test(p.teamId)&&Number(p.teamId.slice(1))<=n&&parent.team_preparation,'PLAN_REQUIRED');
