@@ -255,3 +255,12 @@
 .brand-app #screen #gbMatchdayAttendance .gb-attendance-person{min-width:0;overflow-wrap:anywhere}
 .brand-app #screen #gbMatchdayAttendance .gb-attendance-person small{display:block}
 .brand-app #screen .gb-matchday-next{margin-top:12px}.brand-app #screen .gb-matchday-next button{width:100%;min-height:44px}
+
+/* Diki acceptance: only standings and individual match cards are framed; the surrounding schedule is flat. */
+.brand-app #screen :is(.gb-schedule-flat-season,.gb-schedule-flat-competition){min-width:0;background:transparent;border:0;box-shadow:none;border-radius:0;padding:0;margin:16px 0}
+.brand-app #screen .competition-preparation>.gb-competition-panel:has(.prep-fixture){background:transparent;border:0;box-shadow:none;padding:0}
+.brand-app #screen .competition-preparation .gb-match-card.prep-fixture,.brand-app #screen .competition-preparation .gb-page-item:last-child .prep-fixture{display:block;border:1px solid var(--border-metallic);border-radius:8px;background:var(--bg-surface);padding:12px;margin:10px 0;min-width:0}
+.brand-app #screen .gb-match-standings{background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:8px;padding:10px;min-width:0;box-shadow:none}
+.brand-app #screen .gb-fixture-list-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
+.brand-app #screen .gb-plan-card-actions>button{min-height:44px;width:100%}
+@media(max-width:390px){.brand-app #screen .competition-preparation .gb-match-card.prep-fixture{padding:8px}}
