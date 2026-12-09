@@ -58,7 +58,7 @@ function fixturePublication(c,f){
  if(!c.fixtures.includes(f)||!['SCHEDULED','FINISHED'].includes(f.status))return null;
  const home=c.teams.find(t=>t.id===f.home)?.label,away=c.teams.find(t=>t.id===f.away)?.label;
  if(!home||!away)return null;
- const final=f.status==='FINISHED',started=!!f.clock||f.events.length>0;
+ const final=f.status==='FINISHED',timerStarted=!!f.clock&&(Number.isFinite(f.clock.end)&&f.clock.end>0||Number.isFinite(f.clock.left)&&Number.isFinite(c.duration)&&c.duration>0&&f.clock.left>=0&&f.clock.left<c.duration*60000),started=timerStarted||f.events.length>0;
  const facts=[c.name,f.date+' · '+f.time+' WIB',c.venue,home+' vs '+away];
  const stage=final?'final':started?'temporary':'scheduled';
  let brief=null;
