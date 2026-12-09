@@ -184,3 +184,7 @@ Remaining Diki acceptance scope (not implemented): per-competition discipline po
 
 ### Match card production acceptance defect
 Owner screenshot on Cuan Hoki demo: toolbar exposed Catat aktivitas, Selesaikan and event delete controls although canonical demo is read-only. Candidate aligns toolbar, event correction, timer writes and squad/fixture write affordances with existing write capability, keeps readable history, explains demo restriction and uses the same backend authorization unchanged. Regression covers read-only demo/regular, writable Owner/Match Admin, member and finalized fixture. This is not a configurable disciplinary rules engine or per-fixture formation history. Real regular-account acceptance remains required.
+
+
+### Diki acceptance — direct preparation and activity
+Expose direct Edit laga on editable planned cards; keep participant and squad setup accessible even when minimum participant count is met; agenda can add an actual roster player directly; block activation above backend maximum 100; open official score panel immediately on successful generation and close preparation panel. Card events retain existing canonical popup, card types are explicitly score-neutral, and actor labels distinguish card recipients and fouls. No new production write path. Pending CI and real account acceptance.

@@ -55,3 +55,19 @@ test('read-only match history retains events without edit or void controls',()=>
  writable=true;a.match(render(c,f,e,true),/data-a="editEvent"/);a.match(render(c,f,e,true),/data-a="void"/);
  a.doesNotMatch(render(c,f,e,false),/data-a="(editEvent|void)"/);a.doesNotMatch(render(c,{...f,status:'FINISHED'},e,true),/data-a="(editEvent|void)"/);
 });
+
+test('match plan exposes participant and team preparation even when enough players exist',()=>{
+ const start=s.indexOf('function matchPlanReadiness('),end=s.indexOf('function openOfficialCompetition(',start);
+ let people=[{id:'p1'}],writable=true;const ctx={approved:()=>people,state:{attendance:[]},cid:'c',dayGuests:()=>[],can:()=>true,dashboardWritable:()=>writable,privateSetupActive:()=>false,seasonEditable:()=>true,rosterSeasonAllowed:()=>true,rosterCanAdd:()=>true,feature:()=>true,originalMode:true,E:String,empty:String,btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'};
+ const render=vm.runInNewContext(s.slice(start,end)+';plannedMatchEntry',ctx),q={id:'S',leaguePlan:{n:2},entries:[{memberId:'p1'}]};
+ let html=render(q,true,true);a.match(html,/1 peserta siap/);a.match(html,/data-a="rosterSeason"/);a.match(html,/data-a="prepareCompetition"/);a.doesNotMatch(html,/data-a="publishLeague"/);
+ people.push({id:'p2'});q.entries.push({memberId:'p2'});html=render(q,true,true);a.match(html,/data-a="publishLeague"/);a.match(html,/data-a="rosterSeason"/);
+ q.preparation={teams:[{}]};a.doesNotMatch(render(q,true,true),/data-a="publishLeague"/);
+ writable=false;a.equal(render(q,true,true),'');
+});
+test('publication routes directly to official score panel and closes preparation dialog',()=>{
+ const start=s.indexOf('function openOfficialCompetition('),end=s.indexOf('function purgeRetiredMatchSimulation(',start);
+ const ctx={scoped:()=>[{id:'C',dayId:'D'}],privateSetupActive:()=>false,matchdayFocus:'',matchdayPanel:'auto',scheduleSection:'',scheduleCompetition:'',closed:false,route:'',change:t=>{ctx.route=t},$:id=>id==='dialog'?{open:true,close:()=>{ctx.closed=true}}:{querySelectorAll:()=>[]}};
+ vm.runInNewContext(s.slice(start,end)+';openOfficialCompetition("C")',ctx);
+ a.equal(ctx.matchdayFocus,'D');a.equal(ctx.matchdayPanel,'scores');a.equal(ctx.scheduleCompetition,'C');a.equal(ctx.route,'schedule');a.equal(ctx.closed,true);
+});
