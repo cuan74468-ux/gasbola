@@ -264,3 +264,8 @@
 .brand-app #screen .gb-fixture-list-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .brand-app #screen .gb-plan-card-actions>button{min-height:44px;width:100%}
 @media(max-width:390px){.brand-app #screen .competition-preparation .gb-match-card.prep-fixture{padding:8px}}
+
+.brand-app #screen .gb-inline-match-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px}
+.brand-app #screen .gb-inline-match-clock>strong{font-size:1.1rem;font-variant-numeric:tabular-nums;font-weight:800}
+.brand-app #screen .gb-inline-match-clock .actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
+.brand-app #screen .gb-inline-match-clock button{min-height:44px}
