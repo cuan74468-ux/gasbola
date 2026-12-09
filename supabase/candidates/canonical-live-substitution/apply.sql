@@ -17,8 +17,14 @@ BEGIN
    on_pitch:=array_remove(on_pitch,e.participant_id);
    off_pitch:=array_remove(off_pitch,e.incoming_participant_id);
    on_pitch:=array_append(on_pitch,e.incoming_participant_id);
-  ELSIF e.event_type IN ('GOAL','OWN_GOAL','SAVE','ASSIST') AND (e.participant_id=any(off_pitch) OR e.assist_participant_id=any(off_pitch)) THEN
-   RAISE EXCEPTION 'PLAYER_SUBSTITUTED_OUT' USING errcode='55000';
+  ELSIF e.event_type IN ('GOAL','OWN_GOAL','SAVE','ASSIST') THEN
+   IF e.participant_id=any(off_pitch) OR e.assist_participant_id=any(off_pitch) THEN
+    RAISE EXCEPTION 'PLAYER_SUBSTITUTED_OUT' USING errcode='55000';
+   END IF;
+   -- Recorded playing activity establishes presence for this sequence only.
+   -- Do not infer starters or presence from a card issued to a bench player.
+   IF NOT (e.participant_id=any(on_pitch)) THEN on_pitch:=array_append(on_pitch,e.participant_id); END IF;
+   IF e.assist_participant_id IS NOT NULL AND NOT (e.assist_participant_id=any(on_pitch)) THEN on_pitch:=array_append(on_pitch,e.assist_participant_id); END IF;
   END IF;
  END LOOP;
 END $fn$;
