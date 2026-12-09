@@ -1,5 +1,6 @@
 /* Owner-approved sporting, onboarding, manual finance, Open Mabar, integration policy drafts, club defaults and private biography; consent-scoped social links, private business drafts and Super Admin AI controls; no permanent cutover or provider execution. */
-window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
+(()=>{
+const cfg={
   "enabled": true,
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
   "publishableKey": "sb_publishable_X4kPhMV8Qy6iwRLt6_JQqg_W0dHWvNN",
@@ -10,6 +11,7 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "directDashboardOAuth": true,
   "originalJerseyAssets": true,
   "originalClubCoverCandidate": false,
+  "originalClubCoverUat": true,
   "originalIdentityMediaCandidate": true,
   "originalWriteCandidate": true,
   "originalMatchdayPilot": true,
@@ -32,4 +34,9 @@ window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({
   "originalPlatformConsoleCandidate": true,
   "originalPlatformPublicContentCandidate": false,
   "originalAIDefaultSetupCandidate": true
-});
+};
+// Explicit per-tab trial only; never grants identity, membership or mutation rights.
+let coverTrial=false;
+try{if(typeof location!=='undefined'&&cfg.originalClubCoverUat===true){const u=new URL(location.href),v=u.searchParams.getAll('coverUat');coverTrial=u.pathname.endsWith('/app.html')&&v.length===1&&v[0]==='1'}}catch{}
+window.GASBOLA_SUPABASE_PREVIEW=Object.freeze({...cfg,originalClubCoverCandidate:cfg.originalClubCoverCandidate===true||coverTrial});
+})();
