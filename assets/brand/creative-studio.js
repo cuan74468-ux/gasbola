@@ -86,17 +86,45 @@ function snapObject(o,others,width,height,tolerance){const bounds=l=>{const a=l.
 function angleObject(o,start,end,quantize=false){const cx=o.x+o.w/2,cy=o.y+o.h/2,a=v=>Math.atan2(v.y-cy,v.x-cx);let deg=o.rotation+(a(end)-a(start))*180/Math.PI;if(quantize)deg=Math.round(deg/15)*15;return {...o,rotation:((deg+180)%360+360)%360-180}}
 function moveLayer(p,id,delta){const i=p.layers.findIndex(o=>o.id===id),j=i+delta;if(i<0||j<0||j>=p.layers.length||p.layers[i].locked)return p;const layers=p.layers.slice();[layers[i],layers[j]]=[layers[j],layers[i]];return {...p,layers}}
 function history(limit=25){let past=[],future=[];return {record(p){past.push(p);if(past.length>limit)past.shift();future=[]},retained(p){return [p,...past,...future]},dropOldest(){if(past.length){past.shift();return true}if(future.length){future.shift();return true}return false},undo(p){if(!past.length)return p;future.push(p);return past.pop()},redo(p){if(!future.length)return p;past.push(p);return future.pop()},canUndo:()=>past.length>0,canRedo:()=>future.length>0}}
+// Use the same deterministic layout for preview and exported canvas.
+function imageGeometry(iw,ih,w,h,fill=false){
+ const scale=(fill?Math.max:Math.min)(w/iw,h/ih);
+ return {x:-iw*scale/2,y:-ih*scale/2,w:iw*scale,h:ih*scale};
+}
+function fitText(o,measure){
+ const max=Math.max(12,Math.floor(o.size)),min=Math.min(max,Math.max(12,Math.ceil(max*.48)));
+ function rowsAt(size){
+  const rows=[];for(const paragraph of o.text.split('\n')){
+   let row='';for(const word of paragraph.trim().split(/\s+/)){
+    if(!word)continue;
+    const candidate=row?row+' '+word:word;
+    if(measure(candidate,size)<=o.w){row=candidate;continue}
+    if(row){rows.push(row);row=''}
+    for(const ch of Array.from(word)){if(row&&measure(row+ch,size)>o.w){rows.push(row);row=''}row+=ch}
+   }rows.push(row);
+  }
+  return {rows,size,line:size*1.15,fits:rows.length*size*1.15<=o.h&&rows.every(row=>measure(row,size)<=o.w)};
+ }
+ let low=min,high=max,best=null;
+ while(low<=high){const mid=Math.floor((low+high)/2),v=rowsAt(mid);if(v.fits){best=v;low=mid+1}else high=mid-1}
+ return best||rowsAt(min);
+}
+function exportName(context,kind,ext,demo=false){
+ const slug=v=>str(v,100).normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48).replace(/-+$/,'');
+ return [demo?'demo':'gasbola',slug(context.club||context.player)||'desain',slug(kind)||'karya'].join('-')+'.'+ext;
+}
 function paint(canvas,p,images,selected=null,selection=false,unit=1,guides={}){
  if(canvas.width!==p.width)canvas.width=p.width;if(canvas.height!==p.height)canvas.height=p.height;
  const g=canvas.getContext('2d');g.clearRect(0,0,p.width,p.height);g.fillStyle=p.background;g.fillRect(0,0,p.width,p.height);
  for(const o of p.layers){if(!o.visible)continue;g.save();g.translate(o.x+o.w/2,o.y+o.h/2);g.rotate(o.rotation*Math.PI/180);g.globalAlpha=o.opacity;g.fillStyle=o.color;
   if(o.type==='rect')g.fillRect(-o.w/2,-o.h/2,o.w,o.h);
   if(o.type==='ellipse'){g.beginPath();g.ellipse(0,0,o.w/2,o.h/2,0,0,Math.PI*2);g.fill()}
-  if(o.type==='image'){const im=images.get(o.src);if(im){const s=Math.min(o.w/im.naturalWidth,o.h/im.naturalHeight);g.drawImage(im,-im.naturalWidth*s/2,-im.naturalHeight*s/2,im.naturalWidth*s,im.naturalHeight*s)}}
+  if(o.type==='image'){const im=images.get(o.src);if(im){const fill=o.name==='Foto template'&&p.layers.some(l=>l.type==='rect'&&['Panel foto klub','Area foto'].includes(l.name));const r=imageGeometry(im.naturalWidth,im.naturalHeight,o.w,o.h,fill);g.beginPath();g.rect(-o.w/2,-o.h/2,o.w,o.h);g.clip();g.drawImage(im,r.x,r.y,r.w,r.h)}}
   if(o.type==='text'){
-   g.beginPath();g.rect(-o.w/2,-o.h/2,o.w,o.h);g.clip();g.font=o.weight+' '+o.size+'px '+fonts[o.font];g.textBaseline='top';g.textAlign=o.align;
-   const x=o.align==='left'?-o.w/2:o.align==='center'?0:o.w/2,line=o.size*1.15;let y=-o.h/2;
-   for(const paragraph of o.text.split('\n')){let row='';for(const word of paragraph.split(/\s+/)){const next=row?row+' '+word:word;if(row&&g.measureText(next).width>o.w){g.fillText(row,x,y,o.w);y+=line;row=word}else row=next;if(y>=o.h/2)break}if(y<o.h/2){g.fillText(row,x,y,o.w);y+=line}if(y>=o.h/2)break}
+   g.beginPath();g.rect(-o.w/2,-o.h/2,o.w,o.h);g.clip();g.textBaseline='top';g.textAlign=o.align;
+   const font=size=>o.weight+' '+size+'px '+fonts[o.font],layout=fitText(o,(value,size)=>{g.font=font(size);return g.measureText(value).width});g.font=font(layout.size);
+   const x=o.align==='left'?-o.w/2:o.align==='center'?0:o.w/2;let y=-o.h/2;
+   for(const row of layout.rows){if(y+layout.size>o.h/2)break;g.fillText(row,x,y,o.w);y+=layout.line}
   }
   g.restore();
  }
@@ -149,8 +177,8 @@ function mount(host,{context={},active=()=>true,onAI=null,initialProject=null,li
  function add(o){if(p.layers.length>=32)throw Error('Maksimal 32 layer.');selected=o.id;commit({...p,layers:[...p.layers,o]})}
  function download(blob,name){if(!current())return false;const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.append(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(u),30000)}return true}
  async function loadImages(project){for(const o of project.layers.filter(o=>o.type==='image')){if(!images.has(o.src)){const im=await decode(o.src);if(im.naturalWidth>1200||im.naturalHeight>1200)throw Error('Dimensi aset proyek terlalu besar.');images.set(o.src,im)}}}
- function exportImage(type){if(p.layers.some(o=>o.type==='image'&&!images.has(o.src))){say('Aset belum siap. Buka ulang proyek.');return}const out=document.createElement('canvas');paint(out,p,images);out.toBlob(blob=>{if(blob&&current())download(blob,'gasbola-design.'+(type==='image/png'?'png':'jpg'));else say('Ekspor belum berhasil.')},type,.95)}
- host.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>{if(!current()||busy||drag)return;try{const k=b.dataset.do,o=get();if(k==='undo'||k==='redo'){p=k==='undo'?h.undo(p):h.redo(p);if(!get())selected=p.layers.at(-1)?.id||null;refresh();return}if(k==='png'||k==='jpg'){exportImage(k==='png'?'image/png':'image/jpeg');return}if(k==='save'){if(p.layers.some(o=>o.type==='image'&&!images.has(o.src)))throw Error('Aset belum siap. Buka ulang proyek.');if(download(new Blob([JSON.stringify(p)],{type:'application/json'}),'gasbola-design.json')){downloaded=p;projectState();say('Unduhan proyek dimulai. Periksa file JSON di perangkat Anda.')}return}if(['text','rect','ellipse'].includes(k)){add(base(k,{x:p.width*.15,y:p.height*.35,w:p.width*.6,h:p.height*.15,text:k==='text'?'Teks baru':'',color:k==='text'?'#eff4f1':color(context.accent,'#bfe878')}));return}if(!o||o.locked)return;if(k==='delete'){if(confirm('Hapus layer terpilih?'))commit({...p,layers:p.layers.filter(l=>l.id!==o.id)});return}if(k==='duplicate'){add({...o,id:id(),name:str(o.name+' salinan',80),x:o.x+20,y:o.y+20});return}if(k==='up'||k==='down'){const next=moveLayer(p,o.id,k==='up'?1:-1);if(next!==p)commit(next);return}if(k==='centerX')change('x',(p.width-o.w)/2);if(k==='centerY')change('y',(p.height-o.h)/2);if(k==='snap')commit({...p,layers:p.layers.map(l=>l.id===o.id?{...l,x:Math.round(l.x/10)*10,y:Math.round(l.y/10)*10}:l)})}catch(e){say(e.message)}});
+ function exportImage(type){if(p.layers.some(o=>o.type==='image'&&!images.has(o.src))){say('Aset belum siap. Buka ulang proyek.');return}const out=document.createElement('canvas'),g=out.getContext('2d');const overflow=p.layers.filter(o=>o.type==='text'&&o.visible&&!fitText(o,(value,size)=>{g.font=o.weight+' '+size+'px '+fonts[o.font];return g.measureText(value).width}).fits);if(overflow.length){say('Teks terlalu panjang: '+overflow.map(o=>o.name).join(', ')+'. Ringkas teks atau perbesar areanya sebelum mengunduh.');return}const draft=p.layers.some(o=>o.visible&&o.type==='text'&&(/^(Tambahkan |Masukkan gambar jersey|Nama klub$|Nama pemain$|Teks baru$)/i.test(o.text.trim())||['Petunjuk foto','Petunjuk desain'].includes(o.name)));if(draft&&!confirm('Masih ada contoh atau petunjuk pengisian. Unduh sebagai draf?'))return;const filename=exportName(context,templateKinds.get(p),type==='image/png'?'png':'jpg',p.demo);paint(out,p,images);out.toBlob(blob=>{if(blob&&current()){download(blob,filename);say('Unduhan gambar dimulai.')}else say('Ekspor belum berhasil.')},type,.95)}
+ host.querySelectorAll('[data-do]').forEach(b=>b.onclick=()=>{if(!current()||busy||drag)return;try{const k=b.dataset.do,o=get();if(k==='undo'||k==='redo'){p=k==='undo'?h.undo(p):h.redo(p);if(!get())selected=p.layers.at(-1)?.id||null;refresh();return}if(k==='png'||k==='jpg'){exportImage(k==='png'?'image/png':'image/jpeg');return}if(k==='save'){if(p.layers.some(o=>o.type==='image'&&!images.has(o.src)))throw Error('Aset belum siap. Buka ulang proyek.');if(download(new Blob([JSON.stringify(p)],{type:'application/json'}),exportName(context,templateKinds.get(p),'json',p.demo))){downloaded=p;projectState();say('Unduhan proyek dimulai. Periksa file JSON di perangkat Anda.')}return}if(['text','rect','ellipse'].includes(k)){add(base(k,{x:p.width*.15,y:p.height*.35,w:p.width*.6,h:p.height*.15,text:k==='text'?'Teks baru':'',color:k==='text'?'#eff4f1':color(context.accent,'#bfe878')}));return}if(!o||o.locked)return;if(k==='delete'){if(confirm('Hapus layer terpilih?'))commit({...p,layers:p.layers.filter(l=>l.id!==o.id)});return}if(k==='duplicate'){add({...o,id:id(),name:str(o.name+' salinan',80),x:o.x+20,y:o.y+20});return}if(k==='up'||k==='down'){const next=moveLayer(p,o.id,k==='up'?1:-1);if(next!==p)commit(next);return}if(k==='centerX')change('x',(p.width-o.w)/2);if(k==='centerY')change('y',(p.height-o.h)/2);if(k==='snap')commit({...p,layers:p.layers.map(l=>l.id===o.id?{...l,x:Math.round(l.x/10)*10,y:Math.round(l.y/10)*10}:l)})}catch(e){say(e.message)}});
  q('[data-field=template]').onchange=e=>{const kind=e.target.value;if(!current()||busy||drag||kind==='imported'||!confirm('Ganti template? Perubahan dapat diurungkan.')){if(current())e.target.value=templateKinds.get(p)||'imported';return}try{commit(kind==='contextual'&&initialProject?resize(initialProject,p.ratio):template(kind,{...context,demo:p.demo},kind==='cover'?'16:9':kind==='jersey'?'4:5':p.ratio),kind)}catch(err){say(err.message);refresh()}};
  q('[data-field=ratio]').onchange=e=>{if(current()&&!busy)commit(resize(p,e.target.value))};q('[data-field=background]').onchange=e=>{if(current()&&!busy)commit({...p,background:e.target.value})};q('[data-field=zoom]').onchange=e=>{zoom=Number(e.target.value);refresh()};
  for(const input of host.querySelectorAll('[data-file]'))input.onchange=async()=>{const f=input.files[0];input.value='';if(!f||busy||!current())return;busy=true;refresh();try{if(input.dataset.file==='project'){if(f.size>8500000)throw Error('Proyek terlalu besar.');const next=validate(JSON.parse(await f.text()));await loadImages(next);if(current()){if(host.dataset.unsaved==='true'&&!confirm('Buka proyek lain? Perubahan saat ini belum disimpan.'))return;cloudBoundId=null;cloudSaved=null;cloudTitle='';if(cloudName)cloudName.value='';commit(next,'imported');if(p.demo===next.demo)downloaded=p;projectState();say('Proyek dibuka.')}}else{const src=await imageAsset(f,{cloud:!!library&&!context.demo});const im=await decode(src);if(current()){images.set(src,im);if(host.dataset.editorMode==='simple'&&templatePhotoSlot(p)){const next=placeTemplatePhoto(p,src);selected=next.selected;commit(next.project);say('Foto ditempatkan pada area desain.')}else{add(base('image',{name:str(f.name,80),src,x:p.width*.2,y:p.height*.2,w:p.width*.6,h:p.height*.6}));say('Gambar ditambahkan.')}}}}catch(e){say(e.message||'Berkas tidak dapat dibaca.')}finally{busy=false;refresh()}};
@@ -189,5 +217,5 @@ function mount(host,{context={},active=()=>true,onAI=null,initialProject=null,li
   async insertImage(file){if(!current()||busy||drag)throw Error('Workspace sedang tidak tersedia.');busy=true;refresh();try{const src=await imageAsset(file,{cloud:!!library&&!context.demo}),im=await decode(src);if(!current())throw Error('Workspace berubah.');images.set(src,im);add(base('image',{name:'Visual AI · ditinjau',src,x:p.width*.1,y:p.height*.1,w:p.width*.8,h:p.height*.8}));}finally{busy=false;refresh()}}
  });
 }
-const api={template,contextualProject,quickTextLayers,templatePhotoSlot,placeTemplatePhoto,validate,resize,hit,moveLayer,history,mount,transformHandles,resizeObject,snapObject,angleObject};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCreativeStudio=api;
+const api={template,contextualProject,quickTextLayers,templatePhotoSlot,placeTemplatePhoto,imageGeometry,fitText,exportName,validate,resize,hit,moveLayer,history,mount,transformHandles,resizeObject,snapObject,angleObject};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCreativeStudio=api;
 })(globalThis);
