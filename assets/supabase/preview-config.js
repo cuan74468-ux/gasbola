@@ -17,6 +17,8 @@ const cfg={
   "originalMatchdayPilot": true,
   "originalServerRecoveryCandidate": true,
   "originalOfficialFormationCandidate": true,
+  "originalFixtureFormationCandidate": true,
+  "originalDisciplinePolicyCandidate": true,
   "originalManualSeasonFixturesCandidate": true,
   "originalSquadLogoCandidate": true,
   "originalDisciplineCandidate": true,
