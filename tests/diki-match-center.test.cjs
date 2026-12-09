@@ -35,3 +35,23 @@ test('manual season calendar is grouped and sorted with real team slots, rejects
 });
 
 test('discipline never increments score or own goals and remains in player stats',()=>{const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['p'],events:['GOAL','YELLOW_CARD','RED_CARD','FOUL','SAVE','ASSIST'].map(kind=>({kind,teamId:'A',memberId:'p'}))};const fn=s.split('\n').find(x=>x.startsWith('function score(f)'));a.equal(vm.runInNewContext(fn+';score') (f),'1 : 0');a.deepEqual(F.score(f),{home:1,away:0});const stats=F.stats([{fixtures:[f]}],'p');a.equal(stats.ownGoals,0);a.equal(stats.yellowCards,1);a.equal(stats.redCards,1);a.equal(stats.fouls,1);a.equal(stats.goals,1);});
+
+test('official card matches write permissions for demo, regular owner, member and final fixture',()=>{
+ const start=s.indexOf('function matchCardActions('),end=s.indexOf('function officialFixtureScoreboard(',start);
+ let writable=false,shared=false;const state={demo:true};
+ const render=vm.runInNewContext(s.slice(start,end)+';matchCardActions',{state,dashboardWritable:()=>writable,feature:()=>shared,btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'});
+ const c={id:'c'},f={id:'f',status:'SCHEDULED'};
+ let html=render(c,f,true);a.match(html,/Cuan Hoki.*hanya-baca/);a.match(html,/data-a="shareMatch"/);a.doesNotMatch(html,/data-a="(event|finish|clock)"/);
+ state.demo=false;shared=true;html=render(c,f,true);a.match(html,/Ruang kerja hanya-baca/);a.match(html,/Lihat timer/);a.doesNotMatch(html,/data-a="(event|finish)"/);
+ writable=true;html=render(c,f,true);a.match(html,/data-a="event"/);a.match(html,/data-a="finish"/);a.doesNotMatch(html,/hanya-baca/);
+ for(const output of [render(c,f,false),render(c,{...f,status:'FINISHED'},true)])a.doesNotMatch(output,/data-a="(event|finish)"/);
+});
+test('read-only match history retains events without edit or void controls',()=>{
+ const start=s.indexOf('function matchEventRow('),end=s.indexOf('const formatLabels=',start);
+ let writable=false;
+ const render=vm.runInNewContext(s.slice(start,end)+';matchEventRow',{GBCompetition:{participants:()=>[{id:'p',name:'Player'}]},mname:String,E:String,dashboardWritable:()=>writable,feature:()=>true,matchActionIcon:(label,action)=>'<button data-a="'+action+'">'+label+'</button>'});
+ const c={id:'c'},f={id:'f',status:'SCHEDULED'},e={id:'e',kind:'YELLOW_CARD',memberId:'p',minute:5};
+ a.match(render(c,f,e,true),/Kartu kuning/);a.doesNotMatch(render(c,f,e,true),/data-a="(editEvent|void)"/);
+ writable=true;a.match(render(c,f,e,true),/data-a="editEvent"/);a.match(render(c,f,e,true),/data-a="void"/);
+ a.doesNotMatch(render(c,f,e,false),/data-a="(editEvent|void)"/);a.doesNotMatch(render(c,{...f,status:'FINISHED'},e,true),/data-a="(editEvent|void)"/);
+});
