@@ -392,6 +392,10 @@ jobs:
           run_sql < "$manual/apply.sql"
           run_sql < "$manual/test.sql"
           run_sql < "$manual/rollback.sql"
+          logos=supabase/candidates/canonical-squad-logos
+          run_sql < "$logos/apply.sql"
+          run_sql < "$logos/test.sql"
+          run_sql < "$logos/rollback.sql"
           # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
           race_db=gasbola_business_race_ci
           docker exec "$container" createdb -U postgres -T "$db" "$race_db"

@@ -366,6 +366,37 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(result.revision!==expected+1||result.jpeg!==jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');
   const confirmed=await identityMediaState(kind,subject);if(originalScope!==scope||confirmed.revision!==result.revision||confirmed.jpeg!==result.jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');return confirmed;
  }
+ function squadLogoScope(subject,write=false){
+  const scope=originalScope;
+  if(!identityOnly||config.originalReadOnly!==true||config.originalSquadLogoCandidate!==true||!scope||scope.demo||write&&config.originalWriteCandidate!==true||typeof subject!=='string')throw Error('FORBIDDEN');
+  const parts=subject.split('|'),[kind,parent,team]=parts;if(parts.length!==3||!uuid(parent)||!['S','D','C'].includes(kind))throw Error('INVALID_INPUT');
+  const source=(kind==='S'?scope.rows.seasons:kind==='D'?scope.rows.agendas:scope.rows.competitions)?.find(x=>x.id===parent);if(!source)throw Error('FORBIDDEN');
+  const club=source.club_id,member=scope.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');if(!member||write&&!['OWNER','MATCH_ADMIN'].includes(member.role))throw Error('FORBIDDEN');
+  let parentKind=kind,parentId=parent,slot;
+  if(kind==='C'){if(!uuid(team))throw Error('INVALID_INPUT');slot=scope.rows.teams?.find(t=>t.id===team&&t.competition_id===parent&&t.club_id===club)?.team_slot;if(source.season_id){parentKind='S';parentId=source.season_id}else if(source.agenda_id){parentKind='D';parentId=source.agenda_id}}
+  else{if(!/^T[1-8]$/.test(team))throw Error('INVALID_INPUT');slot=Number(team.slice(1));if(slot>source.plan_teams)throw Error('FORBIDDEN')}
+  if(!Number.isInteger(slot)||slot<1||slot>8)throw Error('FORBIDDEN');return {scope,club,kind,parent,team,parentKind,parentId,slot,subject};
+ }
+ function validateSquadLogo(row,t){
+  if(!row||row.contract!=='GASBOLA_SQUAD_LOGO_V1'||row.subject!==t.subject||row.clubId!==t.club||row.parentKind!==t.parentKind||row.parentId!==t.parentId||row.slot!==t.slot||!revision(row.revision)||row.jpeg!==null&&(typeof row.jpeg!=='string'||row.jpeg.length<28||row.jpeg.length>53336||!/^[A-Za-z0-9+/]+={0,2}$/.test(row.jpeg))||row.revision===0&&row.jpeg!==null)throw Error('INVALID_MEDIA');return {revision:row.revision,jpeg:row.jpeg};
+ }
+ async function squadLogoState(subject){
+  const t=squadLogoScope(subject),call=fn=>guarded(user=>{if(originalScope!==t.scope||user.id!==t.scope.userId)throw Error('WORKSPACE_CHANGED');return fn()});
+  const row=await call(()=>client.rpc('get_squad_logo',{p_kind:t.kind,p_parent:t.parent,p_team:t.team}));if(originalScope!==t.scope)throw Error('WORKSPACE_CHANGED');
+  const result=validateSquadLogo(row,t);
+  if(result.revision===0&&t.parentKind==='S'){
+   const rows=await call(()=>client.rpc('get_migrated_media',{p_club:t.club}));if(!Array.isArray(rows)||rows.length>160)throw Error('INVALID_MEDIA');
+   const match=rows.filter(x=>x.kind==='SQUAD'&&x.clubId===t.club&&x.seasonId===t.parentId&&x.teamSlot===t.slot);
+   if(match.length>1||match.length===1&&!/^legacy-regular-[a-f0-9]{64}\.jpg$/.test(match[0].objectName))throw Error('INVALID_MEDIA');
+   if(match.length===1){const file=await call(()=>client.storage.from('gasbola-media').download(match[0].objectName));if(!file||file.type!=='image/jpeg'||!Number.isInteger(file.size)||file.size<20||file.size>40000)throw Error('INVALID_MEDIA');let binary='';for(const x of new Uint8Array(await file.arrayBuffer()))binary+=String.fromCharCode(x);result.jpeg=btoa(binary)}
+  }if(originalScope!==t.scope)throw Error('WORKSPACE_CHANGED');return result;
+ }
+ async function squadLogoWrite(subject,expected,jpeg){
+  const t=squadLogoScope(subject,true);if(!revision(expected)||expected>=2147483647||jpeg!==null&&(typeof jpeg!=='string'||jpeg.length<28||jpeg.length>53336||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)))throw Error('INVALID_INPUT');
+  const row=await guarded(user=>{if(originalScope!==t.scope||user.id!==t.scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('save_squad_logo',{p_kind:t.kind,p_parent:t.parent,p_team:t.team,p_revision:expected,p_jpeg:jpeg})});
+  if(originalScope!==t.scope)throw Error('WORKSPACE_CHANGED');const result=validateSquadLogo(row,t);if(result.revision!==expected+1||result.jpeg!==jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');
+  const confirmed=await squadLogoState(subject);if(originalScope!==t.scope||confirmed.revision!==result.revision||confirmed.jpeg!==result.jpeg)throw Error('MEDIA_SAVE_NOT_VERIFIED');return confirmed;
+ }
  async function readOriginalMedia(kind,subject){
   if(!identityOnly||config.originalReadOnly!==true||!originalScope)throw Error('FORBIDDEN');
   const scope=originalScope;if(kind==='MEMBER_PROFILE'){
@@ -1049,7 +1080,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,businessDraftWrite,commercialDetails,creativeProject,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,creativeProject,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

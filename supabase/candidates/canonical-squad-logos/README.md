@@ -1,0 +1,2 @@
+# Canonical squad logos
+Bounded private JPEG thumbnails per parent slot. Existing identity image editor; official team uses the same slot after draw. Legacy season SQUAD media fallback at revision 0; a tombstone prevents resurrection. Removed slots are retained but hidden. Default OFF via originalSquadLogoCandidate. Install only after isolated CI and explicit production approval. Rollback refuses to delete persisted rows. No paid AI or external storage provider.
