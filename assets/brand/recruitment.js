@@ -22,5 +22,16 @@ function caption(m,{seasonId='',dayId='',identity=true}={}){
  if(!m.demo&&open)a.push('Masuk gratis ke GASBOLA, pilih Cari tim, lalu cari nama klub ini.','https://cuan74468-ux.github.io/gasbola/auth.html');
  return a.join('\n');
 }
-const api={snapshot,caption};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBRecruit=api;
+// Only public admission facts may be prefixed to a locked AI brief.
+function admissionSummary(m){
+ const mode=m.club.admission;
+ const ready=m.available>0&&(mode==='OPEN'||mode==='INVITE');
+ return {ready,label:mode==='CLOSED'?'Pendaftaran ditutup':!ready?'Pendaftaran belum tersedia':mode==='INVITE'?'Hanya melalui undangan':'Pendaftaran terbuka',description:ready?m.available+' slot keanggotaan · Pengajuan ditinjau pengurus.':'Tidak menerima pengajuan baru saat ini.'};
+}
+function aiBrief(m){
+ if(m.demo||!admissionSummary(m).ready)return null;
+ const name=String(m.club.name||'').slice(0,160);
+ return {positions:'',criteria:'Pengajuan anggota ditinjau pengurus; posisi dan kriteria spesifik harus diisi oleh pengurus.',registration:m.club.admission==='OPEN'?'Cari klub '+name+' di GASBOLA; pengajuan wajib ditinjau pengurus.':'Hubungi pengurus klub '+name+' untuk undangan; pengajuan wajib ditinjau pengurus.'};
+}
+const api={snapshot,caption,admissionSummary,aiBrief};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBRecruit=api;
 })(globalThis);

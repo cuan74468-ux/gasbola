@@ -19,7 +19,7 @@ function validDownload(x,id){
 }
 function transferable(task,sections){
  if(!plain(sections))return null;
- if(task==='media.caption')return typeof sections.caption==='string'?{caption:sections.caption}:null;
+ if(task==='media.caption'||task==='recruitment.caption')return typeof sections.caption==='string'?{caption:sections.caption}:null;
  if(task==='identity.playerBio')return typeof sections.bio==='string'?{bio:sections.bio}:null;
  if(task==='sponsor.proposal'&&['objectives','benefits','deliverables','terms','nextSteps'].every(k=>typeof sections[k]==='string'))return {purpose:sections.objectives,benefits:sections.benefits,deliverables:sections.deliverables,terms:[sections.terms,sections.nextSteps].filter(Boolean).join('\n\n')};
  return null;
