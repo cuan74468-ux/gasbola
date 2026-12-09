@@ -109,3 +109,25 @@ test('manual squad editor retains approved guest participant identity and reject
  a.throws(()=>compile({...body,teams:[body.teams[0],{id:uuid(16),playerIds:[uuid(3)]}]},c),/FORBIDDEN/);
  a.equal(compile(cmd('roster.add',{name:'Keeper',dayId:'agenda-old',position:'GK'}),c).args.p_position,'GK');
 });
+
+test('canonical formation maps real player and guest identities through existing team editor',()=>{
+ const c=fixture(),club=c.club.id,comp=uuid(10),home=uuid(11),away=uuid(12),guest=uuid(13),participant=uuid(14),guestParticipant=uuid(15);
+ c.competitions=[{id:comp,legacyId:comp,club_id:club,revision:8}];c.teams=[{id:home,legacyId:home,club_id:club,competition_id:comp},{id:away,legacyId:away,club_id:club,competition_id:comp}];
+ c.participants=[{id:participant,club_id:club,competition_id:comp,team_id:home,player_id:uuid(3),is_replacement:false},{id:guestParticipant,club_id:club,competition_id:comp,team_id:home,player_id:null,guest_id:guest,is_replacement:false}];
+ const body=cmd('competition.formation',{compId:comp,teamId:home,points:[{id:uuid(3),x:25,y:75},{id:guest,x:50,y:50}]});
+ const x=compile(body,c);a.equal(x.name,'edit_club_competition_teams');a.equal(x.args.p_action,'FORMATION');a.equal(x.args.p_revision,8);a.deepEqual(x.args.p_teams,[{id:home,points:[{id:participant,x:25,y:75},{id:guestParticipant,x:50,y:50}]}]);
+ for(const bad of [{...body,teamId:away},{...body,points:body.points.slice(1)},{...body,points:[body.points[0],body.points[0]]},{...body,points:[{...body.points[0],x:101},body.points[1]]}])a.throws(()=>compile(bad,c));
+ c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
+});
+
+test('season resizing preserves retained team identities and refuses loss of saved formation',()=>{
+ const c=fixture(),s={id:uuid(20),legacyId:'season-old',club_id:uuid(2),revision:22,name:'Liga',plan_teams:3,plan_duration_minutes:15,plan_match_count:3,plan_format:'',plan_legs:1,plan_days:[{date:'2027-01-02',time:'19:00'}],plan_venue:'Pitch',team_preparation:{playersPerTeam:5,teams:[{label:'Red',color:'#ff0000'},{label:'Blue',color:'#0000ff'},{label:'Green',color:'#00ff00'}]}};
+ c.seasons=[s];c.formationDrafts=[{club_id:c.club.id,season_id:s.id,team_slot:3,points:Array.from({length:5},()=>({x:50,y:50}))}];
+ const q={n:2,duration:15,count:1,format:'',legs:1,days:s.plan_days,venue:'Pitch'},p=cmd('season.plan',{seasonId:'season-old',leaguePlan:q,preparation:{playersPerTeam:5,teams:s.team_preparation.teams.slice(0,2)}});
+ a.throws(()=>compile(p,c),/DRAFT_RECONCILIATION_REQUIRED/);
+ const clear=compile(cmd('plan.formationClear',{seasonId:'season-old',teamId:'T3',reason:'Kurangi jumlah tim'}),c);a.equal(clear.name,'manage_club_formation_draft');a.equal(clear.args.p_action,'CLEAR');a.equal(clear.args.p_slot,3);a.equal(clear.args.p_revision,22);
+ c.formationDrafts=[];a.equal(compile(p,c).args.p_teams,2);a.deepEqual(compile(p,c).args.p_preparation,p.preparation);
+ a.throws(()=>compile({...p,preparation:{...p.preparation,teams:[{label:'Other',color:'#ffffff'},p.preparation.teams[1]]}},c),/DRAFT_RECONCILIATION_REQUIRED/);
+ a.throws(()=>compile(cmd('plan.formationClear',{seasonId:'season-old',teamId:'T3',reason:'Repeat clear'}),c),/DRAFT_NOT_FOUND/);
+ const grow={...p,leaguePlan:{...q,n:4,count:6},preparation:{playersPerTeam:5,teams:[...s.team_preparation.teams,{label:'Yellow',color:'#ffff00'}]}};a.equal(compile(grow,c).args.p_teams,4);
+});

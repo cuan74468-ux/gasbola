@@ -381,6 +381,11 @@ jobs:
           run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NOT NULL AND to_regprocedure('public.get_service_access()') IS NULL AND to_regclass('gasbola_private.service_access_events') IS NULL" | grep -qx t
           echo 'Installed platform console and entitlement migration/rollback passed'
           run_sql < supabase/rollback/20261208110201_canonical_creative_projects_rollback.sql
+          formation=supabase/candidates/canonical-official-formation
+          run_sql < "$formation/apply.sql"
+          run_sql < "$formation/test.sql"
+          run_sql < "$formation/rollback.sql"
+          run_sql -At -c "SELECT md5(prosrc)='1550ae23f33321037f5496406e769bb2' FROM pg_proc WHERE oid='gasbola_private.edit_competition_teams(uuid,uuid,uuid,bigint,text,jsonb,text)'::regprocedure" | grep -qx t
           # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
           race_db=gasbola_business_race_ci
           docker exec "$container" createdb -U postgres -T "$db" "$race_db"
