@@ -59,6 +59,29 @@ begin
  perform public.matchday_recovery_reserve('edit_club_competition_teams',args);
  if public.matchday_recovery_execute('edit_club_competition_teams',args)->>'status'<>'FAILED' then raise exception 'INVALID_FORMATION_ACCEPTED';end if;
  if (select revision from public.club_competitions where id=z)<>rev+2 then raise exception 'REJECT_MUTATED_REVISION';end if;
+ -- Starting one fixture locks its formation, but never blocks another unused fixture.
+ args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','START');
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'CLOCK_START_FAILED';end if;
+ select revision into rev from public.club_competitions where id=z;
+ args:=jsonb_build_object('p_club',c,'p_competition',z,'p_request',gen_random_uuid(),'p_revision',rev,'p_action','FIXTURE_FORMATION','p_teams',jsonb_build_array(jsonb_build_object('fixture',f1,'id',t,'points',jsonb_set(points,'{0,x}','35'))),'p_reason','Change after kickoff');
+ perform public.matchday_recovery_reserve('edit_club_competition_teams',args);
+ if public.matchday_recovery_execute('edit_club_competition_teams',args)->>'status'<>'FAILED' then raise exception 'STARTED_FORMATION_MUTATED';end if;
+ args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_teams',jsonb_build_array(jsonb_build_object('fixture',f2,'id',t,'points',jsonb_set(points,'{0,x}','35'))),'p_reason','Change next fixture');
+ perform public.matchday_recovery_reserve('edit_club_competition_teams',args);
+ if public.matchday_recovery_execute('edit_club_competition_teams',args)->>'status'<>'COMMITTED' then raise exception 'NEXT_FIXTURE_FORMATION_BLOCKED';end if;
+ if exists(select 1 from public.fixture_participants where fixture_id=f1 and formation_x=35) or not exists(select 1 from public.fixture_participants where fixture_id=f2 and formation_x=35) then raise exception 'HISTORICAL_FORMATION_MUTATED';end if;
+ -- Member cannot write formation, even with valid participant IDs.
+ perform set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000002',true);
+ perform set_config('request.jwt.claims','{"sub":"12000000-0000-4000-8000-000000000002","session_id":"92000000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+ begin
+  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_revision',rev+1,'p_teams',jsonb_build_array(jsonb_build_object('fixture',f2,'id',t,'points',points)));
+  perform public.matchday_recovery_reserve('edit_club_competition_teams',args);
+  if public.matchday_recovery_execute('edit_club_competition_teams',args)->>'status'<>'FAILED' then raise exception 'MEMBER_FORMATION_WRITE_ACCEPTED';end if;
+ exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub','12000000-0000-4000-8000-000000000001',true);
+ perform set_config('request.jwt.claims','{"sub":"12000000-0000-4000-8000-000000000001","session_id":"92000000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+ if (select revision from public.club_competitions where id=z)<>rev+1 then raise exception 'MEMBER_MUTATED_REVISION';end if;
 end $$;
 reset role;
 do $$ begin if not exists(select 1 from gasbola_private.attendance_requests where payload->>'action'='COMPETITION_FIXTURE_FORMATION' and result->>'action'='FIXTURE_FORMATION') then raise exception 'MISSING_FIXTURE_FORMATION_AUDIT';end if;end $$;

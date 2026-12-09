@@ -153,3 +153,16 @@ test('manual agenda fixtures preserve canonical preparation and use existing jou
 });
 
 test('discipline maps through existing canonical match journal without assist',()=>{const c=fixture();c.competitions=[{id:uuid(10),legacyId:'comp',club_id:uuid(2),revision:11}];c.fixtures=[{id:uuid(11),legacyId:'fixture',club_id:uuid(2),competition_id:uuid(10),revision:14}];c.participants=[{id:uuid(12),club_id:uuid(2),competition_id:uuid(10),player_id:uuid(3)}];c.fixtureParticipants=[{club_id:uuid(2),competition_id:uuid(10),fixture_id:uuid(11),participant_id:uuid(12)}];for(const kind of ['YELLOW_CARD','RED_CARD','FOUL']){const event={kind,memberId:uuid(3),assistId:'',minute:1,note:''};const x=compile(cmd('match.event',{compId:'comp',fixtureId:'fixture',event}),c);a.equal(x.args.p_kind,kind);a.equal(x.args.p_assist,null);a.throws(()=>compile(cmd('match.event',{compId:'comp',fixtureId:'fixture',event:{...event,assistId:uuid(99)}}),c));}});
+
+test('fixture formation resolves actual fixture participants including replacement and denies outsiders',()=>{
+ const c=fixture(),club=c.club.id,comp=uuid(10),home=uuid(11),away=uuid(12),fixtureId=uuid(13),replacement=uuid(14),outside=uuid(15),player=uuid(16);
+ c.competitions=[{id:comp,legacyId:comp,club_id:club,revision:8}];c.teams=[{id:home,legacyId:home,club_id:club,competition_id:comp},{id:away,legacyId:away,club_id:club,competition_id:comp}];
+ c.fixtures=[{id:fixtureId,legacyId:fixtureId,club_id:club,competition_id:comp,home_team_id:home,away_team_id:away,status:'SCHEDULED',revision:4}];
+ c.participants=[{id:replacement,club_id:club,competition_id:comp,team_id:home,player_id:player,is_replacement:true},{id:outside,club_id:club,competition_id:comp,team_id:home,player_id:uuid(3),is_replacement:false}];
+ c.fixtureParticipants=[{club_id:club,competition_id:comp,fixture_id:fixtureId,participant_id:replacement}];
+ const body=cmd('match.formation',{compId:comp,fixtureId,teamId:home,points:[{id:player,x:25,y:75}]});
+ const x=compile(body,c);a.equal(x.name,'edit_club_competition_teams');a.equal(x.args.p_action,'FIXTURE_FORMATION');a.equal(x.args.p_revision,8);a.deepEqual(x.args.p_teams,[{fixture:fixtureId,id:home,points:[{id:replacement,x:25,y:75}]}]);
+ a.throws(()=>compile({...body,points:[{id:uuid(3),x:25,y:75}]},c),/FORBIDDEN/);a.throws(()=>compile({...body,teamId:away},c));
+ c.fixtures[0].status='FINISHED';a.throws(()=>compile(body,c),/FORBIDDEN/);c.fixtures[0].status='SCHEDULED';
+ c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
+});
