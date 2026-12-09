@@ -305,7 +305,9 @@ function compile(p,c,options={}){
    return out('edit_club_competition_teams',{...base,p_revision:rev(comp.revision),p_action:'DISCIPLINE_POLICY',p_teams:[{policy}],p_reason:'Atur regulasi kartu'});
   }
   if(p.action==='match.starters'){
-   fields(p,['compId','fixtureId','lineup']);const f=belongs(c.fixtures,p.fixtureId),l=plain(p.lineup,['size','home','away','limit','reentry']);need(f.status==='SCHEDULED'&&!f.lineup_locked_at,'FORBIDDEN');
+   fields(p,['compId','fixtureId','lineup']);const f=belongs(c.fixtures,p.fixtureId);need(f.status==='SCHEDULED'&&!f.lineup_locked_at,'FORBIDDEN');
+   if(p.lineup===null){need(f.starting_lineup,'INVALID_STARTING_LINEUP');return out('edit_club_competition_teams',{...base,p_revision:rev(comp.revision),p_action:'FIXTURE_STARTERS',p_teams:[{fixture:id(f.id),lineup:null}],p_reason:'Batalkan susunan starter'});}
+   const l=plain(p.lineup,['size','home','away','limit','reentry']);
    const size=num(l.size,1,11),eligible=new Set((c.fixtureParticipants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.fixture_id===f.id).map(z=>z.participant_id)),suspended=new Set(f.suspended_participant_ids||[]);
    const map=(ids,tid)=>{need(Array.isArray(ids)&&ids.length===size&&new Set(ids).size===size);return ids.map(k=>{const found=(c.participants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.team_id===tid&&eligible.has(z.id)&&!suspended.has(z.id)&&(z.player_id??z.guest_id)===k);need(found.length===1,'FORBIDDEN');return id(found[0].id)})};
    const lineup={size,home:map(l.home,f.home_team_id),away:map(l.away,f.away_team_id),limit:l.limit===null?null:num(l.limit,0,100),reentry:bool(l.reentry)};
