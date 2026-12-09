@@ -1,5 +1,5 @@
 /* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
-import {prepare,digest,executeText,publicCatalog,buildRequest,previewCanonicalFixture} from './ai-gateway-core.mjs';
+import {prepare,digest,executeText,publicCatalog,buildRequest,previewCanonicalFixture,previewCanonicalFinance,previewCanonicalMabar} from './ai-gateway-core.mjs';
 import {mediaOperation} from './ai-media-http.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
@@ -88,6 +88,33 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='mediaControl'){
     const d=await rpc('get_ai_media_control',{});need(d?.contract==='GASBOLA_MEDIA_CONTROL_V1'&&d.actor===user.id&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
+   }
+   if(body?.op==='contextPreview'&&['finance.summary','agenda.mabar'].includes(body.task)){
+    const finance=body.task==='finance.summary';
+    need(exact(body,finance?['op','task','clubId']:['op','task','clubId','agendaId'])&&id(body.clubId)&&(finance||id(body.agendaId)));
+    const admin=async()=>{const d=await rpc('get_ai_gateway_control',{});need(d?.contract==='GASBOLA_AI_CONTROL_V1'&&d.actor===user.id,'FORBIDDEN')};
+    await admin();
+    // Fixed tables and whitelisted fields, caller JWT only. No arbitrary query input.
+    const single=async(table,select,filters)=>{
+     const query=new URLSearchParams({select,limit:'2',...filters});
+     const res=await call(PROJECT+'/rest/v1/'+table+'?'+query,{method:'GET',headers:userHeaders},16000);
+     need(res.status===200,'FORBIDDEN');const rows=JSON.parse(res.body);
+     need(Array.isArray(rows)&&rows.length===1,'FORBIDDEN');return rows[0];
+    };
+    let projection;
+    if(finance){
+     const summary=await rpc('get_club_finance_summary',{p_club:body.clubId,p_cycle:null});
+     projection=previewCanonicalFinance({task:body.task,clubId:body.clubId},summary);
+    }else{
+     const club=await single('clubs','id,status,workspace_kind',{id:'eq.'+body.clubId});
+     const membership=await single('club_memberships','club_id,user_id,status,role',{club_id:'eq.'+body.clubId,user_id:'eq.'+user.id});
+     need(club.id===body.clubId&&club.status==='APPROVED'&&club.workspace_kind==='REGULAR'&&membership.club_id===body.clubId&&membership.user_id===user.id&&membership.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(membership.role),'FORBIDDEN');
+     const agenda=await single('club_agendas','id,club_id,starts_at,venue,status,archived_at,guest_open,guest_capacity,guest_cost_label',{id:'eq.'+body.agendaId,club_id:'eq.'+body.clubId});
+     // Recheck membership before returning scoped facts.
+     const fresh=await single('club_memberships','club_id,user_id,status,role',{club_id:'eq.'+body.clubId,user_id:'eq.'+user.id});
+     projection=previewCanonicalMabar({task:body.task,clubId:body.clubId,agendaId:body.agendaId},club,fresh,agenda,user.id,Date.now());
+    }
+    await admin();return json(projection);
    }
    if(exact(body,['op','task','clubId','fixtureId'])&&body.op==='contextPreview'){
     need(['competition.preview','competition.report'].includes(body.task)&&id(body.clubId)&&id(body.fixtureId));

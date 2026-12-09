@@ -60,6 +60,30 @@ export function previewCanonicalFixture(raw,rows,actor){
  }
  return {contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',task:raw.task,clubId:raw.clubId,fixtureId:raw.fixtureId,source:'CANONICAL_WORKSPACE',input:S.input(raw.task,input),reviewRequired:true,executionEnabled:false};
 }
+// Finance uses the existing caller-authorized aggregate RPC, not raw journal entries.
+export function previewCanonicalFinance(raw,summary){
+ need(exact(raw,['task','clubId'])&&raw.task==='finance.summary'&&uuid(raw.clubId),'INVALID_INPUT');
+ need(summary?.scope==='CLUB'&&summary.cycleId===null&&summary.ownRecentDues===null,'FORBIDDEN');
+ const nat=x=>Number.isSafeInteger(x)&&x>=0;
+ need(['dueCount','invoiceIdr','paidIdr','unpaidIdr','freeCount'].every(k=>nat(summary[k]))&&summary.freeCount<=summary.dueCount&&summary.paidIdr+summary.unpaidIdr===summary.invoiceIdr,'INVALID_INPUT');
+ const c=summary.cash;
+ need(c&&nat(c.inIdr)&&nat(c.outIdr)&&Number.isSafeInteger(c.netIdr)&&c.netIdr===c.inIdr-c.outIdr&&summary.clubBalanceIdr===c.netIdr,'INVALID_INPUT');
+ const input=S.input(raw.task,{period:'Seluruh periode tercatat',verifiedTotals:[
+ 'Jumlah tagihan iuran: '+summary.dueCount,'Iuran ditagihkan: Rp'+summary.invoiceIdr,'Iuran lunas: Rp'+summary.paidIdr,'Iuran belum lunas: Rp'+summary.unpaidIdr,'Iuran bebas biaya: '+summary.freeCount,'Mutasi kas masuk: Rp'+c.inIdr,'Mutasi kas keluar: Rp'+c.outIdr,'Saldo kas klub: Rp'+c.netIdr,'Tagihan iuran bukan saldo kas. Mutasi jurnal termasuk koreksi. Tidak mencakup proyeksi bisnis atau invoice katalog.'
+ ].join('\n')});
+ return {contract:'GASBOLA_CANONICAL_FINANCE_CONTEXT_V1',task:raw.task,clubId:raw.clubId,source:'CANONICAL_FINANCE_SUMMARY',input,reviewRequired:true,executionEnabled:false};
+}
+// Narrow read of a single agenda and the caller's membership under existing RLS.
+export function previewCanonicalMabar(raw,club,membership,agenda,actor,now){
+ need(exact(raw,['task','clubId','agendaId'])&&raw.task==='agenda.mabar'&&uuid(raw.clubId)&&uuid(raw.agendaId)&&uuid(actor),'INVALID_INPUT');
+ need(club?.id===raw.clubId&&club.workspace_kind==='REGULAR'&&club.status==='APPROVED'&&membership?.club_id===raw.clubId&&membership.user_id===actor&&membership.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(membership.role)&&agenda?.id===raw.agendaId&&agenda.club_id===raw.clubId,'FORBIDDEN');
+ const at=Date.parse(agenda.starts_at);
+ need(Number.isFinite(at)&&Number.isFinite(now)&&at>=now&&agenda.status==='OPEN'&&!agenda.archived_at&&agenda.guest_open===true&&Number.isSafeInteger(agenda.guest_capacity)&&agenda.guest_capacity>0,'CONTEXT_OR_CONNECTOR_NOT_READY');
+ need(typeof agenda.venue==='string'&&agenda.venue.trim()&&typeof agenda.guest_cost_label==='string'&&agenda.guest_cost_label.trim(),'CONTEXT_OR_CONNECTOR_NOT_READY');
+ const local=new Date(at+7*3600000).toISOString();
+ const input=S.input(raw.task,{date:local.slice(0,10),time:local.slice(11,16)+' WIB',venue:agenda.venue,capacity:String(agenda.guest_capacity)+' orang (kapasitas total tamu, bukan slot tersisa)',fee:agenda.guest_cost_label,registration:'Ajukan keikutsertaan melalui Jadwal → Open Mabar GASBOLA. Pengajuan ditinjau pengurus; pembayaran dan keikutsertaan tidak otomatis terkonfirmasi.'});
+ return {contract:'GASBOLA_CANONICAL_MABAR_CONTEXT_V1',task:raw.task,clubId:raw.clubId,agendaId:raw.agendaId,source:'CANONICAL_AGENDA',input,reviewRequired:true,executionEnabled:false};
+}
 export async function digest(prepared){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(prepared.canonical));
  return Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('');
