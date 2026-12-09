@@ -71,3 +71,19 @@ test('publication routes directly to official score panel and closes preparation
  vm.runInNewContext(s.slice(start,end)+';openOfficialCompetition("C")',ctx);
  a.equal(ctx.matchdayFocus,'D');a.equal(ctx.matchdayPanel,'scores');a.equal(ctx.scheduleCompetition,'C');a.equal(ctx.route,'schedule');a.equal(ctx.closed,true);
 });
+
+test('bulk roster names reject duplicates, existing players, oversize input and normalize spacing',()=>{
+ const start=s.indexOf('function bulkRosterNames('),end=s.indexOf('function bulkRosterEligible(',start);
+ const parse=vm.runInNewContext(s.slice(start,end)+';bulkRosterNames');
+ a.deepEqual(Array.from(parse('Andi  Saputra\\nBudi\\n',['Existing'])),['Andi Saputra','Budi']);
+ a.throws(()=>parse('Andi\\nandi',[]),/berulang/);a.throws(()=>parse('Budi',['budi']),/sudah ada/);
+ a.throws(()=>parse(Array.from({length:41},(_,i)=>'Pemain '+i).join('\\n'),[]),/40/);
+ a.throws(()=>parse('X'.repeat(61),[]),/60/);
+});
+test('canonical scoreboard has exactly one activity action per team and no false write controls',()=>{
+ const start=s.indexOf('function officialFixtureScoreboard('),end=s.indexOf('function draftFixtures(',start);
+ let writable=true;const render=vm.runInNewContext(s.slice(start,end)+';officialFixtureScoreboard',{competitionScope:()=>'',dashboardWritable:()=>writable,feature:()=>true,E:String,squadName:t=>t.label,score:()=> '0 : 0'});
+ const c={id:'C',teams:[{id:'A',label:'Merah'},{id:'B',label:'Biru'}]},f={id:'F',home:'A',away:'B',status:'SCHEDULED'};
+ a.equal((render(c,f,true).match(/data-a="eventTeam"/g)||[]).length,2);a.match(render(c,f,true),/Gol \/ Aktivitas/);
+ writable=false;a.doesNotMatch(render(c,f,true),/data-a="eventTeam"|<button/);
+});
