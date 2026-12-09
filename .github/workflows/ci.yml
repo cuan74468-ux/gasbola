@@ -215,6 +215,7 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" ]]; then continue; fi
             echo "Replay $f"
             run_sql < "$f"
           done
@@ -338,10 +339,12 @@ jobs:
           cover=supabase/candidates/canonical-club-cover
           run_sql -c "INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES ('gasbola-media','gasbola-media',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT (id) DO NOTHING"
           baseline=$(run_sql -At -c "SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY policyname),'[]'::jsonb) FROM pg_policies p WHERE schemaname='storage' AND tablename='objects'")
+          cmp "$cover/apply.sql" supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
+          cmp "$cover/rollback.sql" supabase/rollback/20261209015751_gasbola_canonical_club_cover_rollback.sql
           for attempt in 1 2; do
-            run_sql < "$cover/apply.sql"
+            run_sql < supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
             run_sql < "$cover/test.sql"
-            run_sql < "$cover/rollback.sql"
+            run_sql < supabase/rollback/20261209015751_gasbola_canonical_club_cover_rollback.sql
             restored=$(run_sql -At -c "SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY policyname),'[]'::jsonb) FROM pg_policies p WHERE schemaname='storage' AND tablename='objects'")
             test "$baseline" = "$restored"
             run_sql -At -c "SELECT to_regprocedure('gasbola_private.club_cover_object_allowed(text,boolean)') IS NULL" | grep -qx t
