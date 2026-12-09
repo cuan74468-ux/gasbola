@@ -166,3 +166,12 @@ test('fixture formation resolves actual fixture participants including replaceme
  c.fixtures[0].status='FINISHED';a.throws(()=>compile(body,c),/FORBIDDEN/);c.fixtures[0].status='SCHEDULED';
  c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
 });
+
+test('discipline policy maps owner configuration to existing journal with strict bounds and no extra fields',()=>{
+ const c=fixture(),comp=uuid(10);c.competitions=[{id:comp,legacyId:comp,club_id:c.club.id,revision:8}];
+ const policy={secondYellow:true,redBan:1,yellowLimit:3,yellowBan:2},body=cmd('competition.disciplinePolicy',{compId:comp,policy});
+ const call=compile(body,c);a.equal(call.name,'edit_club_competition_teams');a.equal(call.args.p_action,'DISCIPLINE_POLICY');a.equal(call.args.p_revision,8);a.deepEqual(call.args.p_teams,[{policy}]);
+ a.deepEqual(compile({...body,policy:null},c).args.p_teams,[{policy:null}]);
+ for(const bad of [{...policy,yellowLimit:1},{...policy,yellowLimit:0},{...policy,redBan:6},{...policy,secondYellow:'true'},{...policy,pointsDeduction:3}])a.throws(()=>compile({...body,policy:bad},c));
+ c.club.role='MATCH_ADMIN';a.throws(()=>compile(body,c),/FORBIDDEN/);c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
+});

@@ -60,3 +60,8 @@ test('fixture formation is default-off, never enables demo, and does not reconst
  const view=projectView(),cfg={originalFixtureFormationCandidate:true,originalServerRecoveryCandidate:true};
  a.equal(applyCapabilities(view,d,{},true).features.canonicalFixtureFormation,false);a.equal(applyCapabilities(view,d,cfg,true).features.canonicalFixtureFormation,true);a.equal(applyCapabilities(view,d,cfg,false).features.canonicalFixtureFormation,false);a.equal(applyCapabilities({...view,demo:true},{...d,demo:true},cfg,true).features.canonicalFixtureFormation,false);
 });
+
+test('discipline policy capability is independently default off and cannot enable read-only or demo',()=>{
+ const d=base(),view=project(d,{id:'u'},F),cfg={originalDisciplinePolicyCandidate:true,originalServerRecoveryCandidate:true};
+ a.equal(applyCapabilities(view,d,{},true).features.canonicalDisciplinePolicy,false);a.equal(applyCapabilities(view,d,cfg,true).features.canonicalDisciplinePolicy,true);a.equal(applyCapabilities(view,d,cfg,false).features.canonicalDisciplinePolicy,false);a.equal(applyCapabilities({...view,demo:true},{...d,demo:true},cfg,true).features.canonicalDisciplinePolicy,false);
+});

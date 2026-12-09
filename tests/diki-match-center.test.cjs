@@ -100,3 +100,19 @@ test('bulk roster panel writes canonical actions sequentially, validates capacit
  q.cap=3;await submit();a.equal(calls.length,2);a.equal(calls[0].action,'season.add');a.equal(calls[0].payload.clubId,'C');a.equal(calls[1].action,'roster.add');a.equal(calls[1].payload.name,'New A');a.match(status.textContent,/1 dari 3 pemain tersimpan/);
  await submit();a.equal(calls.length,2);a.equal(button.disabled,false);button.onclick();a.equal(closed,true);
 });
+
+test('second yellow is derived without synthetic red or a score change and void restores eligibility',()=>{
+ const F=require('../assets/v042b/competition.js'),c={disciplinePolicy:{secondYellow:true,redBan:1,yellowLimit:3,yellowBan:1},fixtures:[]};
+ const f={home:'A',away:'B',status:'FINISHED',played:['p','q'],events:[{id:'goal',kind:'GOAL',teamId:'A',memberId:'p'},{id:'y1',kind:'YELLOW_CARD',teamId:'A',memberId:'p'},{id:'y2',kind:'YELLOW_CARD',teamId:'A',memberId:'p'},{id:'red',kind:'RED_CARD',teamId:'B',memberId:'q'}]};c.fixtures=[f];
+ let d=F.discipline(c,f);a.deepEqual([...d.dismissed],['p','q']);a.deepEqual([...d.secondYellowEvents],['y2']);
+ a.deepEqual(F.score(f),{home:1,away:0});const p=F.stats([c],'p');a.equal(p.yellowCards,2);a.equal(p.redCards,undefined);a.equal(p.secondYellowDismissals,1);a.equal(F.stats([c],'q').redCards,1);
+ f.events=f.events.filter(e=>e.id!=='y1');d=F.discipline(c,f);a.deepEqual([...d.dismissed],['q']);a.equal(d.secondYellowEvents.size,0);a.equal(F.stats([c],'p').secondYellowDismissals,undefined);
+ c.disciplinePolicy=null;a.equal(F.discipline(c,f).dismissed.size,0);a.deepEqual(F.score(f),{home:1,away:0});
+});
+test('discipline configuration remains opt-in and owner only before fixture use',()=>{
+ const start=s.indexOf('function disciplinePolicyEditable('),end=s.indexOf('function disciplinePolicyPanel(',start);
+ let owner=true,writable=true,enabled=true,pristine=true;const render=vm.runInNewContext(s.slice(start,end)+';disciplinePolicySummary',{originalMode:true,feature:()=>enabled,dashboardWritable:()=>writable,can:()=>owner,cid:'C',fixtureEditable:()=>pristine,empty:String,btn:(label,action)=>'<button data-a="'+action+'">'+label+'</button>'});
+ const c={id:'Z',clubId:'C',fixtures:[{}]};a.match(render(c),/pencatatan saja/);a.match(render(c),/disciplinePolicy/);
+ owner=false;a.equal(render(c),'');owner=true;writable=false;a.equal(render(c),'');writable=true;enabled=false;a.equal(render(c),'');enabled=true;pristine=false;a.equal(render(c),'');
+ c.disciplinePolicy={secondYellow:true,redBan:1,yellowLimit:3,yellowBan:2};a.match(render(c),/Kuning kedua = pengusiran/);a.match(render(c),/3 kuning = 2 laga skors/);a.doesNotMatch(render(c),/data-a="disciplinePolicy"/);
+});
