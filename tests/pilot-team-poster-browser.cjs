@@ -253,6 +253,8 @@ function fixture() {
     }
     await page.evaluate(()=>document.documentElement.dataset.theme='light');
     assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1350]);
+    assert.equal(await studio.locator('.gb-layer-sidebar').isVisible(),false);assert.equal(await studio.locator('.gb-layer-inspector').isVisible(),false);assert.equal(await studio.locator('.gb-layer-quick').isVisible(),true);
+    await studio.locator('[data-mode-toggle]').click();assert.equal(await studio.locator('.gb-layer-sidebar').isVisible(),true);assert.equal(await studio.locator('.gb-layer-inspector').isVisible(),true);
     const count=await studio.locator('[data-layer]').count();
     await studio.locator('[data-do=text]').click();
     assert.equal(await studio.locator('[data-layer]').count(),count+1);
@@ -268,10 +270,10 @@ function fixture() {
     await studio.locator('[data-field=ratio]').selectOption('1:1');
     assert.deepEqual(await studio.locator('canvas').evaluate(c=>[c.width,c.height]),[1080,1080]);
     const [projectDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=save]').click()]);
-    assert.equal(projectDownload.suggestedFilename(),'gasbola-design.json');
+    assert.equal(projectDownload.suggestedFilename(),'gasbola-klub-contoh-selatan-player.json');
     assert.equal(await studio.getAttribute('data-unsaved'),'false');
     const [pngDownload]=await Promise.all([page.waitForEvent('download'),studio.locator('[data-do=png]').click()]);
-    assert.equal(pngDownload.suggestedFilename(),'gasbola-design.png');
+    assert.equal(pngDownload.suggestedFilename(),'gasbola-klub-contoh-selatan-player.png');
     await close();
     // Poster generation is read-only and must not depend on identity-edit capability.
     data.features.clubPlayerIdentity=false;
