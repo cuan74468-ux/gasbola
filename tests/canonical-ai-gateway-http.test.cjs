@@ -82,31 +82,44 @@ test('AIport catalog setup works with execution off and fails closed on bad cred
 });
 
 
-test('canonical fixture context preview is read-only, admin and club scoped, and never calls provider or reserve',async()=>{
+test('canonical fixture, bulletin and narrative use narrow caller reads and finalized scores, never dispatch',async()=>{
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
- const club='39800000-0000-4000-8000-000000000001',competition='39800000-0000-4000-8000-000000000002',fixture='39800000-0000-4000-8000-000000000003',home='39800000-0000-4000-8000-000000000004',away='39800000-0000-4000-8000-000000000005',player='39800000-0000-4000-8000-000000000006';
- let admin=true,revoked=false,unexpected=0;
- const rows={contract:'GASBOLA_ORIGINAL_ROWS_V1',readOnly:true,userId:actor,demo:false,clubs:[{id:club,demo:false,status:'APPROVED',member_status:'APPROVED',role:'OWNER',inviteCode:'PRIVATE'}],competitions:[{id:competition,club_id:club,name:'Liga',venue:'Pitch',duration_minutes:15}],teams:[{id:home,club_id:club,competition_id:competition,label:'Red'},{id:away,club_id:club,competition_id:competition,label:'Blue'}],fixtures:[{id:fixture,club_id:club,competition_id:competition,home_team_id:home,away_team_id:away,starts_at:'2026-12-09T12:00:00Z',status:'SCHEDULED',clock_remaining_ms:900000}],participants:[{id:player,club_id:club,team_id:home,display_name:'SECRET PLAYER'}],events:[]};
+ const club='39800000-0000-4000-8000-000000000001',competition='39800000-0000-4000-8000-000000000002',fixture='39800000-0000-4000-8000-000000000003',home='39800000-0000-4000-8000-000000000004',away='39800000-0000-4000-8000-000000000005';
+ let admin=true,role='OWNER',kind='REGULAR',unexpected=0,events=[],stale=false,reads=0,revoked=false,memberReads=0;
+ const f={id:fixture,club_id:club,competition_id:competition,home_team_id:home,away_team_id:away,starts_at:'2026-12-09T12:00:00Z',status:'SCHEDULED',clock_remaining_ms:900000,clock_end_at:null,home_score:null,away_score:null,finalized_at:null,revision:1};
+ const c={id:competition,club_id:club,name:'Liga',venue:'Pitch',duration_minutes:15,revision:1};
  const mock=async(url,opt)=>{
   a.equal(opt.headers.Authorization,'Bearer mock.valid.token');
   if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
   if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);
-  if(url===project+'/rest/v1/rpc/get_original_workspace_rows'){if(revoked)admin=false;return response(rows)}
+  const u=new URL(url),q=u.searchParams;
+  if(u.origin===project&&u.pathname.startsWith('/rest/v1/')){
+   a.equal(opt.method,'GET');a.doesNotMatch(q.get('select')||'',/\*|display_name|note|invite/);
+   const table=u.pathname.split('/').pop();
+   if(table==='clubs')return response(q.get('id')==='eq.'+club?[{id:club,status:'APPROVED',workspace_kind:kind}]:[]);
+   if(table==='club_memberships'){memberReads++;a.equal(q.get('club_id'),'eq.'+club);a.equal(q.get('user_id'),'eq.'+actor);return response([{club_id:club,user_id:actor,status:'APPROVED',role:revoked&&memberReads%2===0?'MEMBER':role}])}
+   a.equal(q.get('club_id'),'eq.'+club);
+   if(table==='match_fixtures'){reads++;return response(q.get('id')==='eq.'+fixture?[{...f,revision:stale&&reads%2===0?2:f.revision}]:[])}
+   if(table==='club_competitions'){a.equal(q.get('id'),'eq.'+competition);return response([c])}
+   if(table==='competition_teams'){a.equal(q.get('competition_id'),'eq.'+competition);const id=q.get('id').slice(3);return response([{id,club_id:club,competition_id:competition,label:id===home?'Red':'Blue'}])}
+   if(table==='match_events'){a.equal(q.get('fixture_id'),'eq.'+fixture);a.equal(q.get('voided_at'),'is.null');a.equal(q.get('select'),'id');a.equal(q.get('limit'),'1');return response(events)}
+  }
   unexpected++;throw Error('Unexpected transport');
  };
- const h=handler({get:k=>k==='GASBOLA_AI_EXECUTION_ENABLED'?'false':env.get(k)},mock);
+ const h=handler({get:k=>k==='GASBOLA_AI_EXECUTION_ENABLED'?'false':env.get(k)},mock),read=b=>h(req(b));
  const body={op:'contextPreview',task:'competition.preview',clubId:club,fixtureId:fixture};
- const read=async b=>await h(req(b));
- const first=await read(body);a.equal(first.status,200);const out=await first.json();a.equal(out.executionEnabled,false);a.equal(out.input.date,'2026-12-09');a.equal(out.input.time,'19:00');a.equal(out.input.home,'Red');a.doesNotMatch(JSON.stringify(out),/PRIVATE|SECRET PLAYER|0 : 0/);
+ const first=await read(body);a.equal(first.status,200);const out=await first.json();a.equal(out.executionEnabled,false);a.equal(out.input.date,'2026-12-09');a.equal(out.input.time,'19:00');a.equal(out.input.home,'Red');a.doesNotMatch(JSON.stringify(out),/0 : 0/);
  a.equal((await read({...body,task:'competition.report'})).status,400);
- rows.fixtures[0].clock_remaining_ms=800000;a.equal((await read(body)).status,400);rows.fixtures[0].status='FINISHED';
- rows.events=[{fixture_id:fixture,club_id:club,participant_id:player,event_type:'GOAL'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'OWN_GOAL'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'SAVE'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'GOAL',voided_at:'2026-12-09'}];
- const final=await read({...body,task:'competition.report'});a.equal(final.status,200);const report=await final.json();a.equal(report.input.score,'1 : 1');a.doesNotMatch(JSON.stringify(report),/PRIVATE|SECRET PLAYER/);
+ events=[{id:fixture}];a.equal((await read(body)).status,400);events=[];f.clock_remaining_ms=800000;a.equal((await read(body)).status,400);
+ f.status='FINISHED';f.home_score=1;f.away_score=2;a.equal((await read({...body,task:'competition.report'})).status,400);
+ f.finalized_at='2026-12-09T13:00:00Z';
+ for(const task of ['competition.report','media.bulletin','report.narrative']){const res=await read({...body,task});a.equal(res.status,200);const report=await res.json();a.equal(report.executionEnabled,false);a.match(JSON.stringify(report.input),/1 : 2/);a.match(JSON.stringify(report.input),/satu pertandingan/)}
  a.equal((await read(body)).status,400);a.equal((await read({...body,clubId:away})).status,403);a.equal((await read({...body,input:{score:'99'}})).status,400);
- rows.clubs[0].role='MEMBER';a.equal((await read({...body,task:'competition.report'})).status,403);rows.clubs[0].role='MATCH_ADMIN';rows.demo=true;a.equal((await read({...body,task:'competition.report'})).status,403);rows.demo=false;
- admin=false;a.equal((await read({...body,task:'competition.report'})).status,403);admin=true;revoked=true;a.equal((await read({...body,task:'competition.report'})).status,403);a.equal(unexpected,0);
+ role='MEMBER';a.equal((await read({...body,task:'competition.report'})).status,403);role='MATCH_ADMIN';kind='DEMO';a.equal((await read({...body,task:'competition.report'})).status,403);kind='REGULAR';
+ stale=true;reads=0;a.equal((await read({...body,task:'competition.report'})).status,400);stale=false;
+ revoked=true;memberReads=0;a.equal((await read({...body,task:'competition.report'})).status,403);revoked=false;
+ admin=false;a.equal((await read({...body,task:'competition.report'})).status,403);a.equal(unexpected,0);
 });
-
 
 test('finance and Open Mabar context preview uses only scoped reads with no execution',async()=>{
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');

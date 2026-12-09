@@ -116,16 +116,41 @@ export function handler(env,fetcher=fetch){
     }
     await admin();return json(projection);
    }
-   if(exact(body,['op','task','clubId','fixtureId'])&&body.op==='contextPreview'){
-    need(['competition.preview','competition.report'].includes(body.task)&&id(body.clubId)&&id(body.fixtureId));
-    const admin=await rpc('get_ai_gateway_control',{});
-    need(admin?.contract==='GASBOLA_AI_CONTROL_V1'&&admin.actor===user.id,'FORBIDDEN');
-    // The caller-scoped existing RPC is authoritative; no service-role bypass.
-    const rows=await rpc('get_original_workspace_rows',{});
-    const projection=previewCanonicalFixture({task:body.task,clubId:body.clubId,fixtureId:body.fixtureId},rows,user.id);
-    const fresh=await rpc('get_ai_gateway_control',{});
-    need(fresh?.contract==='GASBOLA_AI_CONTROL_V1'&&fresh.actor===user.id,'FORBIDDEN');
-    return json(projection);
+   if(body?.op==='contextPreview'&&['competition.preview','competition.report','media.bulletin','report.narrative'].includes(body.task)){
+    need(exact(body,['op','task','clubId','fixtureId'])&&id(body.clubId)&&id(body.fixtureId));
+    const admin=async()=>{const d=await rpc('get_ai_gateway_control',{});need(d?.contract==='GASBOLA_AI_CONTROL_V1'&&d.actor===user.id,'FORBIDDEN')};
+    await admin();
+    // Exact RLS reads with fixed projections. No full workspace, roster, notes or service role.
+    const read=async(table,select,filters,limit='2')=>{
+     const q=new URLSearchParams({select,limit,...filters});
+     const res=await call(PROJECT+'/rest/v1/'+table+'?'+q,{method:'GET',headers:userHeaders},16000);
+     need(res.status===200,'FORBIDDEN');const rows=JSON.parse(res.body);
+     need(Array.isArray(rows)&&rows.length<=Number(limit),'FORBIDDEN');return rows;
+    };
+    const one=async(...args)=>{const rows=await read(...args);need(rows.length===1,'FORBIDDEN');return rows[0]};
+    const clubFilter={id:'eq.'+body.clubId};
+    const membershipFilter={club_id:'eq.'+body.clubId,user_id:'eq.'+user.id};
+    const membershipFields='club_id,user_id,status,role';
+    const club=await one('clubs','id,status,workspace_kind',clubFilter);
+    const member=await one('club_memberships',membershipFields,membershipFilter);
+    need(club.id===body.clubId&&club.status==='APPROVED'&&club.workspace_kind==='REGULAR'&&member.club_id===body.clubId&&member.user_id===user.id&&member.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(member.role),'FORBIDDEN');
+    const fixtureFields='id,club_id,competition_id,home_team_id,away_team_id,starts_at,status,clock_remaining_ms,clock_end_at,home_score,away_score,finalized_at,revision';
+    const fixtureFilter={id:'eq.'+body.fixtureId,club_id:'eq.'+body.clubId};
+    const f=await one('match_fixtures',fixtureFields,fixtureFilter);
+    need(f.id===body.fixtureId&&f.club_id===body.clubId&&id(f.competition_id)&&id(f.home_team_id)&&id(f.away_team_id)&&f.home_team_id!==f.away_team_id&&Number.isSafeInteger(f.revision),'FORBIDDEN');
+    const competitionFilter={id:'eq.'+f.competition_id,club_id:'eq.'+body.clubId};
+    const c=await one('club_competitions','id,club_id,name,venue,duration_minutes,revision',competitionFilter);
+    const team=id=>one('competition_teams','id,club_id,competition_id,label',{id:'eq.'+id,club_id:'eq.'+body.clubId,competition_id:'eq.'+f.competition_id});
+    const home=await team(f.home_team_id),away=await team(f.away_team_id);
+    const events=body.task==='competition.preview'?await read('match_events','id',{club_id:'eq.'+body.clubId,competition_id:'eq.'+f.competition_id,fixture_id:'eq.'+f.id,voided_at:'is.null'},'1'):[];
+    // Reject changed fixture/competition during multi-read; recheck membership and admin before returning.
+    const fresh=await one('match_fixtures',fixtureFields,fixtureFilter);
+    const freshCompetition=await one('club_competitions','id,club_id,name,venue,duration_minutes,revision',competitionFilter);
+    const same=(a,b)=>Object.keys(a).length===Object.keys(b).length&&Object.keys(a).every(k=>a[k]===b[k]);
+    need(same(f,fresh)&&same(c,freshCompetition),'CONTEXT_OR_CONNECTOR_NOT_READY');
+    const current=await one('club_memberships',membershipFields,membershipFilter);
+    const projection=previewCanonicalFixture({task:body.task,clubId:body.clubId,fixtureId:body.fixtureId},club,current,f,c,home,away,events,user.id);
+    await admin();return json(projection);
    }
    if(exact(body,['op'])&&body.op==='providerCheck'){
     const control=await rpc('get_ai_gateway_control',{});
