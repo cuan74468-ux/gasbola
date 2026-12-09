@@ -1,0 +1,5 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),R=require('../assets/brand/recruitment.js');
+const m=(admission='OPEN',available=4,demo=false)=>({club:{name:'Klub A',admission,inviteCode:'PRIVATE-INVITE',rules:'internal'},available,demo,privateRoster:['private player']});
+test('recruitment brief supports open and invitation-only clubs without exposing private data',()=>{for(const mode of ['OPEN','INVITE']){const brief=R.aiBrief(m(mode));a.equal(R.admissionSummary(m(mode)).ready,true);a.deepEqual(Object.keys(brief).sort(),['criteria','positions','registration']);a.equal(brief.positions,'');a.match(brief.registration,/pengajuan wajib ditinjau/i);a.doesNotMatch(JSON.stringify(brief),/PRIVATE-INVITE|internal|private player/)}a.match(R.aiBrief(m('INVITE')).registration,/Hubungi pengurus/);a.match(R.aiBrief(m('OPEN')).registration,/Cari klub/)});
+test('closed full unknown and demo clubs never get a recruitment AI brief',()=>{for(const x of [m('CLOSED'),m('OPEN',0),m('INVITE',0),m('UNKNOWN'),m('OPEN',4,true)])a.equal(R.aiBrief(x),null);a.equal(R.admissionSummary(m('CLOSED')).label,'Pendaftaran ditutup')});
