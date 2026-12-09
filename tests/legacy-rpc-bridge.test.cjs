@@ -101,7 +101,7 @@ test('invite-only admission explicitly rotates a current owner code even when pr
 
 test('manual squad editor retains approved guest participant identity and rejects cross-competition teams or duplicates',()=>{
  const c=fixture(),club=c.club.id,comp=uuid(10),home=uuid(11),away=uuid(12),guest=uuid(13),participant=uuid(14),guestParticipant=uuid(15);
- c.competitions=[{id:comp,club_id:club,revision:8}];c.teams=[{id:home,club_id:club,competition_id:comp},{id:away,club_id:club,competition_id:comp},{id:uuid(16),club_id:club,competition_id:uuid(17)}];
+ c.competitions=[{id:comp,legacyId:comp,club_id:club,revision:8}];c.teams=[{id:home,legacyId:home,club_id:club,competition_id:comp},{id:away,legacyId:away,club_id:club,competition_id:comp},{id:uuid(16),legacyId:uuid(16),club_id:club,competition_id:uuid(17)}];
  c.participants=[{id:participant,club_id:club,competition_id:comp,team_id:home,player_id:uuid(3),is_replacement:false},{id:guestParticipant,club_id:club,competition_id:comp,team_id:away,player_id:null,guest_id:guest,is_replacement:false}];
  const body=cmd('competition.roster',{compId:comp,teams:[{id:home,playerIds:[guest]},{id:away,playerIds:[uuid(3)]}]});
  const x=compile(body,c);a.equal(x.name,'edit_club_competition_teams');a.equal(x.args.p_revision,8);a.deepEqual(x.args.p_teams,[{id:home,participant_ids:[guestParticipant]},{id:away,participant_ids:[participant]}]);
