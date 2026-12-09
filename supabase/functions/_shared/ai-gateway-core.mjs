@@ -26,39 +26,56 @@ export function prepare(raw,authority){
  const locked=S.compile(route.id,input);
  return Object.freeze({task:route.id,version:locked.version,clubId:raw.clubId,actor:authority.actor,input:Object.freeze(input),canonical:JSON.stringify({task:route.id,version:locked.version,clubId:raw.clubId,input}),provenance:'USER_BRIEF',reviewRequired:true});
 }
-// Read-only canonical fact projection. This does not admit a job or unlock a skill.
-export function previewCanonicalFixture(raw,rows,actor){
- need(exact(raw,['task','clubId','fixtureId'])&&['competition.preview','competition.report'].includes(raw.task)&&uuid(raw.clubId)&&uuid(raw.fixtureId)&&uuid(actor),'INVALID_INPUT');
- need(rows?.contract==='GASBOLA_ORIGINAL_ROWS_V1'&&rows.readOnly===true&&rows.userId===actor&&rows.demo===false&&['clubs','competitions','teams','fixtures','events','participants'].every(k=>Array.isArray(rows[k])),'FORBIDDEN');
- const one=(list,filter)=>{const matches=list.filter(filter);need(matches.length===1,'FORBIDDEN');return matches[0]};
- const club=one(rows.clubs,x=>x.id===raw.clubId);
- need(club.demo===false&&club.status==='APPROVED'&&club.member_status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(club.role),'FORBIDDEN');
- const f=one(rows.fixtures,x=>x.id===raw.fixtureId&&x.club_id===raw.clubId);
- const c=one(rows.competitions,x=>x.id===f.competition_id&&x.club_id===raw.clubId);
- need(uuid(f.home_team_id)&&uuid(f.away_team_id)&&f.home_team_id!==f.away_team_id,'FORBIDDEN');
- const team=id=>one(rows.teams,x=>x.id===id&&x.club_id===raw.clubId&&x.competition_id===c.id);
- const home=team(f.home_team_id).label,away=team(f.away_team_id).label;
+// Narrow fixture projection: use the persisted score written by finalize_match, never re-sum a workspace.
+export function previewCanonicalFixture(raw,club,membership,f,c,homeTeam,awayTeam,events,actor){
+ const tasks=['competition.preview','competition.report','media.bulletin','report.narrative'];
+ need(exact(raw,['task','clubId','fixtureId'])&&tasks.includes(raw.task)&&uuid(raw.clubId)&&uuid(raw.fixtureId)&&uuid(actor),'INVALID_INPUT');
+ need(club?.id===raw.clubId&&club.workspace_kind==='REGULAR'&&club.status==='APPROVED'&&membership?.club_id===raw.clubId&&membership.user_id===actor&&membership.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(membership.role),'FORBIDDEN');
+ need(f?.id===raw.fixtureId&&f.club_id===raw.clubId&&uuid(f.competition_id)&&c?.id===f.competition_id&&c.club_id===raw.clubId&&uuid(f.home_team_id)&&uuid(f.away_team_id)&&f.home_team_id!==f.away_team_id,'FORBIDDEN');
+ const validTeam=(t,id)=>t?.id===id&&t.club_id===raw.clubId&&t.competition_id===c.id;
+ need(validTeam(homeTeam,f.home_team_id)&&validTeam(awayTeam,f.away_team_id),'FORBIDDEN');
+ const home=homeTeam.label,away=awayTeam.label;
  need([home,away,c.venue,c.name].every(x=>typeof x==='string'&&x.trim().length>0),'INVALID_INPUT');
  const time=Date.parse(f.starts_at);need(typeof f.starts_at==='string'&&Number.isFinite(time),'INVALID_INPUT');
  const local=new Date(time+7*3600000).toISOString(),date=local.slice(0,10),hour=local.slice(11,16);
- const events=rows.events.filter(x=>x.fixture_id===f.id&&!x.voided_at);
  let input;
  if(raw.task==='competition.preview'){
-  need(f.status==='SCHEDULED'&&events.length===0&&!f.clock_end_at&&(f.clock_remaining_ms==null||Number.isSafeInteger(c.duration_minutes)&&c.duration_minutes>0&&f.clock_remaining_ms===c.duration_minutes*60000),'CONTEXT_OR_CONNECTOR_NOT_READY');
+  need(Array.isArray(events)&&events.length===0&&f.status==='SCHEDULED'&&!f.finalized_at&&!f.clock_end_at&&(f.clock_remaining_ms==null||Number.isSafeInteger(c.duration_minutes)&&c.duration_minutes>0&&f.clock_remaining_ms===c.duration_minutes*60000)&&(f.home_score==null||f.home_score===0)&&(f.away_score==null||f.away_score===0),'CONTEXT_OR_CONNECTOR_NOT_READY');
   input={home,away,date,time:hour,venue:c.venue,context:c.name};
  }else{
-  need(f.status==='FINISHED','CONTEXT_OR_CONNECTOR_NOT_READY');
-  let h=0,a=0;
-  for(const e of events){
-   need(e.club_id===raw.clubId&&['GOAL','OWN_GOAL','SAVE'].includes(e.event_type),'FORBIDDEN');
-   const player=one(rows.participants,x=>x.id===e.participant_id&&x.club_id===raw.clubId&&[f.home_team_id,f.away_team_id].includes(x.team_id));
-   if(e.event_type==='SAVE')continue;
-   if(e.event_type==='GOAL'?player.team_id===f.home_team_id:player.team_id===f.away_team_id)h++;else a++;
-  }
-  const score=h+' : '+a;
-  input={home,away,score,matchFacts:[c.name,date+' · '+hour+' WIB',c.venue,home+' '+score+' '+away,'Hasil akhir tercatat'].join('\n')};
+  const nat=x=>Number.isSafeInteger(x)&&x>=0;
+  need(f.status==='FINISHED'&&typeof f.finalized_at==='string'&&Number.isFinite(Date.parse(f.finalized_at))&&nat(f.home_score)&&nat(f.away_score)&&!f.clock_end_at,'CONTEXT_OR_CONNECTOR_NOT_READY');
+  const score=f.home_score+' : '+f.away_score;
+  const facts=[c.name,date+' · '+hour+' WIB',c.venue,home+' '+score+' '+away,'Hasil akhir tercatat; cakupan hanya satu pertandingan.'].join('\n');
+  if(raw.task==='competition.report')input={home,away,score,matchFacts:facts};
+  else if(raw.task==='media.bulletin')input={period:date+' (satu pertandingan)',events:c.name+' · '+c.venue,results:facts};
+  else input={period:date+' (satu pertandingan)',verifiedFacts:facts};
  }
- return {contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',task:raw.task,clubId:raw.clubId,fixtureId:raw.fixtureId,source:'CANONICAL_WORKSPACE',input:S.input(raw.task,input),reviewRequired:true,executionEnabled:false};
+ return {contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',task:raw.task,clubId:raw.clubId,fixtureId:raw.fixtureId,source:'CANONICAL_FIXTURE',input:S.input(raw.task,input),reviewRequired:true,executionEnabled:false};
+}
+// Finance uses the existing caller-authorized aggregate RPC, not raw journal entries.
+export function previewCanonicalFinance(raw,summary){
+ need(exact(raw,['task','clubId'])&&raw.task==='finance.summary'&&uuid(raw.clubId),'INVALID_INPUT');
+ need(summary?.scope==='CLUB'&&summary.cycleId===null&&summary.ownRecentDues===null,'FORBIDDEN');
+ const nat=x=>Number.isSafeInteger(x)&&x>=0;
+ need(['dueCount','invoiceIdr','paidIdr','unpaidIdr','freeCount'].every(k=>nat(summary[k]))&&summary.freeCount<=summary.dueCount&&summary.paidIdr+summary.unpaidIdr===summary.invoiceIdr,'INVALID_INPUT');
+ const c=summary.cash;
+ need(c&&nat(c.inIdr)&&nat(c.outIdr)&&Number.isSafeInteger(c.netIdr)&&c.netIdr===c.inIdr-c.outIdr&&summary.clubBalanceIdr===c.netIdr,'INVALID_INPUT');
+ const input=S.input(raw.task,{period:'Seluruh periode tercatat',verifiedTotals:[
+ 'Jumlah tagihan iuran: '+summary.dueCount,'Iuran ditagihkan: Rp'+summary.invoiceIdr,'Iuran lunas: Rp'+summary.paidIdr,'Iuran belum lunas: Rp'+summary.unpaidIdr,'Iuran bebas biaya: '+summary.freeCount,'Mutasi kas masuk: Rp'+c.inIdr,'Mutasi kas keluar: Rp'+c.outIdr,'Saldo kas klub: Rp'+c.netIdr,'Tagihan iuran bukan saldo kas. Mutasi jurnal termasuk koreksi. Tidak mencakup proyeksi bisnis atau invoice katalog.'
+ ].join('\n')});
+ return {contract:'GASBOLA_CANONICAL_FINANCE_CONTEXT_V1',task:raw.task,clubId:raw.clubId,source:'CANONICAL_FINANCE_SUMMARY',input,reviewRequired:true,executionEnabled:false};
+}
+// Narrow read of a single agenda and the caller's membership under existing RLS.
+export function previewCanonicalMabar(raw,club,membership,agenda,actor,now){
+ need(exact(raw,['task','clubId','agendaId'])&&raw.task==='agenda.mabar'&&uuid(raw.clubId)&&uuid(raw.agendaId)&&uuid(actor),'INVALID_INPUT');
+ need(club?.id===raw.clubId&&club.workspace_kind==='REGULAR'&&club.status==='APPROVED'&&membership?.club_id===raw.clubId&&membership.user_id===actor&&membership.status==='APPROVED'&&['OWNER','MATCH_ADMIN'].includes(membership.role)&&agenda?.id===raw.agendaId&&agenda.club_id===raw.clubId,'FORBIDDEN');
+ const at=Date.parse(agenda.starts_at);
+ need(Number.isFinite(at)&&Number.isFinite(now)&&at>=now&&agenda.status==='OPEN'&&!agenda.archived_at&&agenda.guest_open===true&&Number.isSafeInteger(agenda.guest_capacity)&&agenda.guest_capacity>0,'CONTEXT_OR_CONNECTOR_NOT_READY');
+ need(typeof agenda.venue==='string'&&agenda.venue.trim()&&typeof agenda.guest_cost_label==='string'&&agenda.guest_cost_label.trim(),'CONTEXT_OR_CONNECTOR_NOT_READY');
+ const local=new Date(at+7*3600000).toISOString();
+ const input=S.input(raw.task,{date:local.slice(0,10),time:local.slice(11,16)+' WIB',venue:agenda.venue,capacity:String(agenda.guest_capacity)+' orang (kapasitas total tamu, bukan slot tersisa)',fee:agenda.guest_cost_label,registration:'Ajukan keikutsertaan melalui Jadwal → Open Mabar GASBOLA. Pengajuan ditinjau pengurus; pembayaran dan keikutsertaan tidak otomatis terkonfirmasi.'});
+ return {contract:'GASBOLA_CANONICAL_MABAR_CONTEXT_V1',task:raw.task,clubId:raw.clubId,agendaId:raw.agendaId,source:'CANONICAL_AGENDA',input,reviewRequired:true,executionEnabled:false};
 }
 export async function digest(prepared){
  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(prepared.canonical));

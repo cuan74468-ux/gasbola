@@ -251,15 +251,38 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed'];
+  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
+  const contextTasks={
+   'competition.preview':{record:'fixtureId',fields:'home,away,date,time,venue,context',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
+   'competition.report':{record:'fixtureId',fields:'home,away,score,matchFacts',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
+   'media.bulletin':{record:'fixtureId',fields:'period,events,results',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
+   'report.narrative':{record:'fixtureId',fields:'period,verifiedFacts',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
+   'finance.summary':{record:null,fields:'period,verifiedTotals',contract:'GASBOLA_CANONICAL_FINANCE_CONTEXT_V1',source:'CANONICAL_FINANCE_SUMMARY'},
+   'agenda.mabar':{record:'agendaId',fields:'date,time,venue,capacity,fee,registration',contract:'GASBOLA_CANONICAL_MABAR_CONTEXT_V1',source:'CANONICAL_AGENDA'}
+  };
+  const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
+  const ctx=body.op==='contextPreview'&&Object.hasOwn(contextTasks,body.task)?contextTasks[body.task]:null;
+  if(body.op==='contextReadiness'&&!keys(body,'op'))throw Error('INVALID_INPUT');
+  if(body.op==='contextPreview'){
+   if(!ctx||!keys(body,'op,task,clubId'+(ctx.record?','+ctx.record:''))||!uuid(body.clubId)||ctx.record&&!uuid(body[ctx.record]))throw Error('INVALID_INPUT');
+   const roles=body.task==='finance.summary'?['OWNER','TREASURER']:['OWNER','MATCH_ADMIN'];
+   if(!scope.rows.clubs.some(c=>c.id===body.clubId&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&roles.includes(c.role)))throw Error('FORBIDDEN');
+  }
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
    if(typeof client.functions?.invoke!=='function')throw Error('AI_CATALOG_UNAVAILABLE');
    const result=await client.functions.invoke('ai-gateway',{body});
    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
    if(result?.error||!result?.data||typeof result.data!=='object')throw Error('AI_REQUEST_UNCERTAIN');
-   return {data:result.data};
+   const d=result.data;
+   if(body.op==='contextReadiness'){
+    if(!keys(d,'contract,actor,previewTasks,executionEnabled,reviewRequired')||d.contract!=='GASBOLA_CANONICAL_CONTEXT_READINESS_V1'||d.actor!==user.id||d.executionEnabled!==false||d.reviewRequired!==true||!Array.isArray(d.previewTasks)||new Set(d.previewTasks).size!==d.previewTasks.length||d.previewTasks.some(t=>!Object.hasOwn(contextTasks,t)))throw Error('INVALID_WORKSPACE_RESPONSE');
+   }
+   if(ctx){
+    if(!keys(d,'contract,task,clubId,source,input,reviewRequired,executionEnabled'+(ctx.record?','+ctx.record:''))||d.contract!==ctx.contract||d.task!==body.task||d.clubId!==body.clubId||d.source!==ctx.source||ctx.record&&d[ctx.record]!==body[ctx.record]||d.reviewRequired!==true||d.executionEnabled!==false||!keys(d.input,ctx.fields)||Object.values(d.input).some(v=>typeof v!=='string'||!v.trim()||v.length>800)||JSON.stringify(d.input).length>6000)throw Error('INVALID_WORKSPACE_RESPONSE');
+   }
+   return {data:d};
   });
  }
  async function aiProviderCheck(){
