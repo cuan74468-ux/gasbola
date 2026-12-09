@@ -138,3 +138,10 @@ test('substitution uses incoming identity without goals or assists',()=>{
  f.events.push({kind:'SUBSTITUTION',memberId:'a',incomingId:'c'});x=project(f);a.deepEqual([...x.active],['b','c']);a.deepEqual([...x.out],['a']);
  f.events.push({kind:'SUBSTITUTION',memberId:'c',incomingId:'a'});x=project(f);a.deepEqual([...x.active],['b','a']);a.deepEqual([...x.out],['c']);
  });
+
+ test('finalization requires both substitution players but does not infer appearances from bench cards',()=>{
+ const start=s.indexOf('function requiredPlayedEventIds('),end=s.indexOf('function substitutionPanel(',start);
+ const collect=vm.runInNewContext(s.slice(start,end)+';requiredPlayedEventIds');
+ const f={events:[{kind:'GOAL',memberId:'a',assistId:'b'},{kind:'SUBSTITUTION',memberId:'a',incomingId:'c'},{kind:'YELLOW_CARD',memberId:'bench'},{kind:'RED_CARD',memberId:'bench2'},{kind:'FOUL',memberId:'d'}]};
+ a.deepEqual([...collect(f,true)],['a','b','c','d']);a.deepEqual([...collect(f,false)],['a','b','c','bench','bench2','d']);
+ });
