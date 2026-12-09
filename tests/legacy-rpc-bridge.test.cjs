@@ -131,3 +131,25 @@ test('season resizing preserves retained team identities and refuses loss of sav
  a.throws(()=>compile(cmd('plan.formationClear',{seasonId:'season-old',teamId:'T3',reason:'Repeat clear'}),c),/DRAFT_NOT_FOUND/);
  const grow={...p,leaguePlan:{...q,n:4,count:6},preparation:{playersPerTeam:5,teams:[...s.team_preparation.teams,{label:'Yellow',color:'#ffff00'}]}};a.equal(compile(grow,c).args.p_teams,4);
 });
+
+test('manual season fixtures reuse canonical plan RPC and preserve explicit schedule for generation',()=>{
+ const c=fixture(),s={id:uuid(20),legacyId:'season-old',club_id:uuid(2),revision:22,name:'Liga',plan_teams:3,plan_duration_minutes:15,plan_match_count:3,plan_format:'LEAGUE_TABLE',plan_legs:1,plan_days:[{date:'2027-01-02',time:'19:00'}],plan_venue:'Pitch',team_preparation:null};c.seasons=[s];
+ const days=[{date:'2027-01-02',time:'19:00',matches:[[2,3,'19:00'],[1,3,'19:35'],[1,2,'20:20']]}],body=cmd('season.fixturePlan',{seasonId:'season-old',count:3,days}),saved=compile(body,c);
+ a.equal(saved.name,'save_club_season_plan');a.equal(saved.args.p_revision,22);a.deepEqual(saved.args.p_days,days);
+ a.throws(()=>compile({...body,count:2},c));a.throws(()=>compile({...body,days:[{...days[0],matches:[[1,1,'19:00'],...days[0].matches.slice(1)]}]},c));
+ s.plan_days=days;const gen=compile(cmd('competition.create',{seasonId:'season-old',n:3,duration:15,count:3,format:'LEAGUE_TABLE',legs:1,days,venue:'Pitch'}),c);a.equal(gen.name,'generate_club_competition');
+ a.throws(()=>compile(cmd('competition.create',{seasonId:'season-old',n:3,duration:15,count:3,format:'LEAGUE_TABLE',legs:1,days:[{date:'2027-01-02',time:'19:00'}],venue:'Pitch'}),c),/PLAN_MISMATCH/);
+ const reset=compile({...body,days:[{date:'2027-01-02',time:'19:00',resetMatches:true}]},c);a.equal(reset.args.p_days[0].resetMatches,true);
+});
+
+test('manual agenda fixtures preserve canonical preparation and use existing journal RPC',()=>{
+ const c=fixture(),a0={id:uuid(20),legacyId:'agenda-old',club_id:uuid(2),revision:22,plan_teams:3,plan_duration_minutes:15,plan_match_count:3,plan_format:'TROFEO',plan_legs:1,team_preparation:{playersPerTeam:5,teams:[{label:'Merah',color:'#ff0000'},{label:'Biru',color:'#0000ff'},{label:'Hijau',color:'#00ff00'}]}};
+ c.agendas=[a0];const matches=[[2,3,'19:00'],[1,3,'19:35'],[1,2,'20:20']],p=cmd('day.fixturePlan',{dayId:'agenda-old',count:3,matches});
+ const saved=compile(p,c);a.equal(saved.name,'save_club_agenda_plan');a.equal(saved.args.p_expected_revision,22);a.deepEqual(saved.args.p_preparation,{...a0.team_preparation,matches});
+ a.throws(()=>compile({...p,count:2},c));a.throws(()=>compile({...p,matches:[[1,1,'19:00'],...matches.slice(1)]},c));
+ a0.team_preparation={...a0.team_preparation,matches};
+ const reset=compile(cmd('day.fixturePlan',{dayId:'agenda-old',count:3,resetMatches:true}),c);a.equal(reset.args.p_preparation.resetMatches,true);
+ const edited=compile(cmd('plan.configure',{dayId:'agenda-old',preparation:{playersPerTeam:5,teams:a0.team_preparation.teams}}),c);a.deepEqual(edited.args.p_preparation.matches,matches);
+});
+
+test('discipline maps through existing canonical match journal without assist',()=>{const c=fixture();c.competitions=[{id:uuid(10),legacyId:'comp',club_id:uuid(2),revision:11}];c.fixtures=[{id:uuid(11),legacyId:'fixture',club_id:uuid(2),competition_id:uuid(10),revision:14}];c.participants=[{id:uuid(12),club_id:uuid(2),competition_id:uuid(10),player_id:uuid(3)}];c.fixtureParticipants=[{club_id:uuid(2),competition_id:uuid(10),fixture_id:uuid(11),participant_id:uuid(12)}];for(const kind of ['YELLOW_CARD','RED_CARD','FOUL']){const event={kind,memberId:uuid(3),assistId:'',minute:1,note:''};const x=compile(cmd('match.event',{compId:'comp',fixtureId:'fixture',event}),c);a.equal(x.args.p_kind,kind);a.equal(x.args.p_assist,null);a.throws(()=>compile(cmd('match.event',{compId:'comp',fixtureId:'fixture',event:{...event,assistId:uuid(99)}}),c));}});
