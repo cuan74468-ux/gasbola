@@ -149,6 +149,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const journalBio=journalEnabled()&&config.originalPlayerBioCandidate===true&&payload?.action==='profile.bio';
   const journalSocial=journalEnabled()&&config.originalSocialCandidate===true&&['profile.social','club.social'].includes(payload?.action);
   if(!directInvite&&!journalFinance&&!journalGuest&&!journalSettings&&!journalBio&&!journalSocial&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
+  if((['match.event','match.edit'].includes(payload?.action)&&payload?.event?.kind==='DISMISSAL_REPLACEMENT'||payload?.action==='match.starters'&&payload?.lineup?.dismissalReplacement!==undefined)&&(!journalEnabled()||config.originalDismissalReplacementCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(['match.event','match.edit'].includes(payload?.action)&&payload?.event?.kind==='SUBSTITUTION'&&(!journalEnabled()||config.originalLiveSubstitutionCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(['match.event','match.edit'].includes(payload?.action)&&['YELLOW_CARD','RED_CARD','FOUL'].includes(payload?.event?.kind)&&(!journalEnabled()||config.originalDisciplineCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(['season.fixturePlan','day.fixturePlan'].includes(payload?.action)&&(!journalEnabled()||config.originalManualSeasonFixturesCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
