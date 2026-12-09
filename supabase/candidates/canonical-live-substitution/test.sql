@@ -75,7 +75,7 @@ begin
  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_played',to_jsonb(played));
  perform public.matchday_recovery_reserve('finalize_club_match',args);
  if public.matchday_recovery_execute('finalize_club_match',args)->>'status'<>'COMMITTED' then raise exception 'SUB_FINISH_FAILED';end if;
- if not exists(select 1 from public.match_fixtures where id=f1 and home_score+away_score=1) or (select count(*) from public.fixture_participants where fixture_id=f1 and participant_id in(h,incoming) and played)<>2 then raise exception 'SUB_FINAL_HISTORY_WRONG';end if;
+ if not exists(select 1 from public.match_fixtures where id=f1 and home_score+away_score=1) or (select count(*) from public.fixture_participants fp where fp.fixture_id=f1 and fp.participant_id in(h,incoming) and fp.played)<>2 then raise exception 'SUB_FINAL_HISTORY_WRONG';end if;
 end $$;
 reset role;
 select 'CANONICAL_LIVE_SUBSTITUTION_PASS';
