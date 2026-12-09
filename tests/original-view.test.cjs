@@ -20,3 +20,20 @@ test('regular pilot accounts use capability flags independent of account identit
  for(const flag of ['originalOnboarding','originalFinance','originalInvite','canonicalMediaWrite','canonicalBusinessDraftWrite','integrationControl','aiGatewayControl','jerseyAssets'])a.equal(demo.features[flag],false,flag);
  for(const flag of ['creatorDrafts','media','matchdayV2','clubOps','clubProfileSetup','localCreative','clubPlayerIdentity'])a.equal(first.features[flag],demo.features[flag],flag);
 });
+
+test('canonical fixture projection exposes full idle timer as editable candidate, but includes voided events and final history',()=>{
+ const d=base(),club='c',comp='comp',h='h',away='a',fixture='fixture';
+ d.clubs=[{id:club,name:'Test',demo:false,status:'APPROVED',role:'OWNER',member_status:'APPROVED'}];
+ d.competitions=[{id:comp,club_id:club,name:'Liga',venue:'Pitch',duration_minutes:15,format:'CUSTOM'}];
+ d.teams=[{id:h,club_id:club,competition_id:comp,label:'Red',team_slot:1},{id:away,club_id:club,competition_id:comp,label:'Blue',team_slot:2}];
+ const f={id:fixture,club_id:club,competition_id:comp,fixture_number:7,starts_at:'2027-01-01T12:00:00Z',home_team_id:h,away_team_id:away,status:'SCHEDULED',clock_remaining_ms:900000,clock_end_at:null,home_score:0,away_score:0,finalized_at:null};
+ d.fixtures=[f];const cfg={originalAtomicEditCandidate:true,originalServerRecoveryCandidate:true};
+ const view=()=>project(d,{id:'u'},F),row=()=>view().comps[0].fixtures[0];
+ a.equal(row().number,7);a.equal(row().schedulePristine,true);a.deepEqual(row().clock,{left:900000,end:0});
+ a.equal(applyCapabilities(view(),d,cfg,true).features.fixtureRemoval,true);
+ a.notEqual(applyCapabilities(view(),d,cfg,false).features.fixtureRemoval,true);
+ a.notEqual(applyCapabilities(view(),d,{},true).features.fixtureRemoval,true);
+ d.events=[{club_id:club,fixture_id:fixture,voided_at:'2026-12-09T00:00:00Z'}];a.equal(row().schedulePristine,false);a.equal(row().events.length,0);
+ d.events=[];f.clock_remaining_ms=899000;a.equal(row().schedulePristine,false);
+ f.clock_remaining_ms=900000;f.finalized_at='2026-12-09T00:00:00Z';a.equal(row().schedulePristine,false);
+});
