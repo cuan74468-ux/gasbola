@@ -129,3 +129,12 @@ test('substitution uses incoming identity without goals or assists',()=>{
  const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['out','in'],events:[{kind:'SUBSTITUTION',memberId:'out',incomingId:'in',assistId:null,teamId:'A'}]};
  a.deepEqual(F.score(f),{home:0,away:0});for(const id of ['out','in']){const x=F.stats([{fixtures:[f]}],id);a.equal(x.main,1);a.equal(x.assists,0);a.equal(x.goals,0)}
 });
+
+ test('recorded substitution projection distinguishes unknown, known playing and substituted out',()=>{
+ const start=s.indexOf('function recordedPlayingState('),end=s.indexOf('function substitutionPanel(',start);
+ const project=vm.runInNewContext(s.slice(start,end)+';recordedPlayingState');
+ const f={events:[{kind:'GOAL',memberId:'a',assistId:'b'},{kind:'YELLOW_CARD',memberId:'bench'}]};
+ let x=project(f);a.deepEqual([...x.active],['a','b']);a.equal(x.active.has('bench'),false);a.equal(x.out.size,0);
+ f.events.push({kind:'SUBSTITUTION',memberId:'a',incomingId:'c'});x=project(f);a.deepEqual([...x.active],['b','c']);a.deepEqual([...x.out],['a']);
+ f.events.push({kind:'SUBSTITUTION',memberId:'c',incomingId:'a'});x=project(f);a.deepEqual([...x.active],['b','a']);a.deepEqual([...x.out],['c']);
+ });
