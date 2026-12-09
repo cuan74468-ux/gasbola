@@ -124,3 +124,24 @@ test('formation eligibility excludes only suspended players of this fixture and 
  a.deepEqual(Array.from(pick(f,'A'),p=>p.id),['q']);a.deepEqual(Array.from(pick(f,'B'),p=>p.id),['r']);
  a.deepEqual(Array.from(pick({...f,formationEligibleOnly:false},'A'),p=>p.id),['p','q']);a.deepEqual(Array.from(pick({fixtureLineup:[]},'A')),[]);
 });
+
+test('substitution uses incoming identity without goals or assists',()=>{
+ const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['out','in'],events:[{kind:'SUBSTITUTION',memberId:'out',incomingId:'in',assistId:null,teamId:'A'}]};
+ a.deepEqual(F.score(f),{home:0,away:0});for(const id of ['out','in']){const x=F.stats([{fixtures:[f]}],id);a.equal(x.main,1);a.equal(x.assists,0);a.equal(x.goals,0)}
+});
+
+ test('recorded substitution projection distinguishes unknown, known playing and substituted out',()=>{
+ const start=s.indexOf('function recordedPlayingState('),end=s.indexOf('function substitutionPanel(',start);
+ const project=vm.runInNewContext(s.slice(start,end)+';recordedPlayingState');
+ const f={events:[{kind:'GOAL',memberId:'a',assistId:'b'},{kind:'YELLOW_CARD',memberId:'bench'}]};
+ let x=project(f);a.deepEqual([...x.active],['a','b']);a.equal(x.active.has('bench'),false);a.equal(x.out.size,0);
+ f.events.push({kind:'SUBSTITUTION',memberId:'a',incomingId:'c'});x=project(f);a.deepEqual([...x.active],['b','c']);a.deepEqual([...x.out],['a']);
+ f.events.push({kind:'SUBSTITUTION',memberId:'c',incomingId:'a'});x=project(f);a.deepEqual([...x.active],['b','a']);a.deepEqual([...x.out],['c']);
+ });
+
+ test('finalization requires both substitution players but does not infer appearances from bench cards',()=>{
+ const start=s.indexOf('function requiredPlayedEventIds('),end=s.indexOf('function substitutionPanel(',start);
+ const collect=vm.runInNewContext(s.slice(start,end)+';requiredPlayedEventIds');
+ const f={events:[{kind:'GOAL',memberId:'a',assistId:'b'},{kind:'SUBSTITUTION',memberId:'a',incomingId:'c'},{kind:'YELLOW_CARD',memberId:'bench'},{kind:'RED_CARD',memberId:'bench2'},{kind:'FOUL',memberId:'d'}]};
+ a.deepEqual([...collect(f,true)],['a','b','c','d']);a.deepEqual([...collect(f,false)],['a','b','c','bench','bench2','d']);
+ });
