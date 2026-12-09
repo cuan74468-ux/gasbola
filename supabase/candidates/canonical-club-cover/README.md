@@ -1,0 +1,6 @@
+# Canonical club cover — candidate, not installed
+
+Reuse private gasbola-media; object key cover/<regular-approved-club-uuid>/profile.webp. Approved members read; only approved Owner writes; real active auth session checked through existing actor helper. Anonymous, demo, unrelated, invalid paths denied. Existing jersey and legacy scopes unchanged. No public read, no signed URL generation, no automatic publication.
+
+CI: apply/test/rollback/reapply/test/rollback on isolated PostgreSQL; tests simulate metadata rows, not Storage API byte upload. Before production: compare exact live media policies and actor helper to approved baseline, verify private bucket and zero conflicting paths, inspect effective grants; obtain explicit approval and migration history filename via Supabase CLI. Frontend integration must separately validate image, cap dimensions and bytes, re-read saved bytes, prevent stale scope updates, and offer retry/fallback. No banner UI activation until actual Storage API UAT. Public cover publication is a separate explicit privacy contract. Rollback removes only new access; do not delete physical objects via SQL. Existing jersey policy allows authorized owners to manage their own objects; raw Storage move/rename semantics within multiple authorized paths are not made immutable by this candidate. No AI or payment.
+
