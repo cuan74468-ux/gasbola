@@ -78,3 +78,5 @@ Audit of active renderer: empty account displayed inactive club, missing agenda,
 
 
 Home follow-up: founder-only empty club uses productive tasks instead of attendance/season/financial placeholders; season selection no longer treats closed registration as inactive; quick draw reuses agendaCanDraw; header bell displays an in-app activity digest derived from already-scoped agenda, season, own dues and Owner pending membership, not unread or push notifications. No new fetch, grants, writes, billing or cross-club exposure. CI previous head passed but revised head requires fresh acceptance.
+
+Home release follow-up: within active/upcoming season groups, prefer registration actually open today (flag plus registration window), then start date and stable ID. Preserve closed-registration seasons, exclude archived/cancelled/ended rows, and cover overlap, future, expired, closed-only and deterministic tie cases in a targeted unit regression. No database, payment or AI changes. New head CI and real-account UAT remain required.
