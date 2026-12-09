@@ -45,3 +45,23 @@ test('official canonical formation stays default off and cannot enable read-only
  a.equal(applyCapabilities(v,d,cfg,false).features.canonicalOfficialFormation,false);
  a.equal(applyCapabilities({...v,demo:true},{...d,demo:true},cfg,true).features.canonicalOfficialFormation,false);
 });
+
+test('fixture formation is default-off, never enables demo, and does not reconstruct historical coordinates',()=>{
+ const d=base(),club='c',comp='comp',h='h',away='a',fixture='fixture';
+ d.clubs=[{id:club,name:'Test',demo:false,status:'APPROVED',role:'OWNER',member_status:'APPROVED'}];
+ d.competitions=[{id:comp,club_id:club,name:'Liga',venue:'Pitch',duration_minutes:15,format:'CUSTOM'}];
+ d.teams=[{id:h,club_id:club,competition_id:comp,label:'Red',team_slot:1},{id:away,club_id:club,competition_id:comp,label:'Blue',team_slot:2}];
+ d.participants=[{id:'part',club_id:club,competition_id:comp,team_id:h,player_id:'p',display_name:'Player',position:'FW',formation_x:20,formation_y:50,is_replacement:false}];
+ d.fixtures=[{id:fixture,club_id:club,competition_id:comp,fixture_number:1,starts_at:'2027-01-01T12:00:00Z',home_team_id:h,away_team_id:away,status:'FINISHED'}];
+ d.fixtureParticipants=[{club_id:club,competition_id:comp,fixture_id:fixture,participant_id:'part',played:true,formation_x:null,formation_y:null}];
+ const projectView=()=>project(d,{id:'u'},F),lineup=()=>projectView().comps[0].fixtures[0].fixtureLineup;
+ a.equal(lineup()[0].played,true);a.equal(lineup()[0].name,'Player');a.equal(lineup()[0].x,undefined);
+ d.fixtureParticipants[0].formation_x=42;d.fixtureParticipants[0].formation_y=75;a.equal(lineup()[0].x,42);a.equal(lineup()[0].y,75);
+ const view=projectView(),cfg={originalFixtureFormationCandidate:true,originalServerRecoveryCandidate:true};
+ a.equal(applyCapabilities(view,d,{},true).features.canonicalFixtureFormation,false);a.equal(applyCapabilities(view,d,cfg,true).features.canonicalFixtureFormation,true);a.equal(applyCapabilities(view,d,cfg,false).features.canonicalFixtureFormation,false);a.equal(applyCapabilities({...view,demo:true},{...d,demo:true},cfg,true).features.canonicalFixtureFormation,false);
+});
+
+test('discipline policy capability is independently default off and cannot enable read-only or demo',()=>{
+ const d=base(),view=project(d,{id:'u'},F),cfg={originalDisciplinePolicyCandidate:true,originalServerRecoveryCandidate:true};
+ a.equal(applyCapabilities(view,d,{},true).features.canonicalDisciplinePolicy,false);a.equal(applyCapabilities(view,d,cfg,true).features.canonicalDisciplinePolicy,true);a.equal(applyCapabilities(view,d,cfg,false).features.canonicalDisciplinePolicy,false);a.equal(applyCapabilities({...view,demo:true},{...d,demo:true},cfg,true).features.canonicalDisciplinePolicy,false);
+});
