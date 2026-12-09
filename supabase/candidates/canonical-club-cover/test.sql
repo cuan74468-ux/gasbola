@@ -40,18 +40,18 @@ do $$ begin if exists(select 1 from storage.objects where bucket_id='gasbola-med
 reset role;
 -- Resolve private-schema function OID under the privileged test harness,
 -- not under anon (which intentionally lacks schema USAGE).
-do $ declare f oid:=to_regprocedure('gasbola_private.club_cover_object_allowed(text,boolean)');begin
+do $cover_acl$ declare f oid:=to_regprocedure('gasbola_private.club_cover_object_allowed(text,boolean)');begin
  if f is null or has_function_privilege('anon',f,'EXECUTE') or has_schema_privilege('anon','gasbola_private','USAGE') then raise exception 'ANON_GRANTS';end if;
  if not has_function_privilege('authenticated',f,'EXECUTE') then raise exception 'AUTHENTICATED_GRANT_MISSING';end if;
-end $;
+end $cover_acl$;
 set local role anon;
-do $ declare k text:='cover/39700000-0000-4000-8000-000000000001/profile.webp';n integer;begin
+do $cover_acl$ declare k text:='cover/39700000-0000-4000-8000-000000000001/profile.webp';n integer;begin
  if exists(select 1 from storage.objects where bucket_id='gasbola-media') then raise exception 'ANON_READ';end if;
  begin perform gasbola_private.club_cover_object_allowed(k,false);raise exception 'ANON_FUNCTION_EXECUTION';exception when insufficient_privilege then null;end;
  begin insert into storage.objects(bucket_id,name,owner_id) values('gasbola-media','cover/39700000-0000-4000-8000-000000000002/profile.webp',null);raise exception 'ANON_INSERT';exception when insufficient_privilege then null;end;
  update storage.objects set metadata='{}' where bucket_id='gasbola-media' and name=k;get diagnostics n=row_count;if n<>0 then raise exception 'ANON_UPDATE';end if;
  delete from storage.objects where bucket_id='gasbola-media' and name=k;get diagnostics n=row_count;if n<>0 then raise exception 'ANON_DELETE';end if;
-end $;
+end $cover_acl$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','19700000-0000-4000-8000-000000000001',true);
