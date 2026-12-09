@@ -1,5 +1,5 @@
 /* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
-import {prepare,digest,executeText,publicCatalog,buildRequest} from './ai-gateway-core.mjs';
+import {prepare,digest,executeText,publicCatalog,buildRequest,previewCanonicalFixture} from './ai-gateway-core.mjs';
 import {mediaOperation} from './ai-media-http.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
@@ -88,6 +88,17 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='mediaControl'){
     const d=await rpc('get_ai_media_control',{});need(d?.contract==='GASBOLA_MEDIA_CONTROL_V1'&&d.actor===user.id&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
+   }
+   if(exact(body,['op','task','clubId','fixtureId'])&&body.op==='contextPreview'){
+    need(['competition.preview','competition.report'].includes(body.task)&&id(body.clubId)&&id(body.fixtureId));
+    const admin=await rpc('get_ai_gateway_control',{});
+    need(admin?.contract==='GASBOLA_AI_CONTROL_V1'&&admin.actor===user.id,'FORBIDDEN');
+    // The caller-scoped existing RPC is authoritative; no service-role bypass.
+    const rows=await rpc('get_original_workspace_rows',{});
+    const projection=previewCanonicalFixture({task:body.task,clubId:body.clubId,fixtureId:body.fixtureId},rows,user.id);
+    const fresh=await rpc('get_ai_gateway_control',{});
+    need(fresh?.contract==='GASBOLA_AI_CONTROL_V1'&&fresh.actor===user.id,'FORBIDDEN');
+    return json(projection);
    }
    if(exact(body,['op'])&&body.op==='providerCheck'){
     const control=await rpc('get_ai_gateway_control',{});

@@ -80,3 +80,29 @@ test('AIport catalog setup works with execution off and fails closed on bad cred
  key='';a.deepEqual(await (await h(req({op:'providerCheck'}))).json(),{error:'AI_CREDENTIAL_NOT_READY',automaticRetry:false});a.equal(catalogCalls,1);
  key='aip_live_TEST_NOT_A_KEY';revoke=true;const denied=await h(req({op:'providerCheck'}));a.equal(denied.status,403);a.deepEqual(await denied.json(),{error:'FORBIDDEN',automaticRetry:false});a.equal(catalogCalls,2);a.equal(unexpected,0);
 });
+
+
+test('canonical fixture context preview is read-only, admin and club scoped, and never calls provider or reserve',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ const club='39800000-0000-4000-8000-000000000001',competition='39800000-0000-4000-8000-000000000002',fixture='39800000-0000-4000-8000-000000000003',home='39800000-0000-4000-8000-000000000004',away='39800000-0000-4000-8000-000000000005',player='39800000-0000-4000-8000-000000000006';
+ let admin=true,revoked=false,unexpected=0;
+ const rows={contract:'GASBOLA_ORIGINAL_ROWS_V1',readOnly:true,userId:actor,demo:false,clubs:[{id:club,demo:false,status:'APPROVED',member_status:'APPROVED',role:'OWNER',inviteCode:'PRIVATE'}],competitions:[{id:competition,club_id:club,name:'Liga',venue:'Pitch',duration_minutes:15}],teams:[{id:home,club_id:club,competition_id:competition,label:'Red'},{id:away,club_id:club,competition_id:competition,label:'Blue'}],fixtures:[{id:fixture,club_id:club,competition_id:competition,home_team_id:home,away_team_id:away,starts_at:'2026-12-09T12:00:00Z',status:'SCHEDULED',clock_remaining_ms:900000}],participants:[{id:player,club_id:club,team_id:home,display_name:'SECRET PLAYER'}],events:[]};
+ const mock=async(url,opt)=>{
+  a.equal(opt.headers.Authorization,'Bearer mock.valid.token');
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);
+  if(url===project+'/rest/v1/rpc/get_original_workspace_rows'){if(revoked)admin=false;return response(rows)}
+  unexpected++;throw Error('Unexpected transport');
+ };
+ const h=handler({get:k=>k==='GASBOLA_AI_EXECUTION_ENABLED'?'false':env.get(k)},mock);
+ const body={op:'contextPreview',task:'competition.preview',clubId:club,fixtureId:fixture};
+ const read=async b=>await h(req(b));
+ const first=await read(body);a.equal(first.status,200);const out=await first.json();a.equal(out.executionEnabled,false);a.equal(out.input.date,'2026-12-09');a.equal(out.input.time,'19:00');a.equal(out.input.home,'Red');a.doesNotMatch(JSON.stringify(out),/PRIVATE|SECRET PLAYER|0 : 0/);
+ a.equal((await read({...body,task:'competition.report'})).status,400);
+ rows.fixtures[0].clock_remaining_ms=800000;a.equal((await read(body)).status,400);rows.fixtures[0].status='FINISHED';
+ rows.events=[{fixture_id:fixture,club_id:club,participant_id:player,event_type:'GOAL'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'OWN_GOAL'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'SAVE'},{fixture_id:fixture,club_id:club,participant_id:player,event_type:'GOAL',voided_at:'2026-12-09'}];
+ const final=await read({...body,task:'competition.report'});a.equal(final.status,200);const report=await final.json();a.equal(report.input.score,'1 : 1');a.doesNotMatch(JSON.stringify(report),/PRIVATE|SECRET PLAYER/);
+ a.equal((await read(body)).status,400);a.equal((await read({...body,clubId:away})).status,403);a.equal((await read({...body,input:{score:'99'}})).status,400);
+ rows.clubs[0].role='MEMBER';a.equal((await read({...body,task:'competition.report'})).status,403);rows.clubs[0].role='MATCH_ADMIN';rows.demo=true;a.equal((await read({...body,task:'competition.report'})).status,403);rows.demo=false;
+ admin=false;a.equal((await read({...body,task:'competition.report'})).status,403);admin=true;revoked=true;a.equal((await read({...body,task:'competition.report'})).status,403);a.equal(unexpected,0);
+});
