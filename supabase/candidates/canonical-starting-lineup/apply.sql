@@ -58,6 +58,46 @@ BEGIN
  RETURN (SELECT array_agg(v ORDER BY v) FROM unnest(appeared) v);
 END $fn$;
 REVOKE ALL ON FUNCTION gasbola_private.validate_fixture_live_lineup(uuid,uuid,uuid) FROM PUBLIC,anon,authenticated;
+-- Preserve both configured and locked fixture identity; an unused draft can be explicitly cleared.
+CREATE FUNCTION gasbola_private.guard_starting_lineup_fixture() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $guard$
+BEGIN
+ IF TG_OP='DELETE' THEN
+  IF OLD.starting_lineup IS NOT NULL THEN RAISE EXCEPTION 'STARTING_LINEUP_ROSTER_LOCKED' USING errcode='55000'; END IF;
+  RETURN OLD;
+ END IF;
+ IF OLD.starting_lineup IS NOT NULL AND (NEW.id,NEW.club_id,NEW.competition_id,NEW.home_team_id,NEW.away_team_id) IS DISTINCT FROM (OLD.id,OLD.club_id,OLD.competition_id,OLD.home_team_id,OLD.away_team_id) THEN RAISE EXCEPTION 'STARTING_LINEUP_ROSTER_LOCKED' USING errcode='55000'; END IF;
+ IF OLD.lineup_locked_at IS NOT NULL AND (NEW.starting_lineup,NEW.lineup_locked_at) IS DISTINCT FROM (OLD.starting_lineup,OLD.lineup_locked_at) THEN RAISE EXCEPTION 'STARTING_LINEUP_LOCKED' USING errcode='55000'; END IF;
+ RETURN NEW;
+END $guard$;
+REVOKE ALL ON FUNCTION gasbola_private.guard_starting_lineup_fixture() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER guard_starting_lineup_fixture BEFORE UPDATE OR DELETE ON public.match_fixtures FOR EACH ROW EXECUTE FUNCTION gasbola_private.guard_starting_lineup_fixture();
+CREATE FUNCTION gasbola_private.guard_starting_lineup_roster() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $guard$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.club_id,NEW.competition_id,NEW.fixture_id,NEW.participant_id) IS NOT DISTINCT FROM (OLD.club_id,OLD.competition_id,OLD.fixture_id,OLD.participant_id) THEN RETURN NEW; END IF;
+ END IF;
+ IF TG_OP<>'INSERT' THEN
+  IF EXISTS(SELECT 1 FROM public.match_fixtures f WHERE (f.club_id,f.competition_id,f.id)=(OLD.club_id,OLD.competition_id,OLD.fixture_id) AND f.starting_lineup IS NOT NULL) THEN RAISE EXCEPTION 'STARTING_LINEUP_ROSTER_LOCKED' USING errcode='55000'; END IF;
+ END IF;
+ IF TG_OP<>'DELETE' THEN
+  IF EXISTS(SELECT 1 FROM public.match_fixtures f WHERE (f.club_id,f.competition_id,f.id)=(NEW.club_id,NEW.competition_id,NEW.fixture_id) AND f.starting_lineup IS NOT NULL) THEN RAISE EXCEPTION 'STARTING_LINEUP_ROSTER_LOCKED' USING errcode='55000'; END IF;
+  RETURN NEW;
+ END IF;
+ RETURN OLD;
+END $guard$;
+REVOKE ALL ON FUNCTION gasbola_private.guard_starting_lineup_roster() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER guard_starting_lineup_roster BEFORE INSERT OR UPDATE OF club_id,competition_id,fixture_id,participant_id OR DELETE ON public.fixture_participants FOR EACH ROW EXECUTE FUNCTION gasbola_private.guard_starting_lineup_roster();
+CREATE FUNCTION gasbola_private.guard_starting_lineup_participant() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $guard$
+BEGIN
+ IF TG_OP='UPDATE' THEN
+  IF (NEW.id,NEW.club_id,NEW.competition_id,NEW.team_id,NEW.player_id,NEW.guest_id,NEW.is_replacement) IS NOT DISTINCT FROM (OLD.id,OLD.club_id,OLD.competition_id,OLD.team_id,OLD.player_id,OLD.guest_id,OLD.is_replacement) THEN RETURN NEW; END IF;
+ END IF;
+ IF EXISTS(SELECT 1 FROM public.fixture_participants fp JOIN public.match_fixtures f ON (f.club_id,f.competition_id,f.id)=(fp.club_id,fp.competition_id,fp.fixture_id) WHERE (fp.club_id,fp.competition_id,fp.participant_id)=(OLD.club_id,OLD.competition_id,OLD.id) AND f.starting_lineup IS NOT NULL) THEN RAISE EXCEPTION 'STARTING_LINEUP_ROSTER_LOCKED' USING errcode='55000'; END IF;
+ IF TG_OP='DELETE' THEN RETURN OLD; END IF;
+ RETURN NEW;
+END $guard$;
+REVOKE ALL ON FUNCTION gasbola_private.guard_starting_lineup_participant() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER guard_starting_lineup_participant BEFORE UPDATE OF id,club_id,competition_id,team_id,player_id,guest_id,is_replacement OR DELETE ON public.competition_participants FOR EACH ROW EXECUTE FUNCTION gasbola_private.guard_starting_lineup_participant();
 DO $migration$ DECLARE def text; BEGIN
  SELECT pg_get_functiondef(oid) INTO STRICT def FROM pg_proc WHERE oid='gasbola_private.edit_competition_teams(uuid,uuid,uuid,bigint,text,jsonb,text)'::regprocedure AND md5(prosrc)='2360af4eb715ff0541376d1653d91df5';
  IF length(def)-length(replace(def,$old$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY')$old$,''))<>length($old$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY')$old$) THEN RAISE EXCEPTION 'STARTING_LINEUP_BASELINE_MISMATCH'; END IF;
@@ -72,7 +112,7 @@ DO $migration$ DECLARE def text; BEGIN
    if jsonb_array_length(p_teams)<>1 then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
    x:=p_teams->0;
    if jsonb_typeof(x) is distinct from 'object' or not(x ?& array['fixture','lineup']) or (x-array['fixture','lineup'])<>'{}'::jsonb or jsonb_typeof(x->'fixture') is distinct from 'string' then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
-   target:=(x->>'fixture')::uuid; lineup:=x->'lineup';
+   target:=(x->>'fixture')::uuid; lineup:=nullif(x->'lineup','null'::jsonb);
    select * into current_fixture from public.match_fixtures where id=target and club_id=p_club and competition_id=p_competition for update;
    if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
    if current_fixture.status<>'SCHEDULED' or current_fixture.lineup_locked_at is not null or current_fixture.finalized_at is not null or current_fixture.clock_end_at is not null or coalesce(current_fixture.clock_remaining_ms,c.duration_minutes::bigint*60000)<>c.duration_minutes::bigint*60000
@@ -81,7 +121,9 @@ DO $migration$ DECLARE def text; BEGIN
     or exists(select 1 from public.match_events where club_id=p_club and competition_id=p_competition and fixture_id=target)
     or exists(select 1 from public.fixture_participants where club_id=p_club and competition_id=p_competition and fixture_id=target and (played or motm or clean_sheet))
     or exists(select 1 from gasbola_private.attendance_requests ar where ar.club_id=p_club and ar.payload->>'competition'=p_competition::text and ar.payload->>'fixture'=target::text and ar.payload->>'action' in ('MATCH_START','MATCH_FINISH','MATCH_REOPEN') and ar.result is not null) then raise exception 'STARTING_LINEUP_LOCKED' using errcode='55000'; end if;
-   perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup);
+   if lineup is null then
+    if current_fixture.starting_lineup is null then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
+   else perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup); end if;
    previous_lineup:=current_fixture.starting_lineup;
    update public.match_fixtures set starting_lineup=lineup,revision=revision+1 where id=target returning * into current_fixture;
    update public.club_competitions set revision=revision+1 where club_id=p_club and id=p_competition returning * into c;
