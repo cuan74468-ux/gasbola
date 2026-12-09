@@ -53,3 +53,6 @@
 @media(max-width:480px){.gb-layer-studio[data-editor-mode=advanced] .gb-layer-stage .gb-layer-add{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .brand-app #dialog .gb-layer-cloud-actions button[hidden]{display:none!important}.gb-layer-cloud-actions .primary{font-weight:750}.gb-layer-studio[data-editor-mode=simple] .gb-layer-cloud-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+
+/* Content-first simple mode: direct edits, no layer selection required. */
+.gb-layer-quick{display:grid;gap:8px;padding:14px;border:1px solid var(--border-metallic);border-radius:12px;background:var(--bg-surface);min-width:0}.gb-layer-quick[hidden]{display:none!important}.gb-layer-quick h3,.gb-layer-quick p{margin:0}.gb-layer-quick h3{font-size:15px}.gb-layer-quick p{font-size:12px;color:var(--text-muted)}.gb-layer-quick [data-quick-fields]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.gb-layer-quick label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--text-muted)}.gb-layer-quick textarea{box-sizing:border-box;width:100%;min-width:0;min-height:44px;resize:vertical;font-size:16px;padding:8px}.gb-layer-studio[data-editor-mode=advanced] .gb-layer-quick{display:none!important}@media(max-width:520px){.gb-layer-quick [data-quick-fields]{grid-template-columns:minmax(0,1fr)}}
