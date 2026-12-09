@@ -2,7 +2,7 @@
 'use strict';
 (()=>{
  const $=id=>document.getElementById(id),callback=!!$('oauthCallback'),status=t=>{$(callback?'notice':'status').textContent=t},google=$('google'),cfg=window.GASBOLA_SUPABASE_PREVIEW,gate=window.GASBOLA_RELEASE_GATE;
- const unavailable=()=>{google.disabled=true;status(callback?'Konfigurasi backend tidak tersedia. Coba muat ulang halaman.':'Layanan masuk belum tersedia. Coba muat ulang halaman.')};
+ const unavailable=()=>{google.disabled=true;if(callback)$('oauthCallback').hidden=false;status(callback?'Konfigurasi backend tidak tersedia. Coba muat ulang halaman.':'Layanan masuk belum tersedia. Coba muat ulang halaman.')};
  if(window.GASBOLA_RELEASE_POLICY?.supabaseOnly!==true||typeof gate?.ready!=='function'||typeof gate?.destination!=='function'||cfg?.authEntry!==true){unavailable();return}
  const project='https://vtguqdxzexxztocspakr.supabase.co',storageKey='gb.supabase.preview.auth.v1';
  let client=null,busy=false;
@@ -10,7 +10,7 @@
  function clearQuery(){try{history.replaceState(null,'',location.pathname)}catch{}}
  function signedOut(t){google.hidden=false;google.disabled=!client||busy;$('googleLabel').textContent='Masuk dengan Google';status(t)}
  function toAuth(error=false,switchAccount=false){const target=new URL('auth.html',location.href);if(error)target.searchParams.set('error','login_failed');if(switchAccount)target.searchParams.set('switch','1');location.replace(target.href)}
- function enter(user){if(!verified(user))throw Error('IDENTITY_REQUIRED');google.hidden=true;status('Membuka GASBOLA…');location.replace(gate.destination(cfg,sessionStorage))}
+ function enter(user){if(!verified(user))throw Error('IDENTITY_REQUIRED');google.hidden=true;if(!callback)status('Membuka GASBOLA…');location.replace(gate.destination(cfg,sessionStorage))}
  async function start(){
   if(!client||busy||callback)return;busy=true;google.disabled=true;$('googleLabel').textContent='Menghubungkan…';status('Menghubungkan ke Google…');
   try{const r=await client.auth.signInWithOAuth({provider:'google',options:{redirectTo:cfg.redirectTo,scopes:'openid email profile',queryParams:{prompt:'select_account'}}});if(r.error)throw r.error}
@@ -26,7 +26,6 @@
   if(!window.supabase)await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js';s.integrity='sha384-52qrr4g2otI6DO3GY9aVkrMvpcIQmZsUFXzMF3SqV/x7cWDxfdXmNBaNj1lio1MV';s.crossOrigin='anonymous';s.onload=resolve;s.onerror=reject;document.head.append(s)});
   client=window.supabase.createClient(project,cfg.publishableKey,{auth:{flowType:'pkce',persistSession:true,autoRefreshToken:true,detectSessionInUrl:false,storageKey,storage:sessionStorage}});
   if(callback){
-   status('Memverifikasi akun Google…');
    const code=params.get('code');
    // Explicit single-use exchange: never accept a previously authenticated account as a successful new callback.
    const exchanged=await client.auth.exchangeCodeForSession(code);clearQuery();
