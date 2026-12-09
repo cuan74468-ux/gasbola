@@ -149,6 +149,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const journalBio=journalEnabled()&&config.originalPlayerBioCandidate===true&&payload?.action==='profile.bio';
   const journalSocial=journalEnabled()&&config.originalSocialCandidate===true&&['profile.social','club.social'].includes(payload?.action);
   if(!directInvite&&!journalFinance&&!journalGuest&&!journalSettings&&!journalBio&&!journalSocial&&!originalMatchdayActions.has(payload?.action)&&!(journalEnabled()&&config.originalOnboardingCandidate===true&&onboardingActions.has(payload?.action)))throw Error('MATCHDAY_PILOT_SCOPE');
+  if(['match.event','match.edit'].includes(payload?.action)&&['YELLOW_CARD','RED_CARD','FOUL'].includes(payload?.event?.kind)&&(!journalEnabled()||config.originalDisciplineCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(['season.fixturePlan','day.fixturePlan'].includes(payload?.action)&&(!journalEnabled()||config.originalManualSeasonFixturesCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(payload?.action==='competition.formation'&&(!journalEnabled()||config.originalOfficialFormationCandidate!==true))throw Error('MATCHDAY_PILOT_SCOPE');
   if(scope.serverRecovery?.blocked||originalRecoveryRead(scope.userId)!==null)throw Error('ORIGINAL_RECOVERY_REQUIRED');

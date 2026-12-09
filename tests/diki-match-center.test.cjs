@@ -33,3 +33,5 @@ test('manual season calendar is grouped and sorted with real team slots, rejects
  a.deepEqual(JSON.parse(JSON.stringify(calc(rows,q))),[{date:'2026-12-18',time:'21:00',matches:[[1,2,'21:00'],[2,3,'21:13']]},{date:'2026-12-19',time:'19:00',matches:[[3,4,'19:00']]}]);
  a.throws(()=>calc([rows[2],{...rows[1],time:'21:12'}],q),/bertabrakan/);a.throws(()=>calc([{...rows[0],home:'T8'}],q));a.throws(()=>calc([{...rows[0],home:'T4'}],q));a.throws(()=>calc([{...rows[0],time:'23:55'}],q));
 });
+
+test('discipline never increments score or own goals and remains in player stats',()=>{const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['p'],events:['GOAL','YELLOW_CARD','RED_CARD','FOUL','SAVE','ASSIST'].map(kind=>({kind,teamId:'A',memberId:'p'}))};const fn=s.split('\n').find(x=>x.startsWith('function score(f)'));a.equal(vm.runInNewContext(fn+';score') (f),'1 : 0');a.deepEqual(F.score(f),{home:1,away:0});const stats=F.stats([{fixtures:[f]}],'p');a.equal(stats.ownGoals,0);a.equal(stats.yellowCards,1);a.equal(stats.redCards,1);a.equal(stats.fouls,1);a.equal(stats.goals,1);});
