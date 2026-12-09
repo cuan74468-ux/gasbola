@@ -131,3 +131,13 @@ test('season resizing preserves retained team identities and refuses loss of sav
  a.throws(()=>compile(cmd('plan.formationClear',{seasonId:'season-old',teamId:'T3',reason:'Repeat clear'}),c),/DRAFT_NOT_FOUND/);
  const grow={...p,leaguePlan:{...q,n:4,count:6},preparation:{playersPerTeam:5,teams:[...s.team_preparation.teams,{label:'Yellow',color:'#ffff00'}]}};a.equal(compile(grow,c).args.p_teams,4);
 });
+
+test('manual season fixtures reuse canonical plan RPC and preserve explicit schedule for generation',()=>{
+ const c=fixture(),s={id:uuid(20),legacyId:'season-old',club_id:uuid(2),revision:22,name:'Liga',plan_teams:3,plan_duration_minutes:15,plan_match_count:3,plan_format:'LEAGUE_TABLE',plan_legs:1,plan_days:[{date:'2027-01-02',time:'19:00'}],plan_venue:'Pitch',team_preparation:null};c.seasons=[s];
+ const days=[{date:'2027-01-02',time:'19:00',matches:[[2,3,'19:00'],[1,3,'19:35'],[1,2,'20:20']]}],body=cmd('season.fixturePlan',{seasonId:'season-old',count:3,days}),saved=compile(body,c);
+ a.equal(saved.name,'save_club_season_plan');a.equal(saved.args.p_revision,22);a.deepEqual(saved.args.p_days,days);
+ a.throws(()=>compile({...body,count:2},c));a.throws(()=>compile({...body,days:[{...days[0],matches:[[1,1,'19:00'],...days[0].matches.slice(1)]}]},c));
+ s.plan_days=days;const gen=compile(cmd('competition.create',{seasonId:'season-old',n:3,duration:15,count:3,format:'LEAGUE_TABLE',legs:1,days,venue:'Pitch'}),c);a.equal(gen.name,'generate_club_competition');
+ a.throws(()=>compile(cmd('competition.create',{seasonId:'season-old',n:3,duration:15,count:3,format:'LEAGUE_TABLE',legs:1,days:[{date:'2027-01-02',time:'19:00'}],venue:'Pitch'}),c),/PLAN_MISMATCH/);
+ const reset=compile({...body,days:[{date:'2027-01-02',time:'19:00',resetMatches:true}]},c);a.equal(reset.args.p_days[0].resetMatches,true);
+});
