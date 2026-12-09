@@ -51,7 +51,7 @@ DO $rollback$ DECLARE def text; BEGIN
    if jsonb_array_length(p_teams)<>1 then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
    x:=p_teams->0;
    if jsonb_typeof(x) is distinct from 'object' or not(x ?& array['fixture','lineup']) or (x-array['fixture','lineup'])<>'{}'::jsonb or jsonb_typeof(x->'fixture') is distinct from 'string' then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
-   target:=(x->>'fixture')::uuid; lineup:=x->'lineup';
+   target:=(x->>'fixture')::uuid; lineup:=nullif(x->'lineup','null'::jsonb);
    select * into current_fixture from public.match_fixtures where id=target and club_id=p_club and competition_id=p_competition for update;
    if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
    if current_fixture.status<>'SCHEDULED' or current_fixture.lineup_locked_at is not null or current_fixture.finalized_at is not null or current_fixture.clock_end_at is not null or coalesce(current_fixture.clock_remaining_ms,c.duration_minutes::bigint*60000)<>c.duration_minutes::bigint*60000
@@ -60,7 +60,9 @@ DO $rollback$ DECLARE def text; BEGIN
     or exists(select 1 from public.match_events where club_id=p_club and competition_id=p_competition and fixture_id=target)
     or exists(select 1 from public.fixture_participants where club_id=p_club and competition_id=p_competition and fixture_id=target and (played or motm or clean_sheet))
     or exists(select 1 from gasbola_private.attendance_requests ar where ar.club_id=p_club and ar.payload->>'competition'=p_competition::text and ar.payload->>'fixture'=target::text and ar.payload->>'action' in ('MATCH_START','MATCH_FINISH','MATCH_REOPEN') and ar.result is not null) then raise exception 'STARTING_LINEUP_LOCKED' using errcode='55000'; end if;
-   perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup);
+   if lineup is null then
+    if current_fixture.starting_lineup is null then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
+   else perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup); end if;
    previous_lineup:=current_fixture.starting_lineup;
    update public.match_fixtures set starting_lineup=lineup,revision=revision+1 where id=target returning * into current_fixture;
    update public.club_competitions set revision=revision+1 where club_id=p_club and id=p_competition returning * into c;
@@ -78,7 +80,7 @@ DO $rollback$ DECLARE def text; BEGIN
    if jsonb_array_length(p_teams)<>1 then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
    x:=p_teams->0;
    if jsonb_typeof(x) is distinct from 'object' or not(x ?& array['fixture','lineup']) or (x-array['fixture','lineup'])<>'{}'::jsonb or jsonb_typeof(x->'fixture') is distinct from 'string' then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
-   target:=(x->>'fixture')::uuid; lineup:=x->'lineup';
+   target:=(x->>'fixture')::uuid; lineup:=nullif(x->'lineup','null'::jsonb);
    select * into current_fixture from public.match_fixtures where id=target and club_id=p_club and competition_id=p_competition for update;
    if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
    if current_fixture.status<>'SCHEDULED' or current_fixture.lineup_locked_at is not null or current_fixture.finalized_at is not null or current_fixture.clock_end_at is not null or coalesce(current_fixture.clock_remaining_ms,c.duration_minutes::bigint*60000)<>c.duration_minutes::bigint*60000
@@ -87,7 +89,9 @@ DO $rollback$ DECLARE def text; BEGIN
     or exists(select 1 from public.match_events where club_id=p_club and competition_id=p_competition and fixture_id=target)
     or exists(select 1 from public.fixture_participants where club_id=p_club and competition_id=p_competition and fixture_id=target and (played or motm or clean_sheet))
     or exists(select 1 from gasbola_private.attendance_requests ar where ar.club_id=p_club and ar.payload->>'competition'=p_competition::text and ar.payload->>'fixture'=target::text and ar.payload->>'action' in ('MATCH_START','MATCH_FINISH','MATCH_REOPEN') and ar.result is not null) then raise exception 'STARTING_LINEUP_LOCKED' using errcode='55000'; end if;
-   perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup);
+   if lineup is null then
+    if current_fixture.starting_lineup is null then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
+   else perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup); end if;
    previous_lineup:=current_fixture.starting_lineup;
    update public.match_fixtures set starting_lineup=lineup,revision=revision+1 where id=target returning * into current_fixture;
    update public.club_competitions set revision=revision+1 where club_id=p_club and id=p_competition returning * into c;
@@ -106,7 +110,7 @@ DO $rollback$ DECLARE def text; BEGIN
    if jsonb_array_length(p_teams)<>1 then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
    x:=p_teams->0;
    if jsonb_typeof(x) is distinct from 'object' or not(x ?& array['fixture','lineup']) or (x-array['fixture','lineup'])<>'{}'::jsonb or jsonb_typeof(x->'fixture') is distinct from 'string' then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
-   target:=(x->>'fixture')::uuid; lineup:=x->'lineup';
+   target:=(x->>'fixture')::uuid; lineup:=nullif(x->'lineup','null'::jsonb);
    select * into current_fixture from public.match_fixtures where id=target and club_id=p_club and competition_id=p_competition for update;
    if not found then raise exception 'FORBIDDEN' using errcode='42501'; end if;
    if current_fixture.status<>'SCHEDULED' or current_fixture.lineup_locked_at is not null or current_fixture.finalized_at is not null or current_fixture.clock_end_at is not null or coalesce(current_fixture.clock_remaining_ms,c.duration_minutes::bigint*60000)<>c.duration_minutes::bigint*60000
@@ -115,7 +119,9 @@ DO $rollback$ DECLARE def text; BEGIN
     or exists(select 1 from public.match_events where club_id=p_club and competition_id=p_competition and fixture_id=target)
     or exists(select 1 from public.fixture_participants where club_id=p_club and competition_id=p_competition and fixture_id=target and (played or motm or clean_sheet))
     or exists(select 1 from gasbola_private.attendance_requests ar where ar.club_id=p_club and ar.payload->>'competition'=p_competition::text and ar.payload->>'fixture'=target::text and ar.payload->>'action' in ('MATCH_START','MATCH_FINISH','MATCH_REOPEN') and ar.result is not null) then raise exception 'STARTING_LINEUP_LOCKED' using errcode='55000'; end if;
-   perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup);
+   if lineup is null then
+    if current_fixture.starting_lineup is null then raise exception 'INVALID_STARTING_LINEUP' using errcode='22023'; end if;
+   else perform gasbola_private.validate_fixture_starting_lineup(p_club,p_competition,target,lineup); end if;
    previous_lineup:=current_fixture.starting_lineup;
    update public.match_fixtures set starting_lineup=lineup,revision=revision+1 where id=target returning * into current_fixture;
    update public.club_competitions set revision=revision+1 where club_id=p_club and id=p_competition returning * into c;
@@ -130,6 +136,12 @@ DO $rollback$ DECLARE def text; BEGIN
  IF length(def)-length(replace(def,$old$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY','FIXTURE_STARTERS')$old$,''))<>length($old$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY','FIXTURE_STARTERS')$old$) THEN RAISE EXCEPTION 'STARTING_LINEUP_BASELINE_MISMATCH'; END IF;
  EXECUTE replace(def,$old$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY','FIXTURE_STARTERS')$old$,$new$p_action not in ('IDENTITY','ROSTER','FORMATION','FIXTURE_FORMATION','DISCIPLINE_POLICY')$new$);
 END $rollback$;
+DROP TRIGGER guard_starting_lineup_participant ON public.competition_participants;
+DROP TRIGGER guard_starting_lineup_roster ON public.fixture_participants;
+DROP TRIGGER guard_starting_lineup_fixture ON public.match_fixtures;
+DROP FUNCTION gasbola_private.guard_starting_lineup_participant();
+DROP FUNCTION gasbola_private.guard_starting_lineup_roster();
+DROP FUNCTION gasbola_private.guard_starting_lineup_fixture();
 DROP FUNCTION gasbola_private.validate_fixture_live_lineup(uuid,uuid,uuid);
 DROP FUNCTION gasbola_private.validate_fixture_starting_lineup(uuid,uuid,uuid,jsonb);
 ALTER TABLE public.match_fixtures DROP CONSTRAINT match_fixtures_starting_lineup_check,DROP COLUMN lineup_locked_at,DROP COLUMN starting_lineup;
