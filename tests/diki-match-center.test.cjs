@@ -35,3 +35,39 @@ test('manual season calendar is grouped and sorted with real team slots, rejects
 });
 
 test('discipline never increments score or own goals and remains in player stats',()=>{const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['p'],events:['GOAL','YELLOW_CARD','RED_CARD','FOUL','SAVE','ASSIST'].map(kind=>({kind,teamId:'A',memberId:'p'}))};const fn=s.split('\n').find(x=>x.startsWith('function score(f)'));a.equal(vm.runInNewContext(fn+';score') (f),'1 : 0');a.deepEqual(F.score(f),{home:1,away:0});const stats=F.stats([{fixtures:[f]}],'p');a.equal(stats.ownGoals,0);a.equal(stats.yellowCards,1);a.equal(stats.redCards,1);a.equal(stats.fouls,1);a.equal(stats.goals,1);});
+
+test('official card matches write permissions for demo, regular owner, member and final fixture',()=>{
+ const start=s.indexOf('function matchCardActions('),end=s.indexOf('function officialFixtureScoreboard(',start);
+ let writable=false,shared=false;const state={demo:true};
+ const render=vm.runInNewContext(s.slice(start,end)+';matchCardActions',{state,dashboardWritable:()=>writable,feature:()=>shared,btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'});
+ const c={id:'c'},f={id:'f',status:'SCHEDULED'};
+ let html=render(c,f,true);a.match(html,/Cuan Hoki.*hanya-baca/);a.match(html,/data-a="shareMatch"/);a.doesNotMatch(html,/data-a="(event|finish|clock)"/);
+ state.demo=false;shared=true;html=render(c,f,true);a.match(html,/Ruang kerja hanya-baca/);a.match(html,/Lihat timer/);a.doesNotMatch(html,/data-a="(event|finish)"/);
+ writable=true;html=render(c,f,true);a.match(html,/data-a="event"/);a.match(html,/data-a="finish"/);a.doesNotMatch(html,/hanya-baca/);
+ for(const output of [render(c,f,false),render(c,{...f,status:'FINISHED'},true)])a.doesNotMatch(output,/data-a="(event|finish)"/);
+});
+test('read-only match history retains events without edit or void controls',()=>{
+ const start=s.indexOf('function matchEventRow('),end=s.indexOf('const formatLabels=',start);
+ let writable=false;
+ const render=vm.runInNewContext(s.slice(start,end)+';matchEventRow',{GBCompetition:{participants:()=>[{id:'p',name:'Player'}]},mname:String,E:String,dashboardWritable:()=>writable,feature:()=>true,matchActionIcon:(label,action)=>'<button data-a="'+action+'">'+label+'</button>'});
+ const c={id:'c'},f={id:'f',status:'SCHEDULED'},e={id:'e',kind:'YELLOW_CARD',memberId:'p',minute:5};
+ a.match(render(c,f,e,true),/Kartu kuning/);a.doesNotMatch(render(c,f,e,true),/data-a="(editEvent|void)"/);
+ writable=true;a.match(render(c,f,e,true),/data-a="editEvent"/);a.match(render(c,f,e,true),/data-a="void"/);
+ a.doesNotMatch(render(c,f,e,false),/data-a="(editEvent|void)"/);a.doesNotMatch(render(c,{...f,status:'FINISHED'},e,true),/data-a="(editEvent|void)"/);
+});
+
+test('match plan exposes participant and team preparation even when enough players exist',()=>{
+ const start=s.indexOf('function matchPlanReadiness('),end=s.indexOf('function openOfficialCompetition(',start);
+ let people=[{id:'p1'}],writable=true,preparation=true;const ctx={approved:()=>people,state:{attendance:[]},cid:'c',dayGuests:()=>[],can:()=>true,dashboardWritable:()=>writable,privateSetupActive:()=>false,seasonEditable:()=>true,rosterSeasonAllowed:()=>true,rosterCanAdd:()=>true,feature:k=>k==='competitionPreparation'?preparation:true,originalMode:true,E:String,empty:String,btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'};
+ const render=vm.runInNewContext(s.slice(start,end)+';plannedMatchEntry',ctx),q={id:'S',leaguePlan:{n:2},entries:[{memberId:'p1'}]};
+ let html=render(q,true,true);a.match(html,/1 peserta siap/);a.match(html,/data-a="rosterSeason"/);a.match(html,/data-a="prepareCompetition"/);a.doesNotMatch(html,/data-a="publishLeague"/);
+ people.push({id:'p2'});q.entries.push({memberId:'p2'});html=render(q,true,true);a.match(html,/data-a="publishLeague"/);a.match(html,/data-a="rosterSeason"/);
+ q.preparation={teams:[{}]};a.doesNotMatch(render(q,true,true),/data-a="publishLeague"/);
+ preparation=false;a.doesNotMatch(render(q,true,true),/data-a="prepareCompetition"/);writable=false;a.equal(render(q,true,true),'');
+});
+test('publication routes directly to official score panel and closes preparation dialog',()=>{
+ const start=s.indexOf('function openOfficialCompetition('),end=s.indexOf('function purgeRetiredMatchSimulation(',start);
+ const ctx={scoped:()=>[{id:'C',dayId:'D'}],privateSetupActive:()=>false,matchdayFocus:'',matchdayPanel:'auto',scheduleSection:'',scheduleCompetition:'',closed:false,route:'',change:t=>{ctx.route=t},$:id=>id==='dialog'?{open:true,close:()=>{ctx.closed=true}}:{querySelectorAll:()=>[]}};
+ vm.runInNewContext(s.slice(start,end)+';openOfficialCompetition("C")',ctx);
+ a.equal(ctx.matchdayFocus,'D');a.equal(ctx.matchdayPanel,'scores');a.equal(ctx.scheduleCompetition,'C');a.equal(ctx.route,'schedule');a.equal(ctx.closed,true);
+});
