@@ -108,10 +108,10 @@ function creativeDesignStudio(kind='player',personalRequested=false){
  const host=$('gbCreativeDesign'),aiHost=$('gbCreativeAI');
  const active=()=>!leaving&&state===snapshot&&cid===selectedClub&&mediaEpoch===epoch&&state?.profile.uid===uid&&$('dialog').open&&host.isConnected;
  let api,opening=false;
- const openAI=async()=>{if(opening||!active()||!aiControlAllowed())return;opening=true;aiHost.hidden=false;host.hidden=true;aiHost.textContent='Memuat locked skills…';
+ const openAI=async design=>{if(opening||!active()||!aiControlAllowed())return;const plan=window.GBAIProduction.guidedCreativePlan(design.kind,context,design.ratio,!scope);if(!plan){notice('Kebutuhan AI belum tersedia untuk desain ini. Gunakan editor manual.');return}opening=true;aiHost.hidden=false;host.hidden=true;aiHost.textContent='Memuat kebutuhan AI…';
   const back=()=>{aiHost.replaceChildren();aiHost.hidden=true;host.hidden=false;};
   try{const catalog=await window.GasbolaOriginalEntry.aiProduction({op:'catalog'});if(!active()||!aiControlAllowed())return back();
-   window.GBAIProduction.mount({root:aiHost,catalog,task:'media.poster',clubId:scope||null,current:()=>active()&&!aiHost.hidden&&aiControlAllowed(),invoke:b=>window.GasbolaOriginalEntry.aiProduction(b),profileName:context.player||'',clubName:context.club||'',onBack:back,onText:(key,value)=>api.insertText(key,value),onImage:file=>api.insertImage(file)});
+   window.GBAIProduction.mount({root:aiHost,catalog,task:plan.task,fixedTask:true,initial:plan.initial,initialAspect:plan.aspect,clubId:scope||null,current:()=>active()&&!aiHost.hidden&&aiControlAllowed(),invoke:b=>window.GasbolaOriginalEntry.aiProduction(b),profileName:context.player||'',clubName:context.club||'',onBack:back,onImage:['jersey','matchday','lineup','motm','recruit'].includes(design.kind)?file=>api.insertGuidedImage(file,design.kind):null});
   }catch{back();notice('Ruang AI belum tersedia. Karya canvas tetap tersimpan dalam sesi.')}finally{opening=false}
  };
  api=GBCreativeStudio.mount(host,{context,active,initialTemplate:kind,onAI:aiControlAllowed()?openAI:null,library:creativeProjectLibrary(context,active,scope),workspaceLabel:originalMode&&!state.demo?(personal||!scope?'Studio pribadi':'Studio klub · '+(context.club||'Klub')):'',localOnlyNote:originalMode&&!state.demo?(scope&&!can('OWNER')?'Desain klub dapat diunduh. Penyimpanan cloud klub tersedia untuk Owner; gunakan Studio pribadi untuk menyimpan karya sendiri.':'Penyimpanan cloud belum tersedia. Unduh proyek agar dapat dibuka kembali.') :''});
