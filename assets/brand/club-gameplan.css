@@ -269,3 +269,10 @@
 .brand-app #screen .gb-inline-match-clock>strong{font-size:1.1rem;font-variant-numeric:tabular-nums;font-weight:800}
 .brand-app #screen .gb-inline-match-clock .actions{display:flex;flex-wrap:wrap;gap:6px;margin:0}
 .brand-app #screen .gb-inline-match-clock button{min-height:44px}
+
+/* Diki: no extra framed preparation box, one action per team. */
+.brand-app #screen[data-page=schedule] .competition-preparation .gb-plan-entry{border:0;border-radius:0;background:transparent;box-shadow:none;padding:8px 0;margin:8px 0}
+.brand-app #screen .gb-reference-score .gb-match-side>button{white-space:normal;overflow-wrap:anywhere;height:auto;min-height:44px;line-height:1.2}
+#gbBulkRoster .gb-bulk-roster-list{max-height:260px;overflow:auto;overscroll-behavior:contain}
+#gbBulkRoster textarea{width:100%;box-sizing:border-box;resize:vertical}
+#gbBulkStatus{overflow-wrap:anywhere}

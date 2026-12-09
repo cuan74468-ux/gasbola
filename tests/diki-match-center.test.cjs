@@ -71,3 +71,32 @@ test('publication routes directly to official score panel and closes preparation
  vm.runInNewContext(s.slice(start,end)+';openOfficialCompetition("C")',ctx);
  a.equal(ctx.matchdayFocus,'D');a.equal(ctx.matchdayPanel,'scores');a.equal(ctx.scheduleCompetition,'C');a.equal(ctx.route,'schedule');a.equal(ctx.closed,true);
 });
+
+test('bulk roster names reject duplicates, existing players, oversize input and normalize spacing',()=>{
+ const start=s.indexOf('function bulkRosterNames('),end=s.indexOf('function bulkRosterEligible(',start);
+ const parse=vm.runInNewContext(s.slice(start,end)+';bulkRosterNames');
+ a.deepEqual(Array.from(parse('Andi  Saputra\nBudi\n',['Existing'])),['Andi Saputra','Budi']);
+ a.throws(()=>parse('Andi\nandi',[]),/berulang/);a.throws(()=>parse('Budi',['budi']),/sudah ada/);
+ a.throws(()=>parse(Array.from({length:41},(_,i)=>'Pemain '+i).join('\n'),[]),/40/);
+ a.throws(()=>parse('X'.repeat(61),[]),/60/);
+});
+test('canonical scoreboard has exactly one activity action per team and no false write controls',()=>{
+ const start=s.indexOf('function officialFixtureScoreboard('),end=s.indexOf('function draftFixtures(',start);
+ let writable=true;const render=vm.runInNewContext(s.slice(start,end)+';officialFixtureScoreboard',{competitionScope:()=>'',dashboardWritable:()=>writable,feature:()=>true,E:String,squadName:t=>t.label,score:()=> '0 : 0'});
+ const c={id:'C',teams:[{id:'A',label:'Merah'},{id:'B',label:'Biru'}]},f={id:'F',home:'A',away:'B',status:'SCHEDULED'};
+ a.equal((render(c,f,true).match(/data-a="eventTeam"/g)||[]).length,2);a.match(render(c,f,true),/Gol \/ Aktivitas/);
+ writable=false;a.doesNotMatch(render(c,f,true),/data-a="eventTeam"|<button/);
+});
+
+test('bulk roster panel writes canonical actions sequentially, validates capacity and stops after failure without replay',async()=>{
+ const start=s.indexOf('function bulkRosterNames('),end=s.indexOf('function rosterSeasonSelect(',start);
+ const q={id:'S',clubId:'C',entries:[],cap:3},people=[{id:'P',name:'Existing',position:'FW'}],calls=[];
+ let names='New A\nNew B',selected=['P'],failAt=2,closed=false;
+ const button={},status={},dialog={open:true,close(){closed=true;this.open=false}},form={isConnected:true,querySelector:()=>button,querySelectorAll:()=>[button]};
+ const ctx={originalMode:true,cid:'C',leaving:false,busy:false,dashboardWritable:()=>true,find:()=>q,rosterSeasonAllowed:()=>true,rosterScopeEnabled:()=>true,approved:()=>people,members:()=>people,mname:id=>id,positions:[['FW','Forward']],E:String,empty:String,settingsSelect:()=>'',openPanel:()=>{},$:id=>({gbBulkRoster:form,gbBulkStatus:status,gbBulkAll:null,dialog})[id],FormData:class{getAll(){return selected}get(k){return k==='names'?names:'FW'}},mutate:async(action,payload)=>{calls.push({action,payload});return calls.length!==failAt}};
+ const panel=vm.runInNewContext(s.slice(start,end)+';bulkRosterPanel',ctx);panel('S|S');
+ const submit=()=>form.onsubmit({preventDefault(){}});
+ q.cap=2;await submit();a.match(status.textContent,/kuota/);a.equal(calls.length,0);
+ q.cap=3;await submit();a.equal(calls.length,2);a.equal(calls[0].action,'season.add');a.equal(calls[0].payload.clubId,'C');a.equal(calls[1].action,'roster.add');a.equal(calls[1].payload.name,'New A');a.match(status.textContent,/1 dari 3 pemain tersimpan/);
+ await submit();a.equal(calls.length,2);a.equal(button.disabled,false);button.onclick();a.equal(closed,true);
+});

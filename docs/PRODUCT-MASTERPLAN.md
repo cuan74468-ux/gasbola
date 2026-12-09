@@ -188,3 +188,7 @@ Owner screenshot on Cuan Hoki demo: toolbar exposed Catat aktivitas, Selesaikan 
 
 ### Diki acceptance — direct preparation and activity
 Expose direct Edit laga on editable planned cards; keep participant and squad setup accessible even when minimum participant count is met; agenda can add an actual roster player directly; block activation above backend maximum 100; open official score panel immediately on successful generation and close preparation panel. Card events retain existing canonical popup, card types are explicitly score-neutral, and actor labels distinguish card recipients and fouls. No new production write path. Pending CI and real account acceptance.
+
+
+### Diki P0 candidate — batch roster and simpler match actions
+Bulk roster UI selects existing eligible players or enters up to 40 actual new names (one per line), validates duplicate names and season capacity, and executes only existing canonical RPC actions sequentially. It stops at first failure and reports committed count; no transaction-wide atomicity or auto retry is claimed. No new backend or simulation. Single per-team activity CTA, no misleading disabled score buttons for read-only viewers, and flat preparation section. Pending CI and production approval. Per-fixture formation and sanction rules remain separate unfinished scope.
