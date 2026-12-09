@@ -192,3 +192,7 @@ Expose direct Edit laga on editable planned cards; keep participant and squad se
 
 ### Diki P0 candidate — batch roster and simpler match actions
 Bulk roster UI selects existing eligible players or enters up to 40 actual new names (one per line), validates duplicate names and season capacity, and executes only existing canonical RPC actions sequentially. It stops at first failure and reports committed count; no transaction-wide atomicity or auto retry is claimed. No new backend or simulation. Single per-team activity CTA, no misleading disabled score buttons for read-only viewers, and flat preparation section. Pending CI and production approval. Per-fixture formation and sanction rules remain separate unfinished scope.
+
+
+### Diki per-fixture formation candidate
+PR #185 merged e3bf907; Pages run 48279465574 success. New fixture formation candidate extends existing fixture_participants with optional coordinates, journaled per-fixture write and actual historical participant projection. No old formation backfill. Candidate write feature remains default-off. Isolated regression checks two fixtures, invalid coordinates, receipt replay, and guarded rollback. Further lifecycle/security regression, discipline rules/suspensions, and Diki UAT remain necessary.
