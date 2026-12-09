@@ -6,7 +6,7 @@ const data=()=>({contract:'GASBOLA_AI_CONTROL_V1',actor:user,actualBillingVerifi
 const input={request,revision:0,change:{kind:'GLOBAL',provider:'AIPORT_TEXT',dailyBudgetIdr:100,maxEstimatedIdr:50,userDailyCalls:2,maxTokens:512}};
 function harness(options={}){
  const calls=[];let response=data(),actor=user,save={revision:1,executionEnabled:false},preset={contract:'GASBOLA_AI_DEFAULT_SETUP_V2',revision:38,changes:39,executionEnabled:false},catalog={provider:'AIPORT_TEXT',catalogVerified:true,models:['deepseek-v4-flash'],actualBillingVerified:false,paidExecutionTested:false};
- const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},functions:{invoke:async(n,args)=>{calls.push([n,args]);return {data:catalog}}},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:{contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo:options.demo===true,clubs:[],platform:options.admin!==false}};if(n==='get_ai_gateway_control')return {data:response};if(n==='save_ai_gateway_control')return {data:save};if(n==='save_ai_default_setup')return {data:preset};throw Error('Unexpected '+n)}}}},config:{...cfg,...options.config},url,storage:{getItem:()=>null,setItem(){},removeItem(){}}});
+ const api=create({sdk:{createClient(){return {auth:{getUser:async()=>({data:{user:{id:actor,is_anonymous:false}}})},functions:{invoke:async(n,args)=>{calls.push([n,args]);return {data:catalog}}},rpc:async(n,args)=>{calls.push([n,args]);if(n==='get_original_workspace_rows')return {data:{contract:'GASBOLA_ORIGINAL_ROWS_V1',userId:user,readOnly:true,demo:options.demo===true,clubs:options.clubs||[],platform:options.admin!==false}};if(n==='get_ai_gateway_control')return {data:response};if(n==='save_ai_gateway_control')return {data:save};if(n==='save_ai_default_setup')return {data:preset};throw Error('Unexpected '+n)}}}},config:{...cfg,...options.config},url,storage:{getItem:()=>null,setItem(){},removeItem(){}}});
  return {api,calls,setResponse:v=>response=v,setActor:v=>actor=v,setSave:v=>save=v,setPreset:v=>preset=v,setCatalog:v=>catalog=v};
 }
 test('AI administration strictly gated and exact draft save',async()=>{
@@ -44,4 +44,17 @@ test('AIport V2 preset is opt-in, admin-only and validates the exact receipt',as
  for(const bad of [{...expected,contract:'GASBOLA_AI_DEFAULT_SETUP_V1'},{...expected,revision:40},{...expected,changes:41},{...expected,executionEnabled:true}]){h.setPreset(bad);await a.rejects(h.api.aiDefaultSetup(request),/INVALID_RESPONSE/)}
  const before=h.calls.length;await a.rejects(h.api.aiDefaultSetup('invalid'),/FORBIDDEN/);a.equal(h.calls.length,before);
  h.setActor(request);await a.rejects(h.api.aiDefaultSetup(request),/WORKSPACE_CHANGED|SESSION_CHANGED/);
+});
+
+test('read-only canonical preview validates exact task, membership, response and readiness',async()=>{
+ const club='39800000-0000-4000-8000-000000000001',fixture='39800000-0000-4000-8000-000000000002',clubs=[{id:club,demo:false,status:'APPROVED',member_status:'APPROVED',role:'OWNER'}],h=harness({clubs});
+ await h.api.readOriginalWorkspace();
+ const readiness={contract:'GASBOLA_CANONICAL_CONTEXT_READINESS_V1',actor:user,previewTasks:['competition.report'],executionEnabled:false,reviewRequired:true};
+ h.setCatalog(readiness);a.deepEqual(await h.api.aiProduction({op:'contextReadiness'}),readiness);
+ const body={op:'contextPreview',task:'competition.report',clubId:club,fixtureId:fixture},d={contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',task:body.task,clubId:club,fixtureId:fixture,source:'CANONICAL_FIXTURE',input:{home:'A',away:'B',score:'1 : 0',matchFacts:'Final'},executionEnabled:false,reviewRequired:true};
+ h.setCatalog(d);a.deepEqual(await h.api.aiProduction(body),d);
+ const before=h.calls.length;for(const b of [{...body,input:{}},{...body,task:'sponsor.deliveryReport'},{...body,clubId:fixture},{...body,fixtureId:'bad'}])await a.rejects(h.api.aiProduction(b),/INVALID_INPUT|FORBIDDEN/);
+ a.equal(h.calls.length,before);
+ for(const bad of [{...d,executionEnabled:true},{...d,clubId:fixture},{...d,input:{...d.input,private:'x'}},{...d,source:'CANONICAL_WORKSPACE'}]){h.setCatalog(bad);await a.rejects(h.api.aiProduction(body),/INVALID_WORKSPACE_RESPONSE/)}
+ for(const options of [{admin:false,clubs},{demo:true,clubs},{clubs:[]}]){const x=harness(options);await x.api.readOriginalWorkspace();await a.rejects(x.api.aiProduction(body),/FORBIDDEN/)}
 });

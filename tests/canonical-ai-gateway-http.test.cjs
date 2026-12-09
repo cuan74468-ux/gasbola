@@ -144,3 +144,9 @@ test('finance and Open Mabar context preview uses only scoped reads with no exec
  role='MEMBER';a.equal((await read(mabar)).status,403);role='MATCH_ADMIN';reads=0;revoked=true;a.equal((await read(mabar)).status,403);revoked=false;
  admin=false;a.equal((await read(fin)).status,403);a.equal((await read(mabar)).status,403);a.equal(unexpected,0);
 });
+
+test('context readiness is admin-only and discloses read-only adapter capability, not execution',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');let admin=true,unexpected=0;
+ const mock=async(url,opt)=>{a.equal(opt.headers.Authorization,'Bearer mock.valid.token');if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);unexpected++;throw Error('Unexpected transport')};
+ const h=handler(env,mock),read=()=>h(req({op:'contextReadiness'})),res=await read();a.equal(res.status,200);const d=await res.json();a.equal(d.previewTasks.length,6);a.equal(d.executionEnabled,false);a.equal(d.reviewRequired,true);a.equal(d.actor,actor);admin=false;a.equal((await read()).status,403);a.equal(unexpected,0);
+});

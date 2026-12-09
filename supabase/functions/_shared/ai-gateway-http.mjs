@@ -89,6 +89,10 @@ export function handler(env,fetcher=fetch){
    if(exact(body,['op'])&&body.op==='mediaControl'){
     const d=await rpc('get_ai_media_control',{});need(d?.contract==='GASBOLA_MEDIA_CONTROL_V1'&&d.actor===user.id&&d.actualBillingVerified===false,'FORBIDDEN');return json(d);
    }
+   if(exact(body,['op'])&&body.op==='contextReadiness'){
+    const d=await rpc('get_ai_gateway_control',{});need(d?.contract==='GASBOLA_AI_CONTROL_V1'&&d.actor===user.id,'FORBIDDEN');
+    return json({contract:'GASBOLA_CANONICAL_CONTEXT_READINESS_V1',actor:user.id,previewTasks:['competition.preview','competition.report','finance.summary','agenda.mabar','media.bulletin','report.narrative'],executionEnabled:false,reviewRequired:true});
+   }
    if(body?.op==='contextPreview'&&['finance.summary','agenda.mabar'].includes(body.task)){
     const finance=body.task==='finance.summary';
     need(exact(body,finance?['op','task','clubId']:['op','task','clubId','agendaId'])&&id(body.clubId)&&(finance||id(body.agendaId)));
