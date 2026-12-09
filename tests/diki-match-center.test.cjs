@@ -145,3 +145,7 @@ test('substitution uses incoming identity without goals or assists',()=>{
  const f={events:[{kind:'GOAL',memberId:'a',assistId:'b'},{kind:'SUBSTITUTION',memberId:'a',incomingId:'c'},{kind:'YELLOW_CARD',memberId:'bench'},{kind:'RED_CARD',memberId:'bench2'},{kind:'FOUL',memberId:'d'}]};
  a.deepEqual([...collect(f,true)],['a','b','c','d']);a.deepEqual([...collect(f,false)],['a','b','c','bench','bench2','d']);
  });
+
+ test('locked lineup projects starters, substitutes, bench cards and active dismissal',()=>{
+ const start=s.indexOf('function lockedLineupState('),end=s.indexOf('// Only recorded activity',start);const project=vm.runInNewContext(s.slice(start,end)+';lockedLineupState');const c={disciplinePolicy:{secondYellow:true}},f={home:'H',away:'A',startingLineup:{home:['h'],away:['a'],limit:1,reentry:false},lineupLockedAt:'2026-12-09',events:[{kind:'SUBSTITUTION',memberId:'h',incomingId:'h2',teamId:'H'},{kind:'YELLOW_CARD',memberId:'bench'},{kind:'RED_CARD',memberId:'h2'}]};const x=project(c,f);a.deepEqual([...x.active],['a']);a.deepEqual([...x.appeared],['h','a','h2']);a.deepEqual([...x.dismissed],['h2']);a.equal(x.counts.H,1);a.equal(project(c,{...f,lineupLockedAt:null}),null);a.equal(project(c,{events:[]}),null);
+ });
