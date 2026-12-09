@@ -389,6 +389,13 @@ jobs:
           fixture_formation=supabase/candidates/canonical-fixture-formation
           run_sql < "$fixture_formation/apply.sql"
           run_sql < "$fixture_formation/test.sql"
+          rules=supabase/candidates/canonical-discipline-policy
+          run_sql < supabase/candidates/canonical-match-discipline/apply.sql
+          run_sql < "$rules/apply.sql"
+          run_sql < "$rules/test.sql"
+          run_sql < "$rules/rollback.sql"
+          run_sql < supabase/candidates/canonical-match-discipline/rollback.sql
+          echo 'CANONICAL_DISCIPLINE_POLICY_ROLLBACK_PASS'
           run_sql < "$fixture_formation/rollback.sql"
           run_sql -At -c "SELECT md5(prosrc)='4d26ea81765f74dd97e651c50049e7f5' FROM pg_proc WHERE oid='gasbola_private.edit_competition_teams(uuid,uuid,uuid,bigint,text,jsonb,text)'::regprocedure" | grep -qx t
           echo 'CANONICAL_FIXTURE_FORMATION_ROLLBACK_PASS'
