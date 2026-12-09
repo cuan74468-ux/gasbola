@@ -62,4 +62,14 @@ function captionTools(rootNode,field,{variants,active=()=>true,onChange=()=>{},i
  const buttons=Object.keys(variants).map(key=>{const b=document.createElement('button');b.type='button';b.textContent=key==='editorial'?'Redaksional':'Ringkas';b.setAttribute('aria-pressed',String(key===selected));b.onclick=()=>{if(!active()||key===selected)return;if(field.value!==generated&&!confirm('Ganti caption yang sudah Anda edit?'))return;selected=key;generated=variants[key]();field.value=generated;for(const [k,el] of buttons)el.setAttribute('aria-pressed',String(k===selected));onChange()};group.append(b);return [key,b]});
  const ai=document.createElement('div');ai.className='gb-caption-ai';const btn=document.createElement('button');btn.type='button';btn.disabled=true;btn.textContent='Hasilkan dengan AI';const note=document.createElement('small');note.textContent='Segera hadir';ai.append(btn,note);rootNode.append(group,ai);
 }
-const api={targets,mount,supported,announcementCaption,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
+// One factual schedule caption for the direct WA action and reviewed publication.
+function agendaFacts({name,day,fee}){
+ const out=[name,'Jadwal main: '+day.date+' · '+day.time+' WIB','Lapangan: '+day.venue];
+ if(day.external?.opponent)out.push('Lawan: '+day.external.opponent);
+ if(day.playerFee!==undefined&&day.playerFee!==null)out.push('Biaya pemain: '+fee(day.playerFee)+' · Kiper: '+fee(day.goalkeeperFee??day.playerFee));
+ return out.join('\n');
+}
+function agendaCaption(facts,{demo=false,destination='',writable=false}={}){
+ return (demo?'[DEMO — DATA FIKTIF]\n':'')+facts+(!demo&&destination?'\n'+(writable?'Konfirmasi hadir melalui GASBOLA: ':'Lihat agenda melalui GASBOLA: ')+destination:'');
+}
+const api={agendaFacts,agendaCaption,targets,mount,supported,announcementCaption,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
