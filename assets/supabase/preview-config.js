@@ -20,6 +20,7 @@ const cfg={
   "originalFixtureFormationCandidate": true,
   "originalDisciplinePolicyCandidate": true,
   "originalLiveSubstitutionCandidate": true,
+  "originalStartingLineupCandidate": true,
   "originalManualSeasonFixturesCandidate": true,
   "originalSquadLogoCandidate": true,
   "originalDisciplineCandidate": true,
