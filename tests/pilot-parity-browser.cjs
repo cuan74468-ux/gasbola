@@ -36,6 +36,16 @@ async function checkSeasonNavigation(browser, url, role) {
   await page.getByRole('button',{name:'Lihat riwayat agenda',exact:true}).click();
   await page.getByText('Dibatalkan',{exact:true}).waitFor();
   a.equal(await page.getByRole('button',{name:'Hadir',exact:true}).count(),0);
+  // Closing registration must not hide a non-ended season.
+  data.seasons[1].open=false;
+  data.seasons[0].archivedAt='2098-12-05';
+  await page.goto(url.split('#')[0]+'#home');
+  await page.reload();
+  await page.getByRole('heading',{name:'Halo, Player One'}).waitFor();
+  a.match(await page.locator('.gb-dash-season').innerText(),/Musim terbuka/);
+  a.match(await page.locator('.gb-dash-season').innerText(),/Pendaftaran ditutup/);
+  await page.getByRole('button',{name:'Lihat season',exact:true}).click();
+  a.equal(await page.locator('#seasonSelect').inputValue(),'open');
   await page.close();
 }
 async function checkSignIn(browser, url) {
