@@ -55,19 +55,36 @@ begin
  args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','START');
  perform public.matchday_recovery_reserve('manage_club_matchday',args);
  if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'START_FAILED';end if;
+ -- A player with a recorded goal is already known to be playing in this sequence.
+ args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','ADD','p_event',gen_random_uuid(),'p_kind','GOAL','p_participant',h,'p_minute',1);
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'INITIAL_GOAL_FAILED';end if;
+ args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','ADD','p_event',gen_random_uuid(),'p_kind','SUBSTITUTION','p_participant',incoming,'p_assist',h,'p_minute',2);
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'FAILED' then raise exception 'ALREADY_PLAYING_INCOMING_ACCEPTED';end if;
  args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','ADD','p_event',sub,'p_kind','SUBSTITUTION','p_participant',h,'p_assist',away_player,'p_minute',2);
  perform public.matchday_recovery_reserve('manage_club_matchday',args);
  if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'FAILED' then raise exception 'CROSS_TEAM_ACCEPTED';end if;
  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_assist',incoming);
  perform public.matchday_recovery_reserve('manage_club_matchday',args);receipt:=public.matchday_recovery_execute('manage_club_matchday',args);
  if receipt->>'status'<>'COMMITTED' or public.matchday_recovery_execute('manage_club_matchday',args) is distinct from receipt then raise exception 'SUB_SAVE_REPLAY_FAILED %',receipt;end if;
- if not exists(select 1 from public.match_events where id=sub and incoming_participant_id=incoming and assist_participant_id is null and minute=2) or not exists(select 1 from public.match_fixtures where id=f1 and home_score=0 and away_score=0) then raise exception 'SUB_SCORE_OR_ACTOR_WRONG';end if;
+ if not exists(select 1 from public.match_events where id=sub and incoming_participant_id=incoming and assist_participant_id is null and minute=2) or not exists(select 1 from public.match_fixtures where id=f1 and home_score+away_score=1) then raise exception 'SUB_SCORE_OR_ACTOR_WRONG';end if;
  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_event',gen_random_uuid(),'p_kind','GOAL','p_assist',null,'p_minute',3);
  perform public.matchday_recovery_reserve('manage_club_matchday',args);
  if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'FAILED' then raise exception 'OUT_PLAYER_GOAL_ACCEPTED';end if;
  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_event',gen_random_uuid(),'p_participant',incoming);
  perform public.matchday_recovery_reserve('manage_club_matchday',args);
  if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'INCOMING_GOAL_FAILED';end if;
+ -- Refuse repeated exit, allow recorded reentry, preserve both players' goals.
+ args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','ADD','p_event',gen_random_uuid(),'p_kind','SUBSTITUTION','p_participant',h,'p_assist',incoming,'p_minute',4);
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'FAILED' then raise exception 'REPEATED_EXIT_ACCEPTED';end if;
+ args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_event',gen_random_uuid(),'p_participant',incoming,'p_assist',h);
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'RECORDED_REENTRY_FAILED';end if;
+ args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_event',gen_random_uuid(),'p_kind','GOAL','p_participant',h,'p_assist',null,'p_minute',5);
+ perform public.matchday_recovery_reserve('manage_club_matchday',args);
+ if public.matchday_recovery_execute('manage_club_matchday',args)->>'status'<>'COMMITTED' then raise exception 'REENTRY_GOAL_FAILED';end if;
  select array_agg(participant_id) into played from public.fixture_participants where fixture_id=f1;
  args:=jsonb_build_object('p_club',c,'p_competition',z,'p_fixture',f1,'p_request',gen_random_uuid(),'p_revision',(select revision from public.match_fixtures where id=f1),'p_action','FINISH','p_played',to_jsonb(array_remove(played,h)),'p_keepers','[]'::jsonb);
  perform public.matchday_recovery_reserve('finalize_club_match',args);
@@ -75,7 +92,7 @@ begin
  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_played',to_jsonb(played));
  perform public.matchday_recovery_reserve('finalize_club_match',args);
  if public.matchday_recovery_execute('finalize_club_match',args)->>'status'<>'COMMITTED' then raise exception 'SUB_FINISH_FAILED';end if;
- if not exists(select 1 from public.match_fixtures where id=f1 and home_score+away_score=1) or (select count(*) from public.fixture_participants fp where fp.fixture_id=f1 and fp.participant_id in(h,incoming) and fp.played)<>2 then raise exception 'SUB_FINAL_HISTORY_WRONG';end if;
+ if not exists(select 1 from public.match_fixtures where id=f1 and home_score+away_score=3) or (select count(*) from public.fixture_participants fp where fp.fixture_id=f1 and fp.participant_id in(h,incoming) and fp.played)<>2 then raise exception 'SUB_FINAL_HISTORY_WRONG';end if;
 end $$;
 reset role;
 select 'CANONICAL_LIVE_SUBSTITUTION_PASS';
