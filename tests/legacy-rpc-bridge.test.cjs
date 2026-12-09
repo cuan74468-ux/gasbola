@@ -141,3 +141,13 @@ test('manual season fixtures reuse canonical plan RPC and preserve explicit sche
  a.throws(()=>compile(cmd('competition.create',{seasonId:'season-old',n:3,duration:15,count:3,format:'LEAGUE_TABLE',legs:1,days:[{date:'2027-01-02',time:'19:00'}],venue:'Pitch'}),c),/PLAN_MISMATCH/);
  const reset=compile({...body,days:[{date:'2027-01-02',time:'19:00',resetMatches:true}]},c);a.equal(reset.args.p_days[0].resetMatches,true);
 });
+
+test('manual agenda fixtures preserve canonical preparation and use existing journal RPC',()=>{
+ const c=fixture(),a0={id:uuid(20),legacyId:'agenda-old',club_id:uuid(2),revision:22,plan_teams:3,plan_duration_minutes:15,plan_match_count:3,plan_format:'TROFEO',plan_legs:1,team_preparation:{playersPerTeam:5,teams:[{label:'Merah',color:'#ff0000'},{label:'Biru',color:'#0000ff'},{label:'Hijau',color:'#00ff00'}]}};
+ c.agendas=[a0];const matches=[[2,3,'19:00'],[1,3,'19:35'],[1,2,'20:20']],p=cmd('day.fixturePlan',{dayId:'agenda-old',count:3,matches});
+ const saved=compile(p,c);a.equal(saved.name,'save_club_agenda_plan');a.equal(saved.args.p_expected_revision,22);a.deepEqual(saved.args.p_preparation,{...a0.team_preparation,matches});
+ a.throws(()=>compile({...p,count:2},c));a.throws(()=>compile({...p,matches:[[1,1,'19:00'],...matches.slice(1)]},c));
+ a0.team_preparation={...a0.team_preparation,matches};
+ const reset=compile(cmd('day.fixturePlan',{dayId:'agenda-old',count:3,resetMatches:true}),c);a.equal(reset.args.p_preparation.resetMatches,true);
+ const edited=compile(cmd('plan.configure',{dayId:'agenda-old',preparation:{playersPerTeam:5,teams:a0.team_preparation.teams}}),c);a.deepEqual(edited.args.p_preparation.matches,matches);
+});

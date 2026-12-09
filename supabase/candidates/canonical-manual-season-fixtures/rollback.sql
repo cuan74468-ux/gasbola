@@ -1,7 +1,8 @@
 -- Do not discard persisted explicit calendars; roll forward or explicitly reset in product first.
 BEGIN;
 SET LOCAL lock_timeout='5s';
-LOCK TABLE public.club_seasons IN SHARE ROW EXCLUSIVE MODE;
+LOCK TABLE public.club_seasons,public.club_agendas IN SHARE ROW EXCLUSIVE MODE;
+DO $agenda_guard$ BEGIN IF EXISTS(select 1 from public.club_agendas where team_preparation ? 'matches') THEN RAISE EXCEPTION 'MANUAL_AGENDA_DATA_EXISTS';END IF;IF NOT (select prosrc like '%CANONICAL_MANUAL_AGENDA_FIXTURES_V1%' from pg_proc where oid='gasbola_private.validate_agenda_plan()'::regprocedure) THEN RAISE EXCEPTION 'MANUAL_AGENDA_ROLLBACK_MISMATCH';END IF;END $agenda_guard$;
 DO $guard$ BEGIN IF NOT (NOT EXISTS(select 1 from public.club_seasons s cross join lateral jsonb_array_elements(coalesce(s.plan_days,'[]'::jsonb)) d where d ? 'matches')) THEN RAISE EXCEPTION 'MANUAL_CALENDAR_DATA_EXISTS';END IF;END $guard$;
 DO $guard$ BEGIN IF NOT ((select prosrc like '%CANONICAL_MANUAL_SEASON_FIXTURES_V1%' from pg_proc where oid='gasbola_private.validate_season_plan()'::regprocedure) AND (select prosrc like '%CANONICAL_MANUAL_SEASON_FIXTURES_V1%' from pg_proc where oid='gasbola_private.generate_competition(uuid,uuid,uuid,uuid,uuid,bigint)'::regprocedure)) THEN RAISE EXCEPTION 'MANUAL_CALENDAR_ROLLBACK_MISMATCH';END IF;END $guard$;
 CREATE OR REPLACE FUNCTION gasbola_private.validate_season_plan()
@@ -199,5 +200,43 @@ begin
  return outcome;
 end $function$;
 DO $guard$ BEGIN IF NOT ((select md5(prosrc) from pg_proc where oid='gasbola_private.validate_season_plan()'::regprocedure)='9dcded4924cfb4b951f14ad66c61dd0d' AND (select md5(prosrc) from pg_proc where oid='gasbola_private.save_season_plan(uuid,uuid,uuid,bigint,integer,integer,integer,text,integer,jsonb,text,jsonb)'::regprocedure)='baf61c513234ce624dc59ec493362529' AND (select md5(prosrc) from pg_proc where oid='gasbola_private.generate_competition(uuid,uuid,uuid,uuid,uuid,bigint)'::regprocedure)='a34f24321c81163cd7e5b035460425c1') THEN RAISE EXCEPTION 'MANUAL_CALENDAR_ROLLBACK_BASELINE';END IF;END $guard$;
+
+CREATE OR REPLACE FUNCTION gasbola_private.validate_agenda_plan()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare t jsonb; label_text text; color_text text; labels text[]:='{}'; clean_teams jsonb:='[]'; expected integer; pp integer;
+begin
+ if new.plan_teams is null then
+  if new.plan_duration_minutes is not null or new.plan_match_count is not null or new.plan_format is not null or new.plan_legs is not null or new.team_preparation is not null then raise exception 'PLAN_REQUIRED' using errcode='22023'; end if;
+  return new;
+ end if;
+ if new.kind<>'INTERNAL_MATCH' or new.plan_teams not between 2 and 8 or new.plan_teams>new.capacity or new.plan_duration_minutes is null or new.plan_duration_minutes not between 5 and 180 or new.plan_match_count is null or new.plan_match_count not between 1 and 120 or new.plan_format is null or new.plan_legs is null or new.plan_legs not between 1 and 2 then raise exception 'INVALID_PLAN' using errcode='22023'; end if;
+ if new.plan_format not in ('','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE') or
+ (new.plan_format='' and new.plan_legs<>1) or
+ (new.plan_format='FRIENDLY' and (new.plan_teams<>2 or new.plan_legs<>1)) or
+ (new.plan_format='TROFEO' and (new.plan_teams<>3 or new.plan_legs<>1)) or
+ (new.plan_format='FOURFEO' and (new.plan_teams<>4 or new.plan_legs<>1)) or
+ (new.plan_format='TOURNAMENT' and (new.plan_teams<3 or new.plan_legs<>1)) then raise exception 'FORMAT_INVALID' using errcode='22023'; end if;
+ expected:=new.plan_teams*(new.plan_teams-1)/2*new.plan_legs;
+ if new.plan_format<>'' and new.plan_match_count<>expected then raise exception 'FORMAT_INVALID' using errcode='22023'; end if;
+ if extract(epoch from (new.starts_at at time zone 'Asia/Jakarta')::time)+new.plan_duration_minutes*new.plan_match_count*60>86400 then raise exception 'PLAN_CROSSES_MIDNIGHT' using errcode='22023'; end if;
+ if new.team_preparation is null then return new; end if;
+ if jsonb_typeof(new.team_preparation)<>'object' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ if not (new.team_preparation ?& array['playersPerTeam','teams']) or (new.team_preparation-array['playersPerTeam','teams'])<>'{}'::jsonb or jsonb_typeof(new.team_preparation->'playersPerTeam') is distinct from 'number' or (new.team_preparation->>'playersPerTeam') !~ '^(5|6|7|8|9|10|11)$' or jsonb_typeof(new.team_preparation->'teams') is distinct from 'array' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ pp:=(new.team_preparation->>'playersPerTeam')::integer;
+ if jsonb_array_length(new.team_preparation->'teams')<>new.plan_teams then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ for t in select value from jsonb_array_elements(new.team_preparation->'teams') loop
+  if jsonb_typeof(t)<>'object' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  if not (t ?& array['label','color']) or (t-array['label','color'])<>'{}'::jsonb or jsonb_typeof(t->'label') is distinct from 'string' or jsonb_typeof(t->'color') is distinct from 'string' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  label_text:=btrim(t->>'label'); color_text:=lower(t->>'color');
+  if char_length(label_text) not between 2 and 40 or color_text !~ '^#[0-9a-f]{6}$' or lower(label_text)=any(labels) then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  labels:=array_append(labels,lower(label_text)); clean_teams:=clean_teams||jsonb_build_array(jsonb_build_object('label',label_text,'color',color_text));
+ end loop;
+ new.team_preparation:=jsonb_build_object('playersPerTeam',pp,'teams',clean_teams);
+ return new;
+end $function$;
+DO $agenda_guard$ BEGIN IF (select md5(prosrc) from pg_proc where oid='gasbola_private.validate_agenda_plan()'::regprocedure) IS DISTINCT FROM '7dfea635a843600d061bc0b4187f3680' THEN RAISE EXCEPTION 'MANUAL_AGENDA_BASELINE_MISMATCH';END IF;END $agenda_guard$;
 
 COMMIT;

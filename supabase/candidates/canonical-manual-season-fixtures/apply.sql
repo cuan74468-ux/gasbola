@@ -215,6 +215,9 @@ begin
  if p_season is not null and exists(select 1 from jsonb_array_elements(days) x where x ? 'matches') then
   select jsonb_agg(jsonb_build_object('date',q->>'date','time',m->>2,'home',m->0,'away',m->1) order by q->>'date',m->>2) into manual_entries from jsonb_array_elements(days) q cross join lateral jsonb_array_elements(q->'matches') m;
   if jsonb_array_length(manual_entries) is distinct from cnt then raise exception 'MANUAL_MATCH_COUNT' using errcode='22023';end if;
+ elsif p_agenda is not null and prep ? 'matches' then
+  select jsonb_agg(jsonb_build_object('date',(a.starts_at at time zone 'Asia/Jakarta')::date,'time',m->>2,'home',m->0,'away',m->1) order by m->>2) into manual_entries from jsonb_array_elements(prep->'matches') m;
+  if jsonb_array_length(manual_entries) is distinct from cnt then raise exception 'MANUAL_MATCH_COUNT' using errcode='22023';end if;
  end if;
  for k in 0..cnt-1 loop
   if manual_entries is not null then
@@ -242,5 +245,65 @@ begin
  outcome:=jsonb_build_object('competition_id',p_competition,'source_revision',p_revision+1,'teams',n,'participants',pool_count,'fixtures',cnt);
  update gasbola_private.attendance_requests set result=outcome where actor_id=actor and request_id=p_request;
  return outcome;
+end $function$;
+DO $agenda_guard$ BEGIN IF (select md5(prosrc) from pg_proc where oid='gasbola_private.validate_agenda_plan()'::regprocedure) IS DISTINCT FROM '7dfea635a843600d061bc0b4187f3680' THEN RAISE EXCEPTION 'MANUAL_AGENDA_BASELINE_MISMATCH';END IF;END $agenda_guard$;
+CREATE OR REPLACE FUNCTION gasbola_private.validate_agenda_plan()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+declare t jsonb; label_text text; color_text text; labels text[]:='{}'; clean_teams jsonb:='[]'; expected integer; pp integer; manual jsonb; m jsonb; h integer; aw integer; start_min integer; prev_end integer; clean_matches jsonb:='[]'; pairs integer[]:=array_fill(0,ARRAY[64]); i integer; j integer; had_manual boolean:=false;
+begin
+ -- CANONICAL_MANUAL_AGENDA_FIXTURES_V1
+ if TG_OP='UPDATE' then had_manual:=coalesce(old.team_preparation ? 'matches',false);end if;
+ if had_manual and not coalesce(new.team_preparation ? 'matches',false) and not coalesce(new.team_preparation->'resetMatches'='true'::jsonb,false) then raise exception 'MANUAL_PLAN_REQUIRES_EDITOR' using errcode='55000';end if;
+ if new.team_preparation ? 'resetMatches' then
+  if not had_manual or new.team_preparation->'resetMatches' is distinct from 'true'::jsonb or new.team_preparation ? 'matches' then raise exception 'INVALID_MANUAL_RESET' using errcode='22023';end if;
+  new.team_preparation:=new.team_preparation-'resetMatches';
+ end if;
+ if new.plan_teams is null then
+  if new.plan_duration_minutes is not null or new.plan_match_count is not null or new.plan_format is not null or new.plan_legs is not null or new.team_preparation is not null then raise exception 'PLAN_REQUIRED' using errcode='22023'; end if;
+  return new;
+ end if;
+ if new.kind<>'INTERNAL_MATCH' or new.plan_teams not between 2 and 8 or new.plan_teams>new.capacity or new.plan_duration_minutes is null or new.plan_duration_minutes not between 5 and 180 or new.plan_match_count is null or new.plan_match_count not between 1 and 120 or new.plan_format is null or new.plan_legs is null or new.plan_legs not between 1 and 2 then raise exception 'INVALID_PLAN' using errcode='22023'; end if;
+ if new.plan_format not in ('','FRIENDLY','TROFEO','FOURFEO','TOURNAMENT','LEAGUE_TABLE') or
+ (new.plan_format='' and new.plan_legs<>1) or
+ (new.plan_format='FRIENDLY' and (new.plan_teams<>2 or new.plan_legs<>1)) or
+ (new.plan_format='TROFEO' and (new.plan_teams<>3 or new.plan_legs<>1)) or
+ (new.plan_format='FOURFEO' and (new.plan_teams<>4 or new.plan_legs<>1)) or
+ (new.plan_format='TOURNAMENT' and (new.plan_teams<3 or new.plan_legs<>1)) then raise exception 'FORMAT_INVALID' using errcode='22023'; end if;
+ expected:=new.plan_teams*(new.plan_teams-1)/2*new.plan_legs;
+ if new.plan_format<>'' and new.plan_match_count<>expected then raise exception 'FORMAT_INVALID' using errcode='22023'; end if;
+ if extract(epoch from (new.starts_at at time zone 'Asia/Jakarta')::time)+new.plan_duration_minutes*new.plan_match_count*60>86400 then raise exception 'PLAN_CROSSES_MIDNIGHT' using errcode='22023'; end if;
+ if new.team_preparation is null then return new; end if;
+ if jsonb_typeof(new.team_preparation)<>'object' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ if not (new.team_preparation ?& array['playersPerTeam','teams']) or (new.team_preparation-array['playersPerTeam','teams','matches'])<>'{}'::jsonb or jsonb_typeof(new.team_preparation->'playersPerTeam') is distinct from 'number' or (new.team_preparation->>'playersPerTeam') !~ '^(5|6|7|8|9|10|11)$' or jsonb_typeof(new.team_preparation->'teams') is distinct from 'array' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ pp:=(new.team_preparation->>'playersPerTeam')::integer;
+ if jsonb_array_length(new.team_preparation->'teams')<>new.plan_teams then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+ for t in select value from jsonb_array_elements(new.team_preparation->'teams') loop
+  if jsonb_typeof(t)<>'object' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  if not (t ?& array['label','color']) or (t-array['label','color'])<>'{}'::jsonb or jsonb_typeof(t->'label') is distinct from 'string' or jsonb_typeof(t->'color') is distinct from 'string' then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  label_text:=btrim(t->>'label'); color_text:=lower(t->>'color');
+  if char_length(label_text) not between 2 and 40 or color_text !~ '^#[0-9a-f]{6}$' or lower(label_text)=any(labels) then raise exception 'INVALID_PREPARATION' using errcode='22023'; end if;
+  labels:=array_append(labels,lower(label_text)); clean_teams:=clean_teams||jsonb_build_array(jsonb_build_object('label',label_text,'color',color_text));
+ end loop;
+ manual:=new.team_preparation->'matches';
+ if manual is not null then
+  if jsonb_typeof(manual) is distinct from 'array' or jsonb_array_length(manual)<>new.plan_match_count then raise exception 'MANUAL_MATCH_COUNT' using errcode='22023';end if;
+  prev_end:=ceil(extract(epoch from (new.starts_at at time zone 'Asia/Jakarta')::time)/60)::integer;
+  for m in select value from jsonb_array_elements(manual) order by value->>2 loop
+   if jsonb_typeof(m) is distinct from 'array' or jsonb_array_length(m)<>3 or jsonb_typeof(m->0) is distinct from 'number' or jsonb_typeof(m->1) is distinct from 'number' or (m->>0)!~'^[1-8]$' or (m->>1)!~'^[1-8]$' or jsonb_typeof(m->2) is distinct from 'string' or (m->>2)!~'^([01][0-9]|2[0-3]):[0-5][0-9]$' then raise exception 'INVALID_MANUAL_MATCH' using errcode='22023';end if;
+   h:=(m->>0)::integer;aw:=(m->>1)::integer;start_min:=extract(epoch from (m->>2)::time)::integer/60;
+   if h>new.plan_teams or aw>new.plan_teams or h=aw or start_min<prev_end or start_min+new.plan_duration_minutes>1440 then raise exception 'INVALID_MANUAL_MATCH' using errcode='22023';end if;
+   prev_end:=start_min+new.plan_duration_minutes;pairs[(h-1)*8+aw]:=pairs[(h-1)*8+aw]+1;clean_matches:=clean_matches||jsonb_build_array(m);
+  end loop;
+  if new.plan_format<>'' then
+   for i in 1..new.plan_teams-1 loop for j in i+1..new.plan_teams loop
+    if pairs[(i-1)*8+j]+pairs[(j-1)*8+i]<>new.plan_legs or (new.plan_legs=2 and pairs[(i-1)*8+j]<>1) then raise exception 'MANUAL_FORMAT_PAIRING' using errcode='22023';end if;
+   end loop;end loop;
+  end if;
+ end if;
+ new.team_preparation:=jsonb_build_object('playersPerTeam',pp,'teams',clean_teams)||case when manual is null then '{}'::jsonb else jsonb_build_object('matches',clean_matches) end;
+ return new;
 end $function$;
 COMMIT;

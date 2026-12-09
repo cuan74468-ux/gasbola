@@ -62,6 +62,27 @@ begin
  select jsonb_agg(jsonb_build_array(h.team_slot,a.team_slot,to_char(f.starts_at at time zone 'Asia/Jakarta','HH24:MI')) order by f.fixture_number) into actual from public.match_fixtures f join public.competition_teams h on h.id=f.home_team_id and h.competition_id=f.competition_id join public.competition_teams a on a.id=f.away_team_id and a.competition_id=f.competition_id where f.competition_id=z;
  if actual is distinct from days->0->'matches' then raise exception 'MANUAL_GENERATION_MISMATCH %',actual;end if;
 end $$;
+do $$ declare c uuid:='22000000-0000-4000-8000-000000000001';a uuid:='52000000-0000-4000-8000-000000000004';z uuid:='83000000-0000-4000-8000-000000000002';prep jsonb:='{"playersPerTeam":5,"teams":[{"label":"Merah","color":"#ff0000"},{"label":"Biru","color":"#0000ff"},{"label":"Hijau","color":"#00ff00"}],"matches":[[2,3,"18:10"],[1,3,"18:45"],[1,2,"19:20"]]}';args jsonb;actual jsonb;reply jsonb;
+begin
+ args:=jsonb_build_object('p_club',c,'p_agenda',a,'p_expected_revision',0,'p_request',gen_random_uuid(),'p_teams',3,'p_duration',15,'p_count',3,'p_format','TROFEO','p_legs',1,'p_preparation',prep);
+ perform public.matchday_recovery_reserve('save_club_agenda_plan',args);
+ reply:=public.matchday_recovery_execute('save_club_agenda_plan',args);
+ if reply->>'status'<>'COMMITTED' then raise exception 'MANUAL_AGENDA_SAVE %',reply;end if;
+ if (select team_preparation from public.club_agendas where id=a) is distinct from prep then raise exception 'MANUAL_AGENDA_READBACK';end if;
+ begin
+  args:=args||jsonb_build_object('p_request',gen_random_uuid(),'p_expected_revision',1,'p_preparation',prep-'matches');
+  perform public.matchday_recovery_reserve('save_club_agenda_plan',args);
+  if public.matchday_recovery_execute('save_club_agenda_plan',args)->>'status'<>'FAILED' then raise exception 'MANUAL_AGENDA_LOSS_ACCEPTED';end if;
+  raise exception 'EXPECTED_REJECT' using errcode='P1234';
+ exception when sqlstate 'P1234' then null;end;
+ args:=jsonb_build_object('p_club',c,'p_agenda',a,'p_season',null,'p_competition',z,'p_request',gen_random_uuid(),'p_revision',1);
+ perform public.matchday_recovery_reserve('generate_club_competition',args);
+ reply:=public.matchday_recovery_execute('generate_club_competition',args);
+ if reply->>'status'<>'COMMITTED' then raise exception 'MANUAL_AGENDA_GENERATE %',reply;end if;
+ select jsonb_agg(jsonb_build_array(h.team_slot,b.team_slot,to_char(f.starts_at at time zone 'Asia/Jakarta','HH24:MI')) order by f.fixture_number) into actual from public.match_fixtures f join public.competition_teams h on h.id=f.home_team_id and h.competition_id=f.competition_id join public.competition_teams b on b.id=f.away_team_id and b.competition_id=f.competition_id where f.competition_id=z;
+ if actual is distinct from prep->'matches' then raise exception 'MANUAL_AGENDA_GENERATION_MISMATCH %',actual;end if;
+end $$;
 reset role;
+select 'CANONICAL_MANUAL_AGENDA_PASS';
 select 'CANONICAL_MANUAL_CALENDAR_PASS';
 rollback;
