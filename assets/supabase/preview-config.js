@@ -16,6 +16,7 @@ const cfg={
   "originalWriteCandidate": true,
   "originalMatchdayPilot": true,
   "originalServerRecoveryCandidate": true,
+  "originalOfficialFormationCandidate": true,
   "originalRequestStatus": true,
   "originalAtomicGameCandidate": true,
   "originalAtomicEditCandidate": true,
