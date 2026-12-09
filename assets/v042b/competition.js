@@ -38,4 +38,32 @@ function matchdayStage(day,competitions,today){
  if(day.status==='CLOSED')return day.external?'play':'teams';
  return 'attendance';
 }
-const api={matchdayStage,season,enroll,teams,build,participants,event,score,eligibleKeepers,validCleanSheets,finish,stats,standings,plan,roundRobin,result};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCompetition=api})(globalThis);
+// Display only: backend admission and finalization remain authoritative.
+function seasonProgress(q,competitions,today){
+ const total=competitions.reduce((n,c)=>n+c.fixtures.length,0),done=competitions.reduce((n,c)=>n+c.fixtures.filter(f=>f.status==='FINISHED').length,0);
+ let stage,label;
+ if(q.archivedAt){stage='archived';label='Diarsipkan'}
+ else if(q.cancelledAt){stage='cancelled';label='Dibatalkan'}
+ else if(competitions.length){if(total>0&&competitions.every(c=>c.fixtures.length>0)&&done===total){stage='results';label='Seluruh laga selesai'}else{stage='competition';label=done?'Kompetisi berjalan · '+done+'/'+total+' laga selesai':'Pertandingan disusun'}}
+ else if(today>q.end){stage='expired';label='Periode season berakhir'}
+ else if(!q.open){stage='closed';label='Pendaftaran ditutup'}
+ else if(today<(q.registrationStart||'0000-00-00')){stage='upcoming';label='Pendaftaran belum dibuka'}
+ else if(today>(q.registrationEnd||q.end)){stage='expired';label='Pendaftaran berakhir'}
+ else if(q.entries.length>=q.cap){stage='full';label='Kuota peserta penuh'}
+ else{stage='registration';label='Pendaftaran terbuka'}
+ return {stage,label,total,done};
+}
+// Local factual projection only. Never grant access or execute a blocked skill.
+function fixturePublication(c,f){
+ if(!c.fixtures.includes(f)||!['SCHEDULED','FINISHED'].includes(f.status))return null;
+ const home=c.teams.find(t=>t.id===f.home)?.label,away=c.teams.find(t=>t.id===f.away)?.label;
+ if(!home||!away)return null;
+ const final=f.status==='FINISHED',timerStarted=!!f.clock&&(Number.isFinite(f.clock.end)&&f.clock.end>0||Number.isFinite(f.clock.left)&&Number.isFinite(c.duration)&&c.duration>0&&f.clock.left>=0&&f.clock.left<c.duration*60000),started=timerStarted||f.events.length>0;
+ const facts=[c.name,f.date+' · '+f.time+' WIB',c.venue,home+' vs '+away];
+ const stage=final?'final':started?'temporary':'scheduled';
+ let brief=null;
+ if(final||started){const v=score(f);facts.push(home+' '+v.home+' : '+v.away+' '+away,final?'Hasil akhir':'Skor sementara');if(final)brief={task:'competition.report',input:{home,away,score:v.home+' : '+v.away,matchFacts:facts.join('\n')}}}
+ else{facts.push('Terjadwal · hasil belum tercatat');brief={task:'competition.preview',input:{home,away,date:f.date,time:f.time,venue:c.venue,context:c.name}}}
+ return {stage,facts:facts.join('\n'),brief};
+}
+const api={seasonProgress,fixturePublication,matchdayStage,season,enroll,teams,build,participants,event,score,eligibleKeepers,validCleanSheets,finish,stats,standings,plan,roundRobin,result};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCompetition=api})(globalThis);
