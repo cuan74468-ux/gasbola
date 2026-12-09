@@ -87,3 +87,16 @@ test('canonical scoreboard has exactly one activity action per team and no false
  a.equal((render(c,f,true).match(/data-a="eventTeam"/g)||[]).length,2);a.match(render(c,f,true),/Gol \/ Aktivitas/);
  writable=false;a.doesNotMatch(render(c,f,true),/data-a="eventTeam"|<button/);
 });
+
+test('bulk roster panel writes canonical actions sequentially, validates capacity and stops after failure without replay',async()=>{
+ const start=s.indexOf('function bulkRosterNames('),end=s.indexOf('function rosterSeasonSelect(',start);
+ const q={id:'S',clubId:'C',entries:[],cap:3},people=[{id:'P',name:'Existing',position:'FW'}],calls=[];
+ let names='New A\nNew B',selected=['P'],failAt=2,closed=false;
+ const button={},status={},dialog={open:true,close(){closed=true;this.open=false}},form={isConnected:true,querySelector:()=>button,querySelectorAll:()=>[button]};
+ const ctx={originalMode:true,cid:'C',leaving:false,busy:false,dashboardWritable:()=>true,find:()=>q,rosterSeasonAllowed:()=>true,rosterScopeEnabled:()=>true,approved:()=>people,members:()=>people,mname:id=>id,positions:[['FW','Forward']],E:String,empty:String,settingsSelect:()=>'',openPanel:()=>{},$:id=>({gbBulkRoster:form,gbBulkStatus:status,gbBulkAll:null,dialog})[id],FormData:class{getAll(){return selected}get(k){return k==='names'?names:'FW'}},mutate:async(action,payload)=>{calls.push({action,payload});return calls.length!==failAt}};
+ const panel=vm.runInNewContext(s.slice(start,end)+';bulkRosterPanel',ctx);panel('S|S');
+ const submit=()=>form.onsubmit({preventDefault(){}});
+ q.cap=2;await submit();a.match(status.textContent,/kuota/);a.equal(calls.length,0);
+ q.cap=3;await submit();a.equal(calls.length,2);a.equal(calls[0].action,'season.add');a.equal(calls[0].payload.clubId,'C');a.equal(calls[1].action,'roster.add');a.equal(calls[1].payload.name,'New A');a.match(status.textContent,/1 dari 3 pemain tersimpan/);
+ await submit();a.equal(calls.length,2);a.equal(button.disabled,false);button.onclick();a.equal(closed,true);
+});

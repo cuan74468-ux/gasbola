@@ -1075,7 +1075,7 @@ function bulkRosterPanel(id){
   }
   if(!form.isConnected)return;
   status.textContent=done===jobs.length?done+' pemain berhasil disimpan. Tutup untuk melanjutkan persiapan pertandingan.':done+' dari '+jobs.length+' pemain tersimpan. Proses dihentikan. Tutup, segarkan data, lalu pilih hanya pemain yang belum tersimpan; jangan ulangi seluruh daftar.';
-  button.textContent=done===jobs.length?'Selesai':'Periksa daftar pemain';
+  button.type='button';button.disabled=false;button.textContent=done===jobs.length?'Selesai':'Tutup & periksa daftar';button.onclick=()=>{if(!busy)$('dialog').close()};
  };
 }
 function rosterSeasonSelect(id){const [qid,mid]=id.split('|'),q=find('seasons',qid);if(!rosterSeasonAllowed(q)||!approved().some(m=>m.id===mid))throw Error('FORBIDDEN');const scope=cid;mutate('season.add',{seasonId:qid,memberId:mid,reason:'Dipilih pengurus liga'}).then(ok=>{if(ok&&cid===scope)rosterSeasonPanel(qid)})}
