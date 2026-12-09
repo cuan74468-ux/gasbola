@@ -1,0 +1,7 @@
+# Canonical commercial details candidate
+
+
+### Commercial data foundation candidate
+New isolated candidate extends the existing canonical business draft row (not a second business database) with per-category structured owner-recorded details and an independent revision. It shares the base draft lock; a change to the base draft makes earlier detail provenance stale. Membership benefits/period/eligibility, merchandise specifications and recorded physical count, academy terms, planned venue slots, and sponsor evidence references are draft inputs only. No verified stock availability, booking, sponsor fulfillment, invoices, automatic settlement or provider dispatch is inferred. Candidate apply/test/rollback runs in isolated PostgreSQL CI, rejects forged verification/negative stock/cross-scope/stale writes, and rollback refuses to drop actual data. Production schema remains unchanged; after review, a proper migration, owner-facing editor, evidence/inventory verification and canonical preview adapters are still required. Five commercial execution routes remain blocked.
+
+Apply only after existing business-draft schema. This is a candidate, not an installed migration. `stockRecorded` is an owner-entered physical snapshot, not saleable stock. `plannedSlots` is a plan, not availability. `evidenceReferences` are private owner notes, not authenticated evidence. Never pass stale or unverified data to paid generation.

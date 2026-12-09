@@ -354,6 +354,11 @@ jobs:
           cmp "$draft/rollback.sql" supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql
           run_sql < supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
           run_sql < "$draft/test.sql"
+          commercial=supabase/candidates/canonical-commercial-details
+          run_sql < "$commercial/apply.sql"
+          run_sql < "$commercial/test.sql"
+          run_sql < "$commercial/rollback.sql"
+          run_sql -At -c "SELECT to_regprocedure(\'public.get_club_commercial_details(uuid)\') IS NULL" | grep -qx t
           creative=supabase/candidates/canonical-creative-projects
           cmp "$creative/apply.sql" supabase/migrations/20261208110201_canonical_creative_projects.sql
           cmp "$creative/rollback.sql" supabase/rollback/20261208110201_canonical_creative_projects_rollback.sql
