@@ -116,3 +116,11 @@ test('discipline configuration remains opt-in and owner only before fixture use'
  owner=false;a.equal(render(c),'');owner=true;writable=false;a.equal(render(c),'');writable=true;enabled=false;a.equal(render(c),'');enabled=true;pristine=false;a.equal(render(c),'');
  c.disciplinePolicy={secondYellow:true,redBan:1,yellowLimit:3,yellowBan:2};a.match(render(c),/Kuning kedua = pengusiran/);a.match(render(c),/3 kuning = 2 laga skors/);a.doesNotMatch(render(c),/data-a="disciplinePolicy"/);
 });
+
+test('formation eligibility excludes only suspended players of this fixture and team, never infers history',()=>{
+ const start=s.indexOf('function eligibleFixtureFormationRows('),end=s.indexOf('function fixtureLineupPanel(',start);
+ const pick=vm.runInNewContext(s.slice(start,end)+';eligibleFixtureFormationRows');
+ const f={fixtureLineup:[{id:'p',teamId:'A',x:20,y:50},{id:'q',teamId:'A',x:35,y:50},{id:'r',teamId:'B'}],suspended:['p'],formationEligibleOnly:true};
+ a.deepEqual(Array.from(pick(f,'A'),p=>p.id),['q']);a.deepEqual(Array.from(pick(f,'B'),p=>p.id),['r']);
+ a.deepEqual(Array.from(pick({...f,formationEligibleOnly:false},'A'),p=>p.id),['p','q']);a.deepEqual(Array.from(pick({fixtureLineup:[]},'A')),[]);
+});

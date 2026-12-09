@@ -1,0 +1,3 @@
+# Eligible fixture formation — candidate only
+
+Requires installed canonical formation and discipline policy. Server derives suspended participant IDs, validates the exact eligible set, clears excluded coordinates only on the editable fixture, and audits prior points. Workspace marker coordinates bridge and UI compatibility. No old records are backfilled; stored pre-match formation is not treated as a live lineup. Guarded rollback refuses committed formation history. The existing season-only pre-match replacement is explicitly labeled; live substitutions remain unimplemented. Pending CI and production approval.

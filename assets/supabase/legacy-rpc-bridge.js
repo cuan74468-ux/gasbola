@@ -307,7 +307,8 @@ function compile(p,c,options={}){
   if(p.action==='match.formation'){
    fields(p,['compId','fixtureId','teamId','points']);const f=belongs(c.fixtures,p.fixtureId),team=belongs(c.teams,p.teamId);need(f.status==='SCHEDULED'&&[f.home_team_id,f.away_team_id].includes(team.id),'FORBIDDEN');
    const eligible=new Set((c.fixtureParticipants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.fixture_id===f.id).map(z=>z.participant_id));
-   const pool=(c.participants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.team_id===team.id&&eligible.has(z.id));
+   const suspended=new Set(f.formation_eligible_only===true?(f.suspended_participant_ids||[]):[]);
+   const pool=(c.participants||[]).filter(z=>z.club_id===club&&z.competition_id===comp.id&&z.team_id===team.id&&eligible.has(z.id)&&!suspended.has(z.id));
    need(pool.length>0&&pool.length<=100&&Array.isArray(p.points)&&p.points.length===pool.length&&new Set(p.points.map(z=>z?.id)).size===pool.length);
    const points=p.points.map(z=>{plain(z,['id','x','y']);const found=pool.filter(t=>(t.player_id??t.guest_id)===z.id);need(found.length===1,'FORBIDDEN');return {id:id(found[0].id),x:num(z.x,5,95),y:num(z.y,5,95)}});
    return out('edit_club_competition_teams',{...base,p_revision:rev(comp.revision),p_action:'FIXTURE_FORMATION',p_teams:[{fixture:id(f.id),id:id(team.id),points}],p_reason:'Simpan formasi laga'});
