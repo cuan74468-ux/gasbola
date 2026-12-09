@@ -176,9 +176,14 @@ substitutions=supabase/candidates/canonical-live-substitution
 run_sql < supabase/migrations/20261209114938_gasbola_canonical_live_substitution_discipline_finalization.sql
 run_sql < "$substitutions/test.sql"
 starters=supabase/candidates/canonical-starting-lineup
-run_sql < "$starters/apply.sql"
+run_sql < supabase/migrations/20261209121756_gasbola_canonical_starting_lineup_active_player.sql
 run_sql < "$starters/test.sql"
-run_sql < "$starters/rollback.sql"
+dismissal=supabase/candidates/canonical-dismissal-replacement
+run_sql < "$dismissal/apply.sql"
+run_sql < "$dismissal/test.sql"
+run_sql < "$dismissal/rollback.sql"
+echo 'CANONICAL_DISMISSAL_REPLACEMENT_ROLLBACK_PASS'
+run_sql < supabase/rollback/20261209121756_gasbola_canonical_starting_lineup_active_player_rollback.sql
 echo 'CANONICAL_STARTING_LINEUP_ROLLBACK_PASS'
 run_sql < supabase/rollback/20261209114938_gasbola_canonical_live_substitution_discipline_finalization_rollback.sql
 echo 'CANONICAL_LIVE_SUBSTITUTION_ROLLBACK_PASS'
