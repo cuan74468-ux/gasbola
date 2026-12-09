@@ -72,4 +72,12 @@ function agendaFacts({name,day,fee}){
 function agendaCaption(facts,{demo=false,destination='',writable=false}={}){
  return (demo?'[DEMO — DATA FIKTIF]\n':'')+facts+(!demo&&destination?'\n'+(writable?'Konfirmasi hadir melalui GASBOLA: ':'Lihat agenda melalui GASBOLA: ')+destination:'');
 }
-const api={agendaFacts,agendaCaption,targets,mount,supported,announcementCaption,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
+// Public activity brief only: no roster, application URL, free-form notes or payment claims.
+function mabarPublication({name,day,demo=false,destination=''}){
+ const lines=[name,'OPEN MABAR',day.date+' · '+day.time+' WIB',day.venue,'Biaya: '+(day.guestCost||'Lihat jadwal')];
+ if(Number.isSafeInteger(day.guestCap)&&day.guestCap>0)lines.push('Kuota tamu: '+day.guestCap+' orang (bukan jumlah slot tersisa)');
+ lines.push('Pengajuan ditinjau pengurus; keikutsertaan belum otomatis disetujui.');
+ const facts=lines.join('\n'),text=[facts,day.guestCaption||'','Buka GASBOLA → Jadwal → Open Mabar untuk mengajukan keikutsertaan.',!demo?destination:''].filter(Boolean).join('\n');
+ return {facts,text};
+}
+const api={mabarPublication,agendaFacts,agendaCaption,targets,mount,supported,announcementCaption,clubCaption,clubStyles,clubShareOutput,publicationKinds,editorialCaption,posterCaption,protectedCaption,captionTools};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBShare=api})(globalThis);
