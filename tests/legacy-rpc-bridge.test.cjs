@@ -163,6 +163,7 @@ test('fixture formation resolves actual fixture participants including replaceme
  const body=cmd('match.formation',{compId:comp,fixtureId,teamId:home,points:[{id:player,x:25,y:75}]});
  const x=compile(body,c);a.equal(x.name,'edit_club_competition_teams');a.equal(x.args.p_action,'FIXTURE_FORMATION');a.equal(x.args.p_revision,8);a.deepEqual(x.args.p_teams,[{fixture:fixtureId,id:home,points:[{id:replacement,x:25,y:75}]}]);
  a.throws(()=>compile({...body,points:[{id:uuid(3),x:25,y:75}]},c),/FORBIDDEN/);a.throws(()=>compile({...body,teamId:away},c));
+ c.fixtures[0].formation_eligible_only=true;c.fixtures[0].suspended_participant_ids=[replacement];a.throws(()=>compile(body,c));c.fixtures[0].suspended_participant_ids=[];a.equal(compile(body,c).args.p_action,'FIXTURE_FORMATION');
  c.fixtures[0].status='FINISHED';a.throws(()=>compile(body,c),/FORBIDDEN/);c.fixtures[0].status='SCHEDULED';
  c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
 });
