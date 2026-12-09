@@ -109,3 +109,13 @@ test('manual squad editor retains approved guest participant identity and reject
  a.throws(()=>compile({...body,teams:[body.teams[0],{id:uuid(16),playerIds:[uuid(3)]}]},c),/FORBIDDEN/);
  a.equal(compile(cmd('roster.add',{name:'Keeper',dayId:'agenda-old',position:'GK'}),c).args.p_position,'GK');
 });
+
+test('canonical formation maps real player and guest identities through existing team editor',()=>{
+ const c=fixture(),club=c.club.id,comp=uuid(10),home=uuid(11),away=uuid(12),guest=uuid(13),participant=uuid(14),guestParticipant=uuid(15);
+ c.competitions=[{id:comp,legacyId:comp,club_id:club,revision:8}];c.teams=[{id:home,legacyId:home,club_id:club,competition_id:comp},{id:away,legacyId:away,club_id:club,competition_id:comp}];
+ c.participants=[{id:participant,club_id:club,competition_id:comp,team_id:home,player_id:uuid(3),is_replacement:false},{id:guestParticipant,club_id:club,competition_id:comp,team_id:home,player_id:null,guest_id:guest,is_replacement:false}];
+ const body=cmd('competition.formation',{compId:comp,teamId:home,points:[{id:uuid(3),x:25,y:75},{id:guest,x:50,y:50}]});
+ const x=compile(body,c);a.equal(x.name,'edit_club_competition_teams');a.equal(x.args.p_action,'FORMATION');a.equal(x.args.p_revision,8);a.deepEqual(x.args.p_teams,[{id:home,points:[{id:participant,x:25,y:75},{id:guestParticipant,x:50,y:50}]}]);
+ for(const bad of [{...body,teamId:away},{...body,points:body.points.slice(1)},{...body,points:[body.points[0],body.points[0]]},{...body,points:[{...body.points[0],x:101},body.points[1]]}])a.throws(()=>compile(bad,c));
+ c.club.role='MEMBER';a.throws(()=>compile(body,c),/FORBIDDEN/);
+});

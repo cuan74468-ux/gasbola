@@ -37,3 +37,11 @@ test('canonical fixture projection exposes full idle timer as editable candidate
  d.events=[];f.clock_remaining_ms=899000;a.equal(row().schedulePristine,false);
  f.clock_remaining_ms=900000;f.finalized_at='2026-12-09T00:00:00Z';a.equal(row().schedulePristine,false);
 });
+
+test('official canonical formation stays default off and cannot enable read-only or demo',()=>{
+ const d=base(),v=project(d,{id:'u'},F),cfg={originalOfficialFormationCandidate:true,originalServerRecoveryCandidate:true};
+ a.equal(applyCapabilities(v,d,{},true).features.canonicalOfficialFormation,false);
+ a.equal(applyCapabilities(v,d,cfg,true).features.canonicalOfficialFormation,true);
+ a.equal(applyCapabilities(v,d,cfg,false).features.canonicalOfficialFormation,false);
+ a.equal(applyCapabilities({...v,demo:true},{...d,demo:true},cfg,true).features.canonicalOfficialFormation,false);
+});
