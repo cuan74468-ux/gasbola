@@ -118,3 +118,6 @@
 .gb-club-hub .gb-club-service .gb-club-availability{padding:7px 10px;font-size:11px;line-height:1.4;border-left-width:2px}
 .brand-app #screen .gb-club-service .gb-club-demo-compact{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:6px 10px;font-size:11px;min-height:0}
 .brand-app #screen .gb-club-service .gb-club-demo-compact button{min-height:44px;margin:0;padding:6px 9px;font-size:12px}
+
+/* Recorded club milestone: existing palette and responsive spacing. */
+.gb-club-activity .gb-club-milestone{margin:0 12px 12px;padding:12px;border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius);background:var(--bg-elevated);align-items:start;flex-direction:column;gap:4px}.gb-club-activity .gb-club-milestone span{overflow-wrap:anywhere}
