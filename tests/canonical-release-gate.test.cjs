@@ -92,7 +92,7 @@ test('legacy endpoint is not initialized without explicit legacy policy and gate
  }
  const window={GASBOLA_RELEASE_POLICY:{supabaseOnly:false},GASBOLA_RELEASE_GATE:{ready:()=>true}};
  vm.runInNewContext(source,{window});a.match(window.GASBOLA_AUTH_ENDPOINT,/^https:\/\/script\.google\.com\/macros\/s\//);
- for(const file of ['app.html','auth.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
+ for(const file of ['app.html','index.html','ruang-pengelola-8e51c9a6d0f34b72.html']){
   const html=fs.readFileSync(path.join(__dirname,'..',file),'utf8'),policy=html.indexOf('release-policy.js?v=canonical-runtime1'),endpoint=html.indexOf('auth-config.js?v=canonical-transport1');
   a.ok(policy>=0&&endpoint>policy,file+' must initialize policy before legacy transport');a.equal((html.match(/assets\/v010\/auth-config\.js/g)||[]).length,1);
  }
@@ -151,3 +151,5 @@ test('installed AIport preset UI enabled independently of public CMS',()=>{
  a.equal(window.GASBOLA_SUPABASE_PREVIEW.originalAIDefaultSetupCandidate,true);
  a.equal(window.GASBOLA_SUPABASE_PREVIEW.originalPlatformPublicContentCandidate,false);
 });
+
+test('single canonical auth and callback omit retired auth and preview entry scripts',()=>{for(const file of ['auth.html','supabase-preview.html']){const h=fs.readFileSync(path.join(__dirname,'..',file),'utf8');a.match(h,/auth-entry\.js\?v=unified-auth1/);a.doesNotMatch(h,/assets\/v010\/auth(?:-config)?\.js|assets\/supabase\/preview\.js|id="requestClub"|gb-auth-method-future/)}const s=read('auth-entry.js');a.match(s,/exchangeCodeForSession\(code\)/);a.match(s,/detectSessionInUrl:false/);a.doesNotMatch(s,/directDashboardOAuth|script\.google\.com/)});

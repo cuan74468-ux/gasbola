@@ -1,0 +1,8 @@
+/* BUILD FIRST: no-club entry is navigation, never a grant of club permissions. */
+(function(root,factory){const api=factory();if(typeof module==='object'&&module.exports)module.exports=api;else root.GBBuildFirst=api})(globalThis,function(){
+'use strict';
+const pages={members:['Anggota & pengurus','Siapkan perekrutan dan struktur pengurus.'],league:['Kompetisi','Siapkan liga, skuad, jersey, formasi dan jadwal.'],schedule:['Jadwal','Rencanakan kegiatan klub Anda.'],business:['Bisnis klub','Siapkan sponsor, membership, Open Mabar, merchandise dan program klub.'],finance:['Keuangan klub','Kelola anggaran dan transaksi nyata secara terpisah.'],settings:['Pengaturan klub','Atur identitas, homebase, format, aturan dan preferensi klub.']};
+function available(s){return !!(s&&s.demo!==true&&s.originalWriteCandidate===true&&s.features?.originalOnboarding===true&&s.features?.creatorDrafts===true&&!(s.myMemberships||[]).some(m=>m.role==='OWNER'&&m.status!=='REJECTED'))}
+function render(route,s,h){if(!available(s)||!Object.hasOwn(pages,route))throw Error('FORBIDDEN');const {E,card,btn,empty}=h,[title,desc]=pages[route];return '<h1>'+E(title)+'</h1><section class="gb-task-guide"><strong>Bangun sebelum merekrut</strong><p>'+E(desc)+'</p></section>'+card('Mulai klub Anda',empty('Simpan identitas klub untuk mendapatkan ruang kerja sendiri. Tidak perlu anggota atau menunggu persetujuan admin.')+btn(s.features.profileExists?'Buat klub saya':'Lengkapi profil terlebih dahulu','request',route,true))+card('Mulai berkarya sekarang',btn('Studio pribadi','personalCreativeStudio','',true)+btn('Papan taktik','tacticalBoard'))}
+return Object.freeze({available,render});
+});
