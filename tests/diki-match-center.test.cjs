@@ -75,9 +75,9 @@ test('publication routes directly to official score panel and closes preparation
 test('bulk roster names reject duplicates, existing players, oversize input and normalize spacing',()=>{
  const start=s.indexOf('function bulkRosterNames('),end=s.indexOf('function bulkRosterEligible(',start);
  const parse=vm.runInNewContext(s.slice(start,end)+';bulkRosterNames');
- a.deepEqual(Array.from(parse('Andi  Saputra\\nBudi\\n',['Existing'])),['Andi Saputra','Budi']);
- a.throws(()=>parse('Andi\\nandi',[]),/berulang/);a.throws(()=>parse('Budi',['budi']),/sudah ada/);
- a.throws(()=>parse(Array.from({length:41},(_,i)=>'Pemain '+i).join('\\n'),[]),/40/);
+ a.deepEqual(Array.from(parse('Andi  Saputra\nBudi\n',['Existing'])),['Andi Saputra','Budi']);
+ a.throws(()=>parse('Andi\nandi',[]),/berulang/);a.throws(()=>parse('Budi',['budi']),/sudah ada/);
+ a.throws(()=>parse(Array.from({length:41},(_,i)=>'Pemain '+i).join('\n'),[]),/40/);
  a.throws(()=>parse('X'.repeat(61),[]),/60/);
 });
 test('canonical scoreboard has exactly one activity action per team and no false write controls',()=>{
