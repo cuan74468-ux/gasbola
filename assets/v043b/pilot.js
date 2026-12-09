@@ -765,7 +765,7 @@ function dashboardTopScorer(){
  const leaders=[...goals].sort((a,b)=>b[1]-a[1]||String(roster.get(a[0])).localeCompare(String(roster.get(b[0])),'id'));
  if(!leaders.length)return null;const [id,n]=leaders[0];return {name:roster.get(id),goals:n,tied:leaders.filter(x=>x[1]===n).length};
 }
-function dashboardCashBalance(){const entries=scoped('cash'),totals=Array.isArray(state.cashTotals)?scoped('cashTotals'):[];if(entries.length)return entries.reduce((n,x)=>n+(x.type==='IN'?Number(x.amount):-Number(x.amount)),0);return totals.reduce((n,x)=>n+Number(x.income)-Number(x.expense),0)}
+function dashboardCashBalance(){return cashMovementSummary(scoped('cash'),Array.isArray(state.cashTotals)?scoped('cashTotals'):null,can('OWNER','TREASURER')).balance}
 function dashboardMetrics(d,roster){
  const n=roster.length,p=roster.filter(x=>x.status==='PRESENT').length,percent=d&&n?Math.round(p/n*100):null,top=dashboardTopScorer(),finance=can('OWNER','TREASURER');
  const metric=(name,value,detail,extra='')=>'<article class="gb-dash-metric"><small>'+E(name)+'</small><strong>'+E(value)+'</strong><span>'+E(detail)+'</span>'+extra+'</article>';
@@ -1037,6 +1037,16 @@ function seasonEdit(id,mode){const [qid,mid]=id.split('|'),q=find('seasons',qid)
 function seasonPanel(){const qs=scoped('seasons').filter(q=>!q.archivedAt&&!q.cancelledAt).slice().sort((a,b)=>b.start.localeCompare(a.start)),q=qs.find(x=>x.id===seasonSelection)||qs.find(x=>x.open&&x.end>=today())||qs[0];return card('Member season ini',can('OWNER','MATCH_ADMIN')&&(!qs.some(q=>q.open)||feature('creatorDrafts'))?btn('Buat season','newSeason','',true):'')+(q?card('Pilih periode','<label>Season<select id="seasonSelect">'+qs.map(x=>'<option value="'+E(x.id)+'" '+(x.id===q.id?'selected':'')+'>'+E(x.name+' · '+x.start)+'</option>').join('')+'</select></label>'+empty(q.start+' — '+q.end+' · '+q.entries.length+'/'+q.cap+' peserta')+empty(seasonLifecycleStatus(q))+(q.entries.some(x=>x.memberId===mine().id)?'<span class="chip">Terdaftar</span>':canEnrollSeason(q)?btn('Daftar season','joinSeason',q.id,true):empty(seasonBlock(q)))+(feature('seasonAdmission')?seasonAdmission(q):can('OWNER','MATCH_ADMIN')&&q.open?btn('Tutup pendaftaran','closeSeason',q.id):'')+seasonLifecycleActions(q)+seasonAdminRows(q)+(!scoped('comps').some(c=>c.seasonId===q.id)?preparationPreview(q,true):'')):card('Belum ada season',empty('Season membantu mengatur peserta dan liga dalam satu periode.')))}
 function selectedCycle(){const cs=scoped('cycles').slice().sort((a,b)=>b.start.localeCompare(a.start));return cs.find(x=>x.id===cycleSelection)||cs[0]}
 function financeWritable(){return can('OWNER','TREASURER')&&(!originalMode||dashboardWritable()&&feature('originalFinance'))}
+// Shared read-only projection. Journal movements include reversal entries; never add invoices or business plans to cash.
+function cashMovementSummary(cash,totals,manager,cycleId=null){
+ const aggregate=Array.isArray(totals)&&!manager,rows=(aggregate?totals:cash).filter(x=>cycleId===null||x.cycleId===cycleId);
+ const income=rows.reduce((n,x)=>n+(aggregate?Number(x.income):x.type==='IN'?Number(x.amount):0),0);
+ const expense=rows.reduce((n,x)=>n+(aggregate?Number(x.expense):x.type==='OUT'?Number(x.amount):0),0);
+ return {income,expense,balance:income-expense};
+}
+function unpaidAmountSummary(rows,predicate){
+ const open=rows.filter(predicate);return {count:open.length,amount:open.reduce((n,x)=>n+Number(x.amount),0)};
+}
 function finance() {
   const manager = can('OWNER', 'TREASURER'), writable=financeWritable();
   const cycles = scoped('cycles').slice().sort((a,b) => b.start.localeCompare(a.start));
@@ -1044,20 +1054,9 @@ function finance() {
   const cash = scoped('cash');
   const ledger = cash.filter(entry => entry.cycleId === period?.id);
   const dues = scoped('dues').filter(due => due.cycleId === period?.id && (manager || due.memberId === mine().id));
-  const sum = (entries, field) => entries.reduce((total, entry) => total + entry[field], 0);
-  let income, expense, balance;
-  if (!manager && Array.isArray(state.cashTotals)) {
-    const totals = scoped('cashTotals');
-    const selected = totals.find(entry => entry.cycleId === period?.id);
-    income = selected?.income ?? 0;
-    expense = selected?.expense ?? 0;
-    balance = sum(totals, 'income') - sum(totals, 'expense');
-  } else {
-    // Older backends supply ledger rows. Only use their totals in the member view.
-    income = sum(ledger.filter(entry => entry.type === 'IN'), 'amount');
-    expense = sum(ledger.filter(entry => entry.type === 'OUT'), 'amount');
-    balance = cash.reduce((total, entry) => total + (entry.type === 'IN' ? entry.amount : -entry.amount), 0);
-  }
+  const totals=Array.isArray(state.cashTotals)?scoped('cashTotals'):null;
+  const {income,expense}=cashMovementSummary(cash,totals,manager,period?.id??null),{balance}=cashMovementSummary(cash,totals,manager);
+  const outstanding=unpaidAmountSummary(dues,x=>!x.paid&&x.amount>0);
   const controls = writable ? '<div class="gb-task-guide"><strong>'+E(period?'Kelola iuran dan kas periode ini':'Mulai dengan membuat periode iuran')+'</strong><p>'+E(period?'Catat tagihan anggota atau pengeluaran, lalu periksa riwayat kas.':'Tentukan periode agar tagihan anggota dan kas dapat dicatat.')+'</p></div><div class="actions">' + btn('Periode iuran','cycle','',true) +
     (period ? btn('Catat pengeluaran','expense',period.id) : '') + (feature('creatorDrafts')?btn('Bisnis klub','businessCenter'):'') + '</div>' : '';
   const selector = period ? '<label>Periode iuran<select id="cycleSelect">' + cycles.map(c =>
@@ -1066,8 +1065,9 @@ function finance() {
     [['Masuk',income],['Keluar',expense]].map(([label,value]) =>
       '<div><small>' + label + ' periode ini</small><strong>' + money(value) + '</strong></div>').join('') + '</div>' :
     empty('Belum ada periode iuran.');
+  const dueSummary=period?'<p>'+E((manager?'Tagihan iuran periode ini':'Iuran saya belum lunas')+': '+money(outstanding.amount)+' · '+outstanding.count+' tagihan. Tidak termasuk saldo kas.')+'</p>':'';
   const overview = card('Kas & iuran','<p>Saldo kas seluruh periode</p><h2 class="cash-total">' +
-    money(balance) + '</h2>' + controls + (manager&&!writable?empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'): '') + selector);
+    money(balance) + '</h2>' + controls + (manager&&!writable?empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'): '') + selector + dueSummary + empty('Kas masuk dan keluar adalah mutasi jurnal tercatat, termasuk koreksi.'));
   if (!period) return overview;
   const dueLabel = d => d.amount === 0 ? 'Gratis' : d.paid ? 'Lunas' : 'Belum lunas';
   if (!manager) {
@@ -1528,9 +1528,8 @@ function businessLiveOutput(category){
 }
 function businessShareMabar(id){
  const d=find('days',id);if(!d||d.clubId!==cid||!can('OWNER','MATCH_ADMIN')||privateSetupActive()||!d.openGuest||d.archivedAt||d.status!=='OPEN'||d.date<today())throw Error('FORBIDDEN');
- const lines=[club().name,'OPEN MABAR',d.date+' · '+d.time+' WIB',d.venue,'Biaya: '+(d.guestCost||'Lihat jadwal'),d.guestCaption||'','Buka GASBOLA → Jadwal → Open Mabar untuk mengajukan keikutsertaan.'];
- if(state.demo!==true)lines.push(new URL('app.html',location.href).href.split(/[?#]/)[0]);
- shareText('Bagikan Open Mabar',lines.filter(Boolean).join('\n'));
+ const publication=GBShare.mabarPublication({name:club().name,day:d,demo:state.demo===true,destination:new URL('app.html',location.href).href.split(/[?#]/)[0]});
+ shareText('Bagikan Open Mabar',publication.text,false,[],publication.facts);
 }
 function sponsorProposal(){
  if(!routeAllowed('business')||!can('OWNER')||!cid)throw Error('FORBIDDEN');
@@ -1641,10 +1640,10 @@ function revenueManageCard(){
  return card('Katalog & pesanan internal',empty('Pilot terbatas: terbitkan produk untuk anggota aktif, terima pesanan dan hasilkan invoice belum lunas.')+(owner?btn('Buat produk','revenueOfferEdit','',true):'')+'<h3>Produk</h3>'+(b.offers.length?pageList(b.offers.map(o=>row(o.title,money(o.unitPrice)+' · '+({DRAFT:'Draf',ACTIVE:'Terbit untuk anggota',ARCHIVED:'Arsip'}[o.status]||o.status),owner&&o.status!=='ARCHIVED'?btn('Edit','revenueOfferEdit',o.id)+(o.status==='DRAFT'?btn('Terbitkan','revenuePublish',o.id,true):'')+btn('Arsipkan','revenueArchive',o.id):''))):empty('Belum ada produk.'))+'<h3>Pesanan masuk</h3>'+(b.orders.length?pageList(b.orders.slice().reverse().map(o=>row(o.offerTitle,mname(o.memberId)+' · '+o.quantity+' unit · '+money(o.amount)+' · '+(o.status==='CANCELLED'?'Dibatalkan':o.status==='NO_PAYMENT_REQUIRED'?'Gratis / terdaftar':'Belum lunas'),(b.invoices.some(i=>i.orderId===o.id)?btn('Lihat invoice','revenueInvoice',o.id):'')+(o.status!=='CANCELLED'?btn('Batalkan','revenueCancel',o.id):'')))):empty('Belum ada pesanan masuk.'))+empty('Penerimaan kas, pembayaran online dan pemenuhan pesanan belum diaktifkan.'));
 }
 function businessPage(){
- const d=businessContext(),c=club(),entries=scoped('cash'),income=entries.filter(x=>x.type==='IN').reduce((n,x)=>n+x.amount,0),expense=entries.filter(x=>x.type==='OUT').reduce((n,x)=>n+x.amount,0),unpaid=scoped('dues').filter(x=>!x.paid&&x.amount>0),outstanding=unpaid.reduce((n,x)=>n+x.amount,0),owner=can('OWNER');
+ const d=businessContext(),c=club(),{income,expense,balance}=cashMovementSummary(scoped('cash'),Array.isArray(state.cashTotals)?scoped('cashTotals'):null,true),duesOpen=unpaidAmountSummary(scoped('dues'),x=>!x.paid&&x.amount>0),catalog=revenueCatalog(),invoiceOpen=catalog?.manage&&catalog.records?unpaidAmountSummary(catalog.records.invoices,x=>x.status==='UNPAID'&&x.amount>0):null,owner=can('OWNER');
  const paymentLabels={UNDECIDED:'Belum dipilih',DANA:'DANA Bisnis (rencana)',EXISTING_QRIS:'QRIS usaha sendiri (rencana)',TRANSFER:'Transfer langsung (rencana)'};
  const offers='<section class="card gb-business-programs"><h2>Pilih program bisnis</h2><p>Buka program yang ingin Anda jalankan. Rencana tersimpan: '+d.offers.length+' dari 8 kategori.</p><div class="gb-business-grid">'+businessCategories.map(([key,label])=>{const o=d.offers.find(x=>x.category===key),g=businessGuides[key];return '<article class="gb-business-program"><div><h3>'+E(g[0])+'</h3><small>'+E(['MABAR','MEMBERSHIP','SPONSOR','MERCHANDISE','ACADEMY','VENUE'].includes(key)?businessWorkStatus(key).detail:o?'Rencana tersimpan':'Belum disiapkan')+'</small></div><p>'+E(o?o.title+' · '+money(o.price):businessOutputs[key][0])+'</p>' +btn('Buka '+g[0],'businessOffer',key)+'</article>'}).join('')+'</div></section>';
- return creatorPage('Bisnis klub','<section class="gb-business-hero"><small>BISNIS KLUB</small><h2>'+E(c.name)+'</h2><p>Siapkan program dan harga, kelola kegiatan yang tersedia, lalu pantau pemasukan. Rencana bukan pendapatan.</p>'+(!businessDraftWritable()?empty('Penyimpanan rencana bisnis belum tersedia pada jalur ini. Rencana yang sudah tercatat tetap dapat dibaca.'):'')+''+ (owner?availableSetting('Atur rencana bisnis','businessEdit',businessDraftWritable()):'')+'</section>'+revenueManageCard()+(!revenueCatalog()?.manage?card('Katalog & pesanan',empty('Katalog internal belum diaktifkan untuk klub ini. Gunakan program kegiatan dan iuran yang sudah tersedia.')):'')+offers+card('Keuangan aktual','<div class="money-grid">'+[['Kas masuk tercatat',income],['Kas keluar tercatat',expense],['Saldo kas',income-expense],['Tagihan belum lunas',outstanding]].map(([k,v])=>'<div><small>'+E(k)+'</small><strong>'+E(money(v))+'</strong></div>').join('')+'</div>'+empty(unpaid.length+' tagihan belum lunas · tidak termasuk saldo kas.')+btn('Buka kas & iuran','businessFinance'))+card('Penerimaan & integrasi',empty('Metode direncanakan:')+empty(paymentLabels[d.payment])+empty('DANA Bisnis, referral, QRIS dan ticketing membutuhkan integrasi resmi. Belum ada merchant aktif, invoice online atau komisi terverifikasi.')+'<div class="gb-command-actions">'+(owner?availableSetting('Atur metode penerimaan','businessPaymentPlan',businessDraftWritable()):'')+integrationTile('qris')+integrationTile('ticketing')+'</div>'));
+ return creatorPage('Bisnis klub','<section class="gb-business-hero"><small>BISNIS KLUB</small><h2>'+E(c.name)+'</h2><p>Siapkan program dan harga, kelola kegiatan yang tersedia, lalu pantau pemasukan. Rencana bukan pendapatan.</p>'+(!businessDraftWritable()?empty('Penyimpanan rencana bisnis belum tersedia pada jalur ini. Rencana yang sudah tercatat tetap dapat dibaca.'):'')+''+ (owner?availableSetting('Atur rencana bisnis','businessEdit',businessDraftWritable()):'')+'</section>'+revenueManageCard()+(!revenueCatalog()?.manage?card('Katalog & pesanan',empty('Katalog internal belum diaktifkan untuk klub ini. Gunakan program kegiatan dan iuran yang sudah tersedia.')):'')+offers+card('Keuangan aktual','<div class="money-grid">'+[['Kas masuk tercatat',income],['Kas keluar tercatat',expense],['Saldo kas',balance],['Iuran belum lunas',duesOpen.amount]].map(([k,v])=>'<div><small>'+E(k)+'</small><strong>'+E(money(v))+'</strong></div>').join('')+'</div>'+empty(duesOpen.count+' tagihan iuran belum lunas · tidak termasuk saldo kas. Mutasi kas mencakup koreksi jurnal.')+(invoiceOpen?empty('Invoice katalog belum lunas: '+money(invoiceOpen.amount)+' · '+invoiceOpen.count+' invoice. Terpisah dari iuran dan kas.'):empty('Invoice katalog belum tersedia pada jalur ini.'))+btn('Buka kas & iuran','businessFinance'))+card('Penerimaan & integrasi',empty('Metode direncanakan:')+empty(paymentLabels[d.payment])+empty('DANA Bisnis, referral, QRIS dan ticketing membutuhkan integrasi resmi. Belum ada merchant aktif, invoice online atau komisi terverifikasi.')+'<div class="gb-command-actions">'+(owner?availableSetting('Atur metode penerimaan','businessPaymentPlan',businessDraftWritable()):'')+integrationTile('qris')+integrationTile('ticketing')+'</div>'));
 }
 function businessEditor(){if(!businessDraftWritable())throw Error('MIGRATION_READ_ONLY');
  if(!feature('creatorDrafts')||!can('OWNER'))throw Error('FORBIDDEN');const d=club().businessDraft||{payment:'UNDECIDED',offers:[]},scope=cid,before=JSON.stringify(d);
