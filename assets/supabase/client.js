@@ -32,7 +32,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  const onboardingActions=new Set(["club.request","club.review","club.edit","club.withdraw","club.join","club.admission","club.careerDefaults","member.identity","member.review","member.status","member.withdraw","role.request","role.withdraw","role.review"]);
  const onboardingRpc=new Set(["request_my_club","review_club_request","manage_club_identity","manage_club_membership","join_club_by_invite","manage_club_role_request","set_club_career_defaults"]);
  for(const name of onboardingRpc)journalNames.add(name);
- const financeActions=new Set(['cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense']);
+ const financeActions=new Set(['cycle.create','due.add','due.pay','due.reverse','cash.expense','cash.reverseExpense','cash.income','cash.reverseIncome']);
  journalNames.add('manage_club_finance');
  const guestActions=new Set(['guest.configure','guest.apply','guest.withdraw','guest.review','guest.remove']);
  journalNames.add('manage_club_agenda_guest');
