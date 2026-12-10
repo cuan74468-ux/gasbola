@@ -6,6 +6,8 @@ DO $guard$ BEGIN
  IF (SELECT md5(prosrc) FROM pg_proc WHERE oid='gasbola_private.integration_admin_actor()'::regprocedure) IS DISTINCT FROM 'dbfde631806cda2afb88be03c4feabfe'
  OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure) IS DISTINCT FROM '464f714b678a6afe65ec8ae25b2c4eb2'
  OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure) IS DISTINCT FROM 'c923f60c452e16c9fc98365ae2f0ac6b'
+ OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='gasbola_private.matchday_recovery_reserve(text,jsonb)'::regprocedure) IS DISTINCT FROM '945e8006acae245811837ff78b320588'
+ OR (SELECT md5(prosrc) FROM pg_proc WHERE oid='gasbola_private.matchday_recovery_execute(text,jsonb)'::regprocedure) IS DISTINCT FROM 'b203affcf172652cb5f86780fde93c0b'
  THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BASELINE_CHANGED'; END IF;
  IF to_regprocedure('gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text)') IS NOT NULL OR to_regprocedure('public.transition_platform_club(uuid,uuid,bigint,text,text)') IS NOT NULL THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_EXISTS'; END IF;
 END $guard$;
@@ -23,6 +25,9 @@ BEGIN
   IF prior.club_id<>p_club OR prior.payload IS DISTINCT FROM intent OR prior.result IS NULL THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023'; END IF;
   RETURN prior.result;
  END IF;
+ -- Acquire the same recovery gate exclusively before the club row, never wait on active operations.
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'READ_COMMITTED_REQUIRED' USING ERRCODE='55000'; END IF;
+ IF NOT pg_try_advisory_xact_lock(20261210,1801) THEN RAISE EXCEPTION 'RECOVERY_BUSY' USING ERRCODE='55P03'; END IF;
  SELECT * INTO c FROM public.clubs WHERE id=p_club AND workspace_kind='REGULAR' FOR UPDATE NOWAIT;
  IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
  IF c.revision<>p_revision THEN RAISE EXCEPTION 'STALE' USING ERRCODE='40001'; END IF;
