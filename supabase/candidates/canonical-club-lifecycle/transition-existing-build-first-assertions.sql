@@ -2,6 +2,28 @@
 ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
 ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
 GRANT EXECUTE ON FUNCTION public.transition_platform_club(uuid,uuid,bigint,text,text),gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text),public.get_suspended_club_history(uuid,text,integer,integer),gasbola_private.suspended_club_history(uuid,text,integer,integer),public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;
+-- Exercise the defense-in-depth trigger even for SQL running with table privileges.
+CREATE FUNCTION pg_temp.assert_suspended_fence(c uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
+BEGIN
+ BEGIN
+  UPDATE public.club_agendas SET venue=venue WHERE club_id=c;
+  RAISE EXCEPTION 'FENCE_UPDATE_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM IS DISTINCT FROM 'CLUB_SUSPENDED_READ_ONLY' THEN RAISE; END IF; END;
+ BEGIN
+  DELETE FROM public.club_agendas WHERE club_id=c;
+  RAISE EXCEPTION 'FENCE_DELETE_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM IS DISTINCT FROM 'CLUB_SUSPENDED_READ_ONLY' THEN RAISE; END IF; END;
+ BEGIN
+  INSERT INTO public.club_memberships SELECT * FROM public.club_memberships WHERE club_id=c AND role='OWNER';
+  RAISE EXCEPTION 'FENCE_INSERT_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM IS DISTINCT FROM 'CLUB_SUSPENDED_READ_ONLY' THEN RAISE; END IF; END;
+ BEGIN
+  UPDATE public.clubs SET public_showcase=true WHERE id=c;
+  RAISE EXCEPTION 'FENCE_PUBLICATION_ACCEPTED';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM IS DISTINCT FROM 'CLUB_SUSPENDED_READ_ONLY' THEN RAISE; END IF; END;
+END $body$;
+REVOKE ALL ON FUNCTION pg_temp.assert_suspended_fence(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION pg_temp.assert_suspended_fence(uuid) TO authenticated;
 SET LOCAL ROLE authenticated;
 DO $test$
 DECLARE o uuid:='16100000-0000-4000-8000-000000000001'; m uuid:='16100000-0000-4000-8000-000000000002'; adm uuid:='16100000-0000-4000-8000-000000000003'; c uuid:='26100000-0000-4000-8000-000000000001'; rev bigint; agenda uuid; agenda_rev bigint; suspend_req uuid:=gen_random_uuid(); reactivate_req uuid:=gen_random_uuid(); r jsonb; a jsonb; receipt jsonb; reactivation jsonb;
@@ -41,6 +63,7 @@ BEGIN
  IF receipt->>'status' IS DISTINCT FROM 'SUSPENDED' OR receipt->>'revision' IS DISTINCT FROM (rev+1)::text OR receipt->>'publicShowcase' IS DISTINCT FROM 'false' OR receipt->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR receipt->>'invitesRevoked' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPEND_RECEIPT: %',receipt; END IF;
  IF public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review') IS DISTINCT FROM receipt THEN RAISE EXCEPTION 'TRANSITION_REPLAY'; END IF;
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Changed reason'); RAISE EXCEPTION 'REPLAY_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM pg_temp.assert_suspended_fence(c);
  PERFORM pg_temp.actor(m);
  r:=public.get_suspended_club_history(c,'overview',20,0);
  IF r->>'status' IS DISTINCT FROM 'SUSPENDED' OR r->>'readOnly' IS DISTINCT FROM 'true' OR r->>'role' IS DISTINCT FROM 'MATCH_ADMIN' OR gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'SUSPENDED_MEMBER_SCOPE'; END IF;
