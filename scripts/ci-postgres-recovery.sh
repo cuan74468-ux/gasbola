@@ -32,12 +32,14 @@ run_sql < supabase/migrations/20261209000353_gasbola_canonical_build_first.sql
 run_sql < supabase/candidates/canonical-build-first/test.sql
 # Preserve the existing owner restriction when a future SUSPENDED state is introduced.
 owner_guard=supabase/candidates/canonical-suspension-owner-guard
+cmp "$owner_guard/apply.sql" supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql
+cmp "$owner_guard/rollback.sql" supabase/rollback/20261210123846_gasbola_canonical_suspension_owner_guard_rollback.sql
 owner_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")"
-run_sql < "$owner_guard/apply.sql"
+run_sql < supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql
 [[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
 test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)" = 1
 awk -v assertions="$owner_guard/existing-build-first-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' supabase/candidates/canonical-build-first/test.sql | run_sql
-run_sql < "$owner_guard/rollback.sql"
+run_sql < supabase/rollback/20261210123846_gasbola_canonical_suspension_owner_guard_rollback.sql
 [[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
 run_sql < supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < "$onboarding/test.sql"
@@ -109,7 +111,21 @@ run_sql < supabase/migrations/20261210121122_gasbola_canonical_club_suspension_p
 run_sql < "$suspension/verify.sql"
 # Reuse the existing onboarding transaction; insert assertions before its sole final rollback.
 test "$(grep -cx 'ROLLBACK;' "$onboarding/test.sql")" = 1
-awk -v assertions="$suspension/existing-onboarding-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' "$onboarding/test.sql" | run_sql
+recovery_scope=supabase/candidates/canonical-suspension-recovery-scope
+preflight_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")"
+run_sql < "$recovery_scope/apply.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")" == "$preflight_acl" ]]
+# Insert the assertion into the existing reserve/execute route, grant only within its rollback transaction.
+test "$(grep -c '^ j:=public.matchday_recovery_execute(n,a);' "$onboarding/test.sql")" = 1
+test "$(grep -cx 'SET LOCAL ROLE authenticated;' "$onboarding/test.sql")" = 1
+awk -v assertions="$recovery_scope/existing-onboarding-assertions.sql" -v inline="$recovery_scope/existing-reservation-assertion.sql" '
+ /^SET LOCAL ROLE authenticated;$/ {print "GRANT EXECUTE ON FUNCTION public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;"}
+ /^ j:=public.matchday_recovery_execute\(n,a\);/ {while ((getline line < inline)>0) print line; close(inline)}
+ /^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)}
+ {print}' "$onboarding/test.sql" | run_sql
+run_sql < "$suspension/verify.sql"
+run_sql < "$recovery_scope/rollback.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")" == "$preflight_acl" ]]
 run_sql < "$suspension/verify.sql"
 run_sql < supabase/rollback/20261210121122_gasbola_canonical_club_suspension_preflight_default_off_rollback.sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_club_suspension_preflight(uuid)') IS NULL AND to_regprocedure('gasbola_private.platform_club_suspension_preflight(uuid)') IS NULL" | grep -qx t
