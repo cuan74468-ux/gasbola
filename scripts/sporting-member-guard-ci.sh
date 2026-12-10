@@ -16,6 +16,7 @@ for f in supabase/migrations/*.sql; do
   # Admin edit depends on platform_control_read; replayed and rolled back in ci-postgres-recovery.sh.
   if [[ "$f" == "supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql" ]]; then continue; fi
+  if [[ "$f" == "supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" ]]; then continue; fi
   # Direct-RPC regressions run before the journal revokes their execute grants.
