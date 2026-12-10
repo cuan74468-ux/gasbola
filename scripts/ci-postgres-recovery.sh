@@ -30,6 +30,15 @@ cmp supabase/candidates/canonical-build-first/apply.sql supabase/migrations/2026
 cmp supabase/candidates/canonical-build-first/rollback.sql supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < supabase/migrations/20261209000353_gasbola_canonical_build_first.sql
 run_sql < supabase/candidates/canonical-build-first/test.sql
+# Preserve the existing owner restriction when a future SUSPENDED state is introduced.
+owner_guard=supabase/candidates/canonical-suspension-owner-guard
+owner_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")"
+run_sql < "$owner_guard/apply.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
+test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)" = 1
+awk -v assertions="$owner_guard/existing-build-first-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' supabase/candidates/canonical-build-first/test.sql | run_sql
+run_sql < "$owner_guard/rollback.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
 run_sql < supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < "$onboarding/test.sql"
 demo_guard=supabase/candidates/go-live-demo-guard
@@ -94,13 +103,15 @@ run_sql < supabase/migrations/20261207074340_gasbola_canonical_ai_production_eng
 run_sql < "$ai/test.sql"
 # Execute the suspension RPC against the full dependency schema while the installed AI migration is present.
 suspension=supabase/candidates/canonical-platform-club-suspension
-run_sql < "$suspension/apply.sql"
+cmp "$suspension/apply.sql" supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql
+cmp "$suspension/rollback.sql" supabase/rollback/20261210121122_gasbola_canonical_club_suspension_preflight_default_off_rollback.sql
+run_sql < supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql
 run_sql < "$suspension/verify.sql"
 # Reuse the existing onboarding transaction; insert assertions before its sole final rollback.
 test "$(grep -cx 'ROLLBACK;' "$onboarding/test.sql")" = 1
 awk -v assertions="$suspension/existing-onboarding-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' "$onboarding/test.sql" | run_sql
 run_sql < "$suspension/verify.sql"
-run_sql < "$suspension/rollback.sql"
+run_sql < supabase/rollback/20261210121122_gasbola_canonical_club_suspension_preflight_default_off_rollback.sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_club_suspension_preflight(uuid)') IS NULL AND to_regprocedure('gasbola_private.platform_club_suspension_preflight(uuid)') IS NULL" | grep -qx t
 run_sql < supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
 run_sql < "$integration/test.sql"
@@ -197,9 +208,9 @@ echo 'CMS publication candidate activation, existing CRUD/ACL, rollback and empt
 # STEP-18 suspension preflight: install/fence/rollback only, no new fixture data or status writes.
 suspension=supabase/candidates/canonical-platform-club-suspension
 suspension_before="$(run_sql -At -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id)::text,'[]')) FROM public.clubs c")"
-run_sql < "$suspension/apply.sql"
+run_sql < supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql
 run_sql < "$suspension/verify.sql"
-run_sql < "$suspension/rollback.sql"
+run_sql < supabase/rollback/20261210121122_gasbola_canonical_club_suspension_preflight_default_off_rollback.sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_club_suspension_preflight(uuid)') IS NULL AND to_regprocedure('gasbola_private.platform_club_suspension_preflight(uuid)') IS NULL" | grep -qx t
 [[ "$(run_sql -At -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id)::text,'[]')) FROM public.clubs c")" == "$suspension_before" ]]
 echo 'Suspension preflight candidate default-OFF install/fence/rollback passed (CI only)'
