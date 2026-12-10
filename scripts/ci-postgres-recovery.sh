@@ -77,6 +77,14 @@ finance=supabase/candidates/canonical-finance-journal
 cmp "$finance/apply.sql" supabase/migrations/20261207020915_gasbola_canonical_finance_journal.sql
 run_sql < supabase/migrations/20261207020915_gasbola_canonical_finance_journal.sql
 run_sql < "$finance/test.sql"
+# Draft consolidated historical read: reuse the existing finance transaction.
+lifecycle=supabase/candidates/canonical-club-lifecycle
+run_sql < "$lifecycle/history-apply.sql"
+test "$(grep -cx 'rollback;' "$finance/test.sql")" = 1
+awk -v assertions="$lifecycle/history-existing-finance-assertions.sql" '/^rollback;$/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$finance/test.sql" | run_sql
+run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('public','get_suspended_club_history'),('gasbola_private','suspended_club_history'))" | grep -qx t
+run_sql < "$lifecycle/history-rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.get_suspended_club_history(uuid,text,integer,integer)') IS NULL AND to_regprocedure('gasbola_private.suspended_club_history(uuid,text,integer,integer)') IS NULL" | grep -qx t
 guest=supabase/candidates/canonical-open-mabar
 cmp "$guest/apply.sql" supabase/migrations/20261207023738_gasbola_canonical_open_mabar_journal.sql
 cmp "$guest/rollback.sql" supabase/rollback/20261207023738_gasbola_canonical_open_mabar_journal_rollback.sql
@@ -112,8 +120,10 @@ run_sql < "$suspension/verify.sql"
 # Reuse the existing onboarding transaction; insert assertions before its sole final rollback.
 test "$(grep -cx 'ROLLBACK;' "$onboarding/test.sql")" = 1
 recovery_scope=supabase/candidates/canonical-suspension-recovery-scope
+cmp "$recovery_scope/apply.sql" supabase/migrations/20261210134645_gasbola_canonical_suspension_recovery_scope.sql
+cmp "$recovery_scope/rollback.sql" supabase/rollback/20261210134645_gasbola_canonical_suspension_recovery_scope_rollback.sql
 preflight_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")"
-run_sql < "$recovery_scope/apply.sql"
+run_sql < supabase/migrations/20261210134645_gasbola_canonical_suspension_recovery_scope.sql
 [[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")" == "$preflight_acl" ]]
 # Insert the assertion into the existing reserve/execute route, grant only within its rollback transaction.
 test "$(grep -c '^ j:=public.matchday_recovery_execute(n,a);' "$onboarding/test.sql")" = 1
@@ -124,7 +134,7 @@ awk -v assertions="$recovery_scope/existing-onboarding-assertions.sql" -v inline
  /^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)}
  {print}' "$onboarding/test.sql" | run_sql
 run_sql < "$suspension/verify.sql"
-run_sql < "$recovery_scope/rollback.sql"
+run_sql < supabase/rollback/20261210134645_gasbola_canonical_suspension_recovery_scope_rollback.sql
 [[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")" == "$preflight_acl" ]]
 run_sql < "$suspension/verify.sql"
 run_sql < supabase/rollback/20261210121122_gasbola_canonical_club_suspension_preflight_default_off_rollback.sql
