@@ -30,6 +30,15 @@ cmp supabase/candidates/canonical-build-first/apply.sql supabase/migrations/2026
 cmp supabase/candidates/canonical-build-first/rollback.sql supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < supabase/migrations/20261209000353_gasbola_canonical_build_first.sql
 run_sql < supabase/candidates/canonical-build-first/test.sql
+# Preserve the existing owner restriction when a future SUSPENDED state is introduced.
+owner_guard=supabase/candidates/canonical-suspension-owner-guard
+owner_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")"
+run_sql < "$owner_guard/apply.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
+test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)" = 1
+awk -v assertions="$owner_guard/existing-build-first-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' supabase/candidates/canonical-build-first/test.sql | run_sql
+run_sql < "$owner_guard/rollback.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.request_club(uuid,uuid,text,text,text,text,integer,text,text,text)'::regprocedure")" == "$owner_acl" ]]
 run_sql < supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < "$onboarding/test.sql"
 demo_guard=supabase/candidates/go-live-demo-guard
