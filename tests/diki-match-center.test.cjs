@@ -193,6 +193,9 @@ test('finalization awards follow actual players and locked appearance history',(
  a.equal(choose(c,f,['h','h2'],new Set(),false).reason,'INVALID_PLAYED');
  a.equal(choose(c,f,['h','a','ban'],new Set(),false).reason,'INVALID_PLAYED');
  a.equal(choose(c,f,['h','a','a'],new Set(),false).reason,'INVALID_PLAYED');
- x=choose(c,{...f,events:[{kind:'OWN_GOAL',teamId:'H',memberId:'h2'}]},['h','a'],new Set(),false);a.deepEqual(ids(x.keepers),['h']);
+ const ownGoal={...f,events:[{kind:'OWN_GOAL',teamId:'H',memberId:'h2'}]};a.deepEqual(F.score(ownGoal),{home:0,away:1});
+ x=choose(c,ownGoal,['h','h2','a'],new Set(['h2']),false);a.equal(x.reason,'');a.deepEqual(ids(x.keepers),['a']);
+ const awayOwnGoal={...f,events:[{kind:'OWN_GOAL',teamId:'A',memberId:'a2'}]};a.deepEqual(F.score(awayOwnGoal),{home:1,away:0});
+ x=choose(c,awayOwnGoal,['h','a','a2'],new Set(['a2']),false);a.equal(x.reason,'');a.deepEqual(ids(x.keepers),['h']);
  const panel=s.slice(end,s.indexOf('function keeperFields(',end));a.match(panel,/type="hidden" name="played"/);a.match(panel,/selection\.players\.some/);a.match(panel,/validCleanSheets\(c,f,played,keepers\)/);a.match(panel,/ps\.filter\(\(\[v\]\)=>allowed\.has\(v\)\)/);
 });
