@@ -41,6 +41,7 @@ const cfg={
   "originalBusinessDraftCandidate": true,
   "originalCreativeProjectsCandidate": true,
   "originalPlatformConsoleCandidate": true,
+  "originalPlatformClubEditCandidate": false,
   "originalPlatformPublicContentCandidate": false,
   "originalAIDefaultSetupCandidate": true
 };

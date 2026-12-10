@@ -231,6 +231,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalPlatformConsoleCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
   if(!input||typeof input!=='object')throw Error('INVALID_INPUT');
+  if(input.op==='write'&&input.action==='PUBLISH'&&config.originalPlatformPublicContentCandidate!==true)throw Error('PUBLICATION_DISABLED');
+  if(input.op==='editClub'&&config.originalPlatformClubEditCandidate!==true)throw Error('FORBIDDEN');
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
    if(!platformContract)throw Error('PLATFORM_CONTRACT_UNAVAILABLE');
