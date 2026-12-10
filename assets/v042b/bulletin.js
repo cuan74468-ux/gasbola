@@ -35,11 +35,11 @@
         const stats = [1,0,0,0,0,Number(member === f.motm)];
         if (finished && personal) for (const e of f.events) {
           if (e.memberId === member) {
-            if (e.kind === 'GOAL') stats[1]++;
+            if (e.kind === 'GOAL' && f.careerCounting?.goals !== false) stats[1]++;
             if (e.kind === 'SAVE') stats[3]++;
             if (e.kind === 'OWN_GOAL') stats[4]++;
           }
-          if (e.assistId === member) stats[2]++;
+          if (e.kind === 'GOAL' && e.assistId === member && f.careerCounting?.assists !== false) stats[2]++;
         }
         add(f.date, f.time, {name, detail:[state.clubs.find(c=>c.id===comp.clubId)?.name, comp.name, comp.venue].filter(Boolean).join(' · '),
           kind:finished?'result':'fixture', score:finished?score(f):'', stats});
@@ -48,8 +48,18 @@
     for (const d of state.days) {
       const member = membership.get(d.clubId);
       if (!member || d.status === 'CANCELLED') continue;
+      const name = state.clubs.find(c=>c.id===d.clubId)?.name || 'Klub';
+      const x = d.externalResult;
+      if (d.external && x) {
+        const player = (x.players || []).find(p=>p.id===member);
+        if (!personal || player) {
+          const stats = personal ? [1,x.careerCounting?.goals===false?0:player.goals,x.careerCounting?.assists===false?0:player.assists,player.saves,player.ownGoals,Number(x.motm===member)] : [0,0,0,0,0,0];
+          add(d.date,d.time,{kind:'result',name:name+' – '+d.external.opponent,detail:[name,'Lawan tim lain',d.venue].filter(Boolean).join(' · '),score:x.scoreFor+' : '+x.scoreAgainst,stats});
+        }
+        continue;
+      }
       if (personal && !state.attendance.some(a => a.dayId === d.id && a.memberId === member && a.status === 'PRESENT')) continue;
-      add(d.date,d.time,{kind:'agenda',name:d.venue || 'Agenda klub',detail:state.clubs.find(c=>c.id===d.clubId)?.name || ''});
+      add(d.date,d.time,{kind:'agenda',name:d.venue || 'Agenda klub',detail:name});
     }
     entries.sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
     const current = week(today);
