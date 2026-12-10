@@ -7,9 +7,10 @@ test('display order follows chronological calendar rather than immutable inserti
 });
 test('planned match card shares official scoreboard layout without fabricating score or activity actions',()=>{
  const start=s.indexOf('function plannedFixtureCard('),end=s.indexOf('function prepareMatchFromCard(',start);
- const render=vm.runInNewContext(s.slice(start,end)+';plannedFixtureCard',{E:String,can:()=>true,dashboardWritable:()=>true,manualSeasonAllowed:()=>false,squadName:t=>t.label,btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'});
+ let manual=false;const render=vm.runInNewContext(s.slice(start,end)+';plannedFixtureCard',{E:String,can:()=>true,dashboardWritable:()=>true,manualSeasonAllowed:()=>manual,squadName:t=>t.label,trashButton:(label,action)=>'<button data-a="'+action+'">'+label+'</button>',btn:(label,action,id)=>'<button data-a="'+action+'" data-id="'+id+'">'+label+'</button>'});
  const html=render({id:'S1'},true,[{id:'T1',label:'Merah'},{id:'T2',label:'Biru'}],'S|S1',{home:'T1',away:'T2',date:'2026-12-18',time:'21:00'},0,true);
- a.match(html,/LAGA #1/);a.match(html,/gb-reference-score/);a.match(html,/– : –/);a.match(html,/prepareMatchFromCard/);a.match(html,/editLeague/);a.doesNotMatch(html,/eventTeam|Simulasi|0 : 0/);
+ a.match(html,/LAGA #1/);a.match(html,/gb-reference-score/);a.match(html,/– : –/);a.match(html,/prepareMatchFromCard/);a.match(html,/editLeague/);a.doesNotMatch(html,/eventTeam|Simulasi|0 : 0|undefined menit/);
+ manual=true;const teams=[{id:'T1',label:'Merah'},{id:'T2',label:'Biru'}],f={home:'T1',away:'T2',date:'2026-12-18',time:'21:00'},one=render({id:'S1',leaguePlan:{count:1,duration:15}},true,teams,'S|S1',f,0,true),two=render({id:'S1',leaguePlan:{count:2,duration:15}},true,teams,'S|S1',f,0,true);a.match(one,/15 menit/);a.match(one,/manualSeasonFixture/);a.doesNotMatch(one,/manualSeasonSwap|manualSeasonRemove/);a.match(two,/manualSeasonSwap/);a.match(two,/manualSeasonRemove/);
 });
 
 test('inline clock controls use shared server clock and hide writes from read-only users',()=>{
@@ -32,6 +33,7 @@ test('manual season calendar is grouped and sorted with real team slots, rejects
  const rows=[{home:'T3',away:'T4',date:'2026-12-19',time:'19:00'},{home:'T2',away:'T3',date:'2026-12-18',time:'21:13'},{home:'T1',away:'T2',date:'2026-12-18',time:'21:00'}];
  a.deepEqual(JSON.parse(JSON.stringify(calc(rows,q))),[{date:'2026-12-18',time:'21:00',matches:[[1,2,'21:00'],[2,3,'21:13']]},{date:'2026-12-19',time:'19:00',matches:[[3,4,'19:00']]}]);
  a.throws(()=>calc([rows[2],{...rows[1],time:'21:12'}],q),/bertabrakan/);a.throws(()=>calc([{...rows[0],home:'T8'}],q));a.throws(()=>calc([{...rows[0],home:'T4'}],q));a.throws(()=>calc([{...rows[0],time:'23:55'}],q));
+ const slotStart=s.indexOf('function nextScheduleSlot('),slotEnd=s.indexOf('function fixtureEditor(',slotStart);const slot=vm.runInNewContext(s.slice(slotStart,slotEnd)+';nextDraftFixtureSlot',{today:()=> '2026-12-09',scoped:()=>[{duration:20,fixtures:[{date:'2026-12-18',time:'21:26'}]}]});const result=slot({date:'2026-12-18',time:'21:00'},{duration:13},false,rows.filter(x=>x.date==='2026-12-18').sort((a,b)=>a.time.localeCompare(b.time)));a.equal(result.date,'2026-12-18');a.equal(result.time,'21:46');a.equal(slot({date:'2026-12-18',time:'23:45'},{duration:15},false,[{date:'2026-12-18',time:'23:45'}]),null);
 });
 
 test('discipline never increments score or own goals and remains in player stats',()=>{const F=require('../assets/v042b/competition.js'),f={home:'A',away:'B',status:'FINISHED',played:['p'],events:['GOAL','YELLOW_CARD','RED_CARD','FOUL','SAVE','ASSIST'].map(kind=>({kind,teamId:'A',memberId:'p'}))};const fn=s.split('\n').find(x=>x.startsWith('function score(f)'));a.equal(vm.runInNewContext(fn+';score') (f),'1 : 0');a.deepEqual(F.score(f),{home:1,away:0});const stats=F.stats([{fixtures:[f]}],'p');a.equal(stats.ownGoals,0);a.equal(stats.yellowCards,1);a.equal(stats.redCards,1);a.equal(stats.fouls,1);a.equal(stats.goals,1);});
