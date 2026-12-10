@@ -134,6 +134,24 @@ awk -v assertions="$recovery_scope/existing-onboarding-assertions.sql" -v inline
  /^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)}
  {print}' "$onboarding/test.sql" | run_sql
 run_sql < "$suspension/verify.sql"
+# Exercise the consolidated lifecycle in the same CI database with existing build-first actors.
+run_sql < supabase/migrations/20261209000353_gasbola_canonical_build_first.sql
+run_sql < supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql
+recovery_acl="$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")"
+run_sql < "$lifecycle/recovery-lock-apply.sql"
+[[ "$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")" == "$recovery_acl" ]]
+run_sql < "$lifecycle/history-apply.sql"
+run_sql < "$lifecycle/transition-core.sql"
+test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)" = 1
+awk -v assertions="$lifecycle/transition-existing-build-first-assertions.sql" '/^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' supabase/candidates/canonical-build-first/test.sql | run_sql
+run_sql -At -c "SELECT count(*)=4 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('public','transition_platform_club'),('gasbola_private','transition_platform_club'),('public','get_suspended_club_history'),('gasbola_private','suspended_club_history'))" | grep -qx t
+run_sql < "$lifecycle/transition-core-rollback.sql"
+run_sql < "$lifecycle/history-rollback.sql"
+run_sql < "$lifecycle/recovery-lock-rollback.sql"
+[[ "$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")" == "$recovery_acl" ]]
+run_sql -At -c "SELECT to_regprocedure('public.transition_platform_club(uuid,uuid,bigint,text,text)') IS NULL AND to_regprocedure('gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text)') IS NULL AND to_regprocedure('public.get_suspended_club_history(uuid,text,integer,integer)') IS NULL AND to_regprocedure('gasbola_private.suspended_club_history(uuid,text,integer,integer)') IS NULL" | grep -qx t
+run_sql < supabase/rollback/20261210123846_gasbola_canonical_suspension_owner_guard_rollback.sql
+run_sql < supabase/rollback/20261209000353_gasbola_canonical_build_first_rollback.sql
 run_sql < supabase/rollback/20261210134645_gasbola_canonical_suspension_recovery_scope_rollback.sql
 [[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_club_suspension_preflight(uuid)'::regprocedure")" == "$preflight_acl" ]]
 run_sql < "$suspension/verify.sql"
