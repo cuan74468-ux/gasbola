@@ -38,3 +38,22 @@ test('Buletin klub mencakup semua laga klub aktif dan menjelaskan edisi kosong',
     assert.deepEqual(a.weeks,[a.current]);assert.deepEqual(a.edition(a.current).results,[]);
   }
 });
+
+test('Buletin aktif: hasil internal dan eksternal, pemain aktual, scope dan aturan karier',()=>{
+  const {collect:activeCollect}=require('../assets/v042b/bulletin.js');
+  const s=data(),c=s.comps[0];
+  c.fixtures[1].careerCounting={goals:false,assists:false};
+  const external={id:'external',clubId:'a',date:'2026-12-02',time:'19:00',venue:'Lapangan luar',status:'CLOSED',external:{opponent:'Klub lawan'},externalResult:{scoreFor:3,scoreAgainst:1,players:[{id:'p1',goals:2,assists:1,saves:3,ownGoals:0}],motm:'p1',careerCounting:{goals:true,assists:false}}};
+  s.days.push(external,{...external,id:'not-played',externalResult:{...external.externalResult,players:[{id:'other',goals:1,assists:0,saves:0,ownGoals:0}]}},{...external,id:'pending-club',clubId:'b'},{...external,id:'suspended-club',clubId:'c'},{...external,id:'cancelled-external',status:'CANCELLED'});
+  s.attendance.push({dayId:'not-played',memberId:'p1',status:'PRESENT'});
+  const edition=activeCollect(s,options,()=> '2 : 1').edition('2026-11-30');
+  assert.equal(edition.results.length,2);assert.deepEqual(edition.stats,[2,2,0,4,1,2]);
+  assert.equal(edition.results[0].score,'3 : 1');assert.equal(edition.results[0].name,'Klub a – Klub lawan');
+  assert.ok(edition.schedule.every(e=>e.name!=='Lapangan luar'));
+  const clubIssue=activeCollect(s,{...options,personal:false},()=> '2 : 1').edition('2026-11-30');
+  assert.equal(clubIssue.results.length,4);assert.ok(clubIssue.schedule.every(e=>e.name!=='Lapangan luar'));
+  for(const clubId of ['b','c'])assert.equal(activeCollect(s,{...options,clubId,personal:false},()=> '').edition('2026-11-30').results.length,0);
+  external.externalResult.scoreFor=1;external.externalResult.players[0].goals=0;
+  const corrected=activeCollect(s,options,()=> '2 : 1').edition('2026-11-30');assert.equal(corrected.results.length,2);assert.equal(corrected.results[0].score,'1 : 1');assert.equal(corrected.stats[1],0);
+  delete external.externalResult;const reopened=activeCollect(s,options,()=> '2 : 1').edition('2026-11-30');assert.equal(reopened.results.length,1);
+});

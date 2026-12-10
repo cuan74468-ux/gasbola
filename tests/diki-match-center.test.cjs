@@ -215,3 +215,15 @@ test('official standings and player appearances follow final results, shared spo
  const table=s.slice(s.indexOf('function tables('),s.indexOf('function sessionAwardEligible('));a.match(table,/\['main','Penampilan pemain/);a.match(table,/Belum ada pertandingan final untuk statistik pemain/);
  const share=s.slice(s.indexOf('function shareCompetition('),s.indexOf('const plusDate',s.indexOf('function shareCompetition(')));a.match(share,/sportingRankedRows\(GBCompetition\.standings\(c\)\)/);
 });
+
+test('official recap numbers follow actual chronological fixture order and exclude unfinished games',()=>{
+ const start=s.indexOf('function matchdayRecapRows('),end=s.indexOf('function matchdayRecapPoster(',start),order=s.split('\n').find(x=>x.startsWith('function fixtureOrder('));
+ const early={id:'early',number:3,date:'2026-12-01',time:'18:00',home:'A',away:'B',status:'FINISHED',events:[]},late={...early,id:'late',number:1,time:'20:00'},mid={...early,id:'mid',number:2,time:'19:00',status:'SCHEDULED'};
+ const c={dayId:'d',teams:[{id:'A',label:'Alpha'},{id:'B',label:'Beta'}],fixtures:[late,mid,early]},F=require('../assets/v042b/competition.js');
+ const api=vm.runInNewContext(order+'\n'+s.slice(start,end)+';({matchdayRecapRows,matchdayRecapText})',{chronological:(a,b)=>(a.date+a.time).localeCompare(b.date+b.time),scoped:()=>[c],club:()=>({name:'Club'}),score:f=>{const v=F.score(f);return v.home+' : '+v.away}});
+ const day={id:'d',date:'2026-12-01',venue:'Pitch'},rows=api.matchdayRecapRows(day);
+ a.deepEqual(Array.from(rows,r=>r.detail),['Laga #1 · 2026-12-01 18:00 WIB','Laga #3 · 2026-12-01 20:00 WIB']);
+ a.match(api.matchdayRecapText(day),/Rekap sementara/);a.match(api.matchdayRecapText(day),/2\/3 laga selesai/);
+ mid.status='FINISHED';a.match(api.matchdayRecapText(day),/Rekap hasil pertandingan/);
+ late.status='SCHEDULED';a.equal(api.matchdayRecapRows(day).length,2);
+});
