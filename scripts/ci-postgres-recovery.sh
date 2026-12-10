@@ -184,6 +184,15 @@ run_sql < "$publication/verify.sql"
 run_sql -c "ALTER POLICY platform_content_published_read ON public.platform_content_publications USING (true)"
 cms_assert_catalog 9fa2637d8fdee8449d9719698ed9d0c7 true
 echo 'CMS publication candidate activation, existing CRUD/ACL, rollback and empty reactivation passed (CI only)'
+# STEP-18 suspension preflight: install/fence/rollback only, no new fixture data or status writes.
+suspension=supabase/candidates/canonical-platform-club-suspension
+suspension_before="$(run_sql -At -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id)::text,'[]')) FROM public.clubs c")"
+run_sql < "$suspension/apply.sql"
+run_sql < "$suspension/verify.sql"
+run_sql < "$suspension/rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.get_platform_club_suspension_preflight(uuid)') IS NULL AND to_regprocedure('gasbola_private.platform_club_suspension_preflight(uuid)') IS NULL" | grep -qx t
+[[ "$(run_sql -At -c "SELECT md5(coalesce(jsonb_agg(to_jsonb(c) ORDER BY c.id)::text,'[]')) FROM public.clubs c")" == "$suspension_before" ]]
+echo 'Suspension preflight candidate default-OFF install/fence/rollback passed (CI only)'
 run_sql < supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
 run_sql < "$console/test.sql"
 run_sql < supabase/rollback/20261208121932_gasbola_canonical_platform_console_and_service_entitlement_rollback.sql
