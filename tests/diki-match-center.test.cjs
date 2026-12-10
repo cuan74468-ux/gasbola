@@ -159,3 +159,24 @@ test('substitution uses incoming identity without goals or assists',()=>{
  test('dismissal replacement consumes a vacancy once in projection without incrementing substitution counter or score',()=>{
  const start=s.indexOf('function lockedLineupState('),end=s.indexOf('// Only recorded activity',start);const project=vm.runInNewContext(s.slice(start,end)+';lockedLineupState');const c={disciplinePolicy:{secondYellow:true}},f={home:'H',away:'A',startingLineup:{home:['h'],away:['a'],limit:1,reentry:true,dismissalReplacement:true},lineupLockedAt:'locked',events:[{kind:'SUBSTITUTION',memberId:'h',incomingId:'h2',teamId:'H'},{kind:'RED_CARD',memberId:'bench'},{kind:'RED_CARD',memberId:'h2'}]};let x=project(c,f);a.deepEqual([...x.vacancies],['h2']);a.deepEqual([...x.active],['a']);f.events.push({kind:'DISMISSAL_REPLACEMENT',memberId:'h2',incomingId:'h',teamId:'H'});x=project(c,f);a.deepEqual([...x.vacancies],[]);a.deepEqual([...x.active],['a','h']);a.equal(x.counts.H,1);a.equal(x.dismissed.has('h2'),true);const F=require('../assets/v042b/competition.js');a.deepEqual(F.score(f),{home:0,away:0});
  });
+
+test('match activity eligibility is shared by actor, assist and submit without inventing a lineup',()=>{
+ const start=s.indexOf('function matchActivityEligibility('),end=s.indexOf('function matchActivity(',start);
+ const ps=s.indexOf('function lockedLineupState('),pe=s.indexOf('function requiredPlayedEventIds(',ps);
+ const F=require('../assets/v042b/competition.js');
+ let enabled=true;
+ const eligibility=vm.runInNewContext(s.slice(ps,pe)+s.slice(start,end)+';matchActivityEligibility',{feature:()=>enabled,GBCompetition:F});
+ const c={disciplinePolicy:{secondYellow:true,redBan:0,yellowLimit:0}},f={home:'H',away:'A',suspended:['s'],events:[{kind:'SUBSTITUTION',memberId:'out',incomingId:'in',teamId:'H'},{kind:'RED_CARD',memberId:'red',teamId:'H'},{kind:'YELLOW_CARD',memberId:'yellow',teamId:'H'},{kind:'YELLOW_CARD',memberId:'yellow',teamId:'H'}]};
+ for(const kind of ['GOAL','OWN_GOAL','SAVE']){
+  const reason=eligibility(c,f,kind);
+  a.equal(reason('out'),'PLAYER_SUBSTITUTED_OUT');a.equal(reason('red'),'PLAYER_DISMISSED');a.equal(reason('yellow'),'PLAYER_DISMISSED');a.equal(reason('s'),'PLAYER_SUSPENDED');a.equal(reason('in'),'');a.equal(reason('unknown'),'');
+  const edit=eligibility(c,f,kind,true);a.equal(edit('out'),'');a.equal(edit('red'),'');a.equal(edit('s'),'PLAYER_SUSPENDED');
+ }
+ const bench=eligibility(c,f,'YELLOW_CARD');a.equal(bench('out'),'');a.equal(bench('red'),'');a.equal(bench('s'),'PLAYER_SUSPENDED');
+ const locked={...f,startingLineup:{home:['out','red','yellow'],away:['a']},lineupLockedAt:'locked'};
+ for(const kind of ['GOAL','OWN_GOAL','SAVE','FOUL']){const reason=eligibility(c,locked,kind);a.equal(reason('unknown'),'PLAYER_NOT_ACTIVE');a.equal(reason('out'),'PLAYER_NOT_ACTIVE');a.equal(reason('in'),'');}
+ a.equal(eligibility(c,locked,'RED_CARD')('unknown'),'');
+ enabled=false;a.equal(eligibility(c,f,'GOAL')('out'),'');a.equal(eligibility({...c,disciplinePolicy:null},f,'GOAL')('red'),'');
+ const activity=s.slice(end,s.indexOf('function prepSource(',end));
+ a.match(activity,/choices=available\.filter\(m=>!eligibility\(m\.id\)\)/);a.match(activity,/m\.id!==actor\.id&&!eligibility\(m\.id\)/);a.match(activity,/reason=eligibility\(p\.memberId\)/);
+});
