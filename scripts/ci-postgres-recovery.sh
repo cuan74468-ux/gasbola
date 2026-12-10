@@ -92,6 +92,16 @@ cmp "$ai/rollback.sql" supabase/rollback/20261207074340_gasbola_canonical_ai_pro
 run_sql < "$integration/apply.sql"
 run_sql < supabase/migrations/20261207074340_gasbola_canonical_ai_production_engine.sql
 run_sql < "$ai/test.sql"
+# Execute the suspension RPC against the full dependency schema while the installed AI migration is present.
+suspension=supabase/candidates/canonical-platform-club-suspension
+run_sql < "$suspension/apply.sql"
+run_sql < "$suspension/verify.sql"
+# Reuse the existing onboarding transaction; insert assertions before its sole final rollback.
+test "$(grep -cx 'ROLLBACK;' "$onboarding/test.sql")" = 1
+awk -v assertions="$suspension/existing-onboarding-assertions.sql" '/^ROLLBACK;$/ { while ((getline line < assertions) > 0) print line; close(assertions) } {print}' "$onboarding/test.sql" | run_sql
+run_sql < "$suspension/verify.sql"
+run_sql < "$suspension/rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.get_platform_club_suspension_preflight(uuid)') IS NULL AND to_regprocedure('gasbola_private.platform_club_suspension_preflight(uuid)') IS NULL" | grep -qx t
 run_sql < supabase/rollback/20261207074340_gasbola_canonical_ai_production_engine_rollback.sql
 run_sql < "$integration/test.sql"
 access=supabase/candidates/canonical-service-entitlement
