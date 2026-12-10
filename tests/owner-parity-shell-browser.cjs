@@ -360,7 +360,9 @@ async function checkMatchdayResults(browser,url){
     await page.goto(url+'/app.html#schedule');
     const panel=page.getByRole('region',{name:'Klasemen lengkap'});await panel.waitFor();
     a.equal(await page.locator('.gb-match-card-head strong').first().innerText(),'LAGA #1');a.equal(await page.locator('.gb-match-team-events').count(),2);const ownGoal=page.locator('.gb-match-team-events').filter({hasText:'Gol bunuh diri'});a.equal(await ownGoal.count(),1);a.match(await ownGoal.innerText(),new RegExp(opponent.name));a.equal(await ownGoal.getByRole('button',{name:'Batalkan',exact:true}).count(),1);const oldEventId=f.events[0].id;await ownGoal.getByRole('button',{name:'Edit aktivitas',exact:true}).click();const correction=page.locator('dialog');a.equal(await correction.locator('[name=memberId]').inputValue(),opponent.id);a.equal(await correction.locator('[name=kind]:checked').inputValue(),'OWN_GOAL');await correction.locator('[name=minute]').fill('3');await correction.getByRole('button',{name:'Simpan perubahan',exact:true}).click();await correction.waitFor({state:'hidden'});a.equal(f.events.length,1);a.equal(f.events[0].id,oldEventId);a.equal(f.events[0].minute,3);a.equal(state.audit.at(-1).previousEvent.minute,2);a.equal(state.audit.at(-1).correctedEvent.minute,3);
-    a.deepEqual(await panel.locator('thead th').allTextContents(),['Tim','Main','M','S','K','GM','GK','SG','Poin']);
+    a.deepEqual(await panel.locator('thead th').allTextContents(),['#','Tim','Main','M','S','K','GM','GK','SG','Poin']);
+    a.deepEqual(await panel.locator('tbody tr td:first-child').allTextContents(),['–','–']);
+    a.match(await panel.locator('..').innerText(),/peringkat belum terbentuk/);
     await page.getByText('Logo tim',{exact:true}).click();
     await page.getByRole('button',{name:'Logo '+comp.teams[0].label,exact:true}).click();
     await page.locator('#mediaFile').setInputFiles(path.join(root,'assets/gasbola-icon-192.png'));
@@ -392,7 +394,8 @@ async function checkMatchdayResults(browser,url){
     await page.locator('[name=keeper'+keeper.teamId+']').selectOption(keeper.id);
     await page.getByRole('button',{name:'Simpan',exact:true}).click();
     await page.getByRole('button',{name:/Riwayat/}).first().click();
-    await panel.waitFor();a.deepEqual(await panel.locator('tbody tr').first().locator('td').allTextContents(),['1','1','0','0','1','0','1','3']);
+    await panel.waitFor();a.deepEqual(await panel.locator('tbody tr').first().locator('td').allTextContents(),['1','1','1','0','0','1','0','1','3']);
+    a.deepEqual(await panel.locator('tbody tr').last().locator('td').allTextContents(),['2','1','0','0','1','0','1','-1','0']);
     await page.getByRole('button',{name:'Pilih MOTM sesi'}).click();
     await page.locator('[name=memberId]').selectOption(keeper.id);await page.getByRole('button',{name:'Simpan',exact:true}).click();
     await page.getByRole('button',{name:'Ganti MOTM sesi'}).waitFor();

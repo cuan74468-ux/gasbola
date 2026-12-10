@@ -199,3 +199,19 @@ test('finalization awards follow actual players and locked appearance history',(
  x=choose(c,awayOwnGoal,['h','a','a2'],new Set(['a2']),false);a.equal(x.reason,'');a.deepEqual(ids(x.keepers),['h']);
  const panel=s.slice(end,s.indexOf('function keeperFields(',end));a.match(panel,/type="hidden" name="played"/);a.match(panel,/selection\.players\.some/);a.match(panel,/validCleanSheets\(c,f,played,keepers\)/);a.match(panel,/ps\.filter\(\(\[v\]\)=>allowed\.has\(v\)\)/);
 });
+
+test('official standings and player appearances follow final results, shared sporting rank and correction',()=>{
+ const F=require('../assets/v042b/competition.js'),start=s.indexOf('function sportingRankedRows('),end=s.indexOf('function disciplinePolicyEditable(',start);
+ const ui=vm.runInNewContext(s.slice(start,end)+';({sportingRankedRows,standingsTable})',{E:String,squadName:t=>t.label});
+ const teams=[{id:'A',label:'Alpha',players:[{id:'a',name:'Alpha player'}]},{id:'B',label:'Beta',players:[{id:'b',name:'Beta player'}]},{id:'C',label:'Charlie',players:[{id:'c',name:'Charlie player'}]}];
+ const ab={home:'A',away:'B',status:'FINISHED',played:['a','b'],events:[{kind:'GOAL',memberId:'a',teamId:'A'},{kind:'OWN_GOAL',memberId:'b',teamId:'B'}]},ac={home:'A',away:'C',status:'FINISHED',played:['a','c'],events:[{kind:'GOAL',memberId:'a',teamId:'A'},{kind:'OWN_GOAL',memberId:'c',teamId:'C'}]},bc={home:'B',away:'C',status:'SCHEDULED',played:[],events:[{kind:'GOAL',memberId:'b',teamId:'B'}]};
+ const c={teams,fixtures:[ab,ac,bc]},values=rows=>Array.from(rows,r=>[r.id,r.main,r.win,r.draw,r.loss,r.gf,r.ga,r.points,r.sportingRank]);
+ let ranked=ui.sportingRankedRows(F.standings(c));a.deepEqual(values(ranked),[['A',2,2,0,0,4,0,6,1],['B',1,0,0,1,0,2,0,2],['C',1,0,0,1,0,2,0,2]]);
+ for(const compact of [false,true]){const html=ui.standingsTable(F.standings(c),teams,'C|1',compact);a.match(html,/<td>2<\/td><th scope="row">Beta/);a.match(html,/<td>2<\/td><th scope="row">Charlie/);a.match(html,/Peringkat bersama/);}
+ a.equal(F.stats([c],'a').main,2);a.equal(F.stats([c],'a').goals,2);a.equal(F.stats([c],'b').goals,0);a.equal(F.stats([c],'b').ownGoals,1);
+ ab.status='SCHEDULED';a.equal(F.stats([c],'a').main,1);a.equal(F.stats([c],'b').ownGoals,0);a.equal(F.standings(c).find(r=>r.id==='A').points,3);
+ ab.events=[{kind:'OWN_GOAL',memberId:'a',teamId:'A'}];ab.status='FINISHED';a.equal(F.stats([c],'a').main,2);a.equal(F.stats([c],'a').goals,1);a.equal(F.stats([c],'a').ownGoals,1);a.deepEqual(F.score(ab),{home:0,away:1});a.equal(F.standings(c).find(r=>r.id==='B').points,3);
+ const blank=F.standings({teams,fixtures:[]});a.deepEqual(Array.from(ui.sportingRankedRows(blank),r=>r.sportingRank),[null,null,null]);a.match(ui.standingsTable(blank,teams,'C|1'),/peringkat belum terbentuk/);
+ const table=s.slice(s.indexOf('function tables('),s.indexOf('function sessionAwardEligible('));a.match(table,/\['main','Penampilan pemain/);a.match(table,/Belum ada pertandingan final untuk statistik pemain/);
+ const share=s.slice(s.indexOf('function shareCompetition('),s.indexOf('const plusDate',s.indexOf('function shareCompetition(')));a.match(share,/sportingRankedRows\(GBCompetition\.standings\(c\)\)/);
+});
