@@ -13,7 +13,7 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
  const publicReader=()=>connected&&window.GASBOLA_SUPABASE_PREVIEW?.originalPlatformPublicContentCandidate===true;
  const contract=window.GBPlatformContract;if(!contract)throw Error('PLATFORM_CONTRACT_UNAVAILABLE');const kinds=contract.kinds;
  const nav=el('nav'),main=el('div'),body=el('section'),message=el('p');nav.className='gb-platform-sidebar';nav.setAttribute('aria-label','Administrasi platform');main.className='gb-platform-main';body.className='gb-platform-body';message.setAttribute('role','status');main.append(message,body);
- root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false,dirty=()=>false;
+ root.className='gb-platform-console';root.replaceChildren(nav,main);let section='overview',offset=0,seq=0,busy=false,dirty=()=>false;const lifecycleAttempts=new Map();
  const mayLeave=()=>!dirty()||confirm('Perubahan draf belum disimpan. Tinggalkan editor?');
  const setActive=id=>{for(const b of nav.querySelectorAll('button[data-section]')){b.setAttribute('aria-pressed',String(b.dataset.section===id));b.setAttribute('aria-current',b.dataset.section===id?'page':'false')}};
  guards.set(root,{go,selectService:id=>setActive(id||section),pending:()=>busy||dirty(),leave:()=>{if(busy){message.textContent='Penyimpanan sedang berlangsung.';return false}if(!mayLeave())return false;dirty=()=>false;return true}});
@@ -30,13 +30,14 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
   const baseline=JSON.stringify([kind.value,title.value,text.value]);dirty=()=>JSON.stringify([kind.value,title.value,text.value])!==baseline;
   form.append(heading,el('p','Perubahan draf tidak mengganti versi publik sampai Anda menerbitkannya.'),label('Jenis konten',kind),label('Judul',title),label('Isi',text),counter,preview,error,save,button('Batal',()=>{if(canLeave(root))load()}));
   body.replaceChildren(form);
-  form.onsubmit=async e=>{e.preventDefault();if(!current()||busy)return;const input={op:'write',action:'SAVE',id,revision:item?.revision??-1,kind:kind.value,title:title.value.trim(),body:text.value};const key=JSON.stringify(input);if(!attempt||attempt.key!==key)attempt={key,request:crypto.randomUUID()};
+  form.onsubmit=async e=>{e.preventDefault();if(!current()||busy)return;const input={op:'write',action:'SAVE',id,revision:item?.revision??-1,kind:kind.value,title:title.value.trim(),body:text.value};const next=contract.contentIntent(input,attempt,()=>crypto.randomUUID());if(attempt&&next!==attempt){error.textContent='Hasil penyimpanan sebelumnya belum terkonfirmasi. Kembalikan isian semula untuk mencoba ulang, atau buka kembali daftar dan periksa revisi.';return}attempt=next;
    busy=true;for(const control of form.querySelectorAll('input,textarea,select,button'))control.disabled=true;error.textContent='';try{await invoke({...input,request:attempt.request});if(current()){message.textContent='Draf tersimpan.';dirty=()=>false;busy=false;await load()}}catch{if(current()){error.textContent='Penyimpanan belum terkonfirmasi. Segarkan daftar untuk memeriksa revisi; jangan membuat draf baru sebagai pengganti.'}}finally{busy=false;if(current()&&save.isConnected)for(const control of form.querySelectorAll('input,textarea,select,button'))control.disabled=false}
   };
  }
  async function lifecycle(item,action){
   if(!current()||busy||(action==='PUBLISH'&&!publicReader())||!confirm(({ARCHIVE:'Arsipkan dan tarik konten dari publik? Riwayat tetap disimpan.',RESTORE:'Pulihkan sebagai draf privat?',PUBLISH:'Terbitkan versi draf ini ke halaman publik?',UNPUBLISH:'Tarik konten dari halaman publik?'})[action]))return;
-  busy=true;try{await invoke({op:'write',action,id:item.id,revision:item.revision,kind:item.kind,title:item.title,body:item.body,request:crypto.randomUUID()});if(current()){message.textContent='Status draf diperbarui.';busy=false;await load()}}catch{if(current())message.textContent='Status belum terkonfirmasi. Segarkan daftar sebelum mengulangi.'}finally{busy=false}
+  const input={op:'write',action,id:item.id,revision:item.revision,kind:item.kind,title:item.title,body:item.body},prior=lifecycleAttempts.get(item.id),attempt=contract.contentIntent(input,prior,()=>crypto.randomUUID());if(prior&&prior!==attempt&&prior.revision===item.revision){message.textContent='Tindakan sebelumnya belum terkonfirmasi. Muat ulang daftar dan periksa revisi, atau ulangi tindakan yang sama.';return}lifecycleAttempts.set(item.id,{...attempt,revision:item.revision});
+  busy=true;try{await invoke({...input,request:attempt.request});lifecycleAttempts.delete(item.id);if(current()){message.textContent='Status draf diperbarui.';busy=false;await load()}}catch{if(current())message.textContent='Status belum terkonfirmasi. Muat ulang daftar, periksa revisi, atau ulangi tindakan yang sama.'}finally{busy=false}
  }
  async function load(){
   if(!current()||busy)return;const n=++seq,selected=section,at=offset;
