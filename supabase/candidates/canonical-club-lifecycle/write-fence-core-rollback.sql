@@ -47,5 +47,7 @@ BEGIN
   EXECUTE format('DROP TRIGGER aa_lifecycle_write_fence ON %s',to_regclass(rel));
  END LOOP;
 END $fence$;
+DROP TRIGGER aa_lifecycle_root_fence ON public.clubs;
+DROP FUNCTION gasbola_private.lifecycle_club_root_fence();
 DROP FUNCTION gasbola_private.lifecycle_club_row_fence();
 COMMIT;
