@@ -13,6 +13,8 @@ for f in supabase/migrations/*.sql; do
   # Later platform and AI migrations have dedicated chronological replay tests.
   if [[ "$f" == "supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql" || "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
+  # Admin edit depends on platform_control_read; replayed and rolled back in ci-postgres-recovery.sh.
+  if [[ "$f" == "supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" ]]; then continue; fi
   # Direct-RPC regressions run before the journal revokes their execute grants.
