@@ -227,3 +227,21 @@ test('official recap numbers follow actual chronological fixture order and exclu
  mid.status='FINISHED';a.match(api.matchdayRecapText(day),/Rekap hasil pertandingan/);
  late.status='SCHEDULED';a.equal(api.matchdayRecapRows(day).length,2);
 });
+
+test('external result selection mirrors official totals and award eligibility',()=>{
+ const start=s.indexOf('function externalResultSelection('),end=s.indexOf('function externalResultPanel(',start),choose=vm.runInNewContext(s.slice(start,end)+';externalResultSelection');
+ const players=[{id:'gk',position:'GK'},{id:'fw',position:'FW'},{id:'bench',position:'GK'}],rows=[{id:'gk',goals:0,assists:1,saves:3,ownGoals:0},{id:'fw',goals:2,assists:0,saves:0,ownGoals:0},{id:'bench',goals:0,assists:0,saves:0,ownGoals:0}],played=['gk','fw'];
+ let x=choose(players,played,rows,3,0,'fw','gk');a.equal(x.reason,'');a.deepEqual(Array.from(x.keepers,p=>p.id),['gk']);
+ a.match(choose(players,played,rows,1,0,'','').reason,/total gol/);
+ a.match(choose(players,played,rows,3,1,'','gk').reason,/Clean sheet/);
+ a.match(choose(players,played,rows,3,0,'bench','').reason,/MOTM/);
+ a.match(choose(players,played,rows,3,0,'','fw').reason,/Clean sheet/);
+ a.match(choose(players,['fw'],rows,3,0,'','').reason,/Centang pemain/);
+ a.match(choose(players,played,[rows[0],{...rows[1],assists:1},rows[2]],3,0,'','').reason,/total gol/);
+ a.match(choose(players,played,[rows[0],{...rows[1],ownGoals:1},rows[2]],3,0,'','').reason,/total gol/);
+ a.match(choose(players,played,rows,3.5,0,'','').reason,/bilangan bulat/);
+ a.equal(choose(players,played,rows,3,1,'fw','').reason,'');
+ const guard=s.slice(s.indexOf('function externalResultEditable('),start),allowed=vm.runInNewContext(guard+';externalResultEditable',{cid:'c',feature:()=>true,dashboardWritable:()=>true,privateSetupActive:()=>false,can:(...r)=>r.includes('MATCH_ADMIN'),today:()=> '2026-12-10',scoped:()=>[]});
+ const day={clubId:'c',external:{},status:'OPEN',date:'2026-12-10'};
+ a.equal(allowed(day),true);a.equal(allowed({...day,externalResult:{}}),false);a.equal(allowed({...day,archivedAt:'x'}),false);a.equal(allowed({...day,clubId:'other'}),false);
+});
