@@ -1406,14 +1406,20 @@ function logoControls(teams,scope){
   if(originalMode){const [kind,uid]=scope.split('|'),q=find(({S:'seasons',D:'days',C:'comps'})[kind],uid);if(!feature('canonicalSquadLogos')||!dashboardWritable()||!q||q.clubId!==cid||(kind==='C'?(!q.fixtures.length||!q.fixtures.every(f=>fixtureEditable(f,q))):kind==='S'?!seasonEditable(q):q.status!=='OPEN'||!agendaCanDraw(q)))return ''}
   return '<details class="gb-squad-controls"><summary>Logo tim</summary><div class="actions">'+teams.map(t=>btn('Logo '+t.label,'squadLogo',scope+'|'+t.id)).join('')+'</div></details>';
 }
+// Sporting rank follows the existing shared-place rule, not the SQL display row number.
+function sportingRankedRows(rows){
+ const hasResults=rows.some(r=>r.main>0);let previous=null,rank=0;
+ return rows.map((r,i)=>{const key=[r.points,r.gf-r.ga,r.gf].join('|');if(key!==previous)rank=i+1;previous=key;return {...r,sportingRank:hasResults?rank:null};});
+}
 function standingsTable(rows,teams,scope,compact=false){
-  if(compact){let prev=null,rank=0;return '<div class="gb-standings gb-matchday-standings" role="region" aria-label="Klasemen lengkap" tabindex="0"><table><thead><tr>'+['#','Tim','Main','M','S','K','GM–GK','SG','Poin'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+rows.map((r,i)=>{const k=[r.points,r.gf-r.ga,r.gf].join('|');if(k!==prev)rank=i+1;prev=k;return '<tr><td>'+rank+'</td><th scope="row">'+squadName(teams.find(t=>t.id===r.id),scope)+'</th>'+[r.main,r.win,r.draw,r.loss,r.gf+'–'+r.ga,r.gf-r.ga,r.points].map(n=>'<td>'+E(n)+'</td>').join('')+'</tr>'}).join('')+'</tbody></table></div><small class="muted">Menang 3 · Seri 1 · Kalah 0 · GM/GK: gol memasukkan/kemasukan</small>'}
+  const ranked=sportingRankedRows(rows),note='Peringkat bersama bila poin, selisih gol dan gol memasukkan sama.'+(!ranked.some(r=>r.main>0)?' Belum ada laga final; peringkat belum terbentuk.':'');
+  if(compact){return '<div class="gb-standings gb-matchday-standings" role="region" aria-label="Klasemen lengkap" tabindex="0"><table><thead><tr>'+['#','Tim','Main','M','S','K','GM–GK','SG','Poin'].map(x=>'<th scope="col">'+x+'</th>').join('')+'</tr></thead><tbody>'+ranked.map(r=>'<tr><td>'+E(r.sportingRank??'–')+'</td><th scope="row">'+squadName(teams.find(t=>t.id===r.id),scope)+'</th>'+[r.main,r.win,r.draw,r.loss,r.gf+'–'+r.ga,r.gf-r.ga,r.points].map(n=>'<td>'+E(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div><small class="muted">Menang 3 · Seri 1 · Kalah 0 · GM/GK: gol memasukkan/kemasukan. '+E(note)+'</small>'}
   const cols=[['Main','Bermain'],['M','Menang'],['S','Seri'],['K','Kalah'],['GM','Gol memasukkan'],['GK','Gol kemasukan'],['SG','Selisih gol'],['Poin','Poin']];
   const head=cols.map(([short,full])=>'<th scope="col"><abbr title="'+full+'">'+short+'</abbr></th>').join('');
-  return '<div class="gb-standings" role="region" aria-label="Klasemen lengkap" tabindex="0"><table><thead><tr><th scope="col">Tim</th>'+head+'</tr></thead><tbody>'+
-    rows.map(r=>'<tr><th scope="row">'+squadName(teams.find(t=>t.id===r.id),scope)+'</th>'+
-      [r.main,r.win,r.draw,r.loss,r.gf,r.ga,r.gf-r.ga,r.points].map(n=>'<td>'+n+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
-    '<small class="muted">GM gol memasukkan · GK gol kemasukan · SG selisih gol</small>';
+  return '<div class="gb-standings" role="region" aria-label="Klasemen lengkap" tabindex="0"><table><thead><tr><th scope="col">#</th><th scope="col">Tim</th>'+head+'</tr></thead><tbody>'+
+    ranked.map(r=>'<tr><td>'+E(r.sportingRank??'–')+'</td><th scope="row">'+squadName(teams.find(t=>t.id===r.id),scope)+'</th>'+
+      [r.main,r.win,r.draw,r.loss,r.gf,r.ga,r.gf-r.ga,r.points].map(n=>'<td>'+E(n)+'</td>').join('')+'</tr>').join('')+'</tbody></table></div>'+
+    '<small class="muted">GM gol memasukkan · GK gol kemasukan · SG selisih gol. '+E(note)+'</small>';
 }
 function disciplinePolicyEditable(c){return originalMode&&feature('canonicalDisciplinePolicy')&&dashboardWritable()&&can('OWNER')&&c?.clubId===cid&&c.fixtures.length>0&&c.fixtures.every(f=>fixtureEditable(f,c))}
 function disciplinePolicySummary(c){
@@ -1442,11 +1448,11 @@ function tables(c,compact=false){
     for(const p of GBCompetition.participants(c,f))pool.set(p.id,p.name);
   }
   const players=Array.from(pool,([id,name])=>({name,...GBCompetition.stats([c],id)}));
-  const metrics=[['goals','Top gol'],['assists','Top assist'],['ownGoals','Gol bunuh diri'],['saves','Top save'],['motm','MOTM laga']];
+  const metrics=[['main','Penampilan pemain (top 10)'],['goals','Top gol'],['assists','Top assist'],['ownGoals','Gol bunuh diri'],['saves','Top save'],['motm','MOTM laga']];
   if(feature('keeperCleanSheets'))metrics.push(['cleanSheets','Clean sheet kiper']);
   if(feature('canonicalDiscipline')||players.some(p=>p.yellowCards||p.redCards||p.fouls))metrics.push(['yellowCards','Kartu kuning'],['redCards','Kartu merah langsung'],['fouls','Pelanggaran']);if(c.disciplinePolicy)metrics.push(['secondYellowDismissals','Pengusiran kuning kedua']);
   return '<details open class="gb-match-standings" data-gb-results="'+E(c.id)+'"><summary>Klasemen & statistik</summary>'+empty('Klasemen resmi · '+c.fixtures.filter(f=>f.status==='FINISHED').length+' dari '+c.fixtures.length+' laga selesai. Skor sementara belum dihitung.')+standingsTable(GBCompetition.standings(c),c.teams,competitionScope(c),compact)+
-    '<details><summary>Statistik pemain</summary>'+metrics.map(([key,label])=>'<h3>'+label+'</h3>'+
+    '<details><summary>Statistik pemain</summary>'+(!c.fixtures.some(f=>f.status==='FINISHED')?empty('Belum ada pertandingan final untuk statistik pemain.'):'')+metrics.map(([key,label])=>'<h3>'+label+'</h3>'+
       (players.filter(p=>p[key]>0).sort((a,b)=>b[key]-a[key]).slice(0,10).map(p=>row(p.name,String(p[key]))).join('')||empty('Belum ada catatan.'))).join('')+'</details></details>';
 }
 function sessionAwardEligible(c,fs){const eligible=new Map();for(const f of fs)for(const p of GBCompetition.participants(c,f))if(f.played.includes(p.id))eligible.set(p.id,p.name);return eligible}
@@ -1525,7 +1531,7 @@ function matchEventRow(c,f,e,admin){
 }
 const formatLabels={FRIENDLY:'Laga persahabatan',TROFEO:'Trofeo • 3 tim',FOURFEO:'Fourfeo • 4 tim',TOURNAMENT:'Turnamen internal • round robin',LEAGUE_TABLE:'Liga penuh'};
 function competitionResult(c){if(!c.format||!window.GBCompetition)return '';const r=GBCompetition.result(c);let line=r.done+'/'+r.total+' laga selesai';if(r.status==='CHAMPION')line='Juara: '+r.leaders[0].label;else if(r.status==='TIED')line='Peringkat pertama bersama: '+r.leaders.map(x=>x.label).join(', ')+' (belum ada juara tunggal)';return '<div class="competition-result"><strong>'+E(formatLabels[c.format]||c.format)+'</strong><p>'+E(line)+'</p><p class="muted">'+(c.format==='FRIENDLY'?'Tidak menggunakan klasemen juara.':'Poin 3/1/0 · selisih gol · gol memasukkan')+'</p></div>'}
-function shareCompetition(id){const c=find('comps',id);if(!c||c.clubId!==cid||!window.GBCompetition)throw Error('NOT_FOUND');const r=GBCompetition.result(c),lines=[club().name,c.name,formatLabels[c.format]||'Pertandingan internal',r.done+'/'+r.total+' laga selesai'];if(r.status==='CHAMPION')lines.push('Juara: '+r.leaders[0].label);if(r.status==='TIED')lines.push('Peringkat pertama bersama: '+r.leaders.map(x=>x.label).join(', '));if(c.format!=='FRIENDLY'){let rank=0,prev=null;for(const [i,t] of GBCompetition.standings(c).entries()){const k=[t.points,t.gf-t.ga,t.gf].join('|');if(k!==prev)rank=i+1;prev=k;lines.push(rank+'. '+t.label+' | '+t.main+' main | '+t.points+' poin | SG '+(t.gf-t.ga))}}for(const f of c.fixtures.filter(x=>x.status==='FINISHED'))lines.push(c.teams.find(t=>t.id===f.home).label+' '+score(f)+' '+c.teams.find(t=>t.id===f.away).label);shareText('Bagikan rekap kompetisi',lines.join('\n'))}
+function shareCompetition(id){const c=find('comps',id);if(!c||c.clubId!==cid||!window.GBCompetition)throw Error('NOT_FOUND');const r=GBCompetition.result(c),lines=[club().name,c.name,formatLabels[c.format]||'Pertandingan internal',r.done+'/'+r.total+' laga selesai'];if(r.status==='CHAMPION')lines.push('Juara: '+r.leaders[0].label);if(r.status==='TIED')lines.push('Peringkat pertama bersama: '+r.leaders.map(x=>x.label).join(', '));if(c.format!=='FRIENDLY'){for(const t of sportingRankedRows(GBCompetition.standings(c))){lines.push((t.sportingRank??'–')+'. '+t.label+' | '+t.main+' main | '+t.points+' poin | SG '+(t.gf-t.ga))}}for(const f of c.fixtures.filter(x=>x.status==='FINISHED'))lines.push(c.teams.find(t=>t.id===f.home).label+' '+score(f)+' '+c.teams.find(t=>t.id===f.away).label);shareText('Bagikan rekap kompetisi',lines.join('\n'))}
 
 
 const plusDate=(d,n)=>{const x=new Date(d+'T00:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
