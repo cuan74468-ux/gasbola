@@ -69,4 +69,27 @@ BEGIN
   EXECUTE format('CREATE TRIGGER aa_lifecycle_write_fence BEFORE INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION gasbola_private.lifecycle_club_row_fence()',to_regclass(rel));
  END LOOP;
 END $fence$;
+CREATE FUNCTION gasbola_private.lifecycle_club_root_fence()
+RETURNS trigger LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $body$
+BEGIN
+ IF NOT pg_try_advisory_xact_lock_shared(20261210,1801) THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BUSY' USING ERRCODE='55P03'; END IF;
+ IF TG_OP='INSERT' THEN
+  IF NEW.status='SUSPENDED' THEN RAISE EXCEPTION 'INVALID_LIFECYCLE_INSERT' USING ERRCODE='42501'; END IF;
+  RETURN NEW;
+ ELSIF TG_OP='DELETE' THEN
+  IF OLD.status='SUSPENDED' THEN RAISE EXCEPTION 'CLUB_SUSPENDED_READ_ONLY' USING ERRCODE='42501'; END IF;
+  RETURN OLD;
+ END IF;
+ IF OLD.status='SUSPENDED' OR NEW.status='SUSPENDED' THEN
+  IF NOT EXISTS(SELECT 1 FROM pg_locks l WHERE l.locktype='advisory' AND l.pid=pg_backend_pid() AND l.classid=20261210::oid AND l.objid=1801::oid AND l.objsubid=2 AND l.mode='ExclusiveLock' AND l.granted)
+   OR NOT ((OLD.status='APPROVED' AND NEW.status='SUSPENDED') OR (OLD.status='SUSPENDED' AND NEW.status='APPROVED'))
+   OR NEW.workspace_kind IS DISTINCT FROM 'REGULAR' OR NEW.revision IS DISTINCT FROM OLD.revision+1
+   OR NEW.public_showcase IS DISTINCT FROM false OR NEW.admission_mode IS DISTINCT FROM 'CLOSED'
+   OR (to_jsonb(NEW)-ARRAY['status','revision','public_showcase','admission_mode']) IS DISTINCT FROM (to_jsonb(OLD)-ARRAY['status','revision','public_showcase','admission_mode'])
+  THEN RAISE EXCEPTION 'CLUB_SUSPENDED_READ_ONLY' USING ERRCODE='42501'; END IF;
+ END IF;
+ RETURN NEW;
+END $body$;
+REVOKE ALL ON FUNCTION gasbola_private.lifecycle_club_root_fence() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER aa_lifecycle_root_fence BEFORE INSERT OR UPDATE OR DELETE ON public.clubs FOR EACH ROW EXECUTE FUNCTION gasbola_private.lifecycle_club_root_fence();
 COMMIT;
