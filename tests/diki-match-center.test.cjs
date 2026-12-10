@@ -180,3 +180,19 @@ test('match activity eligibility is shared by actor, assist and submit without i
  const activity=s.slice(end,s.indexOf('function prepSource(',end));
  a.match(activity,/choices=available\.filter\(m=>!eligibility\(m\.id\)\)/);a.match(activity,/m\.id!==actor\.id&&!eligibility\(m\.id\)/);a.match(activity,/reason=eligibility\(p\.memberId\)/);
 });
+
+test('finalization awards follow actual players and locked appearance history',()=>{
+ const start=s.indexOf('function matchFinalizationSelection('),end=s.indexOf('function finishMatchPanel(',start);
+ const F=require('../assets/v042b/competition.js'),choose=vm.runInNewContext(s.slice(start,end)+';matchFinalizationSelection',{GBCompetition:F});
+ const c={teams:[{id:'H',players:[{id:'h',position:'GK'},{id:'h2',position:'FW'},{id:'bench',position:'GK'},{id:'ban',position:'GK'}]},{id:'A',players:[{id:'a',position:'GK'},{id:'a2',position:'FW'}]}]},f={home:'H',away:'A',events:[],suspended:['ban']};
+ const required=new Set(['h','a','h2']),ids=x=>Array.from(x,p=>p.id);
+ let x=choose(c,f,['h','a','h2'],required,true);a.equal(x.reason,'');a.deepEqual(ids(x.players),['h','h2','a']);a.deepEqual(ids(x.keepers),['h','a']);
+ a.equal(choose(c,f,['h','a','bench'],required,true).reason,'STARTING_LINEUP_PLAYED_MISMATCH');
+ a.equal(choose(c,f,['h','a','h2','bench'],required,true).reason,'STARTING_LINEUP_PLAYED_MISMATCH');
+ a.equal(choose(c,f,['h','a'],required,false).reason,'EVENT_OR_MOTM_NOT_PLAYED');
+ a.equal(choose(c,f,['h','h2'],new Set(),false).reason,'INVALID_PLAYED');
+ a.equal(choose(c,f,['h','a','ban'],new Set(),false).reason,'INVALID_PLAYED');
+ a.equal(choose(c,f,['h','a','a'],new Set(),false).reason,'INVALID_PLAYED');
+ x=choose(c,{...f,events:[{kind:'OWN_GOAL',teamId:'H',memberId:'h2'}]},['h','a'],new Set(),false);a.deepEqual(ids(x.keepers),['a']);
+ const panel=s.slice(end,s.indexOf('function keeperFields(',end));a.match(panel,/type="hidden" name="played"/);a.match(panel,/selection\.players\.some/);a.match(panel,/validCleanSheets\(c,f,played,keepers\)/);a.match(panel,/ps\.filter\(\(\[v\]\)=>allowed\.has\(v\)\)/);
+});
