@@ -140,6 +140,16 @@ cmp supabase/candidates/canonical-admin-closure/apply.sql supabase/migrations/20
 cmp supabase/candidates/canonical-admin-closure/rollback.sql supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
 run_sql < supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
 run_sql < supabase/candidates/canonical-admin-closure/test.sql
+# Replay the installed admin edit only after its platform console dependency; no additional fixture writes.
+club_edit=supabase/candidates/canonical-platform-club-edit
+cmp "$club_edit/apply.sql" supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
+cmp "$club_edit/rollback.sql" supabase/rollback/20261210084529_gasbola_canonical_platform_club_edit_default_off_rollback.sql
+run_sql < supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
+run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.proname='edit_platform_club_identity' AND n.nspname IN ('public','gasbola_private')" | grep -qx t
+run_sql -At -c "SELECT md5(prosrc)='e9b89d4d5fd23a61cf04ce8024b42de3' FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure" | grep -qx t
+run_sql < supabase/rollback/20261210084529_gasbola_canonical_platform_club_edit_default_off_rollback.sql
+run_sql -At -c "SELECT to_regprocedure('public.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND to_regprocedure('gasbola_private.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND (SELECT md5(prosrc)='0b366a3520e3864635e0f87c2653f97c' FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure)" | grep -qx t
+echo 'Installed platform club edit default-OFF migration/rollback passed'
 run_sql < supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
 run_sql < "$console/test.sql"
 run_sql < supabase/rollback/20261208121932_gasbola_canonical_platform_console_and_service_entitlement_rollback.sql

@@ -15,3 +15,9 @@ Baseline main 12d4a942d7af14eba82efa3510852c7c9d7eb489; PR #206 merged; GitHub P
 ## Scope of candidate
 
 Only CMS frontend/transport guards and existing unit regression additions. No backend, database, configuration flag, actual publishing, paid AI, or payment change. Rollback: revert candidate on main through reviewed PR, no DB reversal. Full candidate CI and owner approval before merge.
+
+## PR #208 installed default-OFF — 10 Dec 2026
+
+Production migration 20261210084529_gasbola_canonical_platform_club_edit_default_off applied from PR #208 exact head 13b5518f617aa0dea413138dc55542a51513d243. Merge main f7f0796de8f23ed6230a63a9464423131d04aca8; Pages run 48507744193 SUCCESS. Both RPCs installed, private definer/public invoker with empty search_path, anon/authenticated/service_role/PUBLIC EXECUTE false. Read function MD5 e9b89d4d5fd23a61cf04ce8024b42de3, private edit MD5 5d47f2135a9391619b710c9b8439249e. Club digest unchanged 712c321c96e5ea08541cf3771bfc7d3c (5 clubs incl demo); 0 edit receipts. Frontend flag false. Exact applied SQL and rollback archived using actual migration version; never rerun production migration. Security advisor returned no new edit RPC finding (not blanket security certification). Real transaction acceptance and separately authorized activation not done.
+
+Next: canonical platform website publication candidate in supabase/candidates/canonical-platform-publication (no activation); suspension status and private club assets/gallery remain open.
