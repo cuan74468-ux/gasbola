@@ -1,0 +1,60 @@
+-- Append to existing build-first transaction before ROLLBACK. No new accounts, clubs or schedules.
+ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
+ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
+GRANT EXECUTE ON FUNCTION public.transition_platform_club(uuid,uuid,bigint,text,text),gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text),public.get_suspended_club_history(uuid,text,integer,integer),gasbola_private.suspended_club_history(uuid,text,integer,integer),public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;
+SET LOCAL ROLE authenticated;
+DO $test$
+DECLARE o uuid:='16100000-0000-4000-8000-000000000001'; m uuid:='16100000-0000-4000-8000-000000000002'; adm uuid:='16100000-0000-4000-8000-000000000003'; c uuid:='26100000-0000-4000-8000-000000000001'; rev bigint; agenda uuid; agenda_rev bigint; suspend_req uuid:=gen_random_uuid(); reactivate_req uuid:=gen_random_uuid(); r jsonb; a jsonb; receipt jsonb; reactivation jsonb;
+BEGIN
+ PERFORM pg_temp.actor(o);
+ SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
+ BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Owner cannot suspend'); RAISE EXCEPTION 'OWNER_TRANSITION_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM pg_temp.actor(adm);
+ BEGIN
+  PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Open agenda review');
+  RAISE EXCEPTION 'OPEN_AGENDA_SUSPEND_ACCEPTED';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM IS DISTINCT FROM 'OBLIGATIONS_REVIEW_REQUIRED' THEN RAISE; END IF; END;
+ PERFORM pg_temp.actor(o);
+ SELECT ag.id,ag.revision INTO STRICT agenda,agenda_rev FROM public.club_agendas ag WHERE ag.club_id=c AND ag.status='OPEN';
+ PERFORM pg_temp.route('set_agenda_state',jsonb_build_object('p_club',c,'p_agenda',agenda,'p_action','CLOSE','p_expected_revision',agenda_rev,'p_request',gen_random_uuid(),'p_reason','Completed agenda'));
+ SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
+ r:=public.rotate_club_invite(c,gen_random_uuid(),rev,'INVITE');
+ IF r->>'code' IS NULL THEN RAISE EXCEPTION 'INVITE_NOT_ISSUED'; END IF;
+ SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
+ a:=jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev,'p_goals',false,'p_assists',true);
+ r:=public.matchday_recovery_reserve('set_club_career_defaults',a);
+ IF r->>'status' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'RECOVERY_RESERVE_FAILED'; END IF;
+ PERFORM pg_temp.actor(adm);
+ r:=public.get_platform_club_suspension_preflight(c);
+ IF r->'obligations'->>'pendingRecovery' IS DISTINCT FROM '1' OR r->'obligations'->>'pendingUnscopedClubRecovery' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'RECOVERY_SCOPE_MISMATCH: %',r; END IF;
+ BEGIN
+  PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Pending recovery review');
+  RAISE EXCEPTION 'PENDING_RECOVERY_SUSPEND_ACCEPTED';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM IS DISTINCT FROM 'OBLIGATIONS_REVIEW_REQUIRED' THEN RAISE; END IF; END;
+ PERFORM pg_temp.actor(o);
+ r:=public.matchday_recovery_execute('set_club_career_defaults',a);
+ IF r->>'status' IS DISTINCT FROM 'COMMITTED' THEN RAISE EXCEPTION 'RECOVERY_NOT_COMMITTED'; END IF;
+ SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
+ PERFORM pg_temp.actor(adm);
+ BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev-1,'SUSPEND','Stale request'); RAISE EXCEPTION 'STALE_TRANSITION_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ receipt:=public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review');
+ IF receipt->>'status' IS DISTINCT FROM 'SUSPENDED' OR receipt->>'revision' IS DISTINCT FROM (rev+1)::text OR receipt->>'publicShowcase' IS DISTINCT FROM 'false' OR receipt->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR receipt->>'invitesRevoked' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPEND_RECEIPT: %',receipt; END IF;
+ IF public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review') IS DISTINCT FROM receipt THEN RAISE EXCEPTION 'TRANSITION_REPLAY'; END IF;
+ BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Changed reason'); RAISE EXCEPTION 'REPLAY_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ PERFORM pg_temp.actor(m);
+ r:=public.get_suspended_club_history(c,'overview',20,0);
+ IF r->>'status' IS DISTINCT FROM 'SUSPENDED' OR r->>'readOnly' IS DISTINCT FROM 'true' OR r->>'role' IS DISTINCT FROM 'MATCH_ADMIN' OR gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'SUSPENDED_MEMBER_SCOPE'; END IF;
+ BEGIN PERFORM public.matchday_recovery_reserve('set_agenda_state',jsonb_build_object('p_club',c,'p_agenda',agenda,'p_action','REOPEN','p_expected_revision',agenda_rev+1,'p_request',gen_random_uuid(),'p_reason','Denied while suspended')); RAISE EXCEPTION 'SUSPENDED_SPORTING_RESERVE_ACCEPTED'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM pg_temp.actor(adm);
+ reactivation:=public.transition_platform_club(c,reactivate_req,rev+1,'REACTIVATE','Verified reactivation');
+ IF reactivation->>'status' IS DISTINCT FROM 'APPROVED' OR reactivation->>'revision' IS DISTINCT FROM (rev+2)::text OR reactivation->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR reactivation->>'publicShowcase' IS DISTINCT FROM 'false' OR reactivation->>'invitesRevoked' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'REACTIVATION_RECEIPT: %',reactivation; END IF;
+ IF public.transition_platform_club(c,reactivate_req,rev+1,'REACTIVATE','Verified reactivation') IS DISTINCT FROM reactivation THEN RAISE EXCEPTION 'REACTIVATION_REPLAY'; END IF;
+ PERFORM pg_temp.actor(o);
+ IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id=c AND status='APPROVED' AND admission_mode='CLOSED' AND NOT public_showcase) OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id=agenda AND status='CLOSED') OR NOT gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'REACTIVATION_HISTORY_LOST'; END IF;
+END $test$;
+RESET ROLE;
+DO $test$ BEGIN
+ IF (SELECT count(*) FROM gasbola_private.attendance_requests WHERE club_id='26100000-0000-4000-8000-000000000001' AND payload->>'action' IN ('PLATFORM_CLUB_SUSPEND','PLATFORM_CLUB_REACTIVATE') AND result IS NOT NULL)<>2 THEN RAISE EXCEPTION 'LIFECYCLE_AUDIT_COUNT'; END IF;
+ IF EXISTS(SELECT 1 FROM gasbola_private.club_invite_codes WHERE club_id='26100000-0000-4000-8000-000000000001') OR EXISTS(SELECT 1 FROM gasbola_private.matchday_recovery_journal WHERE status='PENDING') THEN RAISE EXCEPTION 'INVITE_OR_RECOVERY_REMAINS'; END IF;
+END $test$;
+SELECT 'CANONICAL_CLUB_LIFECYCLE_EXISTING_BUILD_FIRST_PASS';
