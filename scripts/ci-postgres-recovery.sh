@@ -142,8 +142,49 @@ run_sql < "$lifecycle/recovery-lock-apply.sql"
 [[ "$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")" == "$recovery_acl" ]]
 run_sql < "$lifecycle/history-apply.sql"
 run_sql < "$lifecycle/transition-core.sql"
+run_sql < "$lifecycle/write-fence-core-apply.sql"
+# Two real sessions, no additional accounts, rows or database. Assert lock conflict and release.
+lifecycle_lock_check() {
+ local mode="$1" held_sql="$2" probe_sql="$3" pid ready=0
+ run_sql -c "SET application_name='gb-lifecycle-gate-$mode'; BEGIN; SELECT $held_sql; SELECT pg_sleep(4); ROLLBACK;" &
+ pid=$!
+ for i in $(seq 1 60); do
+  if [[ "$(run_sql -At -c "SELECT count(*) FROM pg_stat_activity WHERE application_name='gb-lifecycle-gate-$mode' AND wait_event='PgSleep'")" == 1 ]]; then ready=1; break; fi
+  sleep 0.1
+ done
+ if [[ "$ready" != 1 ]]; then wait "$pid"; echo 'LIFECYCLE_LOCK_NOT_HELD'; return 1; fi
+ if ! run_sql -At -c "SELECT $probe_sql" | grep -qx f; then wait "$pid"; echo 'LIFECYCLE_LOCK_CONFLICT_MISSED'; return 1; fi
+ wait "$pid"
+ run_sql -At -c "SELECT $probe_sql" | grep -qx t
+}
+lifecycle_lock_check shared 'pg_advisory_xact_lock_shared(20261210,1801)' 'pg_try_advisory_xact_lock(20261210,1801)'
+lifecycle_lock_check exclusive 'pg_advisory_xact_lock(20261210,1801)' 'pg_try_advisory_xact_lock_shared(20261210,1801)'
+echo 'LIFECYCLE_TWO_SESSION_LOCK_GATE_PASS'
 test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)" = 1
-awk -v assertions="$lifecycle/transition-existing-build-first-assertions.sql" '/^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' supabase/candidates/canonical-build-first/test.sql | run_sql
+# Replay exact existing console/admin/edit contracts inside the same build-first rollback transaction,
+# solely to test the audit projection of the real transition receipts. No schema persists.
+audit_setup_paths=(
+ supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql
+ supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
+ supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
+ "$lifecycle/audit-apply.sql"
+)
+for sql_file in "${audit_setup_paths[@]}"; do
+ test "$(grep -cx 'BEGIN;' "$sql_file")" = 1
+ test "$(grep -cx 'COMMIT;' "$sql_file")" = 1
+done
+{
+ sed '/^ROLLBACK;$/d' supabase/candidates/canonical-build-first/test.sql
+ for sql_file in "${audit_setup_paths[@]}"; do
+  sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$sql_file"
+ done
+ cat "$lifecycle/transition-existing-build-first-assertions.sql"
+ printf '\nROLLBACK;\n'
+} | run_sql
+run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NULL" | grep -qx t
+run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('lifecycle_club_row_fence','lifecycle_club_root_fence')" | grep -qx t
+run_sql < "$lifecycle/write-fence-core-rollback.sql"
+run_sql -At -c "SELECT NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname IN ('aa_lifecycle_write_fence','aa_lifecycle_root_fence')) AND to_regprocedure('gasbola_private.lifecycle_club_row_fence()') IS NULL AND to_regprocedure('gasbola_private.lifecycle_club_root_fence()') IS NULL" | grep -qx t
 run_sql -At -c "SELECT count(*)=4 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('public','transition_platform_club'),('gasbola_private','transition_platform_club'),('public','get_suspended_club_history'),('gasbola_private','suspended_club_history'))" | grep -qx t
 run_sql < "$lifecycle/transition-core-rollback.sql"
 run_sql < "$lifecycle/history-rollback.sql"
@@ -212,6 +253,11 @@ cmp "$club_edit/rollback.sql" supabase/rollback/20261210084529_gasbola_canonical
 run_sql < supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
 run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE p.proname='edit_platform_club_identity' AND n.nspname IN ('public','gasbola_private')" | grep -qx t
 run_sql -At -c "SELECT md5(prosrc)='e9b89d4d5fd23a61cf04ce8024b42de3' FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure" | grep -qx t
+audit_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure")"
+run_sql < "$lifecycle/audit-apply.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure")" == "$audit_acl" ]]
+run_sql < "$lifecycle/audit-rollback.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure")" == "$audit_acl" ]]
 run_sql < supabase/rollback/20261210084529_gasbola_canonical_platform_club_edit_default_off_rollback.sql
 run_sql -At -c "SELECT to_regprocedure('public.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND to_regprocedure('gasbola_private.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND (SELECT md5(prosrc)='0b366a3520e3864635e0f87c2653f97c' FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure)" | grep -qx t
 echo 'Installed platform club edit default-OFF migration/rollback passed'
