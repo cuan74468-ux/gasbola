@@ -245,3 +245,16 @@ test('external result selection mirrors official totals and award eligibility',(
  const day={clubId:'c',external:{},status:'OPEN',date:'2026-12-10'};
  a.equal(allowed(day),true);a.equal(allowed({...day,externalResult:{}}),false);a.equal(allowed({...day,archivedAt:'x'}),false);a.equal(allowed({...day,clubId:'other'}),false);
 });
+
+test('season roster preserves administrative enrollment and enforces identity and position quotas',()=>{
+ const start=s.indexOf('function rosterSeasonAllowed('),end=s.indexOf('function rosterSeasonPanel(',start);
+ const context={feature:()=>true,cid:'c',dashboardWritable:()=>true,seasonEditable:()=>true,privateSetupActive:()=>false};
+ const api=vm.runInNewContext(s.slice(start,end)+';({rosterSeasonAllowed,seasonRosterCapacityBlock,seasonRosterMemberBlock})',context);
+ const q={clubId:'c',cap:3,goalkeeperCap:1,open:false,entries:[{memberId:'gk',position:'GK'}],absences:[{memberId:'abs'}]},m=(id,position='FW',status='APPROVED')=>({id,position,status});
+ a.equal(api.rosterSeasonAllowed(q),true);a.equal(api.rosterSeasonAllowed({...q,clubId:'other'}),false);
+ a.equal(api.seasonRosterMemberBlock(q,m('gk','GK')),'Sudah terdaftar');a.equal(api.seasonRosterMemberBlock(q,m('abs')),'Berhalangan');a.equal(api.seasonRosterMemberBlock(q,m('old','FW','INACTIVE')),'Nonaktif');
+ a.equal(api.seasonRosterMemberBlock(q,m('new','GK')),'Kuota posisi penuh.');a.equal(api.seasonRosterMemberBlock(q,m('new')),'');
+ const full={...q,entries:[...q.entries,{memberId:'a',position:'FW'},{memberId:'b',position:'FW'}]};a.equal(api.seasonRosterCapacityBlock(full,'FW'),'Kuota peserta penuh.');
+ a.equal(api.seasonRosterCapacityBlock({...q,entries:[{memberId:'a',position:'FW'},{memberId:'b',position:'FW'}]},'FW'),'Kuota posisi penuh.');
+ context.dashboardWritable=()=>false;a.equal(api.rosterSeasonAllowed(q),false);
+});
