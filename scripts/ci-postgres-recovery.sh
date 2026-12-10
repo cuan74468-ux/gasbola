@@ -150,6 +150,40 @@ run_sql -At -c "SELECT md5(prosrc)='e9b89d4d5fd23a61cf04ce8024b42de3' FROM pg_pr
 run_sql < supabase/rollback/20261210084529_gasbola_canonical_platform_club_edit_default_off_rollback.sql
 run_sql -At -c "SELECT to_regprocedure('public.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND to_regprocedure('gasbola_private.edit_platform_club_identity(uuid,uuid,bigint,text,text,text,text)') IS NULL AND (SELECT md5(prosrc)='0b366a3520e3864635e0f87c2653f97c' FROM pg_proc WHERE oid='gasbola_private.platform_control_read(text,integer,integer)'::regprocedure)" | grep -qx t
 echo 'Installed platform club edit default-OFF migration/rollback passed'
+# STEP-18: exercise the exact existing CMS activation/rollback candidates only in this CI database.
+# Reuse the existing console and default-OFF regression data; both scripts roll back their own fixtures.
+publication=supabase/candidates/canonical-platform-publication
+cms_assert_catalog() {
+  local body="$1" reader="$2"
+  run_sql -At -c "SELECT (SELECT md5(prosrc)='$body' AND prosecdef AND proconfig=ARRAY['search_path=\"\"'] FROM pg_proc WHERE oid='gasbola_private.platform_content_save(text,uuid,uuid,bigint,text,text,text)'::regprocedure) AND (SELECT md5(prosrc)='ef91c097e89c9f7b01267af17d65d72a' AND NOT prosecdef AND proconfig=ARRAY['search_path=\"\"'] FROM pg_proc WHERE oid='public.save_platform_content(text,uuid,uuid,bigint,text,text,text)'::regprocedure) AND (SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p WHERE p.oid IN ('public.save_platform_content(text,uuid,uuid,bigint,text,text,text)'::regprocedure,'gasbola_private.platform_content_save(text,uuid,uuid,bigint,text,text,text)'::regprocedure)) AND (SELECT count(*)=1 AND bool_and(policyname='platform_content_published_read' AND cmd='SELECT' AND permissive='PERMISSIVE' AND roles @> ARRAY['anon','authenticated']::name[] AND cardinality(roles)=2 AND qual='$reader' AND with_check IS NULL) FROM pg_policies WHERE schemaname='public' AND tablename='platform_content_publications') AND (SELECT relrowsecurity FROM pg_class WHERE oid='public.platform_content_publications'::regclass) AND NOT has_table_privilege('anon','public.platform_content_publications','INSERT,UPDATE,DELETE,TRUNCATE') AND NOT has_table_privilege('authenticated','public.platform_content_publications','INSERT,UPDATE,DELETE,TRUNCATE') AND has_table_privilege('anon','public.platform_content_publications','SELECT') AND has_table_privilege('authenticated','public.platform_content_publications','SELECT')" | grep -qx t
+}
+cms_counts() {
+  run_sql -At -c "SELECT (SELECT count(*) FROM gasbola_private.platform_content_drafts),(SELECT count(*) FROM public.platform_content_publications),(SELECT count(*) FROM gasbola_private.platform_content_audit)"
+}
+cms_before="$(cms_counts)"
+cms_assert_catalog 9fa2637d8fdee8449d9719698ed9d0c7 true
+run_sql < "$publication/verify.sql"
+run_sql < "$publication/activate.sql"
+cms_assert_catalog 9414faf962d34048b58db55588cc6fa0 true
+[[ "$(cms_counts)" == "$cms_before" ]]
+run_sql < "$console/test.sql"
+[[ "$(cms_counts)" == "$cms_before" ]]
+run_sql < "$publication/rollback.sql"
+cms_assert_catalog 9fa2637d8fdee8449d9719698ed9d0c7 false
+[[ "$(cms_counts)" == "$cms_before" ]]
+run_sql < supabase/candidates/canonical-admin-closure/test.sql
+[[ "$(cms_counts)" == "$cms_before" ]]
+# Reactivation must accept the hidden, empty projection without creating any rows.
+run_sql < "$publication/activate.sql"
+cms_assert_catalog 9414faf962d34048b58db55588cc6fa0 true
+run_sql < "$publication/rollback.sql"
+cms_assert_catalog 9fa2637d8fdee8449d9719698ed9d0c7 false
+[[ "$(cms_counts)" == "$cms_before" ]]
+run_sql < "$publication/verify.sql"
+# Restore the original reader policy ONLY in CI for the pre-existing downstream rollback test.
+run_sql -c "ALTER POLICY platform_content_published_read ON public.platform_content_publications USING (true)"
+cms_assert_catalog 9fa2637d8fdee8449d9719698ed9d0c7 true
+echo 'CMS publication candidate activation, existing CRUD/ACL, rollback and empty reactivation passed (CI only)'
 run_sql < supabase/rollback/20261208133757_gasbola_canonical_admin_closure_rollback.sql
 run_sql < "$console/test.sql"
 run_sql < supabase/rollback/20261208121932_gasbola_canonical_platform_console_and_service_entitlement_rollback.sql
