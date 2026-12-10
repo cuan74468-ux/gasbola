@@ -1,0 +1,10 @@
+# STEP-18 candidate — platform admin club identity edit
+
+Base main 12d4a942d7af14eba82efa3510852c7c9d7eb489. Read-only live audit: 4 regular eligible clubs; no PLATFORM_CLUB_EDIT receipts. Existing club identity RPC only accepts owner EDIT/WITHDRAW. Live clubs_status_check permits PENDING, APPROVED, REJECTED, ARCHIVED; **SUSPENDED does not exist**. Never substitute ARCHIVED or REJECTED for a temporary suspension.
+
+## Scope
+- `apply.sql`: expected live read-contract MD5, add a narrowly scoped admin edit RPC, retain existing actor/session/demo guards, lock active admin and target row, exact revision, reason and input limits, reuse attendance_requests receipt store. Only name/city/venue and revision change; no membership, status, public consent, admission, finance, role or asset changes. Existing platform read projection adds venue/revision and committed admin edits to audit.
+- Public and private RPCs start default-OFF (no EXECUTE to anon/authenticated/service_role). `activate.sql` is a separate gated operation, not authorization to install. Frontend adapter/form still needs candidate implementation and approval. No runtime flags changed in this PR.
+- `verify.sql` is read-only; no synthetic rows. `rollback.sql` disables/drops edit RPC, preserves committed identity changes and receipts, retains audit projection if any edits committed. Do not restore an old data snapshot over legitimate edits.
+- SQL not applied or executed in production. Existing CI does not by itself exercise candidate SQL. Before installation, require exact candidate review and SQL validation in permitted environment; before activation require owner approval and verified frontend/authorization/receipt contract. No live test writes without separate real-account acceptance.
+- Remaining suspension/reactivation requires status lifecycle/schema, workspace/API/RLS/storage and public consent review. No access expansion, no false parity, no automatic publication. Preserve STEP-18 pointer; no cutover or payment/AI activation.
