@@ -26,7 +26,7 @@ REVOKE ALL ON FUNCTION pg_temp.assert_suspended_fence(uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION pg_temp.assert_suspended_fence(uuid) TO authenticated;
 SET LOCAL ROLE authenticated;
 DO $test$
-DECLARE o uuid:='16100000-0000-4000-8000-000000000001'; m uuid:='16100000-0000-4000-8000-000000000002'; adm uuid:='16100000-0000-4000-8000-000000000003'; c uuid:='26100000-0000-4000-8000-000000000001'; rev bigint; agenda uuid; agenda_rev bigint; suspend_req uuid:=gen_random_uuid(); reactivate_req uuid:=gen_random_uuid(); r jsonb; a jsonb; receipt jsonb; reactivation jsonb;
+DECLARE o uuid:='16100000-0000-4000-8000-000000000001'; m uuid:='16100000-0000-4000-8000-000000000002'; adm uuid:='16100000-0000-4000-8000-000000000003'; c uuid:='26100000-0000-4000-8000-000000000001'; rev bigint; agenda uuid; agenda_rev bigint; suspend_req uuid:=gen_random_uuid(); reactivate_req uuid:=gen_random_uuid(); r jsonb; a jsonb; receipt jsonb; reactivation jsonb; audit_page jsonb; audit_offset integer:=0; audit_total integer; audit_seen integer:=0;
 BEGIN
  PERFORM pg_temp.actor(o);
  SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
@@ -63,6 +63,7 @@ BEGIN
  IF receipt->>'status' IS DISTINCT FROM 'SUSPENDED' OR receipt->>'revision' IS DISTINCT FROM (rev+1)::text OR receipt->>'publicShowcase' IS DISTINCT FROM 'false' OR receipt->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR receipt->>'invitesRevoked' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPEND_RECEIPT: %',receipt; END IF;
  IF public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review') IS DISTINCT FROM receipt THEN RAISE EXCEPTION 'TRANSITION_REPLAY'; END IF;
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Changed reason'); RAISE EXCEPTION 'REPLAY_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPENDED_COUNT_MISSING'; END IF;
  PERFORM pg_temp.assert_suspended_fence(c);
  PERFORM pg_temp.actor(m);
  r:=public.get_suspended_club_history(c,'overview',20,0);
@@ -72,6 +73,15 @@ BEGIN
  reactivation:=public.transition_platform_club(c,reactivate_req,rev+1,'REACTIVATE','Verified reactivation');
  IF reactivation->>'status' IS DISTINCT FROM 'APPROVED' OR reactivation->>'revision' IS DISTINCT FROM (rev+2)::text OR reactivation->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR reactivation->>'publicShowcase' IS DISTINCT FROM 'false' OR reactivation->>'invitesRevoked' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'REACTIVATION_RECEIPT: %',reactivation; END IF;
  IF public.transition_platform_club(c,reactivate_req,rev+1,'REACTIVATE','Verified reactivation') IS DISTINCT FROM reactivation THEN RAISE EXCEPTION 'REACTIVATION_REPLAY'; END IF;
+ IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'REACTIVATED_COUNT_MISMATCH'; END IF;
+ LOOP
+  audit_page:=public.get_platform_control('audit',audit_offset,20);
+  audit_total:=(audit_page->>'total')::integer;
+  SELECT audit_seen+count(*)::integer INTO audit_seen FROM jsonb_array_elements(audit_page->'rows') x WHERE x->>'source'='ADMIN_CLUB' AND ((x->>'request_id'=suspend_req::text AND x->>'operation'='PLATFORM_CLUB_SUSPEND') OR (x->>'request_id'=reactivate_req::text AND x->>'operation'='PLATFORM_CLUB_REACTIVATE'));
+  audit_offset:=audit_offset+20;
+  EXIT WHEN audit_offset>=audit_total;
+ END LOOP;
+ IF audit_seen<>2 THEN RAISE EXCEPTION 'LIFECYCLE_AUDIT_PROJECTION_MISSING'; END IF;
  PERFORM pg_temp.actor(o);
  IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id=c AND status='APPROVED' AND admission_mode='CLOSED' AND NOT public_showcase) OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id=agenda AND status='CLOSED') OR NOT gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'REACTIVATION_HISTORY_LOST'; END IF;
 END $test$;
