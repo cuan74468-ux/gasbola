@@ -435,14 +435,20 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  function validateBusinessDraft(row,club){if(!row||row.contract!=='GASBOLA_BUSINESS_DRAFT_V1'||row.clubId!==club||row.paymentEnabled!==false||!revision(row.revision)||!validBusinessDraft(row.draft))throw Error('INVALID_BUSINESS_DRAFT');return {clubId:club,revision:row.revision,draft:{payment:row.draft.payment,offers:row.draft.offers.map(o=>({category:o.category,title:o.title,price:o.price}))}}}
  async function clubGallery(input){
   const scope=originalScope,club=input?.clubId,op=input?.op;
-  if(!identityOnly||config.originalClubGalleryCandidate!==true||!scope||scope.demo||!uuid(club)||!scope.rows.clubs.some(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&(op==='LIST'||c.role==='OWNER'&&config.originalWriteCandidate===true)))throw Error('FORBIDDEN');
+  const membership=scope?.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
+  if(!identityOnly||config.originalClubGalleryCandidate!==true||!scope||scope.demo||!uuid(club)||!membership||op!=='LIST'&&(membership.role!=='OWNER'||config.originalWriteCandidate!==true))throw Error('FORBIDDEN');
   if(!['LIST','ADD','PUBLISH','WITHDRAW','DELETE'].includes(op)||op!=='LIST'&&(!uuid(input.id)||!Number.isSafeInteger(input.revision)||input.revision<0))throw Error('INVALID_INPUT');
-  return guarded(async user=>{
+  const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===ks.length&&ks.every(k=>Object.hasOwn(x,k));
+  const jpeg=x=>typeof x==='string'&&x.length>=28&&x.length<=133336&&/^[A-Za-z0-9+/]+={0,2}$/.test(x);
+  if(op==='ADD'&&(input.revision!==0||typeof input.caption!=='string'||input.caption.length>160||!jpeg(input.jpeg)))throw Error('INVALID_INPUT');
+  if(op!=='ADD'&&(input.caption!=null||input.jpeg!=null)||op==='LIST'&&(input.id!=null||input.revision!=null)||!['LIST','ADD'].includes(op)&&input.revision<1)throw Error('INVALID_INPUT');
+  const d=await guarded(user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
-   const d=unwrap(await client.rpc('club_gallery',{p_club:club,p_op:op,p_id:input.id??null,p_revision:input.revision??null,p_caption:input.caption??null,p_jpeg:input.jpeg??null}));
-   if(originalScope!==scope||d?.contract!=='GASBOLA_CLUB_GALLERY_V1'||d.clubId!==club||typeof d.owner!=='boolean'||typeof d.showcase!=='boolean'||!Array.isArray(d.rows)||d.rows.length>12||d.rows.some(x=>!uuid(x.id)||!Number.isSafeInteger(x.revision)||x.revision<1||typeof x.caption!=='string'||x.caption.length>160||typeof x.published!=='boolean'||typeof x.jpeg!=='string'||x.jpeg.length>133336||!/^[A-Za-z0-9+/]+={0,2}$/.test(x.jpeg)))throw Error('INVALID_GALLERY_RESPONSE');
-   return d;
+   return client.rpc('club_gallery',{p_club:club,p_op:op,p_id:input.id??null,p_revision:input.revision??null,p_caption:input.caption??null,p_jpeg:input.jpeg??null});
   });
+  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+  if(!exact(d,['contract','clubId','owner','showcase','rows'])||d.contract!=='GASBOLA_CLUB_GALLERY_V1'||d.clubId!==club||d.owner!==(membership.role==='OWNER')||typeof d.showcase!=='boolean'||!Array.isArray(d.rows)||d.rows.length>12||d.rows.some(x=>!exact(x,['id','revision','caption','published','jpeg'])||!uuid(x.id)||!Number.isSafeInteger(x.revision)||x.revision<1||typeof x.caption!=='string'||x.caption.length>160||typeof x.published!=='boolean'||!jpeg(x.jpeg)||!d.owner&&(!x.published||!d.showcase)||x.published&&!d.showcase)||new Set(d.rows.map(x=>x.id)).size!==d.rows.length)throw Error('INVALID_GALLERY_RESPONSE');
+  return d;
  }
  async function creativeProject(input){
   const scope=originalScope,club=input?.clubId??null,op=input?.op,project=input?.id??null,asset=input?.assetId??null;
