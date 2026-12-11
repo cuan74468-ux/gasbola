@@ -376,7 +376,10 @@ run_sql < supabase/migrations/20261209110421_gasbola_canonical_eligible_fixture_
 run_sql < "$eligibility/test.sql"
 substitutions=supabase/candidates/canonical-live-substitution
 run_sql < supabase/migrations/20261209114938_gasbola_canonical_live_substitution_discipline_finalization.sql
-run_sql < "$substitutions/test.sql"
+run_sql < "$lifecycle/history-apply.sql"
+test "$(grep -ic '^rollback;$' "$substitutions/test.sql")" = 1
+awk -v assertions="$lifecycle/history-existing-sporting-assertions.sql" 'tolower($0)=="rollback;" {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$substitutions/test.sql" | run_sql
+run_sql < "$lifecycle/history-rollback.sql"
 starters=supabase/candidates/canonical-starting-lineup
 run_sql < supabase/migrations/20261209121756_gasbola_canonical_starting_lineup_active_player.sql
 run_sql < "$starters/test.sql"
