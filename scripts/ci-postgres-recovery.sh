@@ -252,7 +252,11 @@ cmp "$cover/apply.sql" supabase/migrations/20261209015751_gasbola_canonical_club
 cmp "$cover/rollback.sql" supabase/rollback/20261209015751_gasbola_canonical_club_cover_rollback.sql
 for attempt in 1 2; do
   run_sql < supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
-  run_sql < "$cover/test.sql"
+  run_sql < "$lifecycle/media-write-fence-apply.sql"
+  test "$(grep -c 'OWNER_DELETE' "$cover/test.sql")" = 1
+  awk -v assertions="$lifecycle/media-write-existing-assertions.sql" '/OWNER_DELETE/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$cover/test.sql" | run_sql
+  run_sql < "$lifecycle/media-write-fence-rollback.sql"
+  run_sql -At -c "SELECT to_regprocedure('gasbola_private.lifecycle_media_write_allowed(text)') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname LIKE 'gasbola_lifecycle_media_%')" | grep -qx t
   run_sql < supabase/rollback/20261209015751_gasbola_canonical_club_cover_rollback.sql
   restored=$(run_sql -At -c "SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY policyname),'[]'::jsonb) FROM pg_policies p WHERE schemaname='storage' AND tablename='objects'")
   test "$baseline" = "$restored"
