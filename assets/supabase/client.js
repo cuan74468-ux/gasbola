@@ -227,6 +227,15 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  const integrationModel=v=>typeof v==='string'&&(v===''||/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(v)&&!/^(sk-|AIza|sb_|eyJ|aip_)/i.test(v));
  const integrationLimits=(calls,budget)=>Number.isSafeInteger(calls)&&calls>=0&&calls<=100&&Number.isSafeInteger(budget)&&budget>=0&&budget<=1000000&&(calls===0)===(budget===0);
  const integrationProvider=(id,model)=>Object.hasOwn(integrationCatalog,id)&&integrationModel(model)&&(['TEXT','IMAGE','VIDEO'].includes(integrationCatalog[id].capability)||model==='');
+ async function suspendedHistory(input){
+  const scope=originalScope;
+  if(!identityOnly||config.originalSuspendedHistoryCandidate!==true||!scope||scope.demo)throw Error('FORBIDDEN');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   const call=platformContract.historyRequest(input),d=platformContract.historyResponse(input,unwrap(await client.rpc(call.name,call.args)),user.id);
+   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');return d;
+  });
+ }
  async function platformControl(input){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalPlatformConsoleCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
@@ -1089,7 +1098,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,creativeProject,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,creativeProject,suspendedHistory,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
