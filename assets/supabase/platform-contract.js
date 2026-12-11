@@ -58,7 +58,27 @@ function response(input,result,userId){
  }else throw Error('INVALID_INPUT');
  return result;
 }
+const historySections=Object.freeze(['overview','fixtures','external','dues','cash']);
+function historyRequest(input){
+ if(!input||typeof input!=='object'||!Number.isSafeInteger(input.offset)||input.offset<0||input.offset>100000)throw Error('INVALID_INPUT');
+ if(input.op==='list')return {name:'list_my_suspended_clubs',args:{p_limit:pageSize,p_offset:input.offset}};
+ if(input.op==='history'&&uuid(input.clubId)&&historySections.includes(input.section))return {name:'get_suspended_club_history',args:{p_club:input.clubId,p_section:input.section,p_limit:pageSize,p_offset:input.offset}};
+ throw Error('INVALID_INPUT');
+}
+function historyResponse(input,d,userId){
+ const date=v=>typeof v==='string'&&Number.isFinite(Date.parse(v)),num=v=>Number.isSafeInteger(v)&&v>=0;
+ const base=d&&d.userId===userId&&d.readOnly===true&&d.limit===pageSize&&d.offset===input.offset&&num(d.total)&&Array.isArray(d.rows)&&d.rows.length<=Math.min(pageSize,Math.max(0,d.total-d.offset));
+ if(!base)throw Error('INVALID_RESPONSE');
+ if(input.op==='list'){
+  if(d.contract!=='GASBOLA_SUSPENDED_CLUB_LIST_V1'||d.rows.some(r=>!r||!uuid(r.id)||!clubText(r.name,1,100)||r.status!=='SUSPENDED'||!num(r.revision)||typeof r.sport!=='string'||typeof r.role!=='string')||new Set(d.rows.map(r=>r.id)).size!==d.rows.length)throw Error('INVALID_RESPONSE');
+ }else if(input.op==='history'){
+  if(d.contract!=='GASBOLA_SUSPENDED_CLUB_HISTORY_V1'||d.clubId!==input.clubId||d.section!==input.section||d.status!=='SUSPENDED'||!clubText(d.name,1,100)||!num(d.revision)||typeof d.role!=='string'||d.financeScope!==(['OWNER','TREASURER'].includes(d.role)?'CLUB':'SELF'))throw Error('INVALID_RESPONSE');
+  const valid=r=>r&&({overview:()=>false,fixtures:()=>uuid(r.id)&&date(r.starts_at)&&date(r.finalized_at)&&num(r.home_score)&&num(r.away_score),external:()=>uuid(r.agenda_id)&&date(r.recorded_at)&&num(r.score_for)&&num(r.score_against),dues:()=>uuid(r.id)&&date(r.created_at)&&num(r.amount_idr),cash:()=>uuid(r.id)&&date(r.recorded_at)&&num(r.amount_idr)&&typeof r.title==='string'&&['IN','OUT'].includes(r.direction)})[input.section]();
+  if(d.rows.some(r=>!valid(r)))throw Error('INVALID_RESPONSE');
+ }else throw Error('INVALID_INPUT');
+ return d;
+}
 function contentState(item){return item.status==='ARCHIVED'?'ARCHIVED':item.published_revision==null?'UNPUBLISHED':item.published_revision===item.revision?'PUBLISHED':'CHANGED'}
 function status(section,item){return section==='content'?contentState(item):section==='accounts'?(item.platform_admin?'ADMIN':'REGULAR'):item.status}
-return Object.freeze({sections,kinds,actions,pageSize,request,response,contentState,status,contentIntent,clubEditAvailable,clubEditIntent,clubLifecycleAvailable,clubLifecycleIntent,obligationKeys});
+return Object.freeze({sections,kinds,actions,pageSize,request,response,contentState,status,contentIntent,clubEditAvailable,clubEditIntent,clubLifecycleAvailable,clubLifecycleIntent,obligationKeys,historySections,historyRequest,historyResponse});
 });
