@@ -353,9 +353,21 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const run=fn=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return fn(client.storage.from('gasbola-media'))});
   const check=()=>{if(originalScope!==scope)throw Error('WORKSPACE_CHANGED')};
   const valid=b=>b&&b.type==='image/webp'&&Number.isInteger(b.size)&&b.size>=20&&b.size<=1572864;
-  async function read(){const entries=await run(b=>b.list(folder,{limit:10,search:name}));check();if(!Array.isArray(entries))throw Error('INVALID_MEDIA');if(!entries.some(e=>e.name===name))return null;const data=await run(b=>b.download(key));check();if(!valid(data))throw Error('INVALID_MEDIA');return data}
+  async function read(afterWrite=false){
+   const entries=await run(b=>b.list(folder,{limit:10,search:name}));
+   check();
+   if(!Array.isArray(entries))throw Error('INVALID_MEDIA');
+   const entry=entries.find(item=>item.name===name);
+   if(!entry)return null;
+   const version=entry.metadata?.eTag||entry.updated_at;
+   const cacheNonce=afterWrite||!version?randomUUID():version;
+   const data=await run(b=>b.download(key,{cacheNonce},{cache:'no-store'}));
+   check();
+   if(!valid(data))throw Error('INVALID_MEDIA');
+   return data;
+  }
   if(operation==='read')return read();
-  if(operation==='save'){if(!valid(blob))throw Error('INVALID_MEDIA');await run(b=>b.upload(key,blob,{upsert:true,contentType:'image/webp',cacheControl:'0'}));check();const saved=await read();if(!saved||saved.size!==blob.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');const x=new Uint8Array(await blob.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());if(x.some((v,i)=>v!==y[i]))throw Error('MEDIA_SAVE_NOT_VERIFIED');check();return saved}
+  if(operation==='save'){if(!valid(blob))throw Error('INVALID_MEDIA');await run(b=>b.upload(key,blob,{upsert:true,contentType:'image/webp',cacheControl:'0'}));check();const saved=await read(true);if(!saved||saved.size!==blob.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');const x=new Uint8Array(await blob.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());if(x.some((v,i)=>v!==y[i]))throw Error('MEDIA_SAVE_NOT_VERIFIED');check();return saved}
   await run(b=>b.remove([key]));check();if(await read())throw Error('MEDIA_DELETE_NOT_VERIFIED');return null;
  }
  async function originalJersey(club,slot,operation,blob=null){return originalClubAsset('jersey',club,slot,operation,blob)}

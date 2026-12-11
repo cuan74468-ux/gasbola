@@ -56,3 +56,11 @@ Live inspection of ai-gateway v3 confirmed that the candidate's separate media-d
 ### Gallery Edge entrypoint before project deployment
 
 CI now starts the actual gallery entrypoint as the main service of the official Supabase Edge Runtime v1.79.2 on runner loopback. A preflight request must return the configured origin and a POST with the release switch unset must return GALLERY_DISABLED. The runner receives no project credentials. This covers package loading and the default-off HTTP boundary only. Hosted gateway, authorized upload, canonical commit and withdrawal still require their own evidence.
+
+### Bounded production Storage acceptance, 11 December 2026
+
+An existing Owner used the regular club UI. The spare jersey slot was empty in both the UI and Storage before upload. The gateway logged POST 200 and an authenticated GET 200 for 118,024 bytes. The UI reported a saved asset after its byte comparison. Storage logged delete-many 200 for that slot, followed by a fresh database read with no test object. A separate primary jersey was also written and removed during this window. The 14 pre-existing storage rows match the original identity, version, size and ETag fingerprint after cleanup.
+
+Replacement remains open. The spare slot showed one POST in the bounded gateway trace. On the primary slot, a later POST with a different request size returned 200 but the immediate GET returned the previous object's length. A subsequent delete and recreate does not establish replacement consistency. The candidate now uses the pinned SDK's cacheNonce and a no-store authenticated fetch for post-write byte verification, preserves byte-for-byte validation and tests two distinct same-length replacements. Regular reads use the object metadata revision when available. A live replacement on the corrected build remains necessary. No production release, Storage policy change, signed URL or credential was used for this correction.
+
+This club had one approved Owner and zero approved non-owner members. Member, outsider and anonymous HTTP runtime proofs and other release gates remain open.
