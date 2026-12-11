@@ -79,6 +79,11 @@ run_sql < supabase/migrations/20261207020915_gasbola_canonical_finance_journal.s
 run_sql < "$finance/test.sql"
 # Draft consolidated historical read: reuse the existing finance transaction.
 lifecycle=supabase/candidates/canonical-club-lifecycle
+storage_operation_migration=supabase/migrations/20261211105235_gasbola_step18_storage_operation_restrictive_policies.sql
+storage_operation_rollback=supabase/rollback/20261211105235_gasbola_step18_storage_operation_restrictive_policies_rollback.sql
+cmp "$lifecycle/storage-operation-apply.sql" "$storage_operation_migration"
+cmp "$lifecycle/storage-operation-rollback.sql" "$storage_operation_rollback"
+sed '/^DO \$baseline\$ BEGIN$/,/^END \$baseline\$;$/d' "$lifecycle/storage-operation-installed-ledger-20261211105235.sql" | cmp - "$storage_operation_migration"
 run_sql < "$lifecycle/history-apply.sql"
 run_sql < "$lifecycle/history-discovery-apply.sql"
 # Reuse the existing external journal fixture; no new accounts/fixtures/database.
@@ -180,6 +185,16 @@ CREATE TEMP VIEW step18_functions AS
 CREATE TEMP TABLE step18_before AS SELECT fingerprint FROM step18_functions;
 SQL
  transaction_body "supabase/migrations/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off.sql"
+ cat "$lifecycle/storage-operation-helper-existing-fixture.sql"
+ transaction_body "$storage_operation_migration"
+ cat <<'SQL'
+DO $verify$ BEGIN
+ IF (SELECT count(*) FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname LIKE 'gasbola_lifecycle_storage_operation_%' AND permissive='RESTRICTIVE')<>4 THEN RAISE EXCEPTION 'STEP18_OPERATION_MIGRATION_MISSING'; END IF;
+END $verify$;
+SQL
+ transaction_body "$storage_operation_rollback"
+ cat "$lifecycle/storage-operation-rollback-assertions.sql"
+ echo 'RESET ROLE;'
  transaction_body "supabase/rollback/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off_rollback.sql"
  cat <<'SQL'
 DO $verify$
@@ -334,9 +349,9 @@ for attempt in 1 2; do
   operation_fixture="$(mktemp)"
   {
    cat "$lifecycle/storage-operation-helper-existing-fixture.sql"
-   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$lifecycle/storage-operation-apply.sql"
+   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$storage_operation_migration"
    cat "$lifecycle/storage-operation-existing-assertions.sql"
-   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$lifecycle/storage-operation-rollback.sql"
+   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$storage_operation_rollback"
    cat "$lifecycle/storage-operation-rollback-assertions.sql"
   } > "$operation_fixture"
   awk -v assertions="$lifecycle/media-write-existing-assertions.sql" -v operations="$operation_fixture" '/OWNER_DELETE/ {while ((getline line < assertions)>0) print line; close(assertions); while ((getline line < operations)>0) print line; close(operations)} {print}' "$cover/test.sql" | run_sql
