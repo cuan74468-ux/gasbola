@@ -1,0 +1,36 @@
+# GASBOLA — Premium Sports-Tech Design System v1
+
+Decision 2026-12-11: owner approved the visual style of the eight generated page concepts, with realistic mobile proportions instead of elongated phone frames. This is the normative visual basis for a subsequent page-by-page redesign, not release approval. Preserve ongoing STEP-18–24, all canonical logic, existing navigation and access rules. No production change or new feature activation.
+
+## Reference and identity
+Use the approved concept series (Landing, Login, Beranda, Profil Klub, Jadwal/Match Center, Skuad/Pemain, Keuangan/Revenue, Super Admin). Translate the composition and design language, not invented example data or controls. Use the official existing logo. No new logo, fake testimonials, fake revenue, verification badges or dummy data in regular accounts. Real data from canonical runtime; Cuan Hoki and regular accounts use the same UI. Original mockup files are not embedded in this repository document; the images remain conversation references. Color values below are normalized design decisions, not sampled pixels.
+
+## Single shared theme
+Candidate tokens extend assets/brand/theme.css; existing design-system.css, shell.css and module styles remain the shared component implementation. Candidate phone rule in assets/brand/landing-reference.css. All new declarations gated by html[data-gb-visual="sports-tech-v1"]; do not set attribute in production without release approval. Do not introduce another theme engine, duplicate workspace or per-account style path. During implementation consolidate hardcoded legacy colors into existing semantic tokens, maintain SVG, pitch, team, chart and status meaning; remove redundant overrides after visual regression. Keep current saved dark/light mode behavior; light is default.
+
+Light: canvas #F6F8F5, surface #FFFFFF, elevated #E8F3EB, text #17241D, muted #617168, border #DCE5DE, primary #12633B, hover #0D5030, deep forest #0C2118, white action text. Dark: canvas #171A18, surface #202522, elevated #2B332E, text #F2F6F3, muted #B5C3B9, border #405047, primary #80D39A, action text #10271A. Retain distinct semantic success/warning/error states with labels.
+Numerical contrast of selected candidate token pairs (not browser acceptance): Primary 7.31:1; Main text 15.05:1; Muted text 4.83:1; Muted on soft green 4.53:1; Dark text 14.27:1; Dark muted 8.50:1; Dark action 8.82:1. Actual controls, hover/focus, placeholders and chart labels still require verification.
+
+## Typography and geometry
+Use local Plus Jakarta Sans, sentence-case headings, 700–800 weight. Page title 22–30px; section 16–19px; normal body 14–16px; metadata 12px, avoid tiny essential text. Barlow Condensed limited to sports scores where appropriate. Spacing 4/8/12/16/24/32/48px; panel radius 14–16px; control radius 10px; subtle neutral shadows. Touch targets at least 44px; inputs 48px. Responsive app content max 1440px; desktop rail target 248px, adjust to available width. No excessive gradients, neon, faux metallic/3D, nested cards or excessive animation. Respect reduced motion, focus and semantic labels. One clear primary action per context; secondary actions use quieter outline or text styles.
+
+## Realistic responsive layout
+Check 320x568 (minimum stress), 360x780, 390x844, 430x932, 768x1024, 1024x768, 1440x900. Actual viewport dimensions never stretched. Use browser viewport, dynamic safe-area and vertical document scroll; keyboard/dialog safe, no horizontal overflow except explicitly scrollable content. Desktop mockup handset frame width:height 390:844 (~1:2.16); if contents exceed height, scroll inside preview rather than enlarge frame. Candidate landing rule already coded, still requires rendered verification. Mobile bottom nav, tablet/desktop existing rail, no duplicated headers or actions; no club switch unless multiple clubs.
+
+## Page-level adaptation
+Landing: concise product proposition BUILD/MANAGE/GROW, strong football-oriented hero, realistic app preview, benefit sections and clear existing CTAs, no top navbar per owner decision, dark footer. No claims not supported by product.
+Login: minimal brand, clear verified Google authentication existing (do not invent email/password form or OTP method); responsive split composition on wide screens only if useful. No navbar; preserve session and redirects, errors and single loader.
+Beranda: club identity, next real agenda/match, attendance, meaningful metrics, contextual shortcuts, operational priorities then optional growth/revenue. Same canonical UI for all accounts, genuine empty states. Mobile bottom nav, wider rail.
+Profil klub: cover and logo overlap, club identity/short bio, edit/share by permission, concise stats, jersey, chronological match/competition history and gallery with explicit consent. Hide internal team IDs; no automatic publishing.
+Jadwal and Match Center: one central schedule, contextual popups and existing canonical RSVP/team/formation/event/score/result flow; clear progression and status, no fictitious controls. Preserve locked/disabled actions and recovery.
+Skuad and pemain: responsive compact list/card, search and existing pagination, avatar/position, one-tap profile, real performance and historical stats; no invented ratings. Distinguish roster from accounts.
+Kompetisi and results: current season/fixture hierarchy, tables and standings, readable scores and status; horizontal table scrolling when needed, preserve match rules.
+Keuangan and Revenue: distinct cash, dues, actual business outcomes and drafts; amounts in IDR, clear signs/status, role-based access. No automatic payments, fake graphs or billing claims.
+Creative Studio and AI: accessible guided editor with clear toolbar, stable artwork stage, layers/inspector and previews; skill-led brief and review; preserve existing engine, permissions, credits and default-off paid generation. Use compact mobile controls, no duplicate editor.
+Super Admin: queue and actions, counts, audit, moderation, preflight and confirmations; explicit status and disabled controls. No permission broadening, suspend activation, public publishing or operational bypass.
+Public pages, onboarding, notices, error/empty/loading and dialogs: same token contract, route-appropriate accessibility and real data, no private metadata leakage. Maintain dark option.
+
+## Acceptance and release
+1. Inventory actual page/route and existing CSS; record before/after screenshots at the above viewports, light/dark, demo and regular with equivalent role/data, loading/empty/error states and role-restricted actions.
+2. Match approved concept style while fitting actual capabilities; reuse shared components. Verify no layout overflow, stretched phone, redundant navigation, broken touch targets, inaccessible contrast or clipping. Preserve login, writes, history, forms, export, RLS, cache and consent boundaries.
+3. Existing CI and browser checks are necessary, not sufficient. Obtain owner visual acceptance on page-by-page actual screenshots, then approve merge/deploy with rollback. No additional mock backend or paid service. Keep STEP-18–24 queue; visual acceptance is part of product readiness, not an arbitrary new numbered roadmap. No production activation from this candidate.
