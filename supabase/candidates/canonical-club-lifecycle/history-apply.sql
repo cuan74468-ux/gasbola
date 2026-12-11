@@ -18,13 +18,22 @@ BEGIN
  IF p_section='fixtures' THEN
   SELECT count(*) INTO total FROM public.match_fixtures f WHERE f.club_id=c.id AND f.status='FINISHED';
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.starts_at DESC,q.id),'[]') INTO rows FROM (
-   SELECT f.id,f.competition_id,f.home_team_id,f.away_team_id,f.starts_at,f.home_score,f.away_score,f.finalized_at
-   FROM public.match_fixtures f WHERE f.club_id=c.id AND f.status='FINISHED' ORDER BY f.starts_at DESC,f.id LIMIT p_limit OFFSET p_offset
+   SELECT f.id,f.competition_id,f.home_team_id,f.away_team_id,
+    coalesce(nullif(btrim(h.label),''),'Tim tuan rumah') AS home_label,
+    coalesce(nullif(btrim(a.label),''),'Tim tamu') AS away_label,
+    f.starts_at,f.home_score,f.away_score,f.finalized_at
+   FROM public.match_fixtures f
+   LEFT JOIN public.competition_teams h ON h.id=f.home_team_id AND h.club_id=f.club_id AND h.competition_id=f.competition_id
+   LEFT JOIN public.competition_teams a ON a.id=f.away_team_id AND a.club_id=f.club_id AND a.competition_id=f.competition_id
+   WHERE f.club_id=c.id AND f.status='FINISHED' ORDER BY f.starts_at DESC,f.id LIMIT p_limit OFFSET p_offset
   ) q;
  ELSIF p_section='external' THEN
   SELECT count(*) INTO total FROM public.external_match_results e WHERE e.club_id=c.id;
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.recorded_at DESC,q.agenda_id),'[]') INTO rows FROM (
-   SELECT e.agenda_id,e.score_for,e.score_against,e.recorded_at,e.corrected_at FROM public.external_match_results e WHERE e.club_id=c.id ORDER BY e.recorded_at DESC,e.agenda_id LIMIT p_limit OFFSET p_offset
+   SELECT e.agenda_id,e.score_for,e.score_against,e.recorded_at,e.corrected_at,
+    coalesce(nullif(btrim(a.opponent_name),''),'Lawan belum tercatat') AS opponent_name,
+    a.starts_at
+   FROM public.external_match_results e LEFT JOIN public.club_agendas a ON a.id=e.agenda_id AND a.club_id=e.club_id WHERE e.club_id=c.id ORDER BY e.recorded_at DESC,e.agenda_id LIMIT p_limit OFFSET p_offset
   ) q;
  ELSIF p_section='dues' THEN
   SELECT count(*) INTO total FROM public.club_dues d WHERE d.club_id=c.id AND (finance_all OR EXISTS(SELECT 1 FROM public.club_players p WHERE p.club_id=d.club_id AND p.id=d.player_id AND p.membership_id=m.id));
