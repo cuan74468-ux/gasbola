@@ -285,7 +285,17 @@ for attempt in 1 2; do
   run_sql < supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
   run_sql < "$lifecycle/media-write-fence-apply.sql"
   test "$(grep -c 'OWNER_DELETE' "$cover/test.sql")" = 1
-  awk -v assertions="$lifecycle/media-write-existing-assertions.sql" '/OWNER_DELETE/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$cover/test.sql" | run_sql
+  # Compose exact apply/rollback with the existing fixture transaction; no extra database or actors.
+  operation_fixture="$(mktemp)"
+  {
+   cat "$lifecycle/storage-operation-helper-existing-fixture.sql"
+   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$lifecycle/storage-operation-apply.sql"
+   cat "$lifecycle/storage-operation-existing-assertions.sql"
+   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$lifecycle/storage-operation-rollback.sql"
+   cat "$lifecycle/storage-operation-rollback-assertions.sql"
+  } > "$operation_fixture"
+  awk -v assertions="$lifecycle/media-write-existing-assertions.sql" -v operations="$operation_fixture" '/OWNER_DELETE/ {while ((getline line < assertions)>0) print line; close(assertions); while ((getline line < operations)>0) print line; close(operations)} {print}' "$cover/test.sql" | run_sql
+  rm -f "$operation_fixture"
   run_sql < "$lifecycle/media-write-fence-rollback.sql"
   run_sql -At -c "SELECT to_regprocedure('gasbola_private.lifecycle_media_write_allowed(text)') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_policies WHERE schemaname='storage' AND tablename='objects' AND policyname LIKE 'gasbola_lifecycle_media_%')" | grep -qx t
   run_sql < supabase/rollback/20261209015751_gasbola_canonical_club_cover_rollback.sql
