@@ -2334,8 +2334,8 @@ function suspendedHistoryPanel(){
    for(const [key,label] of Object.entries(labels)){const b=button(label,()=>load({op:'history',clubId:d.clubId,section:key,offset:0},club));b.setAttribute('aria-pressed',String(input.section===key));nav.append(b)}root.append(nav);
    if(!d.rows.length)root.append(el('p','Belum ada catatan pada bagian ini.'));
    for(const r of d.rows){const item=el('section');item.className='card';
-    if(input.section==='fixtures')item.append(el('strong','Skor tuan rumah '+r.home_score+' – '+r.away_score+' tamu'),el('p',date(r.starts_at)+' · Selesai'));
-    else if(input.section==='external')item.append(el('strong','Skor klub '+r.score_for+' – '+r.score_against+' lawan'),el('p',date(r.recorded_at)+' · Hasil tercatat'));
+    if(input.section==='fixtures')item.append(el('strong',r.home_label+' '+r.home_score+' – '+r.away_score+' '+r.away_label),el('p',date(r.starts_at)+' · Selesai'));
+    else if(input.section==='external')item.append(el('strong',d.name+' '+r.score_for+' – '+r.score_against+' '+r.opponent_name),el('p',date(r.starts_at||r.recorded_at)+' · Hasil tercatat'));
     else if(input.section==='dues')item.append(el('strong',money(r.amount_idr)),el('p',date(r.created_at)+' · Tagihan iuran'));
     else if(input.section==='cash')item.append(el('strong',(r.direction==='IN'?'+ ':'− ')+money(r.amount_idr)),el('p',r.title+' · '+date(r.recorded_at)));
     root.append(item);
