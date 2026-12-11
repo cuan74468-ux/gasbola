@@ -37,7 +37,7 @@ BEGIN
    SELECT x.id,x.cycle_id,x.due_id,x.direction,x.entry_kind,x.amount_idr,x.title,x.reversal_of,x.recorded_at FROM public.club_cash_entries x WHERE x.club_id=c.id AND (finance_all OR EXISTS(SELECT 1 FROM public.club_dues d JOIN public.club_players p ON p.club_id=d.club_id AND p.id=d.player_id WHERE d.club_id=x.club_id AND d.id=x.due_id AND p.membership_id=m.id)) ORDER BY x.recorded_at DESC,x.id LIMIT p_limit OFFSET p_offset
   ) q;
  END IF;
- RETURN jsonb_build_object('contract','GASBOLA_SUSPENDED_CLUB_HISTORY_V1','clubId',c.id,'name',c.name,'status',c.status,'revision',c.revision,'role',m.role,'readOnly',true,'financeScope',CASE WHEN finance_all THEN 'CLUB' ELSE 'SELF' END,'section',p_section,'rows',rows,'total',total,'limit',p_limit,'offset',p_offset);
+ RETURN jsonb_build_object('contract','GASBOLA_SUSPENDED_CLUB_HISTORY_V1','userId',actor,'clubId',c.id,'name',c.name,'status',c.status,'revision',c.revision,'role',m.role,'readOnly',true,'financeScope',CASE WHEN finance_all THEN 'CLUB' ELSE 'SELF' END,'section',p_section,'rows',rows,'total',total,'limit',p_limit,'offset',p_offset);
 END $body$;
 CREATE FUNCTION public.get_suspended_club_history(p_club uuid,p_section text,p_limit integer,p_offset integer)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$
