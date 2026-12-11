@@ -15,6 +15,29 @@ jobs:
       - run: node scripts/check-syntax.cjs
       - run: npm ci --prefix tests/gallery-codec-deps --ignore-scripts --no-audit --no-fund
       - run: node --test tests/*.test.cjs
+      - name: Verify gallery HTTP entrypoint on Supabase Edge Runtime
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Same image version as Supabase's self-hosted stack. No project credentials.
+          container="$(docker run --detach --publish 127.0.0.1::9000 \
+            --volume "$PWD/supabase/functions:/functions:ro" \
+            --workdir /functions/club-gallery-upload \
+            supabase/edge-runtime:v1.79.2 start --main-service /functions/club-gallery-upload)"
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          url="http://$(docker port "$container" 9000/tcp)/"
+          origin='https://cuan74468-ux.github.io'
+          headers="$RUNNER_TEMP/gallery-edge-headers"
+          body="$RUNNER_TEMP/gallery-edge-body"
+          status="$(curl -sS --retry 12 --retry-delay 1 --retry-all-errors --max-time 5 \
+            -X OPTIONS -H "Origin: $origin" -D "$headers" -o "$body" -w '%{http_code}' "$url")"
+          test "$status" = 204
+          tr -d '\r' < "$headers" | grep -Fxi "access-control-allow-origin: $origin"
+          status="$(curl -sS --max-time 5 -X POST -H "Origin: $origin" -o "$body" -w '%{http_code}' "$url")"
+          test "$status" = 403
+          node -e "require('node:assert/strict').equal(JSON.parse(require('node:fs').readFileSync(process.argv[1])).error,'GALLERY_DISABLED')" "$body"
+          echo 'GALLERY_EDGE_HTTP_DEFAULT_OFF_PASS'
       - run: npm install --no-save --no-package-lock playwright
       - id: browser_setup
         run: npx playwright install chromium --with-deps
