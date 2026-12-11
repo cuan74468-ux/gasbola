@@ -185,7 +185,34 @@ done
  for sql_file in "${audit_setup_paths[@]}"; do
   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$sql_file"
  done
+ # Cumulative check in the SAME existing fixture transaction; no new database/actors.
+ printf "%s\n" "INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES ('gasbola-media','gasbola-media',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT (id) DO NOTHING;"
+ cumulative_paths=(
+  supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
+  supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
+  supabase/migrations/20261208110201_canonical_creative_projects.sql
+  supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
+  supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql
+  supabase/candidates/canonical-squad-logos/apply.sql
+  "$lifecycle/history-discovery-apply.sql"
+  "$lifecycle/write-fence-assets-apply.sql"
+  "$lifecycle/media-write-fence-apply.sql"
+  "$lifecycle/creative-storage-gate-apply.sql"
+  "$lifecycle/creative-asset-fence-apply.sql"
+ )
+ for sql_file in "${cumulative_paths[@]}"; do
+  test "$(grep -icx 'BEGIN;' "$sql_file")" = 1
+  test "$(grep -icx 'COMMIT;' "$sql_file")" = 1
+  sed -e '/^BEGIN;$/Id' -e '/^COMMIT;$/Id' "$sql_file"
+ done
+ cat "$lifecycle/cumulative-default-off-assertions.sql"
  cat "$lifecycle/transition-existing-build-first-assertions.sql"
+ for sql_file in "$lifecycle/creative-asset-fence-rollback.sql" "$lifecycle/creative-storage-gate-rollback.sql" "$lifecycle/media-write-fence-rollback.sql" "$lifecycle/write-fence-assets-rollback.sql" "$lifecycle/history-discovery-rollback.sql"; do
+  test "$(grep -icx 'BEGIN;' "$sql_file")" = 1
+  test "$(grep -icx 'COMMIT;' "$sql_file")" = 1
+  sed -e '/^BEGIN;$/Id' -e '/^COMMIT;$/Id' "$sql_file"
+ done
+ cat "$lifecycle/cumulative-rollback-assertions.sql"
  printf '\nROLLBACK;\n'
 } | run_sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NULL" | grep -qx t
