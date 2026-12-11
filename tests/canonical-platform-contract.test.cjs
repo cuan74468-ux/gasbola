@@ -48,8 +48,12 @@ test('suspended history is read-only and rejects other actors, invalid pages and
  const result={...base,contract:'GASBOLA_SUSPENDED_CLUB_LIST_V1',rows:[row]};
  a.deepEqual(P.historyRequest(list),{name:'list_my_suspended_clubs',args:{p_limit:20,p_offset:0}});a.equal(P.historyResponse(list,result,user),result);
  for(const bad of [{userId:'other'},{readOnly:false},{rows:[{...row,status:'APPROVED'}]},{offset:20},{rows:[row,row]}])a.throws(()=>P.historyResponse(list,{...result,...bad},user),/INVALID_RESPONSE/);
- const input={op:'history',clubId:id,section:'fixtures',offset:0},history={...base,contract:'GASBOLA_SUSPENDED_CLUB_HISTORY_V1',clubId:id,name:'Klub',status:'SUSPENDED',revision:1,role:'OWNER',financeScope:'CLUB',section:'fixtures',rows:[{id:request,starts_at:'2026-12-01T00:00:00Z',finalized_at:'2026-12-01T01:00:00Z',home_score:2,away_score:1}]};
+ const input={op:'history',clubId:id,section:'fixtures',offset:0},history={...base,contract:'GASBOLA_SUSPENDED_CLUB_HISTORY_V1',clubId:id,name:'Klub',status:'SUSPENDED',revision:1,role:'OWNER',financeScope:'CLUB',section:'fixtures',rows:[{id:request,starts_at:'2026-12-01T00:00:00Z',finalized_at:'2026-12-01T01:00:00Z',home_score:2,away_score:1,home_label:'Tim A',away_label:'Tim B'}]};
  a.deepEqual(P.historyRequest(input),{name:'get_suspended_club_history',args:{p_club:id,p_section:'fixtures',p_limit:20,p_offset:0}});a.equal(P.historyResponse(input,history,user),history);
  for(const bad of [{clubId:request},{section:'dues'},{role:'MEMBER'},{status:'APPROVED'},{userId:'other'},{rows:[{...history.rows[0],home_score:-1}]}])a.throws(()=>P.historyResponse(input,{...history,...bad},user),/INVALID_RESPONSE/);
+ const extInput={...input,section:'external'},ext={...history,section:'external',rows:[{agenda_id:request,recorded_at:'2026-12-01T00:00:00Z',starts_at:'2026-11-30T00:00:00Z',score_for:3,score_against:0,opponent_name:'Klub lawan'}]};
+ a.equal(P.historyResponse(extInput,ext,user),ext);
+ for(const row of [{...ext.rows[0],opponent_name:''},{...ext.rows[0],starts_at:'invalid'},{...ext.rows[0],score_for:-1}])a.throws(()=>P.historyResponse(extInput,{...ext,rows:[row]},user),/INVALID_RESPONSE/);
+ a.throws(()=>P.historyResponse(input,{...history,rows:[{...history.rows[0],home_label:''}]},user),/INVALID_RESPONSE/);
  for(const bad of [{offset:-1},{op:'write'},{clubId:'bad'},{section:'private'}])a.throws(()=>P.historyRequest({...input,...bad}),/INVALID_INPUT/);
 });
