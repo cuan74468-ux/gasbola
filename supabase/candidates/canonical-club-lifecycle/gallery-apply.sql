@@ -77,4 +77,9 @@ CREATE FUNCTION gasbola_private.public_club_gallery(p_club uuid) RETURNS jsonb L
 $body$;
 CREATE FUNCTION public.public_club_gallery(p_club uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.public_club_gallery(p_club) $body$;
 REVOKE ALL ON FUNCTION gasbola_private.gallery_withdraw(),gasbola_private.club_gallery(uuid,text,uuid,integer,text,text),public.club_gallery(uuid,text,uuid,integer,text,text),gasbola_private.public_club_gallery(uuid),public.public_club_gallery(uuid) FROM PUBLIC,anon,authenticated,service_role;
+-- Explicit allowlist for anonymous visitors; no base table privileges or private schema grant.
+CREATE FUNCTION public.get_public_club_profile(p_club uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $body$
+ SELECT coalesce((SELECT jsonb_build_object('contract','GASBOLA_PUBLIC_CLUB_V1','club',jsonb_build_object('id',c.id,'name',c.name,'sport',c.sport,'city',c.city,'caption',c.caption),'photos',gasbola_private.public_club_gallery(c.id)) FROM public.clubs c WHERE c.id=p_club AND c.status='APPROVED' AND c.workspace_kind='REGULAR' AND c.public_showcase),jsonb_build_object('contract','GASBOLA_PUBLIC_CLUB_V1','club',NULL,'photos','[]'::jsonb))
+$body$;
+REVOKE ALL ON FUNCTION public.get_public_club_profile(uuid) FROM PUBLIC,anon,authenticated,service_role;
 COMMIT;

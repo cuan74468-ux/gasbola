@@ -2,6 +2,7 @@
 ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
 ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
 GRANT EXECUTE ON FUNCTION public.transition_platform_club(uuid,uuid,bigint,text,text),gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text),public.get_suspended_club_history(uuid,text,integer,integer),gasbola_private.suspended_club_history(uuid,text,integer,integer),public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.get_public_club_profile(uuid) TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION gasbola_private.club_gallery(uuid,text,uuid,integer,text,text),public.club_gallery(uuid,text,uuid,integer,text,text),gasbola_private.public_club_gallery(uuid),public.public_club_gallery(uuid) TO authenticated;
 -- Exercise the defense-in-depth trigger even for SQL running with table privileges.
 CREATE FUNCTION pg_temp.assert_suspended_fence(c uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
@@ -70,6 +71,12 @@ BEGIN
  PERFORM pg_temp.actor(o);
  r:=public.club_gallery(c,'PUBLISH',c,1,NULL,NULL);
  IF jsonb_array_length(public.public_club_gallery(c))<>1 THEN RAISE EXCEPTION 'GALLERY_PUBLISH_FAILED'; END IF;
+ EXECUTE 'SET LOCAL ROLE anon';
+ r:=public.get_public_club_profile(c);
+ IF r->'club'->>'name' IS DISTINCT FROM 'Edited club' OR jsonb_array_length(r->'photos')<>1 OR (SELECT count(*) FROM jsonb_object_keys(r->'club'))<>5 OR (SELECT count(*) FROM jsonb_object_keys(r->'photos'->0))<>3 THEN RAISE EXCEPTION 'ANON_PUBLIC_PROJECTION'; END IF;
+ IF has_function_privilege('anon','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') OR has_table_privilege('anon','gasbola_private.club_gallery_assets','SELECT') THEN RAISE EXCEPTION 'ANON_GALLERY_ACL'; END IF;
+ IF public.get_public_club_profile('00000000-0000-4000-8000-000000000000')->'club' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'UNKNOWN_PUBLIC_CLUB'; END IF;
+ EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM pg_temp.actor(adm);
  -- Existing build-first owner explicitly opted into discovery before suspension.
  IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'PRE_SUSPEND_SHOWCASE_MISSING'; END IF;
@@ -80,6 +87,10 @@ BEGIN
  IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPENDED_COUNT_MISSING'; END IF;
  PERFORM pg_temp.assert_suspended_fence(c);
  IF jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'SUSPENDED_GALLERY_LEAK'; END IF;
+ EXECUTE 'SET LOCAL ROLE anon';
+ r:=public.get_public_club_profile(c);
+ IF r->'club' IS DISTINCT FROM 'null'::jsonb OR r->'photos' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'ANON_SUSPENDED_LEAK'; END IF;
+ EXECUTE 'SET LOCAL ROLE authenticated';
  IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'SUSPENDED_CLUB_DISCOVERABLE'; END IF;
  PERFORM pg_temp.actor(m);
  r:=public.get_suspended_club_history(c,'overview',20,0);
@@ -116,6 +127,10 @@ BEGIN
  PERFORM pg_temp.actor(adm);
  IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c AND admission_mode='CLOSED') THEN RAISE EXCEPTION 'EXPLICIT_CONSENT_NOT_EFFECTIVE'; END IF;
  IF jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'OLD_GALLERY_CONSENT_RESTORED'; END IF;
+ EXECUTE 'SET LOCAL ROLE anon';
+ r:=public.get_public_club_profile(c);
+ IF r->'club'->>'name' IS DISTINCT FROM 'Edited club' OR r->'photos' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'ANON_GALLERY_RECONSENT_LEAK'; END IF;
+ EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM pg_temp.actor(o);
  r:=public.club_gallery(c,'LIST',NULL,NULL,NULL,NULL);
  IF r->'rows'->0->>'revision' IS DISTINCT FROM '3' OR r->'rows'->0->>'published' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'GALLERY_HISTORY_LOST'; END IF;

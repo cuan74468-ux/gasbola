@@ -895,6 +895,7 @@ function clubGalleryPanel(){
  const run=async(input)=>{if(!alive()||working)return;working=true;host.querySelectorAll('button,input').forEach(e=>e.disabled=true);try{const d=await call(input);if(alive())draw(d)}catch{if(alive()){host.replaceChildren(node('p','Data belum terkonfirmasi. Muat ulang galeri sebelum melakukan perubahan lain.'));const b=node('button','Muat ulang');b.type='button';b.onclick=()=>run({op:'LIST'});host.append(b)}}finally{working=false}};
  function draw(d){
   host.replaceChildren(node('p',d.owner?'Foto baru privat. Publikasi memerlukan izin per foto dan profil klub yang terbuka.':'Foto yang telah disetujui untuk publikasi.'));
+  if(d.showcase&&window.GASBOLA_SUPABASE_PREVIEW?.originalPublicClubCandidate===true){const link=node('a','Lihat halaman publik klub');link.href='club.html?club='+encodeURIComponent(scope);link.target='_blank';link.rel='noopener noreferrer';host.append(link)}
   if(!d.rows.length)host.append(node('p','Belum ada foto yang tersedia.'));
   if(d.owner&&dashboardWritable()&&can('OWNER')&&d.rows.length<12){
    const form=node('form'),caption=node('input'),file=node('input'),submit=node('button','Simpan foto privat');caption.placeholder='Keterangan foto (opsional)';caption.setAttribute('aria-label','Keterangan foto');caption.maxLength=160;file.type='file';file.accept='image/jpeg,image/png,image/webp';file.required=true;file.setAttribute('aria-label','Pilih foto galeri');submit.type='submit';form.append(caption,file,submit);

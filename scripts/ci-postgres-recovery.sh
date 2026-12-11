@@ -190,7 +190,7 @@ done
 } | run_sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NULL" | grep -qx t
 run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('lifecycle_club_row_fence','lifecycle_club_root_fence')" | grep -qx t
-run_sql -At -c "SELECT NOT has_function_privilege('authenticated','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.public_club_gallery(uuid)','EXECUTE')" | grep -qx t
+run_sql -At -c "SELECT NOT has_function_privilege('authenticated','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.public_club_gallery(uuid)','EXECUTE') AND NOT has_function_privilege('anon','public.get_public_club_profile(uuid)','EXECUTE') AND NOT has_function_privilege('authenticated','public.get_public_club_profile(uuid)','EXECUTE')" | grep -qx t
 run_sql < "$lifecycle/gallery-rollback.sql"
 run_sql -At -c "SELECT to_regclass('gasbola_private.club_gallery_assets') IS NULL AND to_regprocedure('public.club_gallery(uuid,text,uuid,integer,text,text)') IS NULL" | grep -qx t
 run_sql < "$lifecycle/write-fence-core-rollback.sql"
