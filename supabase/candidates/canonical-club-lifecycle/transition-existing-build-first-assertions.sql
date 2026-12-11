@@ -91,11 +91,13 @@ BEGIN
  -- A new explicit owner decision, through the existing canonical identity command, is required.
  PERFORM pg_temp.actor(m);
  BEGIN
-  PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','Unauthorized showcase'));
-  RAISE EXCEPTION 'MEMBER_RESTORED_SHOWCASE';
+  PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','Unauthorized showcase'),'FAILED');
+  -- Recovery can durably reject an unauthorized operation with FAILED instead of throwing.
  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  PERFORM pg_temp.actor(adm);
  IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'MEMBER_PUBLICATION_LEAK'; END IF;
+ PERFORM pg_temp.actor(o);
+ IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id=c AND revision=rev+2 AND NOT public_showcase AND admission_mode='CLOSED') THEN RAISE EXCEPTION 'UNAUTHORIZED_SHOWCASE_MUTATED_CLUB'; END IF;
  PERFORM pg_temp.actor(o);
  PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','New explicit showcase consent'));
  PERFORM pg_temp.actor(adm);
