@@ -74,7 +74,8 @@ BEGIN
  EXECUTE 'SET LOCAL ROLE anon';
  r:=public.get_public_club_profile(c);
  IF r->'club'->>'name' IS DISTINCT FROM 'Edited club' OR jsonb_array_length(r->'photos')<>1 OR (SELECT count(*) FROM jsonb_object_keys(r->'club'))<>5 OR (SELECT count(*) FROM jsonb_object_keys(r->'photos'->0))<>3 THEN RAISE EXCEPTION 'ANON_PUBLIC_PROJECTION'; END IF;
- IF has_function_privilege('anon','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') OR has_table_privilege('anon','gasbola_private.club_gallery_assets','SELECT') THEN RAISE EXCEPTION 'ANON_GALLERY_ACL'; END IF;
+ IF has_function_privilege('anon','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') OR EXISTS(SELECT 1 FROM pg_catalog.pg_class gc JOIN pg_catalog.pg_namespace gn ON gn.oid=gc.relnamespace WHERE gn.nspname='gasbola_private' AND gc.relname='club_gallery_assets' AND has_table_privilege('anon',gc.oid,'SELECT')) THEN RAISE EXCEPTION 'ANON_GALLERY_ACL'; END IF;
+ BEGIN EXECUTE 'SELECT count(*) FROM gasbola_private.club_gallery_assets'; RAISE EXCEPTION 'ANON_DIRECT_GALLERY_READ'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  IF public.get_public_club_profile('00000000-0000-4000-8000-000000000000')->'club' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'UNKNOWN_PUBLIC_CLUB'; END IF;
  EXECUTE 'SET LOCAL ROLE authenticated';
  PERFORM pg_temp.actor(adm);
