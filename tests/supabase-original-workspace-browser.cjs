@@ -32,7 +32,40 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{con
   }.toString()+')('+JSON.stringify(sample)+');'}));
   await page.goto(url+'/app.html?uat=original-write'+(sample.coverTest?'&coverUat=1':'')+'#'+(sample.incomplete?'club-setup':sample.history?'profile':'home'));if(sample.incomplete){await page.getByRole('heading',{name:'Profil',exact:true}).waitFor();a.equal(new URL(page.url()).hash,'#profile');a.equal(await page.locator('#clubSetupForm').count(),0);a.ok(await page.getByRole('button',{name:'Lengkapi profil',exact:true}).isEnabled());await page.locator('#nav [data-tab=home]').click();await page.getByRole('button',{name:'Lengkapi profil terlebih dahulu',exact:true}).click();await page.getByRole('heading',{name:'Profil',exact:true}).waitFor();await page.locator('#nav [data-tab=creator]').click();a.ok(await page.getByRole('heading',{name:'Tahapan pembangunan klub',exact:true}).isVisible());await page.getByRole('button',{name:'Lengkapi profil terlebih dahulu',exact:true}).click();await page.getByRole('heading',{name:'Profil',exact:true}).waitFor();a.equal(await page.locator('#clubSetupForm').count(),0);a.equal(await page.evaluate(()=>window.parityWrites.length),0);a.equal(gas,0);a.deepEqual(errors,[]);await page.close();continue}if(sample.history){await page.getByRole('heading',{name:'Perjalanan karier',exact:true}).waitFor();a.deepEqual(await page.locator('.gb-career-timeline li strong').allTextContents(),['Debut tercatat','Gol pertama tercatat','Assist pertama tercatat','MOTM pertama tercatat']);a.deepEqual((await page.locator('.gb-career-timeline li small').allTextContents()).map(x=>x.slice(0,10)),['2026-12-01','2026-12-02','2026-12-03','2026-12-04']);a.deepEqual(await page.locator('.career-grid strong').allTextContents(),['7','1','1','1']);a.deepEqual(await page.locator('.gb-career-profile [data-career-chapter]').evaluateAll(els=>els.map(e=>e.dataset.careerChapter)),['journey','performance','identity','publication']);a.equal(await page.locator('.gb-career-start').count(),0);a.equal(await page.locator('.gb-career-history').getAttribute('open'),null);await page.locator('.gb-career-history summary').click();a.equal(await page.locator('.gb-career-history .football-history li:visible').count(),2);a.equal(await page.locator('.gb-career-profile .football-history li:visible').count(),7);await page.locator('#statClub').selectOption({label:'Club fixture'});a.equal(await page.locator('.gb-career-history .football-history li:visible').count(),2);a.equal(await page.locator('.gb-career-scope [data-a=gotoClubProfile]').getAttribute('data-id'),await page.locator('#statClub').inputValue());a.deepEqual(await page.locator('.career-grid strong').allTextContents(),['7','1','1','1']);a.equal(await page.evaluate(()=>window.parityWrites.length),0);a.equal(gas,0);a.deepEqual(errors,[]);await page.close();continue}await page.getByRole('heading',{name:'Halo, '+sample.name,exact:true}).waitFor();
   if(sample.coverTest){
+   if(!sample.demo&&sample.role==='OWNER')await page.evaluate(()=>{
+    const files=new Map();window.jerseyFault='read';window.jerseyMutations=[];
+    window.GasbolaOriginalEntry.jersey=async(_club,slot,op,blob)=>{
+     if(slot==='secondary'&&op==='read'&&window.jerseyFault==='read')throw Error('UNAVAILABLE');
+     if(op==='save'){window.jerseyMutations.push([slot,op]);files.set(slot,blob);if(window.jerseyFault==='save')throw Error('MEDIA_SAVE_NOT_VERIFIED')}
+     if(op==='remove'){window.jerseyMutations.push([slot,op]);files.delete(slot);if(window.jerseyFault==='remove')throw Error('MEDIA_DELETE_NOT_VERIFIED')}
+     return files.get(slot)||null;
+    };
+   });
    await page.locator('#nav [data-tab=team]').click();
+   if(!sample.demo&&sample.role==='OWNER'){
+    const jerseys=page.locator('details[data-club-panel=jerseys]');
+    if(await jerseys.getAttribute('open')===null)await jerseys.locator('summary').click();
+    const primary=jerseys.locator('[data-jersey-slot=primary]'),secondary=jerseys.locator('[data-jersey-slot=secondary]'),upload=secondary.locator('[data-jersey-upload]'),remove=secondary.locator('[data-jersey-delete]'),file=secondary.locator('input[type=file]'),retry=secondary.locator('[data-jersey-retry]');
+    await secondary.getByText('Aset belum dapat dimuat.',{exact:true}).waitFor();
+    a.ok(await upload.isDisabled());a.ok(await file.isDisabled());a.ok(await remove.isDisabled());
+    await primary.getByText('Belum ada aset',{exact:true}).waitFor();a.ok(await primary.locator('[data-jersey-upload]').isEnabled());
+    await page.evaluate(()=>{window.jerseyFault=null});await retry.click();await secondary.getByText('Belum ada aset',{exact:true}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-jersey-slot=secondary] [data-jersey-upload]').disabled);
+    const png=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=48;c.height=48;const ctx=c.getContext('2d');ctx.fillStyle='#183b28';ctx.fillRect(0,0,48,48);return c.toDataURL('image/png').split(',')[1]});
+    await page.evaluate(()=>{window.jerseyFault='save'});
+    await file.setInputFiles({name:'jersey.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')});
+    await secondary.getByText('Upload belum terkonfirmasi. Muat ulang aset sebelum mencoba lagi.',{exact:true}).waitFor();
+    a.ok(await upload.isDisabled());a.ok(await file.isDisabled());a.ok(await remove.isDisabled());
+    await page.evaluate(()=>{window.jerseyFault=null});await retry.click();await secondary.getByText('Aset tersimpan',{exact:true}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-jersey-slot=secondary] [data-jersey-delete]').disabled);
+    await page.evaluate(()=>{window.jerseyFault='remove'});page.once('dialog',d=>d.accept());await remove.click();
+    await secondary.getByText('Penghapusan belum terkonfirmasi. Muat ulang aset.',{exact:true}).waitFor();
+    a.ok(await upload.isDisabled());a.ok(await file.isDisabled());a.ok(await remove.isDisabled());
+    await page.evaluate(()=>{window.jerseyFault=null});await retry.click();await secondary.getByText('Belum ada aset',{exact:true}).waitFor();
+    await page.waitForFunction(()=>!document.querySelector('[data-jersey-slot=secondary] [data-jersey-upload]').disabled);
+    a.deepEqual(await page.evaluate(()=>window.jerseyMutations),[['secondary','save'],['secondary','remove']]);
+    a.ok(await primary.locator('[data-jersey-upload]').isEnabled());
+   }
    const gallery=page.getByRole('button',{name:'Galeri klub',exact:true});
    a.equal(await gallery.count(),sample.demo?0:1);
    if(!sample.demo){await gallery.click();const panel=page.locator('#gbGallery');await panel.getByText('Belum ada foto yang tersedia.',{exact:true}).waitFor();if(sample.role==='OWNER'){
