@@ -80,9 +80,13 @@ run_sql < "$finance/test.sql"
 # Draft consolidated historical read: reuse the existing finance transaction.
 lifecycle=supabase/candidates/canonical-club-lifecycle
 run_sql < "$lifecycle/history-apply.sql"
+run_sql < "$lifecycle/history-discovery-apply.sql"
 test "$(grep -cx 'rollback;' "$finance/test.sql")" = 1
 awk -v assertions="$lifecycle/history-existing-finance-assertions.sql" '/^rollback;$/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$finance/test.sql" | run_sql
 run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('public','get_suspended_club_history'),('gasbola_private','suspended_club_history'))" | grep -qx t
+run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname IN ('public','gasbola_private') AND p.proname='list_my_suspended_clubs'" | grep -qx t
+run_sql < "$lifecycle/history-discovery-rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.list_my_suspended_clubs(integer,integer)') IS NULL AND to_regprocedure('gasbola_private.list_my_suspended_clubs(integer,integer)') IS NULL" | grep -qx t
 run_sql < "$lifecycle/history-rollback.sql"
 run_sql -At -c "SELECT to_regprocedure('public.get_suspended_club_history(uuid,text,integer,integer)') IS NULL AND to_regprocedure('gasbola_private.suspended_club_history(uuid,text,integer,integer)') IS NULL" | grep -qx t
 guest=supabase/candidates/canonical-open-mabar
