@@ -917,8 +917,9 @@ function clubProfileHeader(c,s){
  const logo=owner&&feature('media')&&writable?btn('Ubah logo','clubLogo'):'';
  const options=state.myMemberships.filter(workspaceMembership),switchable=options.length>1;
  const picker=switchable?'<select id="activeClub" aria-label="Ganti klub">'+options.map(m=>'<option value="'+E(m.clubId)+'" '+(m.clubId===cid?'selected':'')+'>'+E(state.clubs.find(x=>x.id===m.clubId).name+' · '+(roles[m.role]||m.role))+'</option>').join('')+'</select>':'';
+ const coverColor=/^#[0-9a-f]{6}$/i.test(c.jerseyPrimary||'')?c.jerseyPrimary:'#175b37';
  const arrow=switchable?'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>':'';
- return '<section class="gb-club-profile gb-club-hub" aria-label="Identitas klub"><div class="gb-club-hero"><div class="gb-club-cover"'+(clubCoverAvailable()?' data-club-cover="true"':'')+'><img src="assets/gasbola-community-banner.webp" alt="" decoding="async"></div><div class="gb-club-emblem">'+crest+'</div><div class="gb-club-switch-row"><div class="gb-club-switch-card'+(switchable?' is-switchable':'')+'"><div class="gb-club-identity-copy">'+(switchable?'<small>Ganti klub</small>':'')+'<h1>'+E(c.name)+'</h1></div>'+arrow+picker+'</div></div></div><div class="gb-club-hub-body"><div class="gb-club-hub-heading"><span class="gb-club-verification">'+(verified?'✓ Terverifikasi':E(status[c.status]||c.status||'Belum terverifikasi'))+(state.demo?' · DEMO':'')+'</span><div class="gb-club-id">'+btn('Salin ID','copyTeamId',c.id)+'</div></div><div class="gb-club-stats">'+[['Anggota',approved().length],['Kompetisi',s?.competitions??0],['Laga selesai',s?.finished??0]].map(([k,v],i)=>'<div>'+[dashboardIcon('team'),'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 12v6m-5 3h10"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.5 4h-5L8 11l4-3Zm0-5v5m9 4-5-1m1 8-2.5-4M7 19l2.5-4M3 12l5-1"/></svg>'][i]+'<strong>'+E(v)+'</strong><span>'+E(k)+'</span></div>').join('')+'</div><div class="gb-club-primary-actions">'+(verified?btn('Bagikan profil klub','shareClub','',true):'<button type="button" disabled title="Publikasi tersedia setelah verifikasi">Bagikan profil klub</button>')+controls+'</div><div class="gb-club-service"></div><div class="gb-club-secondary-actions">'+logo+(clubCoverEditable()?btn('Ubah banner','clubCoverEditor'):'')+btn(jerseyEdit?'Kelola jersey':'Lihat jersey','viewClubJerseys')+(clubGalleryAvailable()?btn('Galeri klub','clubGallery'):'')+(clubCreativeAllowed()?btn('Desain banner klub','creativeDesignStudio','cover'):'')+(priv?'<button type="button" disabled title="Publikasi tersedia setelah verifikasi">Poster klub</button><button type="button" disabled title="Publikasi tersedia setelah verifikasi">Buka buletin klub</button>':btn('Poster klub','clubIdentityPoster')+btn('Buka buletin klub','clubBulletin'))+'</div>'+(owner&&!writable&&!originalMode?'<p class="gb-club-readonly">Edit profil belum tersedia.</p>':'')+'<div class="gb-club-detail-card"><dl><div><dt>Olahraga &amp; kota</dt><dd>'+E([sport[c.sport],c.city].filter(Boolean).join(' · ')||'Belum diatur')+'</dd></div><div><dt>Homebase</dt><dd>'+E(c.venue||'Belum diatur')+'</dd></div><div><dt>Peran Anda</dt><dd>'+E(roles[mine().role]||mine().role)+'</dd></div></dl></div></div></section>'
+ return '<section class="gb-club-profile gb-club-hub" aria-label="Identitas klub"><div class="gb-club-hero"><div class="gb-club-cover" style="--club-cover-color:'+coverColor+'"'+(clubCoverAvailable()?' data-club-cover="true"':'')+'><img hidden alt="" decoding="async"><span class="gb-cover-status" role="status"></span></div><div class="gb-club-emblem">'+crest+'</div><div class="gb-club-switch-row"><div class="gb-club-switch-card'+(switchable?' is-switchable':'')+'"><div class="gb-club-identity-copy">'+(switchable?'<small>Ganti klub</small>':'')+'<h1>'+E(c.name)+'</h1></div>'+arrow+picker+'</div></div></div><div class="gb-club-hub-body"><div class="gb-club-hub-heading"><span class="gb-club-verification">'+(verified?'✓ Terverifikasi':E(status[c.status]||c.status||'Belum terverifikasi'))+(state.demo?' · DEMO':'')+'</span><div class="gb-club-id">'+btn('Salin ID','copyTeamId',c.id)+'</div></div><div class="gb-club-stats">'+[['Anggota',approved().length],['Kompetisi',s?.competitions??0],['Laga selesai',s?.finished??0]].map(([k,v],i)=>'<div>'+[dashboardIcon('team'),'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M8 3h8v5a4 4 0 0 1-8 0V3ZM8 5H4v2a4 4 0 0 0 4 4m8-6h4v2a4 4 0 0 1-4 4M12 12v6m-5 3h10"/></svg>','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m12 8 4 3-1.5 4h-5L8 11l4-3Zm0-5v5m9 4-5-1m1 8-2.5-4M7 19l2.5-4M3 12l5-1"/></svg>'][i]+'<strong>'+E(v)+'</strong><span>'+E(k)+'</span></div>').join('')+'</div><div class="gb-club-primary-actions">'+(verified?btn('Bagikan profil klub','shareClub','',true):'<button type="button" disabled title="Publikasi tersedia setelah verifikasi">Bagikan profil klub</button>')+controls+'</div><div class="gb-club-service"></div><div class="gb-club-secondary-actions">'+logo+(clubCoverEditable()?btn('Ubah banner','clubCoverEditor'):'')+btn(jerseyEdit?'Kelola jersey':'Lihat jersey','viewClubJerseys')+(clubGalleryAvailable()?btn('Galeri klub','clubGallery'):'')+(clubCreativeAllowed()?btn('Desain banner klub','creativeDesignStudio','cover'):'')+(priv?'<button type="button" disabled title="Publikasi tersedia setelah verifikasi">Poster klub</button><button type="button" disabled title="Publikasi tersedia setelah verifikasi">Buka buletin klub</button>':btn('Poster klub','clubIdentityPoster')+btn('Buka buletin klub','clubBulletin'))+'</div>'+(owner&&!writable&&!originalMode?'<p class="gb-club-readonly">Edit profil belum tersedia.</p>':'')+'<div class="gb-club-detail-card"><dl><div><dt>Olahraga &amp; kota</dt><dd>'+E([sport[c.sport],c.city].filter(Boolean).join(' · ')||'Belum diatur')+'</dd></div><div><dt>Homebase</dt><dd>'+E(c.venue||'Belum diatur')+'</dd></div><div><dt>Peran Anda</dt><dd>'+E(roles[mine().role]||mine().role)+'</dd></div></dl></div></div></section>'
 }
 function clubRecordedResults(){
  const result=[];
@@ -1009,34 +1010,54 @@ function hydrateJerseys(){
 
 document.addEventListener('toggle',e=>{if(!e.target.matches?.('.gb-club-overview-panel[open]')||!state||leaving)return;if(e.target.dataset.clubPanel==='jerseys')hydrateJerseys();if(e.target.dataset.clubPanel==='squad')hydrateSquadPortraits(e.target)},true);
 
-const defaultClubCover='assets/gasbola-community-banner.webp';
 async function displayClubCover(img,blob,alive){
  if(!alive())return;
- if(!blob){img.src=defaultClubCover;img.alt='';return}
+ const message=img.parentElement.querySelector('.gb-cover-status');
+ if(!blob){
+  img.hidden=true;
+  img.removeAttribute('src');
+  img.alt='';
+  if(message)message.textContent='Belum ada sampul klub';
+  return;
+ }
  const url=URL.createObjectURL(blob);
- try{const probe=new Image();probe.src=url;await probe.decode();if(!alive())return;img.src=url;await img.decode();if(alive())img.alt='Banner klub'}finally{URL.revokeObjectURL(url)}
+ try{
+  const probe=new Image();
+  probe.src=url;
+  await probe.decode();
+  if(!alive())return;
+  img.src=url;
+  await img.decode();
+  if(!alive())return;
+  img.alt='Banner klub';
+  img.hidden=false;
+  if(message)message.textContent='';
+ }finally{URL.revokeObjectURL(url)}
 }
 function hydrateClubCover(){
  if(!clubCoverAvailable()||leaving)return;
  const root=$('screen').querySelector('[data-club-cover]'),scope=cid,epoch=mediaEpoch,snapshot=state;
- if(!root||root.dataset.ready)return;root.dataset.ready='true';
- const alive=()=>root.isConnected&&!leaving&&cid===scope&&mediaEpoch===epoch&&state===snapshot;
- window.GasbolaOriginalEntry.cover(scope,'read').then(blob=>displayClubCover(root.querySelector('img'),blob,alive)).catch(()=>{if(alive())root.dataset.coverUnavailable='true'});
+ if(!root||root.dataset.ready)return;
+ root.dataset.ready='true';
+ const alive=()=>root.isConnected&&!leaving&&cid===scope&&mediaEpoch===epoch&&state===snapshot&&root.dataset.ready==='true';
+ window.GasbolaOriginalEntry.cover(scope,'read')
+  .then(blob=>displayClubCover(root.querySelector('img'),blob,alive))
+  .catch(()=>{if(alive())root.querySelector('.gb-cover-status').textContent='Sampul belum dapat dimuat.'});
 }
 function clubCoverEditor(){
  if(!clubCoverEditable())throw Error('FORBIDDEN');
  const scope=cid,epoch=mediaEpoch,snapshot=state;
- configPanel('Banner klub','<section><p>Banner ini privat untuk anggota klub. Gunakan gambar lebar; foto ditampilkan dengan pemotongan responsif.</p><div class="gb-club-cover"><img id="gbCoverPreview" src="'+defaultClubCover+'" alt="" decoding="async"></div><p id="gbCoverStatus" role="status">Memeriksa banner tersimpan…</p><input id="gbCoverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="actions"><button type="button" id="gbCoverUpload" disabled>Unggah banner</button><button type="button" id="gbCoverRemove" hidden>Hapus banner</button><button type="button" id="gbCoverRetry" hidden>Muat ulang</button></div></section>');
+ configPanel('Banner klub','<section><p>Banner ini privat untuk anggota klub. Gunakan gambar lebar; foto ditampilkan dengan pemotongan responsif.</p><div class="gb-club-cover"><img id="gbCoverPreview" hidden alt="" decoding="async"></div><p id="gbCoverStatus" role="status">Memeriksa banner tersimpan…</p><input id="gbCoverFile" type="file" accept="image/jpeg,image/png,image/webp" hidden><div class="actions"><button type="button" id="gbCoverUpload" disabled>Unggah banner</button><button type="button" id="gbCoverRemove" hidden>Hapus banner</button><button type="button" id="gbCoverRetry" hidden>Muat ulang</button></div></section>');
  const preview=$('gbCoverPreview'),status=$('gbCoverStatus'),file=$('gbCoverFile'),upload=$('gbCoverUpload'),remove=$('gbCoverRemove'),retry=$('gbCoverRetry');
  const alive=()=>preview.isConnected&&$('dialog').open&&!leaving&&cid===scope&&mediaEpoch===epoch&&state===snapshot&&clubCoverEditable();
  const bridge=window.GasbolaOriginalEntry;let working=false,known=false,exists=false;
  const lock=on=>{working=on;upload.disabled=on||!known;remove.disabled=on||!known;retry.disabled=on};
  async function show(blob){await displayClubCover(preview,blob,alive);if(!alive())return;known=true;exists=!!blob;status.textContent=blob?'Banner tersimpan':'Belum ada banner khusus';upload.textContent=blob?'Ganti banner':'Unggah banner';remove.hidden=!blob;retry.hidden=true;
- const header=$('screen').querySelector('[data-club-cover] img');if(header)await displayClubCover(header,blob,alive)}
+ const header=$('screen').querySelector('[data-club-cover]');if(header){header.dataset.ready='updated';await displayClubCover(header.querySelector('img'),blob,alive)}}
  async function refresh(){if(working||!alive())return;known=false;lock(true);try{await show(await bridge.cover(scope,'read'))}catch{if(alive()){status.textContent='Banner belum dapat dimuat. Coba muat ulang.';retry.hidden=false}}finally{if(alive())lock(false)}}
  retry.onclick=refresh;upload.onclick=()=>{if(alive()&&!working&&known)file.click()};
  file.onchange=async()=>{const chosen=file.files?.[0];file.value='';if(!chosen||!alive()||working||!known||exists&&!confirm('Ganti banner klub yang tersimpan?'))return;known=false;lock(true);status.textContent='Menyiapkan gambar…';try{const blob=await prepareJerseyImage(chosen);if(!alive())return;status.textContent='Menyimpan banner…';const saved=await bridge.cover(scope,'save',blob);if(!saved)throw Error('MEDIA_SAVE_NOT_VERIFIED');await show(saved)}catch{if(alive()){status.textContent='Banner belum terkonfirmasi tersimpan. Muat ulang sebelum mencoba lagi.';retry.hidden=false}}finally{if(alive())lock(false)}};
- remove.onclick=async()=>{if(!alive()||working||!known||!exists||!confirm('Hapus banner khusus dan kembali ke gambar standar?'))return;known=false;lock(true);try{await bridge.cover(scope,'remove');await show(null)}catch{if(alive()){status.textContent='Penghapusan belum terkonfirmasi. Muat ulang banner.';retry.hidden=false}}finally{if(alive())lock(false)}};
+ remove.onclick=async()=>{if(!alive()||working||!known||!exists||!confirm('Hapus banner khusus klub ini?'))return;known=false;lock(true);try{await bridge.cover(scope,'remove');await show(null)}catch{if(alive()){status.textContent='Penghapusan belum terkonfirmasi. Muat ulang banner.';retry.hidden=false}}finally{if(alive())lock(false)}};
  refresh();
 }
 

@@ -44,6 +44,9 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{con
     for(const width of [320,390,1280]){await page.setViewportSize({width,height:844});a.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1))}
     await page.setViewportSize({width:390,height:850});page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'Tarik publikasi'}).click();await panel.getByText('Privat',{exact:true}).waitFor();page.once('dialog',d=>d.accept());await panel.getByRole('button',{name:'Hapus foto'}).click();await panel.getByText('Belum ada foto yang tersedia.',{exact:true}).waitFor();a.deepEqual(await page.evaluate(()=>window.galleryCalls),['LIST','ADD','PUBLISH','WITHDRAW','DELETE']);
    }else{a.equal(await panel.locator('input[type=file]').count(),0);a.equal(await panel.getByRole('button',{name:'Simpan foto privat'}).count(),0);a.deepEqual(await page.evaluate(()=>window.galleryCalls),['LIST'])}await page.locator('#close').click()}else{a.deepEqual(await page.evaluate(()=>window.galleryCalls),[])}
+   const heroPhoto=page.locator('.gb-club-hero .gb-club-cover img');
+   a.equal(await heroPhoto.getAttribute('src'),null);
+   a.equal(await heroPhoto.isVisible(),false);
    const change=page.getByRole('button',{name:'Ubah banner',exact:true});
    a.equal(await change.count(),sample.demo||sample.role!=='OWNER'?0:1);
    if(!sample.demo&&sample.role==='OWNER'){
@@ -51,9 +54,17 @@ const root=path.resolve(__dirname,'..'),server=http.createServer((req,res)=>{con
     const bytes=await page.evaluate(()=>{const c=document.createElement('canvas');c.width=192;c.height=108;const ctx=c.getContext('2d');ctx.fillStyle='#183b28';ctx.fillRect(0,0,192,108);return c.toDataURL('image/png').split(',')[1]});
     const file=page.locator('#gbCoverFile');await file.setInputFiles({name:'cover.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});
     await page.getByText('Banner tersimpan',{exact:true}).waitFor();await page.waitForFunction(()=>document.querySelector('#gbCoverPreview')?.naturalWidth>0&&document.querySelector('#gbCoverPreview')?.alt==='Banner klub');
-    await page.locator('#close').click();await page.locator('#nav [data-tab=home]').click();await page.locator('#nav [data-tab=team]').click();await change.click();await page.getByText('Banner tersimpan',{exact:true}).waitFor();
+    await page.locator('#close').click();await heroPhoto.waitFor({state:'visible'});
+    a.ok((await heroPhoto.getAttribute('src')).startsWith('blob:'));
+    await page.locator('#nav [data-tab=home]').click();await page.locator('#nav [data-tab=team]').click();await heroPhoto.waitFor({state:'visible'});await change.click();await page.getByText('Banner tersimpan',{exact:true}).waitFor();
     page.once('dialog',dialog=>dialog.accept());await page.locator('#gbCoverFile').setInputFiles({name:'cover-replacement.png',mimeType:'image/png',buffer:Buffer.from(bytes,'base64')});await page.waitForFunction(()=>window.coverCalls.filter(op=>op==='save').length===2);await page.getByText('Banner tersimpan',{exact:true}).waitFor();
     page.once('dialog',dialog=>dialog.accept());await page.getByRole('button',{name:'Hapus banner',exact:true}).click();await page.getByText('Belum ada banner khusus',{exact:true}).waitFor();await page.locator('#close').click();
+    a.equal(await heroPhoto.isVisible(),false);a.equal(await heroPhoto.getAttribute('src'),null);
+    await page.getByText('Belum ada sampul klub',{exact:true}).waitFor();
+    await page.evaluate(()=>{const cover=window.GasbolaOriginalEntry.cover;window.GasbolaOriginalEntry.cover=(club,op,blob)=>op==='read'?Promise.reject(Error('UNAVAILABLE')):cover(club,op,blob)});
+    await page.locator('#nav [data-tab=home]').click();await page.locator('#nav [data-tab=team]').click();
+    await page.getByText('Sampul belum dapat dimuat.',{exact:true}).waitFor();
+    a.equal(await heroPhoto.isVisible(),false);
     a.deepEqual(await page.evaluate(()=>window.coverCalls.filter(op=>op!=='read')),['save','save','remove']);
    }else if(sample.demo){a.equal(await page.locator('[data-club-cover]').count(),0);a.equal(await page.evaluate(()=>window.coverCalls.length),0)}else{a.equal(await page.locator('[data-club-cover]').count(),1);await page.waitForFunction(()=>window.coverCalls.includes('read'));a.ok(await page.evaluate(()=>window.coverCalls.every(op=>op==='read')))}
    a.equal(await page.evaluate(()=>window.parityWrites.length),0);a.equal(gas,0);a.deepEqual(errors,[]);await page.close();continue;
