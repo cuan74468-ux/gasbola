@@ -233,6 +233,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!input||typeof input!=='object')throw Error('INVALID_INPUT');
   if(input.op==='write'&&input.action==='PUBLISH'&&config.originalPlatformPublicContentCandidate!==true)throw Error('PUBLICATION_DISABLED');
   if(input.op==='editClub'&&config.originalPlatformClubEditCandidate!==true)throw Error('FORBIDDEN');
+  if(['clubPreflight','transitionClub'].includes(input.op)&&config.originalPlatformClubLifecycleCandidate!==true)throw Error('FORBIDDEN');
   return guarded(async user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
    if(!platformContract)throw Error('PLATFORM_CONTRACT_UNAVAILABLE');
