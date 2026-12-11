@@ -18,6 +18,8 @@ for f in supabase/migrations/*.sql; do
   if [[ "$f" == "supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261210134645_gasbola_canonical_suspension_recovery_scope.sql" ]]; then continue; fi
+  # The fenced recovery step replays the STEP-18 bundle after its prerequisites.
+  if [[ "$f" == "supabase/migrations/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" ]]; then continue; fi
   # Direct-RPC regressions run before the journal revokes their execute grants.

@@ -143,6 +143,58 @@ run_sql < "$suspension/verify.sql"
 # Exercise the consolidated lifecycle in the same CI database with existing build-first actors.
 run_sql < supabase/migrations/20261209000353_gasbola_canonical_build_first.sql
 run_sql < supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql
+# Both historical bootstraps defer STEP-18 until the recovery journal and assets exist.
+lifecycle_admin_dependencies=(
+ supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql
+ supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
+ supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
+)
+lifecycle_asset_dependencies=(
+ supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
+ supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
+ supabase/migrations/20261208110201_canonical_creative_projects.sql
+ supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
+ supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql
+ supabase/candidates/canonical-squad-logos/apply.sql
+)
+lifecycle_media_bucket="INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES ('gasbola-media','gasbola-media',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT (id) DO NOTHING;"
+# Run the mirrored install and emergency rollback in one disposable transaction on
+# this same CI database. Keep every statement except the top-level batch delimiters.
+transaction_body() {
+ local sql_file="$1"
+ test "$(grep -icx 'BEGIN;' "$sql_file")" = 1
+ test "$(grep -icx 'COMMIT;' "$sql_file")" = 1
+ sed -e '/^BEGIN;$/Id' -e '/^COMMIT;$/Id' "$sql_file"
+}
+{
+ echo 'BEGIN;'
+ printf '%s\n' "$lifecycle_media_bucket"
+ for sql_file in "${lifecycle_admin_dependencies[@]}" "${lifecycle_asset_dependencies[@]}"; do
+  transaction_body "$sql_file"
+ done
+ cat <<'SQL'
+CREATE TEMP VIEW step18_functions AS
+ SELECT md5(string_agg(to_jsonb(p)::text, '|' ORDER BY p.oid)) AS fingerprint
+ FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
+ WHERE n.nspname IN ('public','gasbola_private');
+CREATE TEMP TABLE step18_before AS SELECT fingerprint FROM step18_functions;
+SQL
+ transaction_body "supabase/migrations/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off.sql"
+ transaction_body "supabase/rollback/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off_rollback.sql"
+ cat <<'SQL'
+DO $verify$
+BEGIN
+ IF (SELECT fingerprint FROM step18_before) IS DISTINCT FROM (SELECT fingerprint FROM step18_functions)
+    OR to_regclass('gasbola_private.club_gallery_assets') IS NOT NULL
+    OR EXISTS (SELECT FROM pg_trigger WHERE NOT tgisinternal AND (tgname LIKE 'aa_lifecycle_%' OR tgname='zz_gallery_withdraw'))
+    OR EXISTS (SELECT FROM pg_policies WHERE schemaname='storage' AND policyname LIKE 'gasbola_lifecycle_%')
+ THEN RAISE EXCEPTION 'STEP18_BUNDLE_ROLLBACK_MISMATCH';
+ END IF;
+END $verify$;
+ROLLBACK;
+SQL
+} | run_sql
+echo 'STEP18_MIGRATION_AND_ROLLBACK_REPLAY_PASS'
 recovery_acl="$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")"
 run_sql < "$lifecycle/recovery-lock-apply.sql"
 [[ "$(run_sql -At -c "SELECT string_agg(proname||':'||coalesce(proacl::text,''),',' ORDER BY proname) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('matchday_recovery_reserve','matchday_recovery_execute')")" == "$recovery_acl" ]]
@@ -171,9 +223,7 @@ test "$(grep -cx 'ROLLBACK;' supabase/candidates/canonical-build-first/test.sql)
 # Replay exact existing console/admin/edit contracts inside the same build-first rollback transaction,
 # solely to test the audit projection of the real transition receipts. No schema persists.
 audit_setup_paths=(
- supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql
- supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql
- supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql
+ "${lifecycle_admin_dependencies[@]}"
  "$lifecycle/audit-apply.sql"
 )
 for sql_file in "${audit_setup_paths[@]}"; do
@@ -186,14 +236,9 @@ done
   sed -e '/^BEGIN;$/d' -e '/^COMMIT;$/d' "$sql_file"
  done
  # Cumulative check in the SAME existing fixture transaction; no new database/actors.
- printf "%s\n" "INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES ('gasbola-media','gasbola-media',false,5242880,ARRAY['image/jpeg','image/png','image/webp']) ON CONFLICT (id) DO NOTHING;"
+ printf '%s\n' "$lifecycle_media_bucket"
  cumulative_paths=(
-  supabase/migrations/20261207093623_gasbola_canonical_identity_media.sql
-  supabase/migrations/20261207105150_gasbola_canonical_business_draft.sql
-  supabase/migrations/20261208110201_canonical_creative_projects.sql
-  supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql
-  supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql
-  supabase/candidates/canonical-squad-logos/apply.sql
+  "${lifecycle_asset_dependencies[@]}"
   "$lifecycle/history-discovery-apply.sql"
   "$lifecycle/write-fence-assets-apply.sql"
   "$lifecycle/media-write-fence-apply.sql"
