@@ -284,12 +284,17 @@ cmp "$creative/rollback.sql" supabase/rollback/20261208110201_canonical_creative
 run_sql < supabase/migrations/20261208110201_canonical_creative_projects.sql
 asset_group creative "$lifecycle/write-fence-assets-apply.sql"
 asset_test "$creative/test.sql" gasbola_private.creative_projects 39900000-0000-4000-8000-000000000001
+creative_actor_acl="$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.creative_actor(uuid,boolean)'::regprocedure")"
+run_sql < "$lifecycle/creative-storage-gate-apply.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.creative_actor(uuid,boolean)'::regprocedure")" == "$creative_actor_acl" ]]
 run_sql < "$lifecycle/creative-asset-fence-apply.sql"
 test "$(grep -cx 'ROLLBACK;' "$creative/test.sql")" = 1
 awk -v assertions="$lifecycle/creative-asset-existing-assertions.sql" '/^ROLLBACK;$/ {while ((getline line < assertions)>0) print line; close(assertions)} {print}' "$creative/test.sql" | run_sql
 run_sql -At -c "SELECT NOT has_function_privilege('anon','gasbola_private.lifecycle_creative_asset_fence()','EXECUTE') AND NOT has_function_privilege('authenticated','gasbola_private.lifecycle_creative_asset_fence()','EXECUTE') AND NOT has_function_privilege('service_role','gasbola_private.lifecycle_creative_asset_fence()','EXECUTE')" | grep -qx t
 run_sql < "$lifecycle/creative-asset-fence-rollback.sql"
 run_sql -At -c "SELECT to_regprocedure('gasbola_private.lifecycle_creative_asset_fence()') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname='aa_lifecycle_creative_asset_fence')" | grep -qx t
+run_sql < "$lifecycle/creative-storage-gate-rollback.sql"
+[[ "$(run_sql -At -c "SELECT coalesce(proacl::text,'') FROM pg_proc WHERE oid='gasbola_private.creative_actor(uuid,boolean)'::regprocedure")" == "$creative_actor_acl" ]]
 bash "$creative/concurrency-ci.sh" "$container" "$db"
 asset_group creative "$lifecycle/write-fence-assets-rollback.sql"
 # Replay the installed combined migration exactly once, in production order.

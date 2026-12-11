@@ -1,5 +1,8 @@
 -- Append to existing Creative Studio quota regression before its final ROLLBACK.
 -- Existing club project 2 and personal project 1 have reserved assets.
+DO $test$ BEGIN
+ IF NOT EXISTS(SELECT 1 FROM pg_locks WHERE locktype='advisory' AND pid=pg_backend_pid() AND classid=20261210 AND objid=1801 AND objsubid=2 AND mode='ShareLock' AND granted) THEN RAISE EXCEPTION 'CREATIVE_SHARED_GATE_NOT_HELD'; END IF;
+END $test$;
 ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
 ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK(status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
 UPDATE public.clubs SET status='SUSPENDED',admission_mode='CLOSED',public_showcase=false WHERE id='39900000-0000-4000-8000-000000000001';
