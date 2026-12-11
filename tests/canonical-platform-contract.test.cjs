@@ -42,3 +42,14 @@ test('club lifecycle preflight and receipt validate identity, revision, obligati
  for(const bad of [{action:'DELETE'},{reason:' '},{clubId:'bad'},{request:'bad'},{revision:-1}])a.throws(()=>P.request({...change,...bad}),/INVALID_INPUT/);
  const reactivate={...change,action:'REACTIVATE'},reReceipt={...receipt,action:'REACTIVATE',status:'APPROVED',previous:{status:'SUSPENDED',revision:3},invitesRevoked:0};a.equal(P.response(reactivate,reReceipt,user),reReceipt);a.equal(P.clubLifecycleAvailable({id,revision:3,status:'SUSPENDED'}),true);a.equal(P.clubLifecycleAvailable({id,revision:3,status:'ARCHIVED'}),false);let n=0;const next=()=>String(++n),first=P.clubLifecycleIntent(change,null,next);a.equal(P.clubLifecycleIntent(change,first,next),first);a.notEqual(P.clubLifecycleIntent(reactivate,first,next).request,first.request);
 });
+
+test('suspended history is read-only and rejects other actors, invalid pages and mismatched scopes',()=>{
+ const list={op:'list',offset:0},row={id,name:'Klub',sport:'FOOTBALL',status:'SUSPENDED',revision:1,role:'OWNER'},base={userId:user,readOnly:true,total:1,limit:20,offset:0};
+ const result={...base,contract:'GASBOLA_SUSPENDED_CLUB_LIST_V1',rows:[row]};
+ a.deepEqual(P.historyRequest(list),{name:'list_my_suspended_clubs',args:{p_limit:20,p_offset:0}});a.equal(P.historyResponse(list,result,user),result);
+ for(const bad of [{userId:'other'},{readOnly:false},{rows:[{...row,status:'APPROVED'}]},{offset:20},{rows:[row,row]}])a.throws(()=>P.historyResponse(list,{...result,...bad},user),/INVALID_RESPONSE/);
+ const input={op:'history',clubId:id,section:'fixtures',offset:0},history={...base,contract:'GASBOLA_SUSPENDED_CLUB_HISTORY_V1',clubId:id,name:'Klub',status:'SUSPENDED',revision:1,role:'OWNER',financeScope:'CLUB',section:'fixtures',rows:[{id:request,starts_at:'2026-12-01T00:00:00Z',finalized_at:'2026-12-01T01:00:00Z',home_score:2,away_score:1}]};
+ a.deepEqual(P.historyRequest(input),{name:'get_suspended_club_history',args:{p_club:id,p_section:'fixtures',p_limit:20,p_offset:0}});a.equal(P.historyResponse(input,history,user),history);
+ for(const bad of [{clubId:request},{section:'dues'},{role:'MEMBER'},{status:'APPROVED'},{userId:'other'},{rows:[{...history.rows[0],home_score:-1}]}])a.throws(()=>P.historyResponse(input,{...history,...bad},user),/INVALID_RESPONSE/);
+ for(const bad of [{offset:-1},{op:'write'},{clubId:'bad'},{section:'private'}])a.throws(()=>P.historyRequest({...input,...bad}),/INVALID_INPUT/);
+});
