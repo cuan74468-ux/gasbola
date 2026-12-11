@@ -42,6 +42,7 @@ const cfg={
   "originalCreativeProjectsCandidate": true,
   "originalPlatformConsoleCandidate": true,
   "originalPlatformClubEditCandidate": false,
+  "originalPlatformClubLifecycleCandidate": false,
   "originalPlatformPublicContentCandidate": false,
   "originalAIDefaultSetupCandidate": true
 };
