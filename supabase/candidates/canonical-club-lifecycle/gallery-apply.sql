@@ -22,7 +22,7 @@ BEGIN
  RETURN NEW;
 END $body$;
 CREATE TRIGGER zz_gallery_withdraw BEFORE UPDATE ON public.clubs FOR EACH ROW EXECUTE FUNCTION gasbola_private.gallery_withdraw();
-CREATE FUNCTION gasbola_private.club_gallery(p_club uuid,p_op text,p_id uuid,p_revision integer,p_caption text,p_jpeg text) RETURNS jsonb
+CREATE FUNCTION gasbola_private.club_gallery_core(p_club uuid,p_op text,p_id uuid,p_revision integer,p_caption text,p_jpeg text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
 DECLARE a uuid:=gasbola_private.workspace_read_actor(); c public.clubs%ROWTYPE; m public.club_memberships%ROWTYPE; r gasbola_private.club_gallery_assets%ROWTYPE; b bytea; rows jsonb;
 BEGIN
@@ -71,6 +71,32 @@ BEGIN
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',g.id,'revision',g.revision,'caption',g.caption,'jpeg',replace(encode(g.jpeg,'base64'),chr(10),''),'published',g.published) ORDER BY g.created_at DESC,g.id),'[]') INTO rows FROM gasbola_private.club_gallery_assets g WHERE g.club_id=p_club AND (m.role='OWNER' OR (g.published AND c.public_showcase));
  RETURN jsonb_build_object('contract','GASBOLA_CLUB_GALLERY_V1','clubId',p_club,'owner',m.role='OWNER','showcase',c.public_showcase,'rows',rows);
 END $body$;
+-- Only a server-validated upload may call ADD. No authenticated grant on the core.
+REVOKE ALL ON FUNCTION gasbola_private.club_gallery_core(uuid,text,uuid,integer,text,text) FROM PUBLIC,anon,authenticated,service_role;
+CREATE FUNCTION gasbola_private.club_gallery(p_club uuid,p_op text,p_id uuid,p_revision integer,p_caption text,p_jpeg text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
+BEGIN
+ IF p_op='ADD' THEN RAISE EXCEPTION 'VALIDATED_UPLOAD_REQUIRED' USING ERRCODE='42501'; END IF;
+ RETURN gasbola_private.club_gallery_core(p_club,p_op,p_id,p_revision,p_caption,p_jpeg);
+END $body$;
+-- The Edge Function verifies the bearer with Supabase Auth and passes its session
+-- (never caller-supplied actor/session fields). Recheck live session, demo, club and owner in DB.
+-- Session claims are transaction-local and restored; no user can invoke this worker.
+CREATE FUNCTION public.store_validated_club_gallery(p_actor uuid,p_session uuid,p_club uuid,p_id uuid,p_caption text,p_jpeg text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
+DECLARE old_claims text:=current_setting('request.jwt.claims',true); old_sub text:=current_setting('request.jwt.claim.sub',true); result jsonb;
+BEGIN
+ IF current_setting('role',true) IS DISTINCT FROM 'service_role' OR p_actor IS NULL OR p_session IS NULL OR NOT EXISTS(
+  SELECT 1 FROM auth.sessions s JOIN auth.users u ON u.id=s.user_id WHERE s.id=p_session AND s.user_id=p_actor AND NOT coalesce(u.is_anonymous,false) AND (s.not_after IS NULL OR s.not_after>statement_timestamp())
+ ) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ PERFORM set_config('request.jwt.claims',jsonb_build_object('sub',p_actor,'session_id',p_session,'is_anonymous',false)::text,true);
+ PERFORM set_config('request.jwt.claim.sub',p_actor::text,true);
+ result:=gasbola_private.club_gallery_core(p_club,'ADD',p_id,0,p_caption,p_jpeg);
+ PERFORM set_config('request.jwt.claims',coalesce(old_claims,''),true);
+ PERFORM set_config('request.jwt.claim.sub',coalesce(old_sub,''),true);
+ RETURN result;
+END $body$;
+REVOKE ALL ON FUNCTION public.store_validated_club_gallery(uuid,uuid,uuid,uuid,text,text) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION public.club_gallery(p_club uuid,p_op text,p_id uuid,p_revision integer,p_caption text,p_jpeg text) RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path='' AS $body$ SELECT gasbola_private.club_gallery(p_club,p_op,p_id,p_revision,p_caption,p_jpeg) $body$;
 CREATE FUNCTION gasbola_private.public_club_gallery(p_club uuid) RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $body$
  SELECT coalesce(jsonb_agg(jsonb_build_object('id',g.id,'caption',g.caption,'jpeg',replace(encode(g.jpeg,'base64'),chr(10),'')) ORDER BY g.created_at DESC,g.id),'[]') FROM gasbola_private.club_gallery_assets g JOIN public.clubs c ON c.id=g.club_id WHERE g.club_id=p_club AND c.workspace_kind='REGULAR' AND c.status='APPROVED' AND c.public_showcase AND g.published

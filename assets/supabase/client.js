@@ -444,6 +444,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(op!=='ADD'&&(input.caption!=null||input.jpeg!=null)||op==='LIST'&&(input.id!=null||input.revision!=null)||!['LIST','ADD'].includes(op)&&input.revision<1)throw Error('INVALID_INPUT');
   const d=await guarded(user=>{
    if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   if(op==='ADD')return client.functions.invoke('club-gallery-upload',{body:{clubId:club,id:input.id,caption:input.caption,jpeg:input.jpeg}});
    return client.rpc('club_gallery',{p_club:club,p_op:op,p_id:input.id??null,p_revision:input.revision??null,p_caption:input.caption??null,p_jpeg:input.jpeg??null});
   });
   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');

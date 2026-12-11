@@ -4,6 +4,7 @@ ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PE
 GRANT EXECUTE ON FUNCTION public.transition_platform_club(uuid,uuid,bigint,text,text),gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text),public.get_suspended_club_history(uuid,text,integer,integer),gasbola_private.suspended_club_history(uuid,text,integer,integer),public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.get_public_club_profile(uuid) TO anon,authenticated;
 GRANT EXECUTE ON FUNCTION gasbola_private.club_gallery(uuid,text,uuid,integer,text,text),public.club_gallery(uuid,text,uuid,integer,text,text),gasbola_private.public_club_gallery(uuid),public.public_club_gallery(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION public.store_validated_club_gallery(uuid,uuid,uuid,uuid,text,text) TO service_role;
 -- Exercise the defense-in-depth trigger even for SQL running with table privileges.
 CREATE FUNCTION pg_temp.assert_suspended_fence(c uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
 BEGIN
@@ -63,7 +64,15 @@ BEGIN
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev-1,'SUSPEND','Stale request'); RAISE EXCEPTION 'STALE_TRANSITION_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  -- Existing owner adds a private thumbnail, then explicitly publishes it.
  PERFORM pg_temp.actor(o);
- r:=public.club_gallery(c,'ADD',c,0,'Klub',encode(decode('ffd8'||repeat('ab',20)||'ffd9','hex'),'base64'));
+ -- Real 8x8 JPEG fixture. Raw client ADD must never bypass the decoder worker.
+ BEGIN PERFORM public.club_gallery(c,'ADD',c,0,'Klub','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcgDJb/9k='); RAISE EXCEPTION 'UNVALIDATED_GALLERY_ADD'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM IS DISTINCT FROM 'VALIDATED_UPLOAD_REQUIRED' THEN RAISE; END IF; END;
+ IF EXISTS(SELECT 1 FROM pg_catalog.pg_proc p JOIN pg_catalog.pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname,p.proname) IN (('gasbola_private','club_gallery_core'),('public','store_validated_club_gallery')) AND has_function_privilege('authenticated',p.oid,'EXECUTE')) THEN RAISE EXCEPTION 'GALLERY_WORKER_ACL'; END IF;
+ EXECUTE 'SET LOCAL ROLE service_role';
+ BEGIN PERFORM public.store_validated_club_gallery(o,gen_random_uuid(),c,c,'Klub','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcgDJb/9k='); RAISE EXCEPTION 'GALLERY_INVALID_WORKER_SESSION'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.store_validated_club_gallery(m,md5('onboard-ci:'||m::text)::uuid,c,c,'Klub','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcgDJb/9k='); RAISE EXCEPTION 'GALLERY_MEMBER_WORKER_WRITE'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ r:=public.store_validated_club_gallery(o,md5('onboard-ci:'||o::text)::uuid,c,c,'Klub','/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAgGBgcGBQgHBwcJCQgKDBQNDAsLDBkSEw8UHRofHh0aHBwgJC4nICIsIxwcKDcpLDAxNDQ0Hyc5PTgyPC4zNDL/2wBDAQkJCQwLDBgNDRgyIRwhMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjIyMjL/wAARCAAIAAgDASIAAhEBAxEB/8QAFQABAQAAAAAAAAAAAAAAAAAAAAf/xAAUEAEAAAAAAAAAAAAAAAAAAAAA/8QAFQEBAQAAAAAAAAAAAAAAAAAABAX/xAAUEQEAAAAAAAAAAAAAAAAAAAAA/9oADAMBAAIRAxEAPwCcgDJb/9k=');
+ EXECUTE 'SET LOCAL ROLE authenticated';
+ PERFORM pg_temp.actor(o);
  IF r->'rows'->0->>'published' IS DISTINCT FROM 'false' OR jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'GALLERY_PRIVATE_DEFAULT'; END IF;
  PERFORM pg_temp.actor(m);
  IF jsonb_array_length(public.club_gallery(c,'LIST',NULL,NULL,NULL,NULL)->'rows')<>0 THEN RAISE EXCEPTION 'GALLERY_DRAFT_LEAK'; END IF;

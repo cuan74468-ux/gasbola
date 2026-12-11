@@ -13,6 +13,7 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/check-syntax.cjs
+      - run: npm ci --prefix tests/gallery-codec-deps --ignore-scripts --no-audit --no-fund
       - run: node --test tests/*.test.cjs
       - run: npm install --no-save --no-package-lock playwright
       - id: browser_setup
