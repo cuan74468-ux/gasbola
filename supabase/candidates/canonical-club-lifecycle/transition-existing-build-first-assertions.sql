@@ -2,6 +2,7 @@
 ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
 ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
 GRANT EXECUTE ON FUNCTION public.transition_platform_club(uuid,uuid,bigint,text,text),gasbola_private.transition_platform_club(uuid,uuid,bigint,text,text),public.get_suspended_club_history(uuid,text,integer,integer),gasbola_private.suspended_club_history(uuid,text,integer,integer),public.get_platform_club_suspension_preflight(uuid),gasbola_private.platform_club_suspension_preflight(uuid) TO authenticated;
+GRANT EXECUTE ON FUNCTION gasbola_private.club_gallery(uuid,text,uuid,integer,text,text),public.club_gallery(uuid,text,uuid,integer,text,text),gasbola_private.public_club_gallery(uuid),public.public_club_gallery(uuid) TO authenticated;
 -- Exercise the defense-in-depth trigger even for SQL running with table privileges.
 CREATE FUNCTION pg_temp.assert_suspended_fence(c uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $body$
 BEGIN
@@ -59,6 +60,17 @@ BEGIN
  SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
  PERFORM pg_temp.actor(adm);
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev-1,'SUSPEND','Stale request'); RAISE EXCEPTION 'STALE_TRANSITION_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ -- Existing owner adds a private thumbnail, then explicitly publishes it.
+ PERFORM pg_temp.actor(o);
+ r:=public.club_gallery(c,'ADD',c,0,'Klub',encode(decode('ffd8'||repeat('ab',20)||'ffd9','hex'),'base64'));
+ IF r->'rows'->0->>'published' IS DISTINCT FROM 'false' OR jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'GALLERY_PRIVATE_DEFAULT'; END IF;
+ PERFORM pg_temp.actor(m);
+ IF jsonb_array_length(public.club_gallery(c,'LIST',NULL,NULL,NULL,NULL)->'rows')<>0 THEN RAISE EXCEPTION 'GALLERY_DRAFT_LEAK'; END IF;
+ BEGIN PERFORM public.club_gallery(c,'PUBLISH',c,1,NULL,NULL); RAISE EXCEPTION 'MEMBER_GALLERY_PUBLISH'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM pg_temp.actor(o);
+ r:=public.club_gallery(c,'PUBLISH',c,1,NULL,NULL);
+ IF jsonb_array_length(public.public_club_gallery(c))<>1 THEN RAISE EXCEPTION 'GALLERY_PUBLISH_FAILED'; END IF;
+ PERFORM pg_temp.actor(adm);
  -- Existing build-first owner explicitly opted into discovery before suspension.
  IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'PRE_SUSPEND_SHOWCASE_MISSING'; END IF;
  receipt:=public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review');
@@ -67,6 +79,7 @@ BEGIN
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Changed reason'); RAISE EXCEPTION 'REPLAY_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPENDED_COUNT_MISSING'; END IF;
  PERFORM pg_temp.assert_suspended_fence(c);
+ IF jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'SUSPENDED_GALLERY_LEAK'; END IF;
  IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'SUSPENDED_CLUB_DISCOVERABLE'; END IF;
  PERFORM pg_temp.actor(m);
  r:=public.get_suspended_club_history(c,'overview',20,0);
@@ -102,6 +115,16 @@ BEGIN
  PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','New explicit showcase consent'));
  PERFORM pg_temp.actor(adm);
  IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c AND admission_mode='CLOSED') THEN RAISE EXCEPTION 'EXPLICIT_CONSENT_NOT_EFFECTIVE'; END IF;
+ IF jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'OLD_GALLERY_CONSENT_RESTORED'; END IF;
+ PERFORM pg_temp.actor(o);
+ r:=public.club_gallery(c,'LIST',NULL,NULL,NULL,NULL);
+ IF r->'rows'->0->>'revision' IS DISTINCT FROM '3' OR r->'rows'->0->>'published' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'GALLERY_HISTORY_LOST'; END IF;
+ r:=public.club_gallery(c,'PUBLISH',c,3,NULL,NULL);
+ IF jsonb_array_length(public.public_club_gallery(c))<>1 THEN RAISE EXCEPTION 'GALLERY_RECONSENT_FAILED'; END IF;
+ r:=public.club_gallery(c,'WITHDRAW',c,4,NULL,NULL);
+ IF jsonb_array_length(public.public_club_gallery(c))<>0 THEN RAISE EXCEPTION 'GALLERY_WITHDRAW_FAILED'; END IF;
+ r:=public.club_gallery(c,'DELETE',c,5,NULL,NULL);
+ IF jsonb_array_length(r->'rows')<>0 THEN RAISE EXCEPTION 'GALLERY_DELETE_FAILED'; END IF;
 END $test$;
 RESET ROLE;
 DO $test$ BEGIN

@@ -149,6 +149,7 @@ run_sql < "$lifecycle/recovery-lock-apply.sql"
 run_sql < "$lifecycle/history-apply.sql"
 run_sql < "$lifecycle/transition-core.sql"
 run_sql < "$lifecycle/write-fence-core-apply.sql"
+run_sql < "$lifecycle/gallery-apply.sql"
 # Two real sessions, no additional accounts, rows or database. Assert lock conflict and release.
 lifecycle_lock_check() {
  local mode="$1" held_sql="$2" probe_sql="$3" pid ready=0
@@ -189,6 +190,9 @@ done
 } | run_sql
 run_sql -At -c "SELECT to_regprocedure('public.get_platform_control(text,integer,integer)') IS NULL AND to_regclass('gasbola_private.platform_content_drafts') IS NULL" | grep -qx t
 run_sql -At -c "SELECT count(*)=2 AND bool_and(NOT has_function_privilege('anon',p.oid,'EXECUTE') AND NOT has_function_privilege('authenticated',p.oid,'EXECUTE') AND NOT has_function_privilege('service_role',p.oid,'EXECUTE') AND NOT EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE')) FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE n.nspname='gasbola_private' AND p.proname IN ('lifecycle_club_row_fence','lifecycle_club_root_fence')" | grep -qx t
+run_sql -At -c "SELECT NOT has_function_privilege('authenticated','public.club_gallery(uuid,text,uuid,integer,text,text)','EXECUTE') AND NOT has_function_privilege('anon','public.public_club_gallery(uuid)','EXECUTE')" | grep -qx t
+run_sql < "$lifecycle/gallery-rollback.sql"
+run_sql -At -c "SELECT to_regclass('gasbola_private.club_gallery_assets') IS NULL AND to_regprocedure('public.club_gallery(uuid,text,uuid,integer,text,text)') IS NULL" | grep -qx t
 run_sql < "$lifecycle/write-fence-core-rollback.sql"
 run_sql -At -c "SELECT NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname IN ('aa_lifecycle_write_fence','aa_lifecycle_root_fence')) AND to_regprocedure('gasbola_private.lifecycle_club_row_fence()') IS NULL AND to_regprocedure('gasbola_private.lifecycle_club_root_fence()') IS NULL" | grep -qx t
 # Reuse the exact row-fence function for the existing staged asset-module tests.

@@ -433,6 +433,17 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  }
  function validBusinessDraft(x){return !!x&&Object.keys(x).sort().join(',')==='offers,payment'&&['UNDECIDED','DANA','EXISTING_QRIS','TRANSFER'].includes(x.payment)&&Array.isArray(x.offers)&&x.offers.length<=8&&new Set(x.offers.map(o=>o?.category)).size===x.offers.length&&x.offers.every(o=>o&&Object.keys(o).sort().join(',')==='category,price,title'&&['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','SPONSOR','MERCHANDISE','ACADEMY','VENUE'].includes(o.category)&&typeof o.title==='string'&&o.title.trim().length>=2&&o.title.length<=80&&Number.isSafeInteger(o.price)&&o.price>=0&&o.price<=10000000)}
  function validateBusinessDraft(row,club){if(!row||row.contract!=='GASBOLA_BUSINESS_DRAFT_V1'||row.clubId!==club||row.paymentEnabled!==false||!revision(row.revision)||!validBusinessDraft(row.draft))throw Error('INVALID_BUSINESS_DRAFT');return {clubId:club,revision:row.revision,draft:{payment:row.draft.payment,offers:row.draft.offers.map(o=>({category:o.category,title:o.title,price:o.price}))}}}
+ async function clubGallery(input){
+  const scope=originalScope,club=input?.clubId,op=input?.op;
+  if(!identityOnly||config.originalClubGalleryCandidate!==true||!scope||scope.demo||!uuid(club)||!scope.rows.clubs.some(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&(op==='LIST'||c.role==='OWNER'&&config.originalWriteCandidate===true)))throw Error('FORBIDDEN');
+  if(!['LIST','ADD','PUBLISH','WITHDRAW','DELETE'].includes(op)||op!=='LIST'&&(!uuid(input.id)||!Number.isSafeInteger(input.revision)||input.revision<0))throw Error('INVALID_INPUT');
+  return guarded(async user=>{
+   if(originalScope!==scope||scope.userId!==user.id)throw Error('WORKSPACE_CHANGED');
+   const d=unwrap(await client.rpc('club_gallery',{p_club:club,p_op:op,p_id:input.id??null,p_revision:input.revision??null,p_caption:input.caption??null,p_jpeg:input.jpeg??null}));
+   if(originalScope!==scope||d?.contract!=='GASBOLA_CLUB_GALLERY_V1'||d.clubId!==club||typeof d.owner!=='boolean'||typeof d.showcase!=='boolean'||!Array.isArray(d.rows)||d.rows.length>12||d.rows.some(x=>!uuid(x.id)||!Number.isSafeInteger(x.revision)||x.revision<1||typeof x.caption!=='string'||x.caption.length>160||typeof x.published!=='boolean'||typeof x.jpeg!=='string'||x.jpeg.length>133336||!/^[A-Za-z0-9+/]+={0,2}$/.test(x.jpeg)))throw Error('INVALID_GALLERY_RESPONSE');
+   return d;
+  });
+ }
  async function creativeProject(input){
   const scope=originalScope,club=input?.clubId??null,op=input?.op,project=input?.id??null,asset=input?.assetId??null;
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCreativeProjectsCandidate!==true||!scope||scope.demo)throw Error('FORBIDDEN');
@@ -1098,7 +1109,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,creativeProject,suspendedHistory,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,clubGallery,creativeProject,suspendedHistory,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });
