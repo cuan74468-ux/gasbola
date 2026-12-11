@@ -61,8 +61,9 @@ const fixtures=[
  {name:'agenda_close_reopen',expect:['set_agenda_state']},
  {name:'external_match_results',expect:['record_club_external_match']}
 ];
+const historyOnly=process.argv.includes('--suspended-external-history');
 const covered=new Set();
-for(const f of fixtures){
+for(const f of fixtures.filter(f=>!historyOnly||f.name==='external_match_results')){
  const src=fs.readFileSync('supabase/tests/'+f.name+'.sql','utf8');
  const at=src.indexOf('set local role authenticated;');assert.ok(at>0,f.name+' missing role boundary');
  const seed=src.slice(0,at);
@@ -78,9 +79,12 @@ for(const f of fixtures){
  const expected=f.expect.map(quote).join(',');
  process.stdout.write(seed+helper+
  "INSERT INTO auth.sessions(id,user_id,not_after) SELECT md5('journal-ci-session:'||id::text)::uuid,id,now()+interval '1 hour' FROM auth.users;\n"+
- body+"\nRESET ROLE;\nDO $body$ DECLARE rpc text; BEGIN FOREACH rpc IN ARRAY ARRAY["+expected+"] LOOP IF NOT EXISTS(SELECT 1 FROM gasbola_private.matchday_recovery_journal WHERE rpc_name=rpc AND status='COMMITTED') THEN RAISE EXCEPTION 'MISSING_COMMITTED_ROUTE %',rpc; END IF; END LOOP; END $body$;\nSELECT "+quote('JOURNAL_POSITIVE_PASS '+f.name)+" AS result;\nROLLBACK;\n");
+ body+"\nRESET ROLE;\nDO $body$ DECLARE rpc text; BEGIN FOREACH rpc IN ARRAY ARRAY["+expected+"] LOOP IF NOT EXISTS(SELECT 1 FROM gasbola_private.matchday_recovery_journal WHERE rpc_name=rpc AND status='COMMITTED') THEN RAISE EXCEPTION 'MISSING_COMMITTED_ROUTE %',rpc; END IF; END LOOP; END $body$;\nSELECT "+quote('JOURNAL_POSITIVE_PASS '+f.name)+" AS result;\n"+(historyOnly?fs.readFileSync('supabase/candidates/canonical-club-lifecycle/history-existing-external-assertions.sql','utf8')+"\n":"")+"ROLLBACK;\n");
 }
 const already=['save_my_profile','manage_club_manual_roster','set_agenda_attendance'];
-assert.deepEqual([...new Set([...covered,...already])].sort(),[...routes].sort(),'existing RPC positive coverage inventory');
-process.stdout.write("SELECT 'JOURNAL_EXISTING_RPC_POSITIVE_COVERAGE_21_PASS' AS result;\n");
+if(historyOnly)assert.deepEqual([...covered],['record_club_external_match']);
+else {
+ assert.deepEqual([...new Set([...covered,...already])].sort(),[...routes].sort(),'existing RPC positive coverage inventory');
+ process.stdout.write("SELECT 'JOURNAL_EXISTING_RPC_POSITIVE_COVERAGE_21_PASS' AS result;\n");
+}
 })();
