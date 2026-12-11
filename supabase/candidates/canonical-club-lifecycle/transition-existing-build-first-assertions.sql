@@ -59,12 +59,15 @@ BEGIN
  SELECT cl.revision INTO rev FROM public.clubs cl WHERE cl.id=c;
  PERFORM pg_temp.actor(adm);
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev-1,'SUSPEND','Stale request'); RAISE EXCEPTION 'STALE_TRANSITION_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ -- Existing build-first owner explicitly opted into discovery before suspension.
+ IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'PRE_SUSPEND_SHOWCASE_MISSING'; END IF;
  receipt:=public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review');
  IF receipt->>'status' IS DISTINCT FROM 'SUSPENDED' OR receipt->>'revision' IS DISTINCT FROM (rev+1)::text OR receipt->>'publicShowcase' IS DISTINCT FROM 'false' OR receipt->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR receipt->>'invitesRevoked' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPEND_RECEIPT: %',receipt; END IF;
  IF public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Verified review') IS DISTINCT FROM receipt THEN RAISE EXCEPTION 'TRANSITION_REPLAY'; END IF;
  BEGIN PERFORM public.transition_platform_club(c,suspend_req,rev,'SUSPEND','Changed reason'); RAISE EXCEPTION 'REPLAY_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'SUSPENDED_COUNT_MISSING'; END IF;
  PERFORM pg_temp.assert_suspended_fence(c);
+ IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'SUSPENDED_CLUB_DISCOVERABLE'; END IF;
  PERFORM pg_temp.actor(m);
  r:=public.get_suspended_club_history(c,'overview',20,0);
  IF r->>'status' IS DISTINCT FROM 'SUSPENDED' OR r->>'readOnly' IS DISTINCT FROM 'true' OR r->>'role' IS DISTINCT FROM 'MATCH_ADMIN' OR gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'SUSPENDED_MEMBER_SCOPE'; END IF;
@@ -74,6 +77,7 @@ BEGIN
  IF reactivation->>'status' IS DISTINCT FROM 'APPROVED' OR reactivation->>'revision' IS DISTINCT FROM (rev+2)::text OR reactivation->>'admissionMode' IS DISTINCT FROM 'CLOSED' OR reactivation->>'publicShowcase' IS DISTINCT FROM 'false' OR reactivation->>'invitesRevoked' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'REACTIVATION_RECEIPT: %',reactivation; END IF;
  IF public.transition_platform_club(c,reactivate_req,rev+1,'REACTIVATE','Verified reactivation') IS DISTINCT FROM reactivation THEN RAISE EXCEPTION 'REACTIVATION_REPLAY'; END IF;
  IF public.get_platform_control('overview')->'counts'->>'suspendedClubs' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'REACTIVATED_COUNT_MISMATCH'; END IF;
+ IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'REACTIVATION_RESTORED_OLD_CONSENT'; END IF;
  LOOP
   audit_page:=public.get_platform_control('audit',audit_offset,20);
   audit_total:=(audit_page->>'total')::integer;
@@ -84,6 +88,18 @@ BEGIN
  IF audit_seen<>2 THEN RAISE EXCEPTION 'LIFECYCLE_AUDIT_PROJECTION_MISSING'; END IF;
  PERFORM pg_temp.actor(o);
  IF NOT EXISTS(SELECT 1 FROM public.clubs WHERE id=c AND status='APPROVED' AND admission_mode='CLOSED' AND NOT public_showcase) OR NOT EXISTS(SELECT 1 FROM public.club_agendas WHERE id=agenda AND status='CLOSED') OR NOT gasbola_private.is_approved_member(c) THEN RAISE EXCEPTION 'REACTIVATION_HISTORY_LOST'; END IF;
+ -- A new explicit owner decision, through the existing canonical identity command, is required.
+ PERFORM pg_temp.actor(m);
+ BEGIN
+  PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','Unauthorized showcase'));
+  RAISE EXCEPTION 'MEMBER_RESTORED_SHOWCASE';
+ EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ PERFORM pg_temp.actor(adm);
+ IF EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c) THEN RAISE EXCEPTION 'MEMBER_PUBLICATION_LEAK'; END IF;
+ PERFORM pg_temp.actor(o);
+ PERFORM pg_temp.route('manage_club_identity',jsonb_build_object('p_club',c,'p_request',gen_random_uuid(),'p_revision',rev+2,'p_action','EDIT','p_name','Edited club','p_city','City','p_venue','Arena','p_format',5,'p_caption','','p_primary','#175b37','p_secondary','#ffffff','p_showcase',true,'p_capacity',20,'p_reason','New explicit showcase consent'));
+ PERFORM pg_temp.actor(adm);
+ IF NOT EXISTS(SELECT 1 FROM public.discover_clubs('Edited club',NULL,'City',100,0) WHERE club_id=c AND admission_mode='CLOSED') THEN RAISE EXCEPTION 'EXPLICIT_CONSENT_NOT_EFFECTIVE'; END IF;
 END $test$;
 RESET ROLE;
 DO $test$ BEGIN
