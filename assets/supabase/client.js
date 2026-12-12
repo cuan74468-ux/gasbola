@@ -514,6 +514,12 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(action==='ORDER'&&(d.amount!==input.payload.quantity*input.payload.expectedUnitPrice||(d.amount===0)!==(d.status==='NO_PAYMENT_REQUIRED')))throw Error('INVALID_COMMERCE_RESPONSE');
   return d;
  }
+ function commerceRecoveryReceipt(d,club,m,abandon){
+  if(!d||d.contract!=='GASBOLA_COMMERCE_RECOVERY_V1'||d.clubId!==club||d.requestId!==m.requestId||d.paymentEnabled!==false||!['ABSENT','ABANDONED','COMMITTED'].includes(d.state)||(abandon&&d.state==='ABSENT'))throw Error('INVALID_COMMERCE_RESPONSE');
+  if(d.state==='COMMITTED')commerceCommandReceipt(d.receipt,club,m);
+  else if(d.receipt!==null)throw Error('INVALID_COMMERCE_RESPONSE');
+  return d;
+ }
  async function commerce(input){
   const scope=originalScope,club=input?.clubId,member=scope?.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCommerceCandidate!==true||!scope||scope.demo||!member||!uuid(member.membership_id))throw Error('FORBIDDEN');
@@ -529,6 +535,14 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
    return commerceProjection(d,club,['OWNER','TREASURER'].includes(member.role),member.membership_id);
   }
+  if(['CHECK','ABANDON'].includes(input.op)&&commercialKeys(input,['op','clubId']))return recoveryLock(scope.userId,async()=>{
+   verifyScope();const m=readMarker();if(!m)throw Error('NO_PENDING_COMMERCE');
+   const d=await call('recover_club_commerce',{p_club:club,p_request:m.requestId,p_abandon:input.op==='ABANDON'});
+   verifyScope();
+   const result=commerceRecoveryReceipt(d,club,m,input.op==='ABANDON');
+   if(result.state!=='ABSENT')clearMarker(m);
+   return result;
+  });
   const retry=input.op==='RETRY'&&commercialKeys(input,['op','clubId']);
   return recoveryLock(scope.userId,async()=>{
   verifyScope();

@@ -45,7 +45,9 @@ DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; offer uuid:=current_sett
 BEGIN
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ARCHIVE',offer,3,'{}'); RAISE EXCEPTION 'MEMBER_ARCHIVE'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,2,payload); RAISE EXCEPTION 'STALE_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
+ IF public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABSENT' THEN RAISE EXCEPTION 'RECOVERY_ABSENT'; END IF;
  r:=public.manage_club_commerce(c,req,'ORDER',offer,3,payload);
+ IF public.recover_club_commerce(c,req,true)->'receipt' IS DISTINCT FROM r OR public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'COMMITTED' THEN RAISE EXCEPTION 'RECOVERY_COMMITTED'; END IF;
  IF r->>'status'<>'UNPAID' OR r->>'amount'<>'50000' OR r IS DISTINCT FROM public.manage_club_commerce(c,req,'ORDER',offer,3,payload) THEN RAISE EXCEPTION 'ORDER_SNAPSHOT'; END IF;
  q:=(r->>'id')::uuid;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,payload); RAISE EXCEPTION 'OVERBOOK'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'CAPACITY_UNAVAILABLE' THEN RAISE; END IF; END;
@@ -55,11 +57,16 @@ BEGIN
  IF r->>'status'<>'CANCELLED' THEN RAISE EXCEPTION 'CANCEL'; END IF;
  r:=public.get_club_commerce(c,0,0);
  IF r->'offers'->0->>'remaining'<>'2' OR r->'orders'->0->>'invoice_status'<>'CANCELLED' THEN RAISE EXCEPTION 'CAPACITY_RELEASE'; END IF;
+ req:=gen_random_uuid();
+ IF public.recover_club_commerce(c,req,true)->>'state' IS DISTINCT FROM 'ABANDONED' OR public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'RECOVERY_TOMBSTONE'; END IF;
+ BEGIN PERFORM public.manage_club_commerce(c,req,'ORDER',offer,3,payload); RAISE EXCEPTION 'DELAYED_REQUEST_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_ABANDONED' THEN RAISE; END IF; END;
+ PERFORM set_config('commerce.test.abandoned',req::text,true);
 END $$;
 SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000003',true);
 SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000003","session_id":"29100000-0000-4000-8000-000000000003","is_anonymous":false}',true);
 DO $$ BEGIN
  BEGIN PERFORM public.get_club_commerce('39100000-0000-4000-8000-000000000001',0,0); RAISE EXCEPTION 'OUTSIDER_READ'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'FORBIDDEN' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.recover_club_commerce('39100000-0000-4000-8000-000000000001',current_setting('commerce.test.abandoned')::uuid,true); RAISE EXCEPTION 'OUTSIDER_RECOVERY'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'FORBIDDEN' THEN RAISE; END IF; END;
 END $$;
 RESET ROLE;
 DO $$ BEGIN

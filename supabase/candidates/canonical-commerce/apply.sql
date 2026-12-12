@@ -109,6 +109,7 @@ BEGIN
  command:=jsonb_build_object('action',p_action,'target',p_target,'expected',p_expected,'payload',p_payload);
  SELECT r.command,r.result INTO old_command,old_result FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.actor_id=m.user_id AND r.request_id=p_request;
  IF FOUND THEN
+  IF old_result->>'state'='ABANDONED' THEN RAISE EXCEPTION 'REQUEST_ABANDONED' USING ERRCODE='22023'; END IF;
   IF old_command IS DISTINCT FROM command THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023'; END IF;
   RETURN old_result;
  END IF;
@@ -163,4 +164,28 @@ CREATE FUNCTION public.manage_club_commerce(p_club uuid,p_request uuid,p_action 
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $$SELECT gasbola_private.commerce_command(p_club,p_request,p_action,p_target,p_expected,p_payload)$$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_actor(uuid,boolean),gasbola_private.commerce_read(uuid,integer,integer),gasbola_private.commerce_command(uuid,uuid,text,uuid,bigint,jsonb),public.get_club_commerce(uuid,integer,integer),public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.commerce_read(uuid,integer,integer),gasbola_private.commerce_command(uuid,uuid,text,uuid,bigint,jsonb),public.get_club_commerce(uuid,integer,integer),public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb) TO authenticated;
+-- Inquiry and abandonment share the command serialization fence. An abandonment
+-- tombstone prevents delayed RPC execution for the exact same actor/club/request.
+CREATE FUNCTION gasbola_private.commerce_recovery(p_club uuid,p_request uuid,p_abandon boolean) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,true); saved jsonb; state text;
+BEGIN
+ IF p_request IS NULL OR p_abandon IS NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('commerce:'||p_club::text,0));
+ SELECT r.result INTO saved FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.actor_id=m.user_id AND r.request_id=p_request;
+ IF FOUND THEN
+  state:=CASE WHEN saved->>'state'='ABANDONED' THEN 'ABANDONED' ELSE 'COMMITTED' END;
+ ELSIF p_abandon THEN
+  state:='ABANDONED';
+  INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result)
+  VALUES(p_club,m.user_id,p_request,'{}',jsonb_build_object('state','ABANDONED'));
+ ELSE state:='ABSENT'; END IF;
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_RECOVERY_V1','clubId',p_club,'requestId',p_request,'paymentEnabled',false,
+  'state',state,'receipt',CASE WHEN state='COMMITTED' THEN saved ELSE NULL END);
+END $;
+CREATE FUNCTION public.recover_club_commerce(p_club uuid,p_request uuid,p_abandon boolean) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $SELECT gasbola_private.commerce_recovery(p_club,p_request,p_abandon)$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean),public.recover_club_commerce(uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean),public.recover_club_commerce(uuid,uuid,boolean) TO authenticated;
 COMMIT;

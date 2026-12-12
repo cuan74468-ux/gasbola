@@ -2118,7 +2118,16 @@ async function canonicalCommercePanel(){
   working=true;root.replaceChildren();const msg=el('p','Memuat katalog…');msg.setAttribute('role','status');
   try{
    const pending=await api({op:'PENDING'});if(!current())return;
-   if(pending){msg.textContent='Ada permintaan yang belum terkonfirmasi pada perangkat ini. Jangan mengirim pesanan baru. Mengulangi permintaan yang sama dapat menyelesaikan transaksi bila belum tersimpan.';button(root,'Ulangi permintaan yang sama',async()=>{if(!confirm('Lanjutkan permintaan yang sama? Ini dapat menyelesaikan transaksi yang belum tersimpan.'))return;working=true;try{await api({op:'RETRY'});if(current())notice('Permintaan terkonfirmasi.')}catch{if(current())notice('Status masih belum pasti. Hubungi pengurus jika tidak dapat dipulihkan.')}finally{working=false;if(current())await refresh()}},true);return}
+   if(pending){
+    msg.textContent='Ada permintaan yang belum terkonfirmasi. Periksa server sebelum mengulangi atau membatalkannya.';
+    const recover=async op=>{working=true;try{const result=await api({op});if(!current())return;
+     if(result.state==='ABSENT'){msg.textContent='Belum ada catatan server. Permintaan mungkin masih dalam perjalanan; pilih ulangi permintaan yang sama atau hentikan dengan aman.';return}
+     notice(result.state==='ABANDONED'?'Permintaan dihentikan. Permintaan terlambat tidak dapat dieksekusi.':'Permintaan terkonfirmasi di server.');
+    }catch{if(current())notice('Status belum dapat diverifikasi. Jangan membuat permintaan baru.')}finally{working=false}};
+    button(root,'Periksa status server',async()=>{await recover('CHECK');if(current()){const p=await api({op:'PENDING'});if(!p)await refresh()}},true);
+    button(root,'Hentikan permintaan tertunda',async()=>{if(!confirm('Hentikan hanya jika belum tersimpan? Transaksi yang sudah tercatat tidak akan dibatalkan.'))return;await recover('ABANDON');if(current())await refresh()});
+    button(root,'Ulangi permintaan yang sama',async()=>{if(!confirm('Lanjutkan permintaan yang sama? Ini dapat menyelesaikan transaksi yang belum tersimpan.'))return;working=true;try{await api({op:'RETRY'});if(current())notice('Permintaan terkonfirmasi.')}catch{if(current())notice('Status masih belum pasti. Periksa status atau hentikan permintaan tertunda.')}finally{working=false;if(current())await refresh()}});return
+   }
    view=await api({op:'READ',offerOffset,orderOffset});if(!current())return;
    msg.textContent='Katalog internal anggota. Tagihan bukan pembayaran atau bukti pemenuhan.';
    if(role==='OWNER')button(root,'Buat penawaran',()=>edit(null),true);

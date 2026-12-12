@@ -6,6 +6,8 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM gasbola_private.commerce_club_access) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_offers) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_orders) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_receipts) THEN
  RAISE EXCEPTION 'COMMERCE_HISTORY_PRESENT_DISABLE_ONLY'; END IF;
 END $$;
+DROP FUNCTION public.recover_club_commerce(uuid,uuid,boolean);
+DROP FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean);
 DROP FUNCTION public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb);
 DROP FUNCTION public.get_club_commerce(uuid,integer,integer);
 DROP FUNCTION gasbola_private.commerce_command(uuid,uuid,text,uuid,bigint,jsonb);

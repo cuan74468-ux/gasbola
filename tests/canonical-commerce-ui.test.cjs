@@ -15,3 +15,16 @@ test('commerce commands persist exact request before sending and only clear afte
  a.ok(part.indexOf('commerceCommandReceipt(d,club,input)')<part.indexOf('clearMarker(input)'));
  a.match(source,/case 'canonicalCommerceOpen':canonicalCommercePanel/);
 });
+
+test('recovery inquiry and abandonment validate terminal receipt before removing browser marker',()=>{
+ const s=fs.readFileSync('assets/supabase/client.js','utf8');
+ const code=s.slice(s.indexOf(' function commerceRecoveryReceipt('),s.indexOf(' async function commerce(input)'));
+ const m={requestId:'request'};
+ const d={contract:'GASBOLA_COMMERCE_RECOVERY_V1',clubId:'club',requestId:'request',paymentEnabled:false,state:'ABSENT',receipt:null};
+ const run=(value,abandon=false)=>vm.runInNewContext(code+'\ncommerceRecoveryReceipt(d,"club",m,abandon)',{d:value,m,abandon,commerceCommandReceipt:(r)=>{if(r?.valid!==true)throw Error('INVALID_COMMERCE_RESPONSE')}});
+ a.equal(run(d).state,'ABSENT');a.throws(()=>run(d,true),/INVALID_COMMERCE_RESPONSE/);
+ a.equal(run({...d,state:'ABANDONED'},true).state,'ABANDONED');
+ a.equal(run({...d,state:'COMMITTED',receipt:{valid:true}},true).state,'COMMITTED');
+ for(const x of [{...d,requestId:'wrong'},{...d,paymentEnabled:true},{...d,state:'COMMITTED',receipt:{}},{...d,state:'ABANDONED',receipt:{}}])a.throws(()=>run(x),/INVALID_COMMERCE_RESPONSE/);
+ a.match(s,/if\(result.state!=='ABSENT'\)clearMarker\(m\)/);
+});
