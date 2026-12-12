@@ -2154,6 +2154,12 @@ async function canonicalCommercePanel(){
    view=await api({op:'READ',offerOffset,orderOffset});if(!current())return;
    msg.textContent='Katalog internal anggota. Tagihan bukan pembayaran atau bukti pemenuhan.';
    if(view.manage){
+    const ledger=view.ledger,financial=el('section');financial.className='card';el('h3','Rekonsiliasi keuangan klub',financial);
+    el('p','Seluruh periode jurnal canonical. Kas masuk/keluar termasuk koreksi; penerimaan bersih mengecualikan transaksi yang dikoreksi.',financial);
+    for(const [label,value] of [['Kas masuk tercatat',ledger.cash_in],['Kas keluar tercatat',ledger.cash_out],['Saldo kas',ledger.cash_balance],['Penerimaan bersih iuran',ledger.membership_receipts],['Penerimaan bersih Commerce',ledger.commerce_receipts],['Penerimaan manual belum teratribusi',ledger.unattributed_receipts],['Total penerimaan bersih',ledger.net_receipts],['Pengeluaran bersih',ledger.net_expense],['Tagihan iuran terbuka',ledger.open_dues_value]])el('p',label+': '+money(value),financial);
+    el('p',ledger.open_dues_count+' tagihan iuran terbuka · '+ledger.correction_count+' koreksi jurnal.',financial);
+    el('p',ledger.reconciled?'Saldo dan atribusi jurnal konsisten secara aritmetika. Ini bukan konfirmasi bank.':'Perhatian: saldo atau atribusi jurnal tidak konsisten. Periksa pembukuan sebelum menggunakan laporan.',financial);
+    el('p','Open Mabar, season, turnamen dan sponsor belum memiliki pengaitan kas canonical di laporan ini. Penerimaan manual tetap tercatat tanpa klaim kategori; nilai draf, biaya kegiatan dan status pembayaran eksternal tidak ditambahkan.',financial);
     const report=el('section');report.className='card';el('h3','Ringkasan pesanan & penerimaan',report);
     el('p','Seluruh histori kategori klub, bukan hanya halaman ini. Nilai pesanan bukan pendapatan aktual. Penerimaan terkait sudah termasuk jurnal kas; jangan dijumlahkan kembali.',report);
     for(const x of view.summary){const section=el('section',undefined,report);el('strong',categories[x.category],section);el('p',x.active_orders+' pesanan tidak batal · '+x.fulfilled_orders+' terpenuhi · '+x.cancelled_orders+' dibatalkan',section);el('p','Nilai pesanan: '+money(x.order_value),section);el('p','Penerimaan terkait: '+money(x.linked_receipts),section);el('p','Tagihan belum direkonsiliasi: '+money(x.open_invoice_value),section)}
