@@ -148,5 +148,6 @@
 /* Mobile selected tab: keep the accessible button foreground on label and icon.
    ui-kit desktop chrome previously supplied a pale mint child color on a pale mobile background. */
 @media(max-width:767px){
+ :root[data-gb-visual="sports-tech-v1"]:not([data-theme=dark]) .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page]{color:var(--gb-visual-primary)}
  :root[data-gb-visual="sports-tech-v1"] .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page] :is(svg,.gb-nav-label){color:inherit}
 }
