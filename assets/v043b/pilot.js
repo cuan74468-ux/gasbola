@@ -669,10 +669,16 @@ function dashboardIdentity(){
  const primary=owner&&routeAllowed('creator')?btn('Kelola klub saya','creatorRoute','creator',true):starter?starterClubAction(pendingOwned()?'Lanjutkan persiapan':'Bangun klub saya',true):'';
  return '<section class="gb-dashboard-identity gb-pride-hero"><div class="gb-dashboard-person">'+art+'<div><small>'+E(owner||starter?'CLUB MANAGEMENT':'PLAYER DASHBOARD')+'</small><h1>Halo, '+E(p.name)+'</h1></div></div><p class="gb-pride-copy">'+E(copy)+'</p><div class="gb-pride-actions">'+primary+'<button type="button" class="gb-dashboard-profile" data-a="gotoProfile" data-id=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>Lihat profil saya</span></button></div></section>';
 }
+// Revenue and Matchday use the same existing agenda; this is UI eligibility, not authorization.
+function revenueMabarEligible(d){return !!d&&d.clubId===cid&&!d.archivedAt&&d.status==='OPEN'&&d.date>=today()&&!d.externalResult&&!scoped('comps').some(c=>c.dayId===d.id)}
+function revenueMabarActions(d){if(!feature('openMabar')||!revenueMabarEligible(d)||!can('OWNER','MATCH_ADMIN')||!dashboardWritable()||privateSetupActive())return '';const hidden=originalMode&&club()?.publicShowcase!==true;
+ if(hidden)return (can('OWNER')?btn('Atur publikasi klub','editClub','',true):'')+(d.openGuest?btn('Kelola pendaftar','guestManage',d.id):'');
+ return btn(d.openGuest?'Kelola pendaftar':'Buka slot tamu',d.openGuest?'guestManage':'guestConfig',d.id,true)+(d.openGuest?btn('Bagikan Open Mabar','businessShareMabar',d.id):'');
+}
 function businessWorkStatus(category,preview=false){
  if(preview||!cid)return {detail:'Buat klub terlebih dahulu',next:'Siapkan identitas'};
  if(privateSetupActive())return {detail:'Persiapan privat',next:'Siapkan rencana'};
- if(category==='MABAR'){const days=scoped('days').filter(d=>!d.archivedAt&&d.status==='OPEN'&&d.date>=today()).sort(chronological),open=days.filter(d=>d.openGuest);return {detail:open.length?open.length+' agenda menerima pendaftar':days.length?days.length+' agenda belum membuka tamu':'Belum ada jadwal main',next:open.length?'Kelola pendaftar':days.length?'Buka slot tamu':'Buat agenda'}}
+ if(category==='MABAR'){if(!feature('openMabar'))return {detail:'Pendaftaran tamu belum tersedia',next:'Lihat jadwal'};if(originalMode&&club()?.publicShowcase!==true)return {detail:'Profil klub privat · tidak ditampilkan di direktori',next:can('OWNER')?'Atur publikasi':'Lihat jadwal'};const days=scoped('days').filter(revenueMabarEligible).sort(chronological),open=days.filter(d=>d.openGuest);return {detail:open.length?open.length+' agenda menerima pendaftar':days.length?days.length+' agenda belum membuka tamu':'Belum ada jadwal main',next:open.length?'Kelola pendaftar':days.length?'Buka slot tamu':'Buat agenda'}}
  if(category==='MEMBERSHIP'){const dues=scoped('dues').filter(x=>!x.paid&&x.amount>0);return {detail:dues.length?dues.length+' tagihan belum lunas · '+money(dues.reduce((n,x)=>n+x.amount,0)):scoped('cycles').length?scoped('cycles').length+' periode iuran tercatat':'Belum ada periode iuran',next:dues.length?'Periksa tagihan':'Kelola iuran'}}
  if(category==='SPONSOR'){const draft=club().businessDraft?.offers?.find(o=>o.category==='SPONSOR');return {detail:draft?'Rencana paket: '+draft.title:'Belum ada paket sponsor',next:'Susun proposal'}}
  if(category==='CREATIVE')return {detail:'Poster dan buletin manual tersedia',next:'Buat materi klub'};
@@ -1923,8 +1929,8 @@ function businessLiveOutput(category){
  }
  if(category==='MABAR'){
   if(!feature('openMabar'))return empty('Pendaftaran tamu belum tersedia pada backend ini.');
-  const days=scoped('days').filter(d=>!d.archivedAt&&d.status==='OPEN'&&d.date>=today()).sort(chronological);
-  return (can('OWNER')?btn('Buat jadwal','chooseScheduleMode','',true):'')+(days.length?pageList(days.map(d=>row(d.date+' · '+d.time+' WIB',d.venue+' · '+(d.openGuest?'Pendaftaran terbuka':'Belum membuka pendaftaran'),can('OWNER','MATCH_ADMIN')?btn(d.openGuest?'Kelola pendaftar':'Buka slot tamu',d.openGuest?'guestAdmin':'guestConfig',d.id,true)+(d.openGuest?btn('Bagikan Open Mabar','businessShareMabar',d.id):'') :''))):empty('Belum ada jadwal mendatang. Buat jadwal terlebih dahulu.'));
+  const days=scoped('days').filter(revenueMabarEligible).sort(chronological),hidden=originalMode&&club()?.publicShowcase!==true;
+  return (can('OWNER')&&dashboardWritable()?btn('Buat jadwal','chooseScheduleMode','',true):'')+(hidden?empty('Profil klub privat. Publikasi memerlukan izin Owner; penawaran tidak ditampilkan di direktori.'): '')+(days.length?pageList(days.map(d=>row(d.date+' · '+d.time+' WIB',d.venue+' · '+(hidden?'Tidak ditampilkan di direktori':d.openGuest?'Pendaftaran terbuka':'Belum membuka pendaftaran'),revenueMabarActions(d)))):empty('Belum ada agenda yang dapat dibuka untuk tamu.'));
  }
  if(category==='SEASON'||category==='TOURNAMENT'){
   const comps=scoped('comps').filter(c=>c.fixtures.some(f=>f.status==='FINISHED'));
@@ -1934,7 +1940,7 @@ function businessLiveOutput(category){
  return '';
 }
 function businessShareMabar(id){
- const d=find('days',id);if(!d||d.clubId!==cid||!can('OWNER','MATCH_ADMIN')||privateSetupActive()||!d.openGuest||d.archivedAt||d.status!=='OPEN'||d.date<today())throw Error('FORBIDDEN');
+ const d=find('days',id);if(!feature('openMabar')||!revenueMabarEligible(d)||!can('OWNER','MATCH_ADMIN')||!dashboardWritable()||privateSetupActive()||!d.openGuest||originalMode&&club()?.publicShowcase!==true)throw Error('FORBIDDEN');
  const publication=GBShare.mabarPublication({name:club().name,day:d,demo:state.demo===true,destination:new URL('app.html',location.href).href.split(/[?#]/)[0]});
  shareText('Bagikan Open Mabar',publication.text,false,[],publication.facts);
 }
