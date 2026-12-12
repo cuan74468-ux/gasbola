@@ -2172,6 +2172,18 @@ async function canonicalCommercePanel(){
   formScreen('Catat pemenuhan',f=>{el('p',q.offer_title+' × '+q.quantity,f);el('p','Catat hanya jika produk atau layanan benar-benar telah diberikan. Ini bukan pencatatan pembayaran.',f);input(f,'Catatan pemenuhan','note','','text',3,180)},p=>command('FULFILL',q.id,q.revision,{note:p.note.trim()}));
  }
  function invoice(q){root.replaceChildren();el('h3','Tagihan internal');el('p',q.invoice_status==='CANCELLED'?'DIBATALKAN':q.invoice_status==='PAID'?'PENERIMAAN TERCATAT':'BELUM LUNAS');el('p',q.offer_title+' × '+q.quantity);el('p',money(q.amount));el('p','Referensi pesanan: '+q.id);el('p','Bukan bukti pembayaran.');button(root,'Kembali',refresh)}
+ async function receiptHistory(offset=0){
+  if(!current()||working)return;
+  working=true;root.replaceChildren();el('p','Memuat riwayat permintaan…');
+  try{
+   const d=await api({op:'RECEIPTS',offset});if(!current())return;
+   root.replaceChildren();el('h3','Riwayat permintaan saya');el('p','Gunakan riwayat server untuk memeriksa permintaan yang sudah tercatat atau dihentikan, termasuk setelah berpindah perangkat. Ini bukan bukti pembayaran atau status pesanan terbaru.');
+   const actions={CREATE:'Buat penawaran',EDIT:'Edit penawaran',PUBLISH:'Terbitkan',ARCHIVE:'Arsipkan',ORDER:'Ajukan pesanan',CANCEL:'Batalkan pesanan',LINK_RECEIPT:'Hubungkan penerimaan',FULFILL:'Catat pemenuhan'};
+   if(!d.rows.length)el('p','Belum ada permintaan selesai pada halaman ini.');
+   for(const x of d.rows){const row=el('section');row.className='card';el('strong',actions[x.action]||'Permintaan dihentikan',row);el('p',new Date(x.requested_at).toLocaleString('id-ID')+' · '+(x.state==='COMMITTED'?'Tercatat di server':'Dihentikan'),row);if(x.amount!==null)el('p','Nominal transaksi: '+money(x.amount),row);if(x.target_id)el('p','Referensi hasil: '+x.target_id,row);el('p','Referensi permintaan: '+x.request_id,row)}
+   if(offset>0)button(root,'Sebelumnya',()=>receiptHistory(Math.max(0,offset-50)));if(d.more)button(root,'Berikutnya',()=>receiptHistory(offset+50));button(root,'Kembali ke katalog',refresh);
+  }catch{if(current()){root.replaceChildren();el('p','Riwayat belum dapat diverifikasi.');button(root,'Coba lagi',()=>receiptHistory(offset));button(root,'Kembali',refresh)}}finally{working=false}
+ }
  async function refresh(){
   if(!current()||working)return;
   working=true;root.replaceChildren();const msg=el('p','Memuat katalog…');msg.setAttribute('role','status');
@@ -2222,6 +2234,7 @@ async function canonicalCommercePanel(){
    if(!view.orders.length)el('p','Belum ada pesanan pada halaman ini.');
    for(const q of view.orders){const card=el('section',undefined);card.className='card';el('strong',q.offer_title,card);el('p',q.quantity+' unit · '+money(q.amount)+' · '+canonicalCommerceOrderLabel(q),card);if(q.invoice_status)button(card,'Lihat tagihan',()=>invoice(q));const actions=canonicalCommerceSettlementActions(q,role,view.manage);if(actions.link)button(card,'Hubungkan penerimaan kas',()=>linkReceipt(q));if(actions.fulfill)button(card,'Catat pemenuhan',()=>fulfill(q));if(!q.cancel_blocked)button(card,'Batalkan',()=>cancel(q));else if(view.manage&&['ELIGIBLE','REVIEW'].includes(q.receipt_state))el('p','Pembatalan dikunci sampai penerimaan direkonsiliasi.',card)}
    if(orderOffset>0)button(root,'Pesanan sebelumnya',()=>{orderOffset=Math.max(0,orderOffset-50);return refresh()});if(view.moreOrders)button(root,'Pesanan berikutnya',()=>{orderOffset+=50;return refresh()});
+   button(root,'Riwayat permintaan saya',()=>receiptHistory(0));
    button(root,'Segarkan katalog',refresh);
   }catch{if(current()){root.replaceChildren();el('p','Katalog belum tersedia atau tidak dapat diverifikasi. Tidak ada perpindahan ke server lama.');button(root,'Coba lagi',refresh)}}
   finally{working=false}
