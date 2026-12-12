@@ -8,6 +8,7 @@ DO $$ BEGIN
 END $$;
 DROP TRIGGER zz_commerce_lifecycle_guard ON public.clubs;
 DROP FUNCTION gasbola_private.commerce_lifecycle_guard();
+DROP FUNCTION gasbola_private.commerce_lifecycle_obligations(uuid);
 DROP FUNCTION public.recover_club_commerce(uuid,uuid,boolean);
 DROP FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean);
 DROP FUNCTION public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb);
