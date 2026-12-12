@@ -16,3 +16,6 @@ Existing business core reused. Root businessRecords is intentionally not placed 
 
 ## STEP-21 candidate — Revenue Open Mabar navigation
 Revenue uses the existing canonical agenda and guest journal, not a parallel listing. Correct the non-dispatched guestAdmin action to guestManage. Revenue listing and share use the existing club scope, OPEN/date/archive/external-result/competition eligibility, feature, role, writable/private-setup and publication consent conditions. Private club shows Owner publication action or existing registration management without sharing. No invoice, payment, revenue posting, public publication, database or grant change. Manual guest cost remains descriptive, not evidence of payment. Candidate CI and hosted acceptance required.
+
+## STEP-21 candidate — Open Mabar registration state recap
+The guest directory allows a new application only if no recorded application exists or its status is WITHDRAWN or REJECTED, matching the existing canonical bridge. CANCELLED and unknown states cannot display a misleading application CTA. The existing manager panel reports counts and terminal history from the currently projected roster only; these are not payment, invoice, revenue, or complete historical-ledger evidence. Cost remains descriptive. No new RPC, schema, publication or payment activation. Full CI and hosted acceptance remain required.
