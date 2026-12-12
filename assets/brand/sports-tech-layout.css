@@ -48,7 +48,7 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-stats strong{font-variant-numeric:tabular-nums;line-height:1.2}
 :root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-secondary-actions button{min-height:44px}
  /* Player portrait: constrain both fallback initials and actual photographs. */
-:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .gb-career-profile .career-card .player-stage>.avatar:not(:has(img)){display:grid;place-items:center;font-size:clamp(24px,4vw,42px)!important;line-height:1!important;letter-spacing:0!important;padding:4px!important;width:clamp(72px,9vw,112px)!important;height:auto!important;aspect-ratio:1;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .gb-career-profile .career-card .player-stage>.avatar:not(:has(img)){display:grid;place-items:center;font-size:clamp(24px,3vw,32px)!important;line-height:1!important;letter-spacing:0!important;padding:4px!important;width:clamp(72px,9vw,84px)!important;height:auto!important;aspect-ratio:1;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .career-card .player-stage{background:linear-gradient(105deg,#0b2118e8,#0b211880),url('sports-tech/stadium-panorama.webp') center/cover}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .career-card .career-grid{padding:14px 8px}
  /* Schedule, roster, finance and platform: keep existing route/state behavior. */
@@ -124,9 +124,9 @@
  :root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(>#nav:not([hidden]))>#nav{background:var(--gb-visual-forest)}
  :root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current=page]{background:#17663e;color:white}
 }
-/* Override legacy light-mode hardcoded .primary without changing other controls. */
-:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .hero-actions a.google-cta{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius)}
-:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .hero-actions a.google-cta:hover{background:var(--brand-emerald-dark);color:var(--gb-action-text);border-color:var(--brand-emerald-dark)}
+/* Legacy :is(.primary,...,#google,...) has ID specificity. Scope the CTA to the actual #publicScreen so the approved action token wins without !important. */
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference #publicScreen .hero-actions a.google-cta{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius)}
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference #publicScreen .hero-actions a.google-cta:hover{background:var(--brand-emerald-dark);color:var(--gb-action-text);border-color:var(--brand-emerald-dark)}
 @media(min-width:768px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary{grid-template-columns:repeat(3,minmax(0,1fr))}:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{gap:6px;padding:9px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon{width:28px;height:28px;flex-basis:28px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon svg{width:17px;height:17px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi:last-child,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary .gb-sports-kpi:last-child{grid-column:1/-1}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen>h1{background-size:auto,auto 100%}}
 
