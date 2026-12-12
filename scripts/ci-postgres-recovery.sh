@@ -267,6 +267,13 @@ done
  done
  cat "$lifecycle/cumulative-default-off-assertions.sql"
  cat "$lifecycle/transition-existing-build-first-assertions.sql"
+ # Extend the already-tested lifecycle in the same rollback transaction.
+ commerce_combined=supabase/candidates/canonical-commerce
+ transaction_body "$commerce_combined/apply.sql"
+ transaction_body "$commerce_combined/lifecycle-preflight-apply.sql"
+ cat "$commerce_combined/lifecycle-combined-assertions.sql"
+ transaction_body "$commerce_combined/lifecycle-preflight-rollback.sql"
+
  for sql_file in "$lifecycle/creative-asset-fence-rollback.sql" "$lifecycle/creative-storage-gate-rollback.sql" "$lifecycle/media-write-fence-rollback.sql" "$lifecycle/write-fence-assets-rollback.sql" "$lifecycle/history-discovery-rollback.sql"; do
   test "$(grep -icx 'BEGIN;' "$sql_file")" = 1
   test "$(grep -icx 'COMMIT;' "$sql_file")" = 1
