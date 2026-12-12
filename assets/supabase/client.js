@@ -520,7 +520,20 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
     !Number.isSafeInteger(l.cash_balance)||l.cash_balance!==l.cash_in-l.cash_out||
     l.net_receipts!==l.membership_receipts+l.commerce_receipts+l.unattributed_receipts||
     typeof l.reconciled!=='boolean'||l.reconciled!==(l.cash_balance===l.net_receipts-l.net_expense&&l.commerce_receipts===d.summary.reduce((n,x)=>n+x.linked_receipts,0)))fail();
-  }else if(d.summary!==null||d.ledger!==null)fail();
+   const ex=d.exceptions;
+   if(!ex||!['receipt_count','receipt_value','link_required_count','receipt_review_count','fulfilled_unpaid_count','fulfilled_unpaid_value','paid_unfulfilled_count'].every(k=>integer(ex[k],0,Number.MAX_SAFE_INTEGER))||
+    ex.receipt_value!==l.unattributed_receipts||ex.link_required_count+ex.receipt_review_count>ex.receipt_count||
+    ex.fulfilled_unpaid_value>d.summary.reduce((n,x)=>n+x.open_invoice_value,0)||
+    ex.more_receipts!==(ex.receipt_count>50)||!Array.isArray(ex.receipts)||ex.receipts.length!==Math.min(ex.receipt_count,50)||!unique(ex.receipts)||
+    ex.receipts.some(e=>!e||!uuid(e.id)||typeof e.title!=='string'||!e.title.trim()||e.title.length>180||!integer(e.amount_idr,1,10000000)||!stamp(e.recorded_at)||
+     !['UNATTRIBUTED','UNKNOWN_ORDER','CANCELLED_ORDER','FREE_ORDER','ALREADY_SETTLED','DUPLICATE_REFERENCE','RECEIPT_MISMATCH','LINK_REQUIRED'].includes(e.reason)||
+     (['UNATTRIBUTED','UNKNOWN_ORDER'].includes(e.reason)?e.order_id!==null:!uuid(e.order_id))||
+     (e.order_id!==null&&e.title!=='Commerce '+e.order_id))||
+    ex.receipts.reduce((n,e)=>n+e.amount_idr,0)>ex.receipt_value||
+    (!ex.more_receipts&&(ex.receipts.reduce((n,e)=>n+e.amount_idr,0)!==ex.receipt_value||
+      ex.receipts.filter(e=>e.reason==='LINK_REQUIRED').length!==ex.link_required_count||
+      ex.receipts.filter(e=>!['LINK_REQUIRED','UNATTRIBUTED'].includes(e.reason)).length!==ex.receipt_review_count)))fail();
+  }else if(d.summary!==null||d.ledger!==null||d.exceptions!==null)fail();
   if(!unique(d.offers)||!unique(d.orders))fail();
   return d;
  }
