@@ -19,7 +19,7 @@ test('canonical finance UI exposes only permitted and actionable controls',()=>{
   for(const disabled of [render(role,false),render(role,true,true,false)])assert.doesNotMatch(disabled,/\[(cycle|expense|income|pay|reverseDue|addDue|reverseExpense|reverseIncome):/);
  }
  const member=render('MEMBER',true);
- assert.match(member,/Iuran saya/);assert.doesNotMatch(member,/\[(cycle|expense|income|pay|reverseDue|addDue|reverseExpense|reverseIncome):|Daftar iuran|Riwayat kas/);
+ assert.match(member,/Iuran saya/);assert.doesNotMatch(member,/gb-sports-cash-history/);assert.match(render('OWNER',true),/Tren keuangan per periode/);assert.match(render('TREASURER',true),/Tren keuangan per periode/);assert.doesNotMatch(member,/\[(cycle|expense|income|pay|reverseDue|addDue|reverseExpense|reverseIncome):|Daftar iuran|Riwayat kas/);
  assert.match(render('OWNER',false,false),/\[cycle:\]/);
 });
 

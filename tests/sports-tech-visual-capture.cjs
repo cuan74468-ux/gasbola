@@ -5,6 +5,8 @@ const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:p
 const sizes=[[320,568],[360,780],[390,844],[430,932],[768,1024],[1024,768],[1440,900]];
 async function captureVisual(page,{name,dir,landing=false,capture=true}){
  if(!dir)return;
+ // Confirm local photographic assets decode, not just that a CSS path exists.
+ for(const file of ['stadium-panorama.webp','landing-concept.webp','login-concept.webp']){const pathName='assets/brand/sports-tech/'+file;a.ok(fs.statSync(pathName).size>0,pathName);}
  a.ok(['127.0.0.1','localhost'].includes(new URL(page.url()).hostname),'visual test must remain local');
  a.match(name,/^[a-z0-9-]+$/);
  const before=await page.evaluate(()=>({visual:document.documentElement.getAttribute('data-gb-visual'),theme:document.documentElement.getAttribute('data-theme')}));
@@ -26,6 +28,10 @@ async function captureVisual(page,{name,dir,landing=false,capture=true}){
      else a.ok(extras.every(x=>x.display==='none'||x.scrollWidth<=x.clientWidth+1),name+' candidate component overflow');
      if(variant==='candidate'){
       a.equal(m.canvas,theme==='light'?'#f6f8f5':'#171a18',name+' candidate canvas token');
+      if(width===390&&theme==='light'){
+       const images=await page.evaluate(async()=>{const files=['stadium-panorama.webp','landing-concept.webp','login-concept.webp'];return Promise.all(files.map(async file=>{const im=new Image();im.src=new URL('assets/brand/sports-tech/'+file,location.href).href;await im.decode();return [im.naturalWidth,im.naturalHeight]}))});
+       a.deepEqual(images,[[1440,564],[1280,720],[1024,1280]],name+' local WebP asset decode');
+      }
       if(landing&&m.phoneRatio!==null)a.ok(Math.abs(m.phoneRatio-390/844)<.035,name+' handset ratio '+m.phoneRatio);
      }
      if(capture&&representative)await page.screenshot({path:path.join(dir,'sports-tech-'+name+'-'+variant+'-'+theme+'-'+width+'x'+height+'.png'),animations:'disabled',fullPage:false});

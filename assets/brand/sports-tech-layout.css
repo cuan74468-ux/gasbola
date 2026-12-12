@@ -3,7 +3,7 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-kicker{display:inline-flex;align-items:center;width:fit-content;max-width:100%;border-radius:999px;padding:7px 12px;font-size:12px;font-weight:750;line-height:1.4;background:var(--bg-elevated);color:var(--text-chrome)}
 /* Entry: split editorial panel and the one real Google authentication card. */
 :root[data-gb-visual="sports-tech-v1"] .brand-auth.site-page>main{width:100%;max-width:1180px;display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,.88fr);grid-template-areas:"art form" "art actions";gap:16px 32px;align-content:center;align-items:center;padding:clamp(16px,3vw,40px)}
-:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{grid-area:art;display:flex;align-items:flex-start;isolation:isolate;min-height:560px;min-width:0;border-radius:20px;overflow:hidden;background:linear-gradient(165deg,#09291df5 4%,#0b3428ed 38%,#0b34284d 72%),url('../gasbola-community-banner.webp') center bottom/cover no-repeat;color:#fff;padding:clamp(22px,4vw,48px)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{grid-area:art;display:flex;align-items:flex-start;isolation:isolate;min-height:560px;min-width:0;border-radius:20px;overflow:hidden;background:linear-gradient(165deg,#09291df5 4%,#0b3428ed 38%,#0b34284d 72%),url('sports-tech/stadium-panorama.webp') center bottom/cover no-repeat;color:#fff;padding:clamp(22px,4vw,48px)}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-copy{max-width:480px;min-width:0}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-copy .gb-sports-kicker{background:#e8f3eb;color:#173126}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-copy h2{font-family:inherit;font-size:clamp(27px,3.1vw,44px);font-weight:850;letter-spacing:-.045em;line-height:1.12;margin:20px 0 12px;color:#fff;text-wrap:balance}
@@ -31,7 +31,7 @@
 /* Canonical dashboard: use existing real metrics, actions and agenda, not pictured values. */
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-greeting h1{font-size:clamp(26px,3vw,36px);letter-spacing:-.04em;line-height:1.15}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-greeting p{font-size:14px}
-:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-hero:not([data-home-state]){background-image:linear-gradient(105deg,#0b2118ed,#0d3026a6),url('sports-tech-pitch.svg')!important;background-position:center!important;background-size:cover!important;box-shadow:var(--gb-shadow)!important;padding:clamp(16px,2vw,24px)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-hero:not([data-home-state]){background-image:linear-gradient(105deg,#0b2118ed,#0d3026a6),url('sports-tech/stadium-panorama.webp')!important;background-position:center!important;background-size:cover!important;box-shadow:var(--gb-shadow)!important;padding:clamp(16px,2vw,24px)}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-hero::before{border:0}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=home] .gb-dash-hero::after{opacity:0}
 :root[data-gb-visual="sports-tech-v1"] .gb-dash-main-grid .gb-dash-metric{border-radius:14px;padding:14px;min-width:0;box-shadow:var(--gb-shadow)}
@@ -49,7 +49,7 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-secondary-actions button{min-height:44px}
  /* Player portrait: constrain both fallback initials and actual photographs. */
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .gb-career-profile .career-card .player-stage>.avatar:not(:has(img)){display:grid;place-items:center;font-size:clamp(24px,4vw,42px)!important;line-height:1!important;letter-spacing:0!important;padding:4px!important;width:clamp(72px,9vw,112px)!important;height:auto!important;aspect-ratio:1;min-width:0;max-width:100%;overflow:hidden;box-sizing:border-box}
-:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .career-card .player-stage{background:linear-gradient(105deg,#0b2118e8,#0b211880),url('sports-tech-pitch.svg') center/cover}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .career-card .player-stage{background:linear-gradient(105deg,#0b2118e8,#0b211880),url('sports-tech/stadium-panorama.webp') center/cover}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=profile] .career-card .career-grid{padding:14px 8px}
  /* Schedule, roster, finance and platform: keep existing route/state behavior. */
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=schedule]>.schedule-tabs{gap:8px;border-radius:12px;padding:6px;background:var(--bg-surface);border:1px solid var(--border-metallic)}
@@ -81,7 +81,7 @@
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions .actions>button{flex:1 1 145px;min-width:0;min-height:44px;white-space:normal}
 @media(min-width:1050px){:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-overview{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions{grid-column:1/-1}}
 /* Existing promotional photograph remains decorative; stronger contrast for mobile copy. */
-@media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('../gasbola-community-banner.webp')}}
+@media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('sports-tech/stadium-panorama.webp')}}
 
 /* Reference-led shared visual language, on the existing candidate attribute only. */
 .gb-sports-only{display:none!important}
@@ -89,7 +89,7 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-icon{display:grid!important}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-home-extra{display:grid!important}
 :root[data-gb-visual="sports-tech-v1"] .brand-app #screen>.gb-sports-page-intro{grid-column:1/-1;line-height:1.55;font-size:14px;margin:-6px 0 12px;color:var(--text-muted)}
-:root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page=members],[data-page=schedule],[data-page=finance],[data-page=business],[data-page=platform],[data-page=league],[data-page=creator],[data-page=creative],[data-page=settings])>h1{grid-column:1/-1;box-sizing:border-box;min-width:0;margin:0;padding:18px clamp(12px,2vw,24px);border-radius:14px;background:linear-gradient(100deg,var(--bg-surface) 0%,var(--bg-surface) 58%,transparent 100%),url('../gasbola-community-banner.webp') right center/cover no-repeat;border:1px solid var(--border-metallic);font-size:clamp(24px,2.7vw,36px);font-weight:850;line-height:1.15;letter-spacing:-.04em;color:var(--text-chrome)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page=members],[data-page=schedule],[data-page=finance],[data-page=business],[data-page=platform],[data-page=league],[data-page=creator],[data-page=creative],[data-page=settings])>h1{grid-column:1/-1;box-sizing:border-box;min-width:0;margin:0;padding:18px clamp(12px,2vw,24px);border-radius:14px;background:linear-gradient(100deg,var(--bg-surface) 0%,var(--bg-surface) 58%,transparent 100%),url('sports-tech/stadium-panorama.webp') right center/cover no-repeat;border:1px solid var(--border-metallic);font-size:clamp(24px,2.7vw,36px);font-weight:850;line-height:1.15;letter-spacing:-.04em;color:var(--text-chrome)}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-home-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-home-extra{margin-bottom:10px}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{display:flex;align-items:flex-start;gap:10px;padding:12px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:14px;min-width:0;box-shadow:var(--gb-shadow)}
@@ -123,3 +123,18 @@
 :root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current=page]{background:#17663e;color:white}
 @media(min-width:768px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary{grid-template-columns:repeat(3,minmax(0,1fr))}:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{gap:6px;padding:9px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon{width:28px;height:28px;flex-basis:28px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon svg{width:17px;height:17px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi:last-child,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary .gb-sports-kpi:last-child{grid-column:1/-1}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen>h1{background-size:auto,auto 100%}}
+
+/* Local, byte-verified WebP artwork. Marketing renders are visibly labelled;
+   operational headers use the text-free stadium photograph only. */
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-art{margin:12px 0 0;width:100%;min-width:0;max-width:100%}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-art>div{width:100%;border-radius:14px;background-position:center;background-repeat:no-repeat;background-size:cover}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-art figcaption{font-size:11px;line-height:1.4;margin-top:6px;color:var(--text-muted)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-landing-art>div{aspect-ratio:16/9;background-image:url('sports-tech/landing-concept.webp')}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art>div{aspect-ratio:16/9;background-image:url('sports-tech/login-concept.webp');background-position:center 88%}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art figcaption{color:#eef8ef}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(165deg,#09291df5 4%,#0b3428ed 48%,#0b3428b0 100%),url('sports-tech/stadium-panorama.webp')}
+:root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-hero:has(.gb-club-cover img[hidden]){--club-cover-h:clamp(120px,22vw,210px)}
+:root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-cover:has(img[hidden]){background:linear-gradient(0deg,#0c2118b8,transparent 70%),url('sports-tech/stadium-panorama.webp') center/cover no-repeat;align-items:flex-end;padding-bottom:12px}
+:root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-cover:has(img[hidden])::before{content:"Ilustrasi stadion";position:absolute;top:10px;right:10px;color:#fff;background:#0c2118d9;border-radius:6px;padding:4px 8px;font-size:11px}
+:root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-cover:has(img[hidden]) .gb-cover-status{background:#0c2118d9;border-radius:6px;padding:4px 8px}
+@media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art{display:none!important}:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('sports-tech/stadium-panorama.webp')}:root[data-gb-visual="sports-tech-v1"] .gb-sports-landing-art{margin-top:4px}}

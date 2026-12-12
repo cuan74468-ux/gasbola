@@ -784,13 +784,6 @@ function sportsRosterSummary(){
  const counts=groups.map(([key,label])=>[label,roster.filter(m=>m.position===key).length]).concat([['Lainnya / belum diatur',total-known]]);
  return '<section class="gb-sports-only gb-sports-roster card" aria-label="Ringkasan komposisi pemain"><div class="gb-sports-kpi-grid">'+sportsKpi('Pemain aktif',total,'Roster klub')+sportsKpi('Posisi terisi',counts.slice(0,4).filter(x=>x[1]>0).length+' / 4','Kelompok posisi','pitch')+sportsKpi('Pengajuan',members().filter(m=>m.status==='PENDING').length,'Menunggu tinjauan','timer')+'</div><h2>Komposisi skuad per posisi</h2><p>Distribusi pemain aktif berdasarkan posisi yang tercatat, bukan formasi pertandingan.</p><div class="gb-sports-distribution">'+counts.map(([label,n])=>'<div><span>'+E(label)+'</span><span class="gb-sports-track" aria-hidden="true"><i style="width:'+(total?Math.round(n/total*100):0)+'%"></i></span><strong>'+n+'</strong></div>').join('')+'</div></section>';
 }
-function sportsCashHistory(cycles,cash,totals,manager){
- if(!manager||!cycles.length)return '';
- const entries=cycles.slice(0,6).reverse().map(q=>({label:q.start+' — '+q.end,...cashMovementSummary(cash,totals,manager,q.id)}));
- if(!entries.every(x=>Number.isFinite(x.income)&&Number.isFinite(x.expense)))return '';
- const max=Math.max(1,...entries.flatMap(x=>[Math.abs(x.income),Math.abs(x.expense)])),positive=entries.every(x=>x.income>=0&&x.expense>=0);
- return '<section class="gb-sports-only gb-sports-cash-history card" aria-label="Mutasi kas per periode"><h2>Tren keuangan per periode</h2><p>Hingga enam periode terakhir. Mutasi jurnal tercatat, termasuk koreksi; bukan proyeksi revenue.</p><div class="gb-sports-cash-periods">'+entries.map(x=>'<article><strong>'+E(x.label)+'</strong><div class="gb-sports-cash-line"><span>Masuk</span>'+(positive?'<span class="gb-sports-track" aria-hidden="true"><i style="width:'+Math.round(x.income/max*100)+'%"></i></span>':'')+'<b>'+E(money(x.income))+'</b></div><div class="gb-sports-cash-line out"><span>Keluar</span>'+(positive?'<span class="gb-sports-track" aria-hidden="true"><i style="width:'+Math.round(x.expense/max*100)+'%"></i></span>':'')+'<b>'+E(money(x.expense))+'</b></div></article>').join('')+'</div></section>';
-}
 function dashboardMetrics(d,roster){
  const n=roster.length,p=roster.filter(x=>x.status==='PRESENT').length,percent=d&&n?Math.round(p/n*100):null,top=dashboardTopScorer(),finance=can('OWNER','TREASURER');
  const metric=(name,value,detail,extra='')=>'<article class="gb-dash-metric"><span class="gb-sports-only gb-sports-icon">'+dashboardIcon(name==='Kehadiran'?'timer':name==='Top skor'?'pitch':'wallet')+'</span><small>'+E(name)+'</small><strong>'+E(value)+'</strong><span>'+E(detail)+'</span>'+extra+'</article>';
@@ -1203,6 +1196,13 @@ function cashMovementSummary(cash,totals,manager,cycleId=null){
 }
 function unpaidAmountSummary(rows,predicate){
  const open=rows.filter(predicate);return {count:open.length,amount:open.reduce((n,x)=>n+Number(x.amount),0)};
+}
+function sportsCashHistory(cycles,cash,totals,manager){
+ if(!manager||!cycles.length)return '';
+ const entries=cycles.slice(0,6).reverse().map(q=>({label:q.start+' — '+q.end,...cashMovementSummary(cash,totals,manager,q.id)}));
+ if(!entries.every(x=>Number.isFinite(x.income)&&Number.isFinite(x.expense)))return '';
+ const max=Math.max(1,...entries.flatMap(x=>[Math.abs(x.income),Math.abs(x.expense)])),positive=entries.every(x=>x.income>=0&&x.expense>=0);
+ return '<section class="gb-sports-only gb-sports-cash-history card" aria-label="Mutasi kas per periode"><h2>Tren keuangan per periode</h2><p>Hingga enam periode terakhir. Mutasi jurnal tercatat, termasuk koreksi; bukan proyeksi revenue.</p><div class="gb-sports-cash-periods">'+entries.map(x=>'<article><strong>'+E(x.label)+'</strong><div class="gb-sports-cash-line"><span>Masuk</span>'+(positive?'<span class="gb-sports-track" aria-hidden="true"><i style="width:'+Math.round(x.income/max*100)+'%"></i></span>':'')+'<b>'+E(money(x.income))+'</b></div><div class="gb-sports-cash-line out"><span>Keluar</span>'+(positive?'<span class="gb-sports-track" aria-hidden="true"><i style="width:'+Math.round(x.expense/max*100)+'%"></i></span>':'')+'<b>'+E(money(x.expense))+'</b></div></article>').join('')+'</div></section>';
 }
 function finance() {
   const manager = can('OWNER', 'TREASURER'), writable=financeWritable();
