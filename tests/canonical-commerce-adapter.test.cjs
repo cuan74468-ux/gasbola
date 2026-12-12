@@ -63,3 +63,13 @@ test('cross-domain attribution never treats external payment evidence as cash',(
  a.equal(read(attribution),attribution);
  for(const x of [{...attribution,includedInCash:true},{...attribution,sponsorship:'JOURNAL_LINKED'},{...attribution,openMabar:'JOURNAL_LINKED'},{...attribution,externalEvents:{...attribution.externalEvents,late_refund_value:1}},{...attribution,externalEvents:{...attribution.externalEvents,verified_value:-1}}])a.throws(()=>read(x),/INVALID_COMMERCE_RESPONSE/);
 });
+
+test('personal terminal receipts enforce exact fields and cannot imply pending or payment',()=>{
+ const row={request_id:uid(6),requested_at:date,action:'ORDER',state:'COMMITTED',target_id:order,result_status:'UNPAID',amount:10000};
+ const d={contract:'GASBOLA_COMMERCE_RECEIPT_HISTORY_V1',clubId:club,offset:0,paymentEnabled:false,rows:[row],more:false};
+ const code=source.slice(source.indexOf(' function commerceReceiptHistory('),source.indexOf(' function commerceRecoveryReceipt('));
+ const read=x=>vm.runInNewContext(code+'\ncommerceReceiptHistory(d,club,0)',{d:x,club,uuid:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x)});
+ a.equal(read(d),d);
+ a.equal(read({...d,rows:[{...row,state:'ABANDONED',target_id:null,result_status:null,amount:null}]}).rows.length,1);
+ for(const x of [{...d,offset:50},{...d,paymentEnabled:true},{...d,rows:[row,row]},{...d,rows:[{...row,payload:{}}]},{...d,rows:[{...row,state:'PENDING'}]},{...d,rows:[{...row,amount:-1}]},{...d,rows:[{...row,state:'ABANDONED'}]}])a.throws(()=>read(x),/INVALID_COMMERCE_RESPONSE/);
+});
