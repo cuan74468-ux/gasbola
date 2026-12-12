@@ -544,6 +544,13 @@ run_sql -At -c "SELECT to_regclass('gasbola_private.squad_logo_slots') IS NULL A
 echo 'CANONICAL_MATCHDAY_COMBINED_ROLLBACK_PASS'
 run_sql -At -c "SELECT NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname IN ('aa_lifecycle_write_fence','aa_lifecycle_root_fence'))" | grep -qx t
 run_sql -c "DROP FUNCTION gasbola_private.lifecycle_club_row_fence()"
+# Commerce candidate only: no installation in production migration history.
+commerce=supabase/candidates/canonical-commerce
+run_sql < "$commerce/apply.sql"
+run_sql < "$commerce/test.sql"
+run_sql < "$commerce/rollback.sql"
+run_sql -At -c "SELECT to_regclass('gasbola_private.commerce_orders') IS NULL AND to_regprocedure('public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb)') IS NULL" | grep -qx t
+echo 'CANONICAL_COMMERCE_DEFAULT_OFF_ROLLBACK_PASS'
 # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
 race_db=gasbola_business_race_ci
 docker exec "$container" createdb -U postgres -T "$db" "$race_db"
