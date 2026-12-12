@@ -70,6 +70,10 @@ run_sql < "$preset/test.sql"
 run_sql < supabase/rollback/20261208123936_gasbola_canonical_ai_default_setup_rollback.sql
 # Candidate Jersey admission on disposable CI database only, with existing creative storage metadata schema.
 jersey=supabase/candidates/canonical-jersey-admission
+jersey_migration=supabase/migrations/20261212230612_gasbola_canonical_jersey_admission_default_off.sql
+jersey_rollback=supabase/rollback/20261212230612_gasbola_canonical_jersey_admission_default_off_rollback.sql
+cmp "$jersey/apply.sql" "$jersey_migration"
+cmp "$jersey/rollback.sql" "$jersey_rollback"
 run_sql < supabase/candidates/canonical-creative-projects/apply.sql
 # Preserve monotonic production policy revisions while keeping the original
 # engine rollback fixture pristine. Run candidate apply, fixture, and explicit
@@ -82,11 +86,11 @@ test "$(grep -cx 'BEGIN;' "$jersey/rollback.sql")" = 1
 test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
 {
   printf 'BEGIN;\n'
-  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey/apply.sql"
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey_migration"
   printf 'SAVEPOINT jersey_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$jersey/test.sql"
   printf 'ROLLBACK TO SAVEPOINT jersey_fixture;\nRELEASE SAVEPOINT jersey_fixture;\n'
-  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey/rollback.sql"
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey_rollback"
   cat <<'SQL'
 DO $jersey_rollback_verify$ BEGIN
  IF to_regprocedure('public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)') IS NOT NULL
