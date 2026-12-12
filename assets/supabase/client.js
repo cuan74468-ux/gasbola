@@ -544,6 +544,15 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(action==='ORDER'&&(d.amount!==input.payload.quantity*input.payload.expectedUnitPrice||(d.amount===0)!==(d.status==='NO_PAYMENT_REQUIRED')))throw Error('INVALID_COMMERCE_RESPONSE');
   return d;
  }
+ function businessFinanceAttribution(a){
+  const count=v=>Number.isSafeInteger(v)&&v>=0;
+  if(!a||a.membership!=='JOURNAL_LINKED'||a.commerce!=='JOURNAL_LINKED'||a.openMabar!=='EXTERNAL_EVIDENCE_ONLY'||a.sponsorship!=='NOT_JOURNAL_LINKED'||a.competition!=='NOT_JOURNAL_LINKED'||a.includedInCash!==false||!a.externalEvents||Object.keys(a.externalEvents).length!==8)throw Error('INVALID_COMMERCE_RESPONSE');
+  for(const k of ['verified','refund','late_received','late_refund']){
+   const n=a.externalEvents[k+'_count'],v=a.externalEvents[k+'_value'];
+   if(!count(n)||!count(v)||(n===0?v!==0:v<n||v/n>10000000))throw Error('INVALID_COMMERCE_RESPONSE');
+  }
+  return a;
+ }
  function commerceRecoveryReceipt(d,club,m,abandon){
   if(!d||d.contract!=='GASBOLA_COMMERCE_RECOVERY_V1'||d.clubId!==club||d.requestId!==m.requestId||d.paymentEnabled!==false||!['ABSENT','PENDING','ABANDONED','COMMITTED'].includes(d.state)||(abandon&&['ABSENT','PENDING'].includes(d.state)))throw Error('INVALID_COMMERCE_RESPONSE');
   if(d.state==='COMMITTED')commerceCommandReceipt(d.receipt,club,m);
@@ -559,6 +568,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED');
    if(!report||report.contract!=='GASBOLA_BUSINESS_FINANCE_V1'||report.clubId!==club||report.offset!==input.offset||report.paymentEnabled!==false)throw Error('INVALID_COMMERCE_RESPONSE');
    commerceProjection({...report,contract:'GASBOLA_COMMERCE_V1',manage:true,offers:[],orders:[],moreOffers:false,moreOrders:false},club,true,member.membership_id,input.offset);
+   businessFinanceAttribution(report.attribution);
    return report;
   }
   const call=(name,args)=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc(name,args)});
