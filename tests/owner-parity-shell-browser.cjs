@@ -253,6 +253,7 @@ async function checkOfficialMatchEntry(browser,url){
  const s=P.empty();run(s,owner,'club.request',{name:'Real Match Club',city:'City',venue:'Pitch',sport:'FUTSAL'});const clubId=s.clubs[0].id;run(s,admin,'club.review',{clubId,approve:true});run(s,player,'club.join',{clubId});run(s,owner,'member.review',{clubId,memberId:s.members[1].id,approve:true});
  run(s,owner,'season.create',{clubId,name:'Official League',start:ctx.day,end:'2026-12-18',cap:8,leaguePlan:{venue:'Pitch',n:2,count:1,duration:15,days:[{date:'2026-12-18',time:'21:00'}]}});
  const q=s.seasons[0],page=await browser.newPage({viewport:{width:390,height:850}}),writes=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.clock.setFixedTime(new Date(ctx.now));
  await page.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'official-only',expiresAt:Date.now()+600000})));
  await page.route('https://script.google.com/macros/s/**',r=>{const req=r.request().postDataJSON();if(req.action==='media.get')return r.fulfill({json:{ok:true,data:{jpeg:null}}});if(req.action==='pilot.mutate'){writes.push(req.payload.action);run(s,owner,req.payload.action,req.payload)}return r.fulfill({json:{ok:true,data:rosterMockView(s,owner)}})});
  try{
@@ -341,6 +342,8 @@ async function checkMatchdayResults(browser,url){
   run(state,owner,'match.event',{clubId,compId:comp.id,fixtureId:f.id,event:{kind:'OWN_GOAL',memberId:opponent.id,minute:2}});
   const page=await browser.newPage({viewport:{width:390,height:850}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Fixed historical matchday within the fixture season, after its scheduled match.
+  await page.clock.setFixedTime(new Date('2026-12-11T06:00:00Z'));
   let actor=owner,jpeg=null,flags=true,awardHistory=false;
   await page.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test',expiresAt:Date.now()+600000})));
   await page.route('https://script.google.com/macros/s/**',async route=>{
@@ -429,6 +432,8 @@ async function checkMatchdayResults(browser,url){
 
 async function checkNestedPagination(browser, url, view) {
   const page = await browser.newPage({viewport:{width:390,height:850}});
+  // Match the deterministic domain fixture; do not depend on the CI execution date.
+  await page.clock.setFixedTime(new Date(ctx.now));
   const template = view.seasons.find(season => season.leaguePlan);
   view.seasons = Array.from({length:9}, (_, i) => ({
     ...template, id:'season-'+i, name:'Season '+(i+1), open:false,
@@ -479,6 +484,14 @@ async function checkNestedPagination(browser, url, view) {
         await page.getByRole('button',{name:'Buka liga',exact:true}).click();
       }
     }
+    // Preserve the actual expiration boundary: advance beyond the fixture end.
+    const expired=new Date(template.end+'T12:00:00Z');expired.setUTCDate(expired.getUTCDate()+1);
+    await page.clock.setFixedTime(expired);
+    await page.reload();
+    await page.getByRole('button',{name:'Buka liga',exact:true}).click();
+    await season.waitFor();
+    a.equal(await season.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);
+    console.log('EXPIRED SEASON CONFIGURATION DENIED PASS');
     console.log('NESTED SEASON AND FIXTURE PAGINATION / FORMAT FLAGS PASS');
   } finally { await page.close(); }
 }
