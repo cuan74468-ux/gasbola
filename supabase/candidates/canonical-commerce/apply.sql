@@ -106,7 +106,7 @@ $commerce_state$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL;
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL; exceptions jsonb:=NULL;
 BEGIN
  IF p_offer_offset IS NULL OR p_order_offset IS NULL OR p_offer_offset<0 OR p_order_offset<0 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
  -- Match command lock order (club/membership, then commerce). Finance holds club UPDATE.
@@ -185,8 +185,43 @@ BEGIN
   'reconciled',(t.cash_in-t.cash_out=t.membership_receipts+t.commerce_receipts+t.unattributed_receipts-t.net_expense)
    AND t.commerce_receipts=(SELECT coalesce(sum((v->>'linked_receipts')::bigint),0) FROM jsonb_array_elements(summary) v)
  ) INTO ledger FROM totals t CROSS JOIN dues d;
+ -- Exceptions are evidence from the journal, not inferred business revenue.
+ -- Include all active manual receipts when counting duplicate references, even
+ -- if one has already been linked. Only unlinked entries appear in the queue.
+ WITH active_receipts AS (
+  SELECT e.id,e.title,e.amount_idr,e.recorded_at,count(*) OVER(PARTITION BY e.title) AS reference_count
+  FROM public.club_cash_entries e
+  WHERE e.club_id=p_club AND e.entry_kind='MANUAL_INCOME' AND e.direction='IN'
+   AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
+ ), pending AS (
+  SELECT e.id,e.title,e.amount_idr,e.recorded_at,q.id AS order_id,
+   CASE WHEN q.id IS NULL THEN CASE WHEN e.title LIKE 'Commerce %' THEN 'UNKNOWN_ORDER' ELSE 'UNATTRIBUTED' END
+    WHEN q.status='CANCELLED' THEN 'CANCELLED_ORDER'
+    WHEN q.amount=0 THEN 'FREE_ORDER'
+    WHEN gasbola_private.commerce_settlement_state(q.club_id,q.id)='RECORDED' THEN 'ALREADY_SETTLED'
+    WHEN e.reference_count<>1 THEN 'DUPLICATE_REFERENCE'
+    WHEN e.amount_idr<>q.amount OR e.recorded_at<q.created_at THEN 'RECEIPT_MISMATCH'
+    ELSE 'LINK_REQUIRED' END AS reason
+  FROM active_receipts e
+  LEFT JOIN gasbola_private.commerce_orders q ON q.club_id=p_club AND e.title='Commerce '||q.id::text
+  WHERE NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.entry_id=e.id)
+ ), queue AS (
+  SELECT count(*) AS receipt_count,coalesce(sum(amount_idr),0) AS receipt_value,
+   count(*) FILTER(WHERE reason='LINK_REQUIRED') AS link_required_count,
+   count(*) FILTER(WHERE reason NOT IN ('LINK_REQUIRED','UNATTRIBUTED')) AS receipt_review_count
+  FROM pending
+ ), obligations AS (
+  SELECT count(*) FILTER(WHERE q.amount>0 AND q.fulfilled_at IS NOT NULL AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED') AS fulfilled_unpaid_count,
+   coalesce(sum(q.amount) FILTER(WHERE q.amount>0 AND q.fulfilled_at IS NOT NULL AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED'),0) AS fulfilled_unpaid_value,
+   count(*) FILTER(WHERE q.amount>0 AND q.fulfilled_at IS NULL AND gasbola_private.commerce_settlement_state(q.club_id,q.id)='RECORDED') AS paid_unfulfilled_count
+  FROM gasbola_private.commerce_orders q WHERE q.club_id=p_club AND q.status<>'CANCELLED'
+ )
+ SELECT to_jsonb(queue)||to_jsonb(obligations)||jsonb_build_object('receipts',(
+  SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.recorded_at DESC,x.id),'[]'::jsonb)
+  FROM (SELECT id,title,amount_idr,recorded_at,order_id,reason FROM pending ORDER BY recorded_at DESC,id LIMIT 50) x
+ ),'more_receipts',queue.receipt_count>50) INTO exceptions FROM queue CROSS JOIN obligations;
  END IF;
- RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'manage',manager,'paymentEnabled',false,'summary',summary,'ledger',ledger,
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'manage',manager,'paymentEnabled',false,'summary',summary,'ledger',ledger,'exceptions',exceptions,
   'offers',offers-50,'orders',orders-50,'moreOffers',jsonb_array_length(offers)>50,'moreOrders',jsonb_array_length(orders)>50);
 END $$;
 
