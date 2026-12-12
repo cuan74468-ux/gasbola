@@ -485,6 +485,40 @@ BEGIN
  SELECT * INTO prior FROM gasbola_private.commerce_receipts WHERE club_id=p_club AND actor_id=m.user_id AND result->>'state'='PENDING';
  RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_PENDING_V1','clubId',p_club,'paymentEnabled',false,'pending',CASE WHEN FOUND THEN jsonb_build_object('op','COMMAND','clubId',p_club,'requestId',prior.request_id)||prior.command ELSE NULL END);
 END $commerce_pending$;
+-- Explicit administrative resolution of ineligible reservations only.
+-- No order, payment, membership, or cash changes; keep original intent and audit.
+CREATE FUNCTION gasbola_private.commerce_abandon_ineligible(p_club uuid,p_reason text) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $abandon_ineligible$
+DECLARE actor uuid:=gasbola_private.integration_admin_actor(); cleared bigint; enabled boolean;
+BEGIN
+ IF p_club IS NULL OR p_reason IS NULL OR char_length(btrim(p_reason)) NOT BETWEEN 3 AND 180 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ IF NOT pg_try_advisory_xact_lock_shared(20261210,1801) THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BUSY' USING ERRCODE='55P03'; END IF;
+ -- Club UPDATE excludes all commerce actors and membership insertions (FK).
+ PERFORM 1 FROM public.clubs WHERE id=p_club AND workspace_kind='REGULAR' AND status='APPROVED' FOR UPDATE NOWAIT;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ PERFORM 1 FROM public.club_memberships WHERE club_id=p_club ORDER BY id FOR SHARE NOWAIT;
+ PERFORM pg_advisory_xact_lock(hashtextextended('commerce:'||p_club::text,0));
+ SELECT a.enabled INTO enabled FROM gasbola_private.commerce_club_access a WHERE a.club_id=p_club FOR SHARE;
+ UPDATE gasbola_private.commerce_receipts r SET result=jsonb_build_object('state','ABANDONED','resolution','ACCESS_INELIGIBLE','resolvedBy',actor,'resolvedAt',clock_timestamp(),'reason',btrim(p_reason))
+ WHERE r.club_id=p_club AND r.result->>'state'='PENDING' AND
+ (NOT coalesce(enabled,false) OR NOT EXISTS(
+  SELECT 1 FROM public.club_memberships m WHERE m.club_id=p_club AND m.user_id=r.actor_id AND m.status='APPROVED'
+  AND CASE
+   WHEN r.command->>'action' IN ('CREATE','EDIT','PUBLISH','ARCHIVE') THEN m.role='OWNER'
+   WHEN r.command->>'action' IN ('LINK_RECEIPT','FULFILL') THEN m.role IN ('OWNER','TREASURER')
+   WHEN r.command->>'action'='ORDER' THEN true
+   WHEN r.command->>'action'='CANCEL' THEN m.role IN ('OWNER','TREASURER') OR EXISTS(SELECT 1 FROM gasbola_private.commerce_orders q WHERE q.club_id=p_club AND q.id::text=r.command->>'target' AND q.buyer_membership_id=m.id)
+   ELSE false END
+ ));
+ GET DIAGNOSTICS cleared=ROW_COUNT;
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_ADMIN_RECOVERY_V1','userId',actor,'clubId',p_club,'cleared',cleared,'paymentEnabled',false);
+END $abandon_ineligible$;
+CREATE FUNCTION public.abandon_ineligible_club_commerce(p_club uuid,p_reason text) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $abandon_wrapper$ SELECT gasbola_private.commerce_abandon_ineligible(p_club,p_reason) $abandon_wrapper$;
+REVOKE ALL ON FUNCTION public.abandon_ineligible_club_commerce(uuid,text),gasbola_private.commerce_abandon_ineligible(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.abandon_ineligible_club_commerce(uuid,text),gasbola_private.commerce_abandon_ineligible(uuid,text) TO authenticated;
+
 CREATE FUNCTION public.reserve_club_commerce(p_club uuid,p_request uuid,p_action text,p_target uuid,p_expected bigint,p_payload jsonb) RETURNS jsonb
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $reserve_wrapper$ SELECT gasbola_private.commerce_reserve(p_club,p_request,p_action,p_target,p_expected,p_payload) $reserve_wrapper$;
 CREATE FUNCTION public.get_pending_club_commerce(p_club uuid) RETURNS jsonb
