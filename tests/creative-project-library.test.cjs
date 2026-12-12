@@ -22,3 +22,13 @@ test('partial upload recovery cannot claim the entire draft saved or clear uncer
  a.equal(f.api.status().uncertain,id);a.ok(f.calls.slice(calls).every(op=>['GET','DOWNLOAD'].includes(op)));
  await a.rejects(f.api.save(p,'Partial'),/PROJECT_REFRESH_REQUIRED/);
 });
+
+test('failed canvas preparation or a concurrent revision change cannot rebind the current draft',async()=>{
+ const f=fixture(),p=design(),first=await f.api.save(p,'First',{asNew:true}),second=await f.api.save(p,'Second',{asNew:true});
+ await a.rejects(f.api.open(first.id,{prepare:async()=>{throw Error('DECODE_FAILED')}}),/DECODE_FAILED/);
+ a.equal(f.api.status().id,second.id);a.equal(f.api.status().revision,second.revision);
+ await a.rejects(f.api.open(first.id,{prepare:async()=>{f.projects.get(first.id).revision++}}),/STALE/);
+ a.equal(f.api.status().id,second.id);
+ const r=await f.api.open(first.id,{prepare:async doc=>{a.deepEqual(doc,S.validate(p))}});
+ a.equal(r.id,first.id);a.equal(f.api.status().revision,r.revision);
+});
