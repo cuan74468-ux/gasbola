@@ -110,6 +110,7 @@ REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM
 CREATE FUNCTION gasbola_private.commerce_lifecycle_obligations(p_club uuid) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $commerce_obligations$
  SELECT jsonb_build_object(
+  'commercePendingRequests',(SELECT count(*) FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.result->>'state'='PENDING'),
   'commerceOpenOrders',(SELECT count(*) FROM gasbola_private.commerce_orders q WHERE q.club_id=p_club AND q.status<>'CANCELLED'
    AND (q.fulfilled_at IS NULL OR (q.amount>0 AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED'))),
   'commerceUnlinkedReceipts',(SELECT count(*) FROM public.club_cash_entries e WHERE e.club_id=p_club AND e.entry_kind='MANUAL_INCOME'
@@ -330,8 +331,9 @@ BEGIN
  IF FOUND THEN
   IF old_result->>'state'='ABANDONED' THEN RAISE EXCEPTION 'REQUEST_ABANDONED' USING ERRCODE='22023'; END IF;
   IF old_command IS DISTINCT FROM command THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023'; END IF;
-  RETURN old_result;
+  IF old_result->>'state' IS DISTINCT FROM 'PENDING' THEN RETURN old_result; END IF;
  END IF;
+ IF EXISTS(SELECT 1 FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.actor_id=m.user_id AND r.request_id<>p_request AND r.result->>'state'='PENDING') THEN RAISE EXCEPTION 'COMMERCE_RECOVERY_REQUIRED' USING ERRCODE='55000'; END IF;
  IF p_action IN ('CREATE','EDIT') THEN
   IF (SELECT count(*) FROM jsonb_object_keys(p_payload))<>4 OR jsonb_typeof(p_payload->'category') IS DISTINCT FROM 'string' OR jsonb_typeof(p_payload->'title') IS DISTINCT FROM 'string' OR jsonb_typeof(p_payload->'unitPrice') IS DISTINCT FROM 'number' OR jsonb_typeof(p_payload->'capacity') IS DISTINCT FROM 'number'
    OR p_payload->>'unitPrice' !~ '^[0-9]{1,8}$' OR p_payload->>'capacity' !~ '^[0-9]{1,5}$' THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
@@ -403,7 +405,8 @@ BEGIN
   'revision',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.revision ELSE o.revision END,
   'status',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.status ELSE o.status END,
   'amount',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.amount ELSE NULL END);
- INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result) VALUES(p_club,m.user_id,p_request,command,result);
+ INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result) VALUES(p_club,m.user_id,p_request,command,result)
+ ON CONFLICT(club_id,actor_id,request_id) DO UPDATE SET result=EXCLUDED.result WHERE commerce_receipts.result->>'state'='PENDING';
  RETURN result;
 END $$;
 CREATE FUNCTION public.get_club_commerce(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
@@ -423,7 +426,11 @@ BEGIN
  PERFORM pg_advisory_xact_lock(hashtextextended('commerce:'||p_club::text,0));
  SELECT r.result INTO saved FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.actor_id=m.user_id AND r.request_id=p_request;
  IF FOUND THEN
-  state:=CASE WHEN saved->>'state'='ABANDONED' THEN 'ABANDONED' ELSE 'COMMITTED' END;
+  state:=CASE WHEN saved->>'state'='ABANDONED' THEN 'ABANDONED' WHEN saved->>'state'='PENDING' THEN 'PENDING' ELSE 'COMMITTED' END;
+  IF state='PENDING' AND p_abandon THEN
+   UPDATE gasbola_private.commerce_receipts SET result=jsonb_build_object('state','ABANDONED') WHERE club_id=p_club AND actor_id=m.user_id AND request_id=p_request;
+   state:='ABANDONED';
+  END IF;
  ELSIF p_abandon THEN
   state:='ABANDONED';
   INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result)
@@ -432,6 +439,43 @@ BEGIN
  RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_RECOVERY_V1','clubId',p_club,'requestId',p_request,'paymentEnabled',false,
   'state',state,'receipt',CASE WHEN state='COMMITTED' THEN saved ELSE NULL END);
 END $commerce_recovery$;
+-- Durable intent reservation on the existing receipt journal, not a second transaction store.
+CREATE UNIQUE INDEX commerce_one_pending_actor_idx ON gasbola_private.commerce_receipts(club_id,actor_id) WHERE result->>'state'='PENDING';
+CREATE FUNCTION gasbola_private.commerce_reserve(p_club uuid,p_request uuid,p_action text,p_target uuid,p_expected bigint,p_payload jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $commerce_reserve$
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,true); intent jsonb; prior gasbola_private.commerce_receipts%ROWTYPE;
+BEGIN
+ IF p_request IS NULL OR p_action IS NULL OR p_action NOT IN ('CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL','LINK_RECEIPT','FULFILL') OR p_expected IS NULL OR p_expected<0 OR p_expected>=9223372036854775807 OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR octet_length(p_payload::text)>4096 OR (p_action='CREATE' AND (p_target IS NOT NULL OR p_expected<>0)) OR (p_action<>'CREATE' AND (p_target IS NULL OR p_expected<1)) THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ IF p_action IN ('CREATE','EDIT','PUBLISH','ARCHIVE') AND m.role<>'OWNER' OR p_action IN ('LINK_RECEIPT','FULFILL') AND m.role NOT IN ('OWNER','TREASURER') THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ PERFORM pg_advisory_xact_lock(hashtextextended('commerce:'||p_club::text,0));
+ intent:=jsonb_build_object('action',p_action,'target',p_target,'expected',p_expected,'payload',p_payload);
+ SELECT * INTO prior FROM gasbola_private.commerce_receipts WHERE club_id=p_club AND actor_id=m.user_id AND request_id=p_request;
+ IF FOUND THEN
+  IF prior.result->>'state'='ABANDONED' THEN RAISE EXCEPTION 'REQUEST_ABANDONED' USING ERRCODE='22023'; END IF;
+  IF prior.command IS DISTINCT FROM intent THEN RAISE EXCEPTION 'REQUEST_CONFLICT' USING ERRCODE='22023'; END IF;
+ ELSE
+  IF EXISTS(SELECT 1 FROM gasbola_private.commerce_receipts WHERE club_id=p_club AND actor_id=m.user_id AND result->>'state'='PENDING') THEN RAISE EXCEPTION 'COMMERCE_RECOVERY_REQUIRED' USING ERRCODE='55000'; END IF;
+  INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result) VALUES(p_club,m.user_id,p_request,intent,jsonb_build_object('state','PENDING')) RETURNING * INTO prior;
+ END IF;
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_RESERVATION_V1','clubId',p_club,'requestId',p_request,'state',CASE WHEN prior.result->>'state'='PENDING' THEN 'PENDING' ELSE 'COMMITTED' END,'paymentEnabled',false);
+END $commerce_reserve$;
+CREATE FUNCTION gasbola_private.commerce_pending(p_club uuid) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $commerce_pending$
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); prior gasbola_private.commerce_receipts%ROWTYPE;
+BEGIN
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
+ SELECT * INTO prior FROM gasbola_private.commerce_receipts WHERE club_id=p_club AND actor_id=m.user_id AND result->>'state'='PENDING';
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_PENDING_V1','clubId',p_club,'paymentEnabled',false,'pending',CASE WHEN FOUND THEN jsonb_build_object('op','COMMAND','clubId',p_club,'requestId',prior.request_id)||prior.command ELSE NULL END);
+END $commerce_pending$;
+CREATE FUNCTION public.reserve_club_commerce(p_club uuid,p_request uuid,p_action text,p_target uuid,p_expected bigint,p_payload jsonb) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $reserve_wrapper$ SELECT gasbola_private.commerce_reserve(p_club,p_request,p_action,p_target,p_expected,p_payload) $reserve_wrapper$;
+CREATE FUNCTION public.get_pending_club_commerce(p_club uuid) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $pending_wrapper$ SELECT gasbola_private.commerce_pending(p_club) $pending_wrapper$;
+REVOKE ALL ON FUNCTION public.reserve_club_commerce(uuid,uuid,text,uuid,bigint,jsonb),gasbola_private.commerce_reserve(uuid,uuid,text,uuid,bigint,jsonb),public.get_pending_club_commerce(uuid),gasbola_private.commerce_pending(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.reserve_club_commerce(uuid,uuid,text,uuid,bigint,jsonb),gasbola_private.commerce_reserve(uuid,uuid,text,uuid,bigint,jsonb),public.get_pending_club_commerce(uuid),gasbola_private.commerce_pending(uuid) TO authenticated;
+
 CREATE FUNCTION public.recover_club_commerce(p_club uuid,p_request uuid,p_abandon boolean) RETURNS jsonb
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $commerce_wrapper$SELECT gasbola_private.commerce_recovery(p_club,p_request,p_abandon)$commerce_wrapper$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean),public.recover_club_commerce(uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
