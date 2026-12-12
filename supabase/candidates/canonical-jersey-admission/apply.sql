@@ -310,7 +310,7 @@ BEGIN
  b:=v->'brief';refs:=v->'references';
  IF jsonb_typeof(b) IS DISTINCT FROM 'object' OR NOT(b ?& ARRAY['kitType','sport','colors','style','collar','sleeve']) OR b-ARRAY['kitType','sport','colors','style','collar','sleeve','concept','placement']<>'{}'::jsonb OR coalesce(b->>'kitType','') NOT IN ('HOME','AWAY','GOALKEEPER') OR coalesce(b->>'sport','') NOT IN ('FOOTBALL','FUTSAL','MINI_SOCCER') OR coalesce(b->>'style','') NOT IN ('MODERN','MINIMAL','CLASSIC','BOLD') OR coalesce(b->>'collar','') NOT IN ('CREW','V_NECK','POLO') OR coalesce(b->>'sleeve','') NOT IN ('SHORT','LONG') THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
  FOR k IN SELECT jsonb_object_keys(b) LOOP
-  IF jsonb_typeof(b->k) IS DISTINCT FROM 'string' OR char_length(btrim(b->>k)) NOT BETWEEN 1 AND CASE k WHEN 'colors' THEN 160 WHEN 'concept' THEN 800 WHEN 'placement' THEN 300 ELSE 30 END OR b->>k ~ '[[:cntrl:]]' THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
+  IF jsonb_typeof(b->k) IS DISTINCT FROM 'string' OR char_length(btrim(b->>k)) NOT BETWEEN 1 AND (CASE k WHEN 'colors' THEN 160 WHEN 'concept' THEN 800 WHEN 'placement' THEN 300 ELSE 30 END) OR (b->>k) ~ '[[:cntrl:]]' THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
  END LOOP;
  IF jsonb_typeof(refs) IS DISTINCT FROM 'array' THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
  IF jsonb_array_length(refs) NOT BETWEEN 1 AND 3 OR refs->0->>'role' IS DISTINCT FROM 'CLUB_CREST' THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
@@ -329,7 +329,7 @@ BEGIN
   END LOOP;
   IF (r->>'revision')::bigint NOT BETWEEN 1 AND 2147483646 OR (r->>'bytes')::bigint NOT BETWEEN 45 AND 524288 OR (r->>'sanitizedBytes')::bigint NOT BETWEEN 45 AND 2097152 OR (r->>'width')::bigint NOT BETWEEN 1 AND 1200 OR (r->>'height')::bigint NOT BETWEEN 1 AND 1200 THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
   role_idx:=array_position(ARRAY['CLUB_CREST','SPONSOR_LOGO','DESIGN_REFERENCE'],r->>'role');
-  IF role_idx<=prior_role OR (r->>'projectId'||'/'||r->>'assetId')=ANY(assets) OR (r->>'sanitizedDigest')=ANY(hashes) THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
+  IF role_idx<=prior_role OR ((r->>'projectId')||'/'||(r->>'assetId'))=ANY(assets) OR (r->>'sanitizedDigest')=ANY(hashes) THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='22023';END IF;
   prior_role:=role_idx;assets:=array_append(assets,(r->>'projectId')||'/'||(r->>'assetId'));hashes:=array_append(hashes,r->>'sanitizedDigest');
   SELECT * INTO p FROM gasbola_private.creative_projects WHERE id=(r->>'projectId')::uuid AND actor_id=p_actor AND club_id=p_club FOR SHARE;
   IF NOT FOUND OR p.revision<>(r->>'revision')::integer OR p.document->'demo' IS DISTINCT FROM 'false'::jsonb OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(p.document->'layers') l WHERE l->>'type'='image' AND l->>'id'='jersey-'||(r->>'role') AND l->>'name'='JERSEY_REF:'||(r->>'role') AND l->>'src'='asset:'||(r->>'assetId')) THEN RAISE EXCEPTION 'JERSEY_REFERENCE_STALE' USING ERRCODE='42501';END IF;
