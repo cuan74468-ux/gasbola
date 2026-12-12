@@ -20,6 +20,10 @@ function request(input){
   if(!sections.includes(input.section)||!Number.isInteger(input.offset)||input.offset<0||input.offset>1000000)throw Error('INVALID_INPUT');
   return {name:'get_platform_control',args:{p_section:input.section,p_offset:input.offset,p_limit:pageSize}};
  }
+ if(input.op==='commerceCleanup'){
+  if(!uuid(input.clubId)||!clubText(input.reason,3,180))throw Error('INVALID_INPUT');
+  return {name:'abandon_ineligible_club_commerce',args:{p_club:input.clubId,p_reason:input.reason.trim()}};
+ }
  if(input.op==='clubPreflight'){
   if(!uuid(input.clubId))throw Error('INVALID_INPUT');
   return {name:'get_platform_club_suspension_preflight',args:{p_club:input.clubId}};
@@ -46,6 +50,8 @@ function response(input,result,userId){
   if(result.contract!=='GASBOLA_PLATFORM_CONTROL_V1'||result.section!==input.section||result.offset!==input.offset||!Number.isSafeInteger(result.total)||result.total<0||!Array.isArray(result.rows)||result.rows.length>pageSize||!result.counts||typeof result.counts!=='object'||Array.isArray(result.counts))throw Error('INVALID_RESPONSE');
   if(input.section==='content'&&(result.rows.some(row=>!validContentRow(row))||new Set(result.rows.map(row=>row.id)).size!==result.rows.length))throw Error('INVALID_RESPONSE');
   if(input.section==='accounts'&&result.rows.some(row=>Object.hasOwn(row,'service_record')&&(!['NONE','ACTIVE','EXPIRED','REVOKED'].includes(row.service_record)||(row.service_valid_until!==null&&(typeof row.service_valid_until!=='string'||!Number.isFinite(Date.parse(row.service_valid_until))))||(['ACTIVE','EXPIRED'].includes(row.service_record)!==(row.service_valid_until!==null)))))throw Error('INVALID_RESPONSE');
+ }else if(input.op==='commerceCleanup'){
+  if(result.contract!=='GASBOLA_COMMERCE_ADMIN_RECOVERY_V1'||result.clubId!==input.clubId||result.paymentEnabled!==false||!Number.isSafeInteger(result.cleared)||result.cleared<0)throw Error('INVALID_RESPONSE');
  }else if(input.op==='clubPreflight'){
   const o=result.obligations;
   const keys=o&&commerceObligationKeys.some(k=>Object.hasOwn(o,k))?[...obligationKeys,...commerceObligationKeys]:obligationKeys;
