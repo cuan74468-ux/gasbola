@@ -173,7 +173,7 @@ function compile(p,c,options={}){
   return out('manage_club_agenda_guest',{p_club:club,p_agenda:id(a.id),p_guest:id(g.id),p_expected_revision:rev(g.revision),p_action:remove?'REMOVE':bool(p.approve)?'APPROVE':'REJECT'});
  }
  if(p.action==='season.clearPlan'){
-  fields(p,['seasonId','reason']);const s=get(c.seasons,p.seasonId,club);str(p.reason,3,180);need(s.plan_teams!=null,'PLAN_REQUIRED');need(!(c.formationDrafts||[]).some(z=>z.club_id===club&&z.season_id===s.id),'DRAFT_RECONCILIATION_REQUIRED');
+  fields(p,['seasonId','reason']);const s=get(c.seasons,p.seasonId,club);str(p.reason,3,180);need(s.plan_teams!=null,'PLAN_REQUIRED');need(!(c.competitions||[]).some(z=>z.club_id===club&&z.season_id===s.id),'SCHEDULE_LOCKED');need(!(c.formationDrafts||[]).some(z=>z.club_id===club&&z.season_id===s.id),'DRAFT_RECONCILIATION_REQUIRED');
   return out('save_club_season_plan',{p_club:club,p_season:id(s.id),p_revision:rev(s.revision),p_teams:null,p_duration:null,p_count:null,p_format:null,p_legs:null,p_days:null,p_venue:null,p_preparation:null});
  }
  if(p.action==='guest.configure'){
