@@ -196,4 +196,50 @@ BEGIN
  IF public.get_club_commerce(c,50,50)->'exceptions' IS DISTINCT FROM ex THEN RAISE EXCEPTION 'EXCEPTION_PAGE_DEPENDENCE'; END IF;
 END $exception_queue$;
 RESET ROLE;
+-- Exercise Commerce's additional guard in the existing disposable fixture.
+-- Expanding the constraint here is test-only; no lifecycle grant or production activation.
+ALTER TABLE public.clubs DROP CONSTRAINT clubs_status_check;
+ALTER TABLE public.clubs ADD CONSTRAINT clubs_status_check CHECK (status IN ('PENDING','APPROVED','REJECTED','ARCHIVED','SUSPENDED'));
+DO $lifecycle_guard$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001';
+BEGIN
+ UPDATE gasbola_private.commerce_club_access SET enabled=false WHERE club_id=c;
+ BEGIN UPDATE public.clubs SET status='SUSPENDED' WHERE id=c; RAISE EXCEPTION 'DISABLED_COMMERCE_OBLIGATION_BYPASS';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'COMMERCE_OBLIGATIONS_REVIEW_REQUIRED' THEN RAISE; END IF; END;
+ UPDATE gasbola_private.commerce_club_access SET enabled=true WHERE club_id=c;
+END $lifecycle_guard$;
+SET LOCAL ROLE authenticated;
+DO $resolve_obligations$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; q uuid:=current_setting('commerce.test.settlement_order')::uuid; e uuid; unknown uuid;
+BEGIN
+ SELECT (x->>'id')::uuid INTO STRICT e FROM jsonb_array_elements(public.get_club_commerce(c,0,0)->'exceptions'->'receipts') x WHERE x->>'reason'='LINK_REQUIRED';
+ SELECT (x->>'id')::uuid INTO STRICT unknown FROM jsonb_array_elements(public.get_club_commerce(c,0,0)->'exceptions'->'receipts') x WHERE x->>'reason'='UNKNOWN_ORDER';
+ PERFORM public.manage_club_commerce(c,gen_random_uuid(),'LINK_RECEIPT',q,3,jsonb_build_object('entryId',e));
+ PERFORM set_config('commerce.test.unknown_receipt',unknown::text,true);
+END $resolve_obligations$;
+RESET ROLE;
+DO $unlinked_guard$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001';
+BEGIN
+ BEGIN UPDATE public.clubs SET status='SUSPENDED' WHERE id=c; RAISE EXCEPTION 'UNKNOWN_RECEIPT_BYPASS';
+ EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'COMMERCE_OBLIGATIONS_REVIEW_REQUIRED' THEN RAISE; END IF; END;
+END $unlinked_guard$;
+SET LOCAL ROLE authenticated;
+SELECT zz_commerce_finance_test.call_ledger('39100000-0000-4000-8000-000000000001',gen_random_uuid(),'REVERSE',jsonb_build_object('entry',current_setting('commerce.test.unknown_receipt')::uuid,'reason','Incorrect reference'));
+RESET ROLE;
+DO $closed_guard$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; q uuid:=current_setting('commerce.test.settlement_order')::uuid; snapshot jsonb; current_row jsonb;
+BEGIN
+ SELECT to_jsonb(o) INTO snapshot FROM gasbola_private.commerce_orders o WHERE id=q;
+ UPDATE public.clubs SET status='SUSPENDED' WHERE id=c;
+ BEGIN UPDATE gasbola_private.commerce_orders SET revision=revision+1 WHERE id=q; RAISE EXCEPTION 'SUSPENDED_COMMERCE_WRITE';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'COMMERCE_CLUB_READ_ONLY' THEN RAISE; END IF; END;
+ BEGIN DELETE FROM gasbola_private.commerce_settlement_links WHERE order_id=q; RAISE EXCEPTION 'SUSPENDED_LINK_DELETE';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'COMMERCE_CLUB_READ_ONLY' THEN RAISE; END IF; END;
+ BEGIN UPDATE gasbola_private.commerce_club_access SET enabled=false WHERE club_id=c; RAISE EXCEPTION 'SUSPENDED_ACCESS_WRITE';
+ EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'COMMERCE_CLUB_READ_ONLY' THEN RAISE; END IF; END;
+ UPDATE public.clubs SET status='APPROVED' WHERE id=c;
+ SELECT to_jsonb(o) INTO current_row FROM gasbola_private.commerce_orders o WHERE id=q;
+ IF current_row IS DISTINCT FROM snapshot OR (SELECT count(*) FROM gasbola_private.commerce_settlement_links WHERE order_id=q)<>2 THEN RAISE EXCEPTION 'REACTIVATION_HISTORY_CHANGED'; END IF;
+END $closed_guard$;
 ROLLBACK;
