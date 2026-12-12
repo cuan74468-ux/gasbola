@@ -40,6 +40,25 @@ async function verifiedAsset(d,id,capability,fetcher=fetch){
   return new File([bytes],'gasbola-'+id+'.'+ext,{type:mime});
  }finally{clearTimeout(timer)}
 }
+// A single generated 16:9 concept yields two independent portrait catalog assets.
+async function jerseyPortraits(file){
+ need(file instanceof Blob&&['image/png','image/jpeg','image/webp'].includes(file.type)&&file.size>0&&file.size<=8*1024*1024);
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  const w=image.naturalWidth,h=image.naturalHeight;need(w>=640&&h>=360&&w*h<=20000000&&Math.abs(w/h-16/9)<=0.06);
+  const mid=Math.floor(w/2),out={};
+  for(const [name,x,sw] of [['front',0,mid],['back',mid,w-mid]]){
+   const canvas=document.createElement('canvas');canvas.width=800;canvas.height=1000;
+   const ctx=canvas.getContext('2d');need(ctx);ctx.fillStyle='#f6f6f4';ctx.fillRect(0,0,800,1000);
+   const scale=Math.min(760/sw,950/h,1),dw=Math.max(1,Math.round(sw*scale)),dh=Math.max(1,Math.round(h*scale));
+   ctx.drawImage(image,x,0,sw,h,Math.round((800-dw)/2),Math.round((1000-dh)/2),dw,dh);
+   let blob=null;for(const q of [.94,.86,.76,.64]){const b=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',q));if(b?.type==='image/webp'&&b.size>=20&&b.size<=1572864){blob=b;break}}
+   need(blob);out[name]=new File([blob],'gasbola-jersey-'+name+'.webp',{type:'image/webp'});
+  }
+  return Object.freeze(out);
+ }finally{URL.revokeObjectURL(url)}
+}
 // Guided editor task routing is UX only. The gateway alone resolves locked skills and authorization.
 function guidedCreativePlan(kind,context={},ratio='4:5',personal=false){
  const colors=typeof context.accent==='string'&&/^#[0-9a-f]{6}$/i.test(context.accent)?context.accent:'';
@@ -50,7 +69,7 @@ function guidedCreativePlan(kind,context={},ratio='4:5',personal=false){
  if(!route)return null;
  return {task:route[0],initial:route[1],aspect:['1:1','4:5','16:9','9:16'].includes(ratio)?ratio:'4:5'};
 }
-function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null,onText=null,onImage=null,fixedTask=false,initialAspect=null,onBackLabel='Kembali ke editor',referenceLibrary=null}){
+function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null,onText=null,onImage=null,fixedTask=false,initialAspect=null,onBackLabel='Kembali ke editor',referenceLibrary=null,onJerseyApply=null}){
  need(validCatalog(catalog));if(fixedTask)need(catalog.skills.some(s=>s.id===task));const taskLocked=fixedTask||!!onApply;host.replaceChildren();host.classList.add('gb-ai-workspace');
  const el=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
  const button=(label,parent,fn)=>{const b=el('button',label,parent);b.type='button';b.onclick=fn;return b};
@@ -75,8 +94,8 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
    for(const j of h.jobs){const item=el('div',undefined,history);el('p',new Date(j.createdAt).toLocaleString('id-ID')+' · '+({SUCCEEDED:'Selesai',IMPORTED:'Aset tersedia',UNKNOWN:'Belum pasti',RESERVED:'Tercatat',RUNNING:'Diproses',SUBMITTING:'Menunggu bukti',PENDING:'Menunggu',PROCESSING:'Diproses',IMPORTING:'Impor hasil',PROVIDER_FAILED:'Provider gagal',CANCELLED:'Dibatalkan'})[j.state||j.status]+' · estimasi '+money(j.estimatedIdr),item);button('Buka pekerjaan',item,async()=>{if(!active()||busy||pending||pick.value!==s.id)return;busy=true;pick.disabled=true;try{showStatus(await invoke({op:isMedia?'mediaStatus':'status',requestId:j.requestId}),j.requestId,s.id,c)}catch{if(active())status.textContent='Pekerjaan tidak dapat dibuka.'}finally{busy=false;pick.disabled=taskLocked||!!pending}})}
   }catch{if(active())el('p','Riwayat belum tersedia.',history)}finally{busy=false;pick.disabled=taskLocked||!!pending}
  });
- const result=el('section',undefined,outputPane);result.className='gb-ai-result';let busy=false,pending=null,epoch=0;let previewUrl=null;
- const clearPreview=()=>{if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}};const clearResult=()=>{clearPreview();result.replaceChildren()};
+ const result=el('section',undefined,outputPane);result.className='gb-ai-result';let busy=false,pending=null,epoch=0;let previewUrl=null;const jerseyPreviewUrls=[];
+ const clearPreview=()=>{if(previewUrl){URL.revokeObjectURL(previewUrl);previewUrl=null}for(const u of jerseyPreviewUrls.splice(0))URL.revokeObjectURL(u)};const clearResult=()=>{clearPreview();result.replaceChildren()};
  const dialog=host.closest('dialog');if(dialog)dialog.addEventListener('close',clearPreview,{once:true});
  const active=()=>host.isConnected&&current();
  const money=x=>'Rp'+x.toLocaleString('id-ID');
@@ -99,6 +118,31 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
     button('Tinjau hasil privat',result,async()=>{if(!active()||busy)return;busy=true;try{
      const d=await invoke({op:'mediaDownload',requestId:id});if(!active())return;const file=await verifiedAsset(d,id,r.capability);if(!active())return;clearPreview();const old=result.querySelector('.gb-ai-media-preview');if(old)old.remove();const wrap=el('div',undefined,result);wrap.className='gb-ai-media-preview';previewUrl=URL.createObjectURL(file);
      const media=el(r.capability==='VIDEO'?'video':'img',undefined,wrap);media.src=previewUrl;if(r.capability==='VIDEO'){media.controls=true;media.preload='metadata';media.playsInline=true}else{media.alt='Hasil gambar AI untuk ditinjau';if(onImage)button('Masukkan sebagai layer gambar',wrap,async()=>{if(!active()||busy||!confirm('Tambahkan gambar AI ke canvas? Tinjau hak penggunaan sebelum ekspor.'))return;busy=true;try{await onImage(file);if(active())status.textContent='Gambar ditambahkan ke canvas.'}catch(e){if(active())status.textContent=e.message||'Gambar belum dapat ditambahkan.'}finally{busy=false}})}
+     if(s==='identity.jersey'){
+      const pair=await jerseyPortraits(file);if(!active()||!wrap.isConnected)return;
+      const grid=el('div',undefined,wrap);grid.className='gb-jersey-output-grid';
+      for(const [key,label] of [['front','Tampak depan · kartu klub'],['back','Tampak belakang']]){
+       const card=el('figure',undefined,grid);const url=URL.createObjectURL(pair[key]);jerseyPreviewUrls.push(url);
+       const img=el('img',undefined,card);img.src=url;img.alt=label;img.width=800;img.height=1000;
+       el('figcaption',label,card);const link=el('a','Unduh '+(key==='front'?'tampak depan':'tampak belakang'),card);link.href=url;link.download=pair[key].name;
+      }
+      el('p','Periksa kedua tampilan: bentuk utuh, logo benar, motif konsisten, dan tidak ada bagian jersey terpotong. Jika tidak sesuai, jangan terapkan. Pemisahan gambar tidak memakai kredit tambahan.',wrap);
+      if(onJerseyApply){
+       const slotLabel=el('label','Terapkan tampak depan ke',wrap),slot=el('select',undefined,slotLabel);
+       for(const [value,label] of [['','Pilih slot jersey'],['primary','Jersey utama'],['secondary','Jersey cadangan']]){const o=el('option',label,slot);o.value=value}
+       const label=el('label','Saya sudah meninjau kualitas, logo dan hak penggunaan desain ini.',wrap),approved=el('input',undefined,label);approved.type='checkbox';
+       const apply=button('Terapkan ke profil klub',wrap,async()=>{
+        if(!active()||busy||!wrap.isConnected||!approved.checked||!['primary','secondary'].includes(slot.value))return;
+        const chosen=slot.value;busy=true;apply.disabled=true;slot.disabled=true;approved.disabled=true;
+        try{const saved=await onJerseyApply({clubId:c,slot:chosen,file:pair.front,requestId:id});if(!active()||!wrap.isConnected)return;if(saved===false){status.textContent='Penerapan dibatalkan. Aset klub tidak berubah.';slot.disabled=false;approved.disabled=false;apply.disabled=false;return}need(saved===true);status.textContent='Jersey tersimpan dan terverifikasi pada '+(chosen==='primary'?'slot utama':'slot cadangan')+'.';}
+        catch{if(active())status.textContent='Penerapan belum terkonfirmasi. Periksa aset pada profil klub sebelum mencoba lagi.'}
+        finally{busy=false}
+       });
+       const controls=()=>{apply.disabled=!approved.checked||!['primary','secondary'].includes(slot.value)};
+       slot.onchange=controls;approved.onchange=controls;controls();
+       el('p','Desain kiper dapat diunduh. Profil klub saat ini mendukung dua slot resmi.',wrap);
+      }
+     }
      const dl=el('a','Unduh berkas yang ditinjau',wrap);dl.href=previewUrl;dl.download=file.name;status.textContent='Berkas privat telah diperiksa ukuran, tipe dan hash. Tinjau isi sebelum publikasi.';
     }catch{if(active())status.textContent='Pratinjau privat belum tersedia. Periksa status tanpa membuat produksi baru.'}finally{busy=false}});
     button('Siapkan unduhan privat (60 detik)',result,async()=>{if(!active()||busy)return;busy=true;try{const d=await invoke({op:'mediaDownload',requestId:id});if(!active())return;need(validDownload(d,id));const previous=result.querySelector('a');if(previous)previous.remove();const a=el('a','Unduh hasil',result);a.href=d.url;a.target='_blank';a.rel='noopener noreferrer';status.textContent='Tautan berlaku 60 detik. Tinjau karya sebelum publikasi.'}catch{if(active())status.textContent='Unduhan belum tersedia.'}finally{busy=false}});
@@ -182,5 +226,5 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
  }
  pick.onchange=render;render();
 }
-const api=Object.freeze({mount,guidedCreativePlan,validCatalog,validQuote,validStatus,validHistory,validMediaQuote,validMediaStatus,validMediaHistory,validDownload,verifiedAsset,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
+const api=Object.freeze({mount,guidedCreativePlan,validCatalog,validQuote,validStatus,validHistory,validMediaQuote,validMediaStatus,validMediaHistory,validDownload,verifiedAsset,jerseyPortraits,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
 })(globalThis);

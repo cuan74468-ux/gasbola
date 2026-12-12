@@ -116,7 +116,24 @@ function creativeDesignStudio(kind='player',personalRequested=false){
  if(!aiControlAllowed()||primary&&(state.demo||!can('OWNER'))){if(primary){aiHost.hidden=false;host.hidden=true;aiHost.textContent=state.demo?'Jersey Generator tidak menjalankan produksi pada akun demo. ':!can('OWNER')?'Produksi jersey klub memerlukan akses Owner. ':'Jersey Generator belum tersedia pada akun ini. ';const b=document.createElement('button');b.type='button';b.textContent='Buka editor lanjutan';b.onclick=()=>{if(active()){aiHost.hidden=true;host.hidden=false;startEditor()}};aiHost.append(b)}return;}const plan=window.GBAIProduction.guidedCreativePlan(design.kind,context,design.ratio,!scope);if(!plan){notice('Kebutuhan AI belum tersedia untuk desain ini. Gunakan editor manual.');return}opening=true;aiHost.hidden=false;host.hidden=true;aiHost.textContent='Memuat kebutuhan AI…';
   const back=()=>{aiHost.replaceChildren();aiHost.hidden=true;host.hidden=false;if(primary&&active())startEditor()};
   try{const catalog=await window.GasbolaOriginalEntry.aiProduction({op:'catalog'});if(!active()||!aiControlAllowed())return;
-   window.GBAIProduction.mount({root:aiHost,catalog,task:plan.task,fixedTask:true,initial:plan.initial,initialAspect:plan.aspect,clubId:scope||null,current:()=>active()&&!aiHost.hidden&&aiControlAllowed(),invoke:b=>window.GasbolaOriginalEntry.aiProduction(b),profileName:context.player||'',clubName:context.club||'',onBack:back,onBackLabel:primary?'Buka editor lanjutan':'Kembali ke editor',referenceLibrary:primary&&can('OWNER')&&!state.demo?()=>creativeProjectLibrary(context,()=>active()&&!aiHost.hidden&&aiControlAllowed(),scope):null,onImage:!primary&&['jersey','matchday','lineup','motm','recruit'].includes(design.kind)?file=>api.insertGuidedImage(file,design.kind):null});
+   window.GBAIProduction.mount({root:aiHost,catalog,task:plan.task,fixedTask:true,initial:plan.initial,initialAspect:plan.aspect,clubId:scope||null,current:()=>active()&&!aiHost.hidden&&aiControlAllowed(),invoke:b=>window.GasbolaOriginalEntry.aiProduction(b),profileName:context.player||'',clubName:context.club||'',onBack:back,onBackLabel:primary?'Buka editor lanjutan':'Kembali ke editor',referenceLibrary:primary&&can('OWNER')&&!state.demo?()=>creativeProjectLibrary(context,()=>active()&&!aiHost.hidden&&aiControlAllowed(),scope):null,onJerseyApply:primary&&originalMode&&scope&&feature('jerseyAssets')&&can('OWNER')&&!state.demo?async({clubId,slot,file})=>{
+    const writable=()=>active()&&!aiHost.hidden&&aiControlAllowed()&&feature('jerseyAssets')&&can('OWNER')&&!state.demo&&clubId===scope&&['primary','secondary'].includes(slot);
+    if(!writable()||file?.type!=='image/webp'||file.size<20||file.size>1572864)throw Error('FORBIDDEN');
+    const bridge=window.GasbolaOriginalEntry,existing=await bridge.jersey(scope,slot,'read');
+    if(!writable())throw Error('WORKSPACE_CHANGED');
+    const label=slot==='primary'?'jersey utama':'jersey cadangan';
+    if(!confirm((existing?'Ganti aset ':'Simpan aset ')+label+' klub dengan tampak depan hasil AI yang telah ditinjau?'))return false;
+    const latest=await bridge.jersey(scope,slot,'read');
+    if(!writable())throw Error('WORKSPACE_CHANGED');
+    if(!!existing!==!!latest||existing&&latest&&existing.size!==latest.size)throw Error('STALE');
+    if(existing){const a=new Uint8Array(await existing.arrayBuffer()),b=new Uint8Array(await latest.arrayBuffer());if(a.some((v,i)=>v!==b[i]))throw Error('STALE')}
+    if(!writable())throw Error('WORKSPACE_CHANGED');
+    const saved=await bridge.jersey(scope,slot,'save',file);
+    if(!writable()||!saved||saved.type!==file.type||saved.size!==file.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');
+    const a=new Uint8Array(await file.arrayBuffer()),b=new Uint8Array(await saved.arrayBuffer());if(a.some((v,i)=>v!==b[i])||!writable())throw Error('MEDIA_SAVE_NOT_VERIFIED');
+    for(const card of $('screen').querySelectorAll('[data-jersey-slot="'+slot+'"]'))delete card.dataset.ready;
+    hydrateJerseys();return true;
+   }:null,onImage:!primary&&['jersey','matchday','lineup','motm','recruit'].includes(design.kind)?file=>api.insertGuidedImage(file,design.kind):null});
   }catch{if(active()&&primary){aiHost.textContent='Jersey Generator belum dapat dimuat. ';const b=document.createElement('button');b.type='button';b.textContent='Buka editor lanjutan';b.onclick=back;aiHost.append(b)}else if(active()){back();notice('Ruang AI belum tersedia. Karya canvas tetap tersimpan dalam sesi.')}}finally{opening=false}
  };
  const startEditor=()=>api||(api=GBCreativeStudio.mount(host,{context,active,initialTemplate:kind,onAI:aiControlAllowed()?openAI:null,library:creativeProjectLibrary(context,active,scope),workspaceLabel:originalMode&&!state.demo?(personal||!scope?'Studio pribadi':'Studio klub · '+(context.club||'Klub')):'',localOnlyNote:originalMode&&!state.demo?(scope&&!can('OWNER')?'Desain klub dapat diunduh. Penyimpanan cloud klub tersedia untuk Owner; gunakan Studio pribadi untuk menyimpan karya sendiri.':'Penyimpanan cloud belum tersedia. Unduh proyek agar dapat dibuka kembali.') :''}));

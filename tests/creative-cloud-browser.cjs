@@ -46,6 +46,14 @@ const root=path.resolve(__dirname,'..');
   await editor.getByRole('checkbox').check();await editor.getByRole('button',{name:'Simpan & periksa referensi',exact:true}).click();await editor.getByText('Referensi tersimpan dan diperiksa: 1 gambar.',{exact:false}).waitFor();const projectId=await editor.getByLabel('ID proyek referensi tersimpan').inputValue();a.match(projectId,/^[a-f0-9-]{36}$/);a.equal(await page.evaluate(()=>window.jerseyChecks.length),1);
   await page.evaluate(()=>window.mountJersey());await editor.getByLabel('ID proyek referensi tersimpan').fill(projectId);await editor.getByRole('button',{name:'Buka referensi tersimpan',exact:true}).click();await editor.getByText('Referensi dibuka.',{exact:false}).waitFor();a.equal(await editor.getByRole('checkbox').isChecked(),false);
   await editor.getByRole('checkbox').check();await editor.getByRole('button',{name:'Periksa kembali referensi',exact:true}).click();await editor.getByText('Referensi tersimpan dan diperiksa: 1 gambar.',{exact:false}).waitFor();a.equal(await page.evaluate(()=>window.jerseyChecks.length),2);a.equal(await editor.getByRole('button',{name:'Periksa estimasi — belum tersedia'}).isDisabled(),true);a.deepEqual(errors,[]);
+  // Test-only pixel fixture, not an AI quality claim or real provider call.
+  const portrait=await page.evaluate(async()=>{
+   const canvas=document.createElement('canvas');canvas.width=1280;canvas.height=720;const ctx=canvas.getContext('2d');ctx.fillStyle='#d00000';ctx.fillRect(0,0,640,720);ctx.fillStyle='#0033cc';ctx.fillRect(640,0,640,720);
+   const blob=await new Promise(r=>canvas.toBlob(r,'image/png')),pair=await GBAIProduction.jerseyPortraits(blob);
+   const info=[];for(const file of [pair.front,pair.back]){const bmp=await createImageBitmap(file),c=document.createElement('canvas');c.width=bmp.width;c.height=bmp.height;const x=c.getContext('2d');x.drawImage(bmp,0,0);info.push({type:file.type,w:bmp.width,h:bmp.height,pixel:[...x.getImageData(400,500,1,1).data],margin:[...x.getImageData(0,0,1,1).data],size:file.size});bmp.close()}
+   canvas.width=720;canvas.height=720;const wrong=await new Promise(r=>canvas.toBlob(r,'image/png'));let denied=false;try{await GBAIProduction.jerseyPortraits(wrong)}catch{denied=true}
+   return {info,denied};
+  });a.equal(portrait.denied,true);for(const x of portrait.info){a.equal(x.type,'image/webp');a.equal(x.w,800);a.equal(x.h,1000);a.ok(x.size<=1572864);a.ok(x.margin.slice(0,3).every(v=>v>225))}a.ok(portrait.info[0].pixel[0]>180&&portrait.info[0].pixel[2]<40);a.ok(portrait.info[1].pixel[2]>150&&portrait.info[1].pixel[0]<40);
   await page.close();
  }
  console.log('CREATIVE_CLOUD_EDITOR_BROWSER_FIXTURE_PASS');
