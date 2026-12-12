@@ -10,7 +10,8 @@ INSERT INTO auth.users(id,aud,role,email,is_anonymous) VALUES
 INSERT INTO auth.sessions(id,user_id,not_after) VALUES
  ('29100000-0000-4000-8000-000000000001','19100000-0000-4000-8000-000000000001',now()+interval '1 hour'),
  ('29100000-0000-4000-8000-000000000002','19100000-0000-4000-8000-000000000002',now()+interval '1 hour'),
- ('29100000-0000-4000-8000-000000000003','19100000-0000-4000-8000-000000000003',now()+interval '1 hour');
+ ('29100000-0000-4000-8000-000000000003','19100000-0000-4000-8000-000000000003',now()+interval '1 hour'),
+ ('29100000-0000-4000-8000-000000000004','19100000-0000-4000-8000-000000000002',now()+interval '1 hour');
 INSERT INTO public.clubs(id,name,sport,status,workspace_kind) VALUES
  ('39100000-0000-4000-8000-000000000001','Commerce fixture','FUTSAL','APPROVED','REGULAR');
 INSERT INTO public.club_memberships(id,club_id,user_id,role,status) VALUES
@@ -46,6 +47,15 @@ BEGIN
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ARCHIVE',offer,3,'{}'); RAISE EXCEPTION 'MEMBER_ARCHIVE'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,2,payload); RAISE EXCEPTION 'STALE_ACCEPTED'; EXCEPTION WHEN serialization_failure THEN NULL; END;
  IF public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABSENT' THEN RAISE EXCEPTION 'RECOVERY_ABSENT'; END IF;
+ IF public.reserve_club_commerce(c,req,'ORDER',offer,3,payload)->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'RESERVATION_NOT_PENDING'; END IF;
+ IF public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'RECOVERY_PENDING'; END IF;
+ -- A different authenticated session of the same actor can discover and execute the exact intent.
+ PERFORM set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000002","session_id":"29100000-0000-4000-8000-000000000004","is_anonymous":false}',true);
+ IF public.get_pending_club_commerce(c)->'pending' IS DISTINCT FROM jsonb_build_object('op','COMMAND','clubId',c,'requestId',req,'action','ORDER','target',offer,'expected',3,'payload',payload) THEN RAISE EXCEPTION 'CROSS_DEVICE_INTENT'; END IF;
+ BEGIN PERFORM public.reserve_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,payload); RAISE EXCEPTION 'SECOND_RESERVATION_ACCEPTED'; EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'COMMERCE_RECOVERY_REQUIRED' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,payload); RAISE EXCEPTION 'PENDING_BYPASS'; EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'COMMERCE_RECOVERY_REQUIRED' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.manage_club_commerce(c,req,'ORDER',offer,3,payload||'{"quantity":1}'); RAISE EXCEPTION 'PENDING_CONFLICT_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_CONFLICT' THEN RAISE; END IF; END;
+
  r:=public.manage_club_commerce(c,req,'ORDER',offer,3,payload);
  IF public.recover_club_commerce(c,req,true)->'receipt' IS DISTINCT FROM r OR public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'COMMITTED' THEN RAISE EXCEPTION 'RECOVERY_COMMITTED'; END IF;
  IF r->>'status'<>'UNPAID' OR r->>'amount'<>'50000' OR r IS DISTINCT FROM public.manage_club_commerce(c,req,'ORDER',offer,3,payload) THEN RAISE EXCEPTION 'ORDER_SNAPSHOT'; END IF;
@@ -59,6 +69,8 @@ BEGIN
  r:=public.get_club_commerce(c,0,0);
  IF r->'offers'->0->>'remaining'<>'2' OR r->'orders'->0->>'invoice_status'<>'CANCELLED' THEN RAISE EXCEPTION 'CAPACITY_RELEASE'; END IF;
  req:=gen_random_uuid();
+ IF public.get_pending_club_commerce(c)->'pending' IS DISTINCT FROM 'null'::jsonb THEN RAISE EXCEPTION 'COMMITTED_INTENT_STILL_PENDING'; END IF;
+ IF public.reserve_club_commerce(c,req,'ORDER',offer,3,payload)->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'ABANDON_RESERVATION'; END IF;
  IF public.recover_club_commerce(c,req,true)->>'state' IS DISTINCT FROM 'ABANDONED' OR public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'RECOVERY_TOMBSTONE'; END IF;
  BEGIN PERFORM public.manage_club_commerce(c,req,'ORDER',offer,3,payload); RAISE EXCEPTION 'DELAYED_REQUEST_ACCEPTED'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_ABANDONED' THEN RAISE; END IF; END;
  PERFORM set_config('commerce.test.abandoned',req::text,true);
