@@ -5,7 +5,7 @@
   Object.freeze({key:'partner',label:'Calon mitra',max:100,required:true}),
   Object.freeze({key:'purpose',label:'Tujuan kerja sama',max:800,required:true}),
   Object.freeze({key:'benefits',label:'Manfaat untuk sponsor',max:1600,required:true}),
-  Object.freeze({key:'deliverables',label:'Aktivitas & bukti pelaksanaan',max:1600,required:true}),
+  Object.freeze({key:'deliverables',label:'Rencana aktivitas & bukti yang akan disiapkan',max:1600,required:true}),
   Object.freeze({key:'duration',label:'Periode kerja sama',max:120,required:true}),
   Object.freeze({key:'terms',label:'Ketentuan dan tindak lanjut',max:800,required:true}),
   Object.freeze({key:'contact',label:'Kontak publik (opsional)',max:160,required:false})
@@ -25,7 +25,7 @@
  function document(c,data){
   const x=context(c),v=validate(data,true),money=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(v.value);
   return {title:v.title,club:x.clubName,mark:x.demo?'DEMO — DATA FIKTIF':'DRAF PROPOSAL — UNTUK REVIEW & NEGOSIASI',sections:[
-   ['Ditujukan kepada',v.partner],['Profil klub',[x.clubName,x.sport,x.city].filter(Boolean).join(' / ')],['Tujuan kerja sama',v.purpose],['Manfaat sponsor',v.benefits],['Aktivitas & bukti pelaksanaan',v.deliverables],['Periode',v.duration],['Nilai penawaran',money],['Ketentuan & tindak lanjut',v.terms],...(v.contact?[['Kontak publik',v.contact]]:[]),['Status dokumen','Usulan kerja sama; bukan kontrak yang telah disepakati, invoice, atau bukti pembayaran.']
+   ['Ditujukan kepada',v.partner],['Profil klub',[x.clubName,x.sport,x.city].filter(Boolean).join(' / ')],['Tujuan kerja sama',v.purpose],['Manfaat sponsor',v.benefits],['Rencana aktivitas & bukti yang akan disiapkan',v.deliverables],['Periode',v.duration],['Nilai penawaran',money],['Ketentuan & tindak lanjut',v.terms],...(v.contact?[['Kontak publik',v.contact]]:[]),['Status dokumen','Usulan kerja sama; bukan kontrak yang telah disepakati, invoice, atau bukti pembayaran.']
   ]}
  }
  const api=Object.freeze({fields,validate,serialize,parse,document});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBSponsorProposal=api
