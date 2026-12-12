@@ -518,16 +518,32 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const scope=originalScope,club=input?.clubId,member=scope?.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCommerceCandidate!==true||!scope||scope.demo||!member||!uuid(member.membership_id))throw Error('FORBIDDEN');
   const call=(name,args)=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc(name,args)});
+  const markerKey='gb.commerce.pending.v1:'+scope.userId+':'+club;
+  const verifyScope=()=>{if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED')};
+  const readMarker=()=>{try{const raw=recoveryStorage.getItem(markerKey);if(raw===null)return null;const m=JSON.parse(raw);if(!m||m.clubId!==club||m.op!=='COMMAND'||!uuid(m.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL'].includes(m.action))throw Error();return m}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
+  const putMarker=m=>{try{const raw=JSON.stringify(m);recoveryStorage.setItem(markerKey,raw);if(recoveryStorage.getItem(markerKey)!==raw)throw Error()}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
+  const clearMarker=m=>{try{if(readMarker()?.requestId!==m.requestId)throw Error();recoveryStorage.removeItem(markerKey);if(recoveryStorage.getItem(markerKey)!==null)throw Error()}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
+  if(input.op==='PENDING'&&commercialKeys(input,['op','clubId']))return recoveryLock(scope.userId,async()=>{verifyScope();const m=readMarker();return m?{requestId:m.requestId,action:m.action}:null});
   if(input.op==='READ'&&commercialKeys(input,['op','clubId','offerOffset','orderOffset'])&&revision(input.offerOffset)&&revision(input.orderOffset)&&input.offerOffset<=2147483647&&input.orderOffset<=2147483647){
    const d=await call('get_club_commerce',{p_club:club,p_offer_offset:input.offerOffset,p_order_offset:input.orderOffset});
    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
    return commerceProjection(d,club,['OWNER','TREASURER'].includes(member.role),member.membership_id);
   }
+  const retry=input.op==='RETRY'&&commercialKeys(input,['op','clubId']);
+  return recoveryLock(scope.userId,async()=>{
+  verifyScope();
+  const previous=readMarker();
+  if(retry){if(!previous)throw Error('NO_PENDING_COMMERCE');input=previous}
+  else if(previous)throw Error('COMMERCE_RECOVERY_REQUIRED');
   if(input.op!=='COMMAND'||!commercialKeys(input,['op','clubId','requestId','action','target','expected','payload'])||!uuid(input.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL'].includes(input.action)||!revision(input.expected)||!input.payload||typeof input.payload!=='object'||Array.isArray(input.payload)||(input.action==='CREATE'?(input.target!==null||input.expected!==0):(!uuid(input.target)||input.expected<1)))throw Error('INVALID_INPUT');
   if(['CREATE','EDIT','PUBLISH','ARCHIVE'].includes(input.action)&&member.role!=='OWNER')throw Error('FORBIDDEN');
+  if(!retry)putMarker(input);
   const d=await call('manage_club_commerce',{p_club:club,p_request:input.requestId,p_action:input.action,p_target:input.target,p_expected:input.expected,p_payload:input.payload});
-  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
-  return commerceCommandReceipt(d,club,input);
+  verifyScope();
+  const result=commerceCommandReceipt(d,club,input);
+  clearMarker(input);
+  return result;
+  });
  }
  async function commercialDetails(input){
   const scope=originalScope,club=input?.clubId,previous=scope?.rows.businessDrafts?.find(x=>x.clubId===club);
