@@ -1,0 +1,38 @@
+'use strict';
+// Visual acceptance evidence from existing isolated browser tests only.
+// Never set the candidate attribute in a shipped runtime entry.
+const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const sizes=[[320,568],[360,780],[390,844],[430,932],[768,1024],[1024,768],[1440,900]];
+async function captureVisual(page,{name,dir,landing=false,capture=true}){
+ if(!dir)return;
+ a.ok(['127.0.0.1','localhost'].includes(new URL(page.url()).hostname),'visual test must remain local');
+ a.match(name,/^[a-z0-9-]+$/);
+ const before=await page.evaluate(()=>({visual:document.documentElement.getAttribute('data-gb-visual'),theme:document.documentElement.getAttribute('data-theme')}));
+ a.equal(before.visual,null,'candidate theme must be inactive outside the test');
+ const viewport=page.viewportSize();fs.mkdirSync(dir,{recursive:true});
+ try{
+  for(const variant of ['baseline','candidate']){
+   for(const [width,height] of sizes){
+    const representative=width===390||width===1440;
+    if(variant==='baseline'&&!representative)continue;
+    await page.setViewportSize({width,height});
+    for(const theme of ['light','dark']){
+     await page.evaluate(({variant,theme})=>{const r=document.documentElement;if(variant==='candidate')r.dataset.gbVisual='sports-tech-v1';else r.removeAttribute('data-gb-visual');r.dataset.theme=theme;window.scrollTo(0,0)},{variant,theme});
+     await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
+     const m=await page.evaluate(()=>{const r=document.documentElement,s=getComputedStyle(r),p=document.querySelector('.landing-phone'),b=p?.getBoundingClientRect();return {width:innerWidth,scrollWidth:r.scrollWidth,canvas:s.getPropertyValue('--bg-obsidian').trim().toLowerCase(),phoneRatio:b&&b.width>0&&b.height>0?b.width/b.height:null}});
+     a.ok(m.scrollWidth<=m.width+1,name+' '+variant+' '+theme+' '+width+'x'+height+' overflow');
+     if(variant==='candidate'){
+      a.equal(m.canvas,theme==='light'?'#f6f8f5':'#171a18',name+' candidate canvas token');
+      if(landing&&m.phoneRatio!==null)a.ok(Math.abs(m.phoneRatio-390/844)<.035,name+' handset ratio '+m.phoneRatio);
+     }
+     if(capture&&representative)await page.screenshot({path:path.join(dir,'sports-tech-'+name+'-'+variant+'-'+theme+'-'+width+'x'+height+'.png'),animations:'disabled',fullPage:false});
+    }
+   }
+  }
+  console.log('SPORTS_TECH_VIEWPORT_PASS '+name+' (7 candidate sizes, light/dark; 2 baseline sizes)');
+ }finally{
+  await page.evaluate(({visual,theme})=>{const r=document.documentElement;for(const [k,v] of [['data-gb-visual',visual],['data-theme',theme]])if(v===null)r.removeAttribute(k);else r.setAttribute(k,v)},before);
+  if(viewport)await page.setViewportSize(viewport);
+ }
+}
+module.exports={captureVisual};
