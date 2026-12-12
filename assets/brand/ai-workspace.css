@@ -12,3 +12,6 @@
 
 /* Canonical service reset: no legacy editor/tool catalog in customer entry. */
 .gb-creative-reset{display:grid;gap:16px;padding:16px;border:1px solid var(--line,#dce3df);border-radius:14px}.gb-creative-reset header h2,.gb-creative-reset header p,.gb-creative-reset h3{margin:6px 0}.gb-creative-reset-phases{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}.gb-creative-reset-phase,.gb-creative-reset-recovery{border:1px solid var(--line,#dce3df);border-radius:10px;padding:12px;min-width:0}.gb-creative-reset-phase p{margin:4px 0}.gb-creative-archive-row{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:12px 0;border-bottom:1px solid var(--line,#dce3df)}.gb-creative-archive-row strong{overflow-wrap:anywhere}
+
+/* Outcome discovery, not an AI launcher. */
+.gb-creative-contracts{display:grid;gap:7px;margin-top:12px;min-width:0}.gb-creative-contract{min-width:0;border-top:1px solid var(--line,#dce3df);padding:9px 0}.gb-creative-contract summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere;min-height:28px}.gb-creative-contract div{display:grid;gap:4px;padding:8px 0;font-size:.86rem;overflow-wrap:anywhere}.gb-creative-contract small{color:var(--text-muted);font-size:.75rem}
