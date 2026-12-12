@@ -107,3 +107,48 @@ ROLLBACK;
 SQL
 sql -Atc "SELECT count(*)=0 FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001'" | grep -qx t
 echo 'CANONICAL_COMMERCE_CONCURRENT_LAST_UNIT_AND_REVOCATION_PASS'
+
+# Real transaction boundaries, same disposable CI database. Ledger receipt uses
+# its own committed request, not a modified fixture timestamp or direct write.
+order="$(sql -Atc "SELECT id FROM gasbola_private.commerce_orders WHERE club_id='39100000-0000-4000-8000-000000000001'")"
+[[ "$order" =~ ^[0-9a-f-]{36}$ ]]
+sql -v order="$order" <<'SQL'
+INSERT INTO public.club_dues_cycles(id,club_id,starts_on,ends_on,fee_idr,goalkeeper_free,created_by)
+VALUES('69100000-0000-4000-8000-000000000001','39100000-0000-4000-8000-000000000001','2026-12-01','2026-12-31',0,false,'19100000-0000-4000-8000-000000000001');
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000001","session_id":"29100000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+SELECT set_config('commerce.test.order',:'order',true);
+DO $income$ DECLARE a jsonb; j jsonb; BEGIN
+ a:=jsonb_build_object('p_club','39100000-0000-4000-8000-000000000001','p_request','79100000-0000-4000-8000-000000000001','p_action','INCOME','p_payload',jsonb_build_object('cycle','69100000-0000-4000-8000-000000000001','amount',10000,'title','Commerce '||current_setting('commerce.test.order')));
+ j:=public.matchday_recovery_reserve('manage_club_finance',a);
+ IF j->>'status' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'COMMERCE_FINANCE_RESERVE'; END IF;
+ j:=public.matchday_recovery_execute('manage_club_finance',a);
+ IF j->>'status' IS DISTINCT FROM 'COMMITTED' THEN RAISE EXCEPTION 'COMMERCE_FINANCE_COMMIT'; END IF;
+END $income$;
+COMMIT;
+SQL
+entry="$(sql -Atc "SELECT id FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001' AND entry_kind='MANUAL_INCOME'")"
+[[ "$entry" =~ ^[0-9a-f-]{36}$ ]]
+sql -v order="$order" -v entry="$entry" <<'SQL'
+BEGIN;
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000001","session_id":"29100000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+SELECT set_config('commerce.test.order',:'order',true);
+SELECT set_config('commerce.test.entry',:'entry',true);
+DO $link$ DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; q uuid:=current_setting('commerce.test.order')::uuid; r jsonb; BEGIN
+ BEGIN
+  PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,1,'{"reason":"Cancel before reconciliation"}');
+  RAISE EXCEPTION 'UNLINKED_PAID_ORDER_CANCELLED';
+ EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'COMMERCE_RECEIPT_RECONCILIATION_REQUIRED' THEN RAISE; END IF; END;
+ r:=public.manage_club_commerce(c,gen_random_uuid(),'LINK_RECEIPT',q,1,jsonb_build_object('entryId',current_setting('commerce.test.entry')));
+ IF r->>'revision' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'COMMERCE_LINK_REVISION'; END IF;
+ r:=public.get_club_commerce(c,0,0);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='PAID') THEN RAISE EXCEPTION 'COMMERCE_LINK_PROJECTION'; END IF;
+END $link$;
+COMMIT;
+SQL
+sql -Atc "SELECT (SELECT count(*) FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001')=1 AND (SELECT count(*) FROM gasbola_private.commerce_settlement_links WHERE club_id='39100000-0000-4000-8000-000000000001')=1 AND (SELECT sum(amount_idr) FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001')=10000" | grep -qx t
+echo 'CANONICAL_COMMERCE_COMMITTED_RECEIPT_AND_CANCEL_GUARD_PASS'
