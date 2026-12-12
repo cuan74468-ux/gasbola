@@ -12,6 +12,7 @@ BEGIN
  PERFORM pg_temp.actor(adm);
  r:=public.get_platform_club_suspension_preflight(c);
  IF r->'obligations'->>'commercePendingRequests' IS DISTINCT FROM '1' OR r->>'hasDetectedObligations' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'LIFECYCLE_PENDING_NOT_DETECTED'; END IF;
+ IF public.abandon_ineligible_club_commerce(c,'Check active reservation')->>'cleared' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'ADMIN_ABANDONED_ELIGIBLE'; END IF;
  BEGIN PERFORM public.transition_platform_club(c,gen_random_uuid(),rev,'SUSPEND','Pending Commerce reservation'); RAISE EXCEPTION 'PENDING_LIFECYCLE_BYPASS'; EXCEPTION WHEN object_not_in_prerequisite_state THEN IF SQLERRM<>'OBLIGATIONS_REVIEW_REQUIRED' THEN RAISE; END IF; END;
  PERFORM pg_temp.actor(o);
  IF public.recover_club_commerce(c,pending_req,true)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'LIFECYCLE_PENDING_NOT_RESOLVED'; END IF;
@@ -58,3 +59,43 @@ BEGIN
 END $commerce_combined$;
 RESET ROLE;
 SELECT 'CANONICAL_COMMERCE_COMBINED_PREFLIGHT_TRANSITION_PASS';
+
+-- A disabled Commerce entitlement must not trap a durable pending intent.
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000001');
+DO $admin_recovery$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=gen_random_uuid(); payload jsonb:='{"category":"MERCHANDISE","title":"Disabled recovery","unitPrice":0,"capacity":1}';
+BEGIN
+ IF public.reserve_club_commerce(c,req,'CREATE',NULL,0,payload)->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'DISABLED_RESERVE'; END IF;
+ PERFORM set_config('commerce.test.disabled_request',req::text,true);
+ BEGIN PERFORM public.abandon_ineligible_club_commerce(c,'Owner denied'); RAISE EXCEPTION 'OWNER_ADMIN_RECOVERY_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $admin_recovery$;
+RESET ROLE;
+UPDATE gasbola_private.commerce_club_access SET enabled=false WHERE club_id='26100000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000003');
+DO $admin_cleanup$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; r jsonb;
+BEGIN
+ r:=public.abandon_ineligible_club_commerce(c,'Entitlement revoked');
+ IF r->>'cleared' IS DISTINCT FROM '1' OR r->>'paymentEnabled' IS DISTINCT FROM 'false' OR r->>'clubId' IS DISTINCT FROM c::text THEN RAISE EXCEPTION 'DISABLED_ADMIN_RECOVERY: %',r; END IF;
+ IF public.abandon_ineligible_club_commerce(c,'Repeat cleanup')->>'cleared' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'ADMIN_CLEANUP_REPLAY'; END IF;
+END $admin_cleanup$;
+RESET ROLE;
+DO $audit_check$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=current_setting('commerce.test.disabled_request')::uuid; r jsonb;
+BEGIN
+ SELECT result INTO STRICT r FROM gasbola_private.commerce_receipts WHERE club_id=c AND request_id=req;
+ IF r->>'state' IS DISTINCT FROM 'ABANDONED' OR r->>'resolution' IS DISTINCT FROM 'ACCESS_INELIGIBLE' OR r->>'resolvedBy' IS DISTINCT FROM '16100000-0000-4000-8000-000000000003' OR r->>'reason' IS DISTINCT FROM 'Entitlement revoked' OR r->>'resolvedAt' IS NULL THEN RAISE EXCEPTION 'ADMIN_RECOVERY_AUDIT'; END IF;
+END $audit_check$;
+UPDATE gasbola_private.commerce_club_access SET enabled=true WHERE club_id='26100000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000001');
+DO $late_replay$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=current_setting('commerce.test.disabled_request')::uuid;
+BEGIN
+ IF public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'ABANDONMENT_NOT_RECOVERABLE'; END IF;
+ BEGIN PERFORM public.manage_club_commerce(c,req,'CREATE',NULL,0,'{"category":"MERCHANDISE","title":"Disabled recovery","unitPrice":0,"capacity":1}'); RAISE EXCEPTION 'ABANDONED_EXECUTED_AFTER_REENABLE'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_ABANDONED' THEN RAISE; END IF; END;
+END $late_replay$;
+RESET ROLE;
+SELECT 'CANONICAL_COMMERCE_ADMIN_RECOVERY_PASS';
