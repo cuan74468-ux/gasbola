@@ -71,11 +71,38 @@ run_sql < supabase/rollback/20261208123936_gasbola_canonical_ai_default_setup_ro
 # Candidate Jersey admission on disposable CI database only, with existing creative storage metadata schema.
 jersey=supabase/candidates/canonical-jersey-admission
 run_sql < supabase/candidates/canonical-creative-projects/apply.sql
-run_sql < "$jersey/apply.sql"
-run_sql < "$jersey/test.sql"
-run_sql < "$jersey/rollback.sql"
+# Preserve monotonic production policy revisions while keeping the original
+# engine rollback fixture pristine. Run candidate apply, fixture, and explicit
+# candidate rollback inside an outer CI-only transaction, then discard it.
+test "$(grep -cx 'BEGIN;' "$jersey/apply.sql")" = 1
+test "$(grep -cx 'COMMIT;' "$jersey/apply.sql")" = 1
+test "$(grep -cx 'BEGIN;' "$jersey/test.sql")" = 1
+test "$(grep -cx 'ROLLBACK;' "$jersey/test.sql")" = 1
+test "$(grep -cx 'BEGIN;' "$jersey/rollback.sql")" = 1
+test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
+{
+  printf 'BEGIN;\n'
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey/apply.sql"
+  printf 'SAVEPOINT jersey_fixture;\n'
+  sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$jersey/test.sql"
+  printf 'ROLLBACK TO SAVEPOINT jersey_fixture;\nRELEASE SAVEPOINT jersey_fixture;\n'
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey/rollback.sql"
+  cat <<'SQL'
+DO $jersey_rollback_verify$ BEGIN
+ IF to_regprocedure('public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)') IS NOT NULL
+ OR (SELECT version FROM gasbola_private.ai_skill_catalog WHERE task_id='identity.jersey') IS DISTINCT FROM '1.0.0'
+ OR (SELECT revision FROM gasbola_private.ai_execution_policy WHERE singleton) IS DISTINCT FROM 2::bigint
+ OR (SELECT revision FROM gasbola_private.ai_media_policy WHERE singleton) IS DISTINCT FROM 2::bigint
+ OR EXISTS(SELECT 1 FROM gasbola_private.ai_media_jobs)
+ OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_event)
+ THEN RAISE EXCEPTION 'JERSEY_ROLLBACK_EVIDENCE_INVALID'; END IF;
+END $jersey_rollback_verify$;
+SELECT 'CANONICAL_JERSEY_ADMISSION_ROLLBACK_PASS' result;
+ROLLBACK;
+SQL
+} | run_sql
 run_sql < supabase/candidates/canonical-creative-projects/rollback.sql
-run_sql -At -c "SELECT to_regprocedure('public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)') IS NULL AND (SELECT version FROM gasbola_private.ai_skill_catalog WHERE task_id='identity.jersey')='1.0.0'" | grep -qx t
+run_sql -At -c "SELECT to_regprocedure('public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)') IS NULL AND (SELECT version FROM gasbola_private.ai_skill_catalog WHERE task_id='identity.jersey')='1.0.0' AND (SELECT revision FROM gasbola_private.ai_execution_policy WHERE singleton)=0 AND (SELECT revision FROM gasbola_private.ai_media_policy WHERE singleton)=0" | grep -qx t
 run_sql < "$ai/rollback.sql"
 run_sql < "$integration/test.sql"
 run_sql < "$integration/rollback.sql"
