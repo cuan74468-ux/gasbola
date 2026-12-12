@@ -107,18 +107,24 @@ REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM
 -- Extend lifecycle protection without rewriting an already installed migration.
 -- The existing transition holds the global exclusive gate and the club row.
 -- Commerce obligations must be checked even when Commerce access is disabled.
+CREATE FUNCTION gasbola_private.commerce_lifecycle_obligations(p_club uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $commerce_obligations$
+ SELECT jsonb_build_object(
+  'commerceOpenOrders',(SELECT count(*) FROM gasbola_private.commerce_orders q WHERE q.club_id=p_club AND q.status<>'CANCELLED'
+   AND (q.fulfilled_at IS NULL OR (q.amount>0 AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED'))),
+  'commerceUnlinkedReceipts',(SELECT count(*) FROM public.club_cash_entries e WHERE e.club_id=p_club AND e.entry_kind='MANUAL_INCOME'
+   AND e.direction='IN' AND e.title LIKE 'Commerce %'
+   AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
+   AND NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.club_id=e.club_id AND l.entry_id=e.id)))
+$commerce_obligations$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_lifecycle_obligations(uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION gasbola_private.commerce_lifecycle_guard() RETURNS trigger
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $commerce_lifecycle$
 BEGIN
  IF OLD.status IS DISTINCT FROM NEW.status AND NEW.status IN ('SUSPENDED','ARCHIVED','REJECTED') THEN
   IF NOT pg_try_advisory_xact_lock(20261210,1801) THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BUSY' USING ERRCODE='55P03'; END IF;
   IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
-  IF EXISTS(SELECT 1 FROM gasbola_private.commerce_orders q WHERE q.club_id=OLD.id AND q.status<>'CANCELLED'
-    AND (q.fulfilled_at IS NULL OR (q.amount>0 AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED')))
-   OR EXISTS(SELECT 1 FROM public.club_cash_entries e WHERE e.club_id=OLD.id AND e.entry_kind='MANUAL_INCOME'
-     AND e.direction='IN' AND e.title LIKE 'Commerce %'
-     AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
-     AND NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.club_id=e.club_id AND l.entry_id=e.id))
+  IF EXISTS(SELECT 1 FROM jsonb_each_text(gasbola_private.commerce_lifecycle_obligations(OLD.id)) x WHERE x.value::bigint>0)
   THEN RAISE EXCEPTION 'COMMERCE_OBLIGATIONS_REVIEW_REQUIRED' USING ERRCODE='55000'; END IF;
  END IF;
  RETURN NEW;
