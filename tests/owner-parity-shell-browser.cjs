@@ -441,12 +441,13 @@ async function checkNestedPagination(browser, url, view) {
   }));
   let expanded = false;
   await page.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token:'fixture',expiresAt:Date.now()+60000})));
-  await page.route('https://script.google.com/macros/s/**', route => {
+  const respond = route => {
     const req=route.request().postDataJSON();
     if(req.action==='media.get'){a.equal(req.payload.kind,'PROFILE');a.equal(req.payload.subject,undefined);return route.fulfill({json:{ok:true,data:{jpeg:null}}});}
     a.equal(req.action,'pilot.view');
     return route.fulfill({json:{ok:true,data:{...view,features:{...view.features,expandedPlayingFormats:expanded}}}});
-  });
+  };
+  await page.route('https://script.google.com/macros/s/**', respond);
   try {
     await page.goto(url+'/app.html#schedule');
     await page.getByRole('button',{name:'Buka liga',exact:true}).click();
@@ -484,13 +485,26 @@ async function checkNestedPagination(browser, url, view) {
         await page.getByRole('button',{name:'Buka liga',exact:true}).click();
       }
     }
-    // Preserve the actual expiration boundary: advance beyond the fixture end.
+    // Check the expiration boundary in an independent, freshly authenticated fixture page.
+    // A clock jump must not invalidate the positive scenario's session.
     const expired=new Date(template.end+'T12:00:00Z');expired.setUTCDate(expired.getUTCDate()+1);
-    await page.clock.setFixedTime(expired);
-    await page.reload();
-    await page.getByRole('button',{name:'Buka liga',exact:true}).click();
-    await season.waitFor();
-    a.equal(await season.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);
+    a.ok(Number.isFinite(expired.getTime()),'valid fixture expiration date');
+    const pastPage=await browser.newPage({viewport:{width:390,height:850}});
+    try {
+      await pastPage.clock.setFixedTime(expired);
+      await pastPage.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token:'fixture',expiresAt:Date.now()+600000})));
+      await pastPage.route('https://script.google.com/macros/s/**',respond);
+      await pastPage.goto(url+'/app.html#schedule');
+      const leagueTab=pastPage.locator('.schedule-tabs [data-a=scheduleSection][data-id=league]');
+      await leagueTab.waitFor({state:'visible'});
+      await leagueTab.click();
+      const pastSeason=pastPage.locator('.league-block').filter({has:pastPage.getByRole('heading',{name:'Season 1',exact:true})});
+      await pastSeason.waitFor({state:'visible'});
+      a.match(await pastSeason.innerText(),new RegExp(template.end));
+      a.equal(await pastSeason.locator('.competition-preparation').count(),1);
+      a.ok(await pastPage.evaluate(end=>new Date().toISOString().slice(0,10)>end,template.end),'browser date after season end');
+      a.equal(await pastSeason.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);
+    } finally {await pastPage.close();}
     console.log('EXPIRED SEASON CONFIGURATION DENIED PASS');
     console.log('NESTED SEASON AND FIXTURE PAGINATION / FORMAT FLAGS PASS');
   } finally { await page.close(); }
