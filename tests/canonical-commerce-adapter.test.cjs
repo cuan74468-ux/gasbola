@@ -47,6 +47,11 @@ test('canonical journal report preserves corrections and refuses arithmetic or s
  for(const l of [null,{...ledger,cash_balance:35000},{...ledger,net_receipts:35000},{...ledger,commerce_receipts:1000},{...ledger,reconciled:false},{...ledger,open_dues_value:-1}])a.throws(()=>read({...d,ledger:l}),/INVALID_COMMERCE_RESPONSE/);
  for(const ex of [null,{...exceptions,receipt_value:4000},{...exceptions,more_receipts:true},{...exceptions,link_required_count:1},{...exceptions,receipts:[{...exceptions.receipts[0],reason:'LINK_REQUIRED'}]},{...exceptions,receipts:[{...exceptions.receipts[0],amount_idr:1000}]}])a.throws(()=>read({...d,exceptions:ex}),/INVALID_COMMERCE_RESPONSE/);
  a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,exceptions}}),/INVALID_COMMERCE_RESPONSE/);
+ const secondPage={...d,exceptions:{...exceptions,receipt_count:51,receipt_value:5000,more_receipts:false}};
+ a.equal(run('commerceProjection(d,club,true,membership,50)',{d:secondPage}),secondPage);
+ a.throws(()=>run('commerceProjection(d,club,true,membership,0)',{d:secondPage}),/INVALID_COMMERCE_RESPONSE/);
+ const emptyPage={...secondPage,exceptions:{...secondPage.exceptions,receipts:[]}};
+ a.equal(run('commerceProjection(d,club,true,membership,100)',{d:emptyPage}),emptyPage);
  const discrepant={...d,ledger:{...ledger,cash_out:11000,cash_balance:24000,reconciled:false}};a.equal(read(discrepant),discrepant);
  a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,ledger}}),/INVALID_COMMERCE_RESPONSE/);
 });
