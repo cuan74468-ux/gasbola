@@ -55,3 +55,11 @@ test('canonical journal report preserves corrections and refuses arithmetic or s
  const discrepant={...d,ledger:{...ledger,cash_out:11000,cash_balance:24000,reconciled:false}};a.equal(read(discrepant),discrepant);
  a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,ledger}}),/INVALID_COMMERCE_RESPONSE/);
 });
+
+test('cross-domain attribution never treats external payment evidence as cash',()=>{
+ const attribution={membership:'JOURNAL_LINKED',commerce:'JOURNAL_LINKED',openMabar:'EXTERNAL_EVIDENCE_ONLY',sponsorship:'NOT_JOURNAL_LINKED',competition:'NOT_JOURNAL_LINKED',includedInCash:false,externalEvents:{verified_count:2,verified_value:50000,refund_count:1,refund_value:25000,late_received_count:1,late_received_value:10000,late_refund_count:0,late_refund_value:0}};
+ const code=source.slice(source.indexOf(' function businessFinanceAttribution('),source.indexOf(' function commerceRecoveryReceipt('));
+ const read=x=>vm.runInNewContext(code+'\nbusinessFinanceAttribution(value)',{value:x});
+ a.equal(read(attribution),attribution);
+ for(const x of [{...attribution,includedInCash:true},{...attribution,sponsorship:'JOURNAL_LINKED'},{...attribution,openMabar:'JOURNAL_LINKED'},{...attribution,externalEvents:{...attribution.externalEvents,late_refund_value:1}},{...attribution,externalEvents:{...attribution.externalEvents,verified_value:-1}}])a.throws(()=>read(x),/INVALID_COMMERCE_RESPONSE/);
+});
