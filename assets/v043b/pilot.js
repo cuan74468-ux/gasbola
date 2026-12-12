@@ -2074,6 +2074,16 @@ function businessPaymentPlan(){if(!businessDraftWritable())throw Error('MIGRATIO
 function canonicalCommerceAvailable(){return !!(originalMode&&state?.demo!==true&&dashboardWritable()&&cid&&club()?.status==='APPROVED'&&mine()?.status==='APPROVED'&&window.GASBOLA_SUPABASE_PREVIEW?.originalCommerceCandidate===true&&typeof window.GasbolaOriginalEntry?.commerce==='function')}
 function canonicalCommerceLink(){return canonicalCommerceAvailable()?btn('Katalog & pesanan','canonicalCommerceOpen','',true):''}
 function canonicalCommerceOrderLabel(q){const payment=q.status==='CANCELLED'?'Dibatalkan':q.status==='NO_PAYMENT_REQUIRED'?'Gratis':q.invoice_status==='PAID'?'Penerimaan tercatat':q.settlement_state==='REVERSED'?'Penerimaan dikoreksi · belum lunas':'Belum lunas';return payment+(q.fulfilled_at?' · pemenuhan tercatat':q.status==='CANCELLED'?'':' · permohonan tercatat')}
+function canonicalCommerceSettlementActions(q,role,manage){
+ const finance=manage===true&&['OWNER','TREASURER'].includes(role)&&q.status!=='CANCELLED';
+ return {link:finance&&q.amount>0&&q.settlement_state!=='RECORDED',fulfill:finance&&!q.fulfilled_at&&(q.amount===0||q.settlement_state==='RECORDED')};
+}
+function canonicalCommerceReceiptCandidates(q,cash){
+ const title='Commerce '+q.id;
+ const active=cash.filter(e=>e.title===title&&e.entryKind==='MANUAL_INCOME'&&!cash.some(r=>r.reversalOf===e.id));
+ if(active.length!==1)return [];
+ return active.filter(e=>e.type==='IN'&&!e.dueId&&!e.reversalOf&&e.amount===q.amount&&Number.isFinite(Date.parse(e.at))&&Date.parse(e.at)>=Date.parse(q.created_at));
+}
 async function canonicalCommercePanel(){
  if(!canonicalCommerceAvailable())throw Error('FORBIDDEN');
  const scope=cid,uid=state.profile.uid,role=mine().role;let offerOffset=0,orderOffset=0,working=false,view=null;
@@ -2112,6 +2122,24 @@ async function canonicalCommercePanel(){
  }
  function order(o){if(o.status!=='ACTIVE'||o.remaining<1)return;formScreen('Ajukan pesanan',f=>{el('p',o.title+' · '+money(o.unit_price)+' / unit',f);el('p',o.category==='VENUE'?'Permohonan layanan, bukan reservasi jam lapangan terkonfirmasi.':o.category==='ACADEMY'?'Permohonan pendaftaran, belum bukti mengikuti program.':'Pesanan belum berarti barang sudah dikirim.',f);input(f,'Jumlah','quantity',1,'number',1,o.remaining)},p=>command('ORDER',o.id,o.revision,{quantity:numeric(p.quantity,1,o.remaining),expectedUnitPrice:o.unit_price}))}
  function cancel(q){formScreen('Batalkan permohonan',f=>{el('p',q.offer_title,f);input(f,'Alasan pembatalan','reason','','text',3,180)},p=>command('CANCEL',q.id,q.revision,{reason:p.reason.trim()}))}
+ function linkReceipt(q){
+  if(!canonicalCommerceSettlementActions(q,role,view?.manage).link)return;
+  const entries=canonicalCommerceReceiptCandidates(q,scoped('cash'));
+  if(entries.length!==1){
+   root.replaceChildren();el('h3','Hubungkan penerimaan kas');el('p',q.offer_title+' · '+money(q.amount));
+   el('p','Belum ditemukan satu penerimaan kas yang cocok dalam data pembukuan yang dimuat. Periksa jurnal terlebih dahulu; jangan mencatat pemasukan kedua.');
+   el('p','Jika uang memang sudah diterima tetapi belum dicatat, gunakan Catat pemasukan di tab Keuangan dengan sumber berikut dan nominal tepat seperti tagihan.');
+   const reference=el('input');reference.readOnly=true;reference.value='Commerce '+q.id;reference.setAttribute('aria-label','Referensi sumber pemasukan');
+   el('p','Setelah pencatatan, muat ulang workspace dan buka kembali katalog. Server akan memeriksa kelayakan penerimaan.');
+   button(root,'Kembali',refresh);return
+  }
+  const entry=entries[0];
+  formScreen('Hubungkan penerimaan kas',f=>{el('p',q.offer_title+' · '+money(q.amount),f);el('p',entry.title+' · '+money(entry.amount),f);el('p','Gunakan penerimaan yang sudah tercatat. Tidak ada uang masuk tambahan.',f);const l=el('label',' Saya telah memeriksa penerimaan ini',f),check=el('input',undefined,l);check.type='checkbox';check.required=true},()=>command('LINK_RECEIPT',q.id,q.revision,{entryId:entry.id}));
+ }
+ function fulfill(q){
+  if(!canonicalCommerceSettlementActions(q,role,view?.manage).fulfill)return;
+  formScreen('Catat pemenuhan',f=>{el('p',q.offer_title+' × '+q.quantity,f);el('p','Catat hanya jika produk atau layanan benar-benar telah diberikan. Ini bukan pencatatan pembayaran.',f);input(f,'Catatan pemenuhan','note','','text',3,180)},p=>command('FULFILL',q.id,q.revision,{note:p.note.trim()}));
+ }
  function invoice(q){root.replaceChildren();el('h3','Tagihan internal');el('p',q.invoice_status==='CANCELLED'?'DIBATALKAN':q.invoice_status==='PAID'?'PENERIMAAN TERCATAT':'BELUM LUNAS');el('p',q.offer_title+' × '+q.quantity);el('p',money(q.amount));el('p','Referensi pesanan: '+q.id);el('p','Bukan bukti pembayaran.');button(root,'Kembali',refresh)}
  async function refresh(){
   if(!current()||working)return;
@@ -2141,7 +2169,7 @@ async function canonicalCommercePanel(){
    if(offerOffset>0)button(root,'Produk sebelumnya',()=>{offerOffset=Math.max(0,offerOffset-50);return refresh()});if(view.moreOffers)button(root,'Produk berikutnya',()=>{offerOffset+=50;return refresh()});
    el('h3',view.manage?'Pesanan klub':'Pesanan saya');
    if(!view.orders.length)el('p','Belum ada pesanan pada halaman ini.');
-   for(const q of view.orders){const card=el('section',undefined);card.className='card';el('strong',q.offer_title,card);el('p',q.quantity+' unit · '+money(q.amount)+' · '+canonicalCommerceOrderLabel(q),card);if(q.invoice_status)button(card,'Lihat tagihan',()=>invoice(q));if(q.status!=='CANCELLED'&&q.settlement_state!=='RECORDED'&&!q.fulfilled_at)button(card,'Batalkan',()=>cancel(q))}
+   for(const q of view.orders){const card=el('section',undefined);card.className='card';el('strong',q.offer_title,card);el('p',q.quantity+' unit · '+money(q.amount)+' · '+canonicalCommerceOrderLabel(q),card);if(q.invoice_status)button(card,'Lihat tagihan',()=>invoice(q));const actions=canonicalCommerceSettlementActions(q,role,view.manage);if(actions.link)button(card,'Hubungkan penerimaan kas',()=>linkReceipt(q));if(actions.fulfill)button(card,'Catat pemenuhan',()=>fulfill(q));if(q.status!=='CANCELLED'&&q.settlement_state!=='RECORDED'&&!q.fulfilled_at)button(card,'Batalkan',()=>cancel(q))}
    if(orderOffset>0)button(root,'Pesanan sebelumnya',()=>{orderOffset=Math.max(0,orderOffset-50);return refresh()});if(view.moreOrders)button(root,'Pesanan berikutnya',()=>{orderOffset+=50;return refresh()});
    button(root,'Segarkan katalog',refresh);
   }catch{if(current()){root.replaceChildren();el('p','Katalog belum tersedia atau tidak dapat diverifikasi. Tidak ada perpindahan ke server lama.');button(root,'Coba lagi',refresh)}}
