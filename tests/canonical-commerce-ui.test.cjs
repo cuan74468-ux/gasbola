@@ -47,3 +47,24 @@ test('settlement controls respect role, payment, fulfillment and cancellation',(
  a.match(panel,/for\(const x of view.summary\)/);
  a.match(source,/command\('FULFILL',q.id,q.revision,\{note:p.note.trim\(\)\}\)/);
 });
+
+test('suspended history renders orders through existing read-only navigation, with feature gate and stale-response guard',async()=>{
+ const code=source.slice(source.indexOf('function suspendedHistoryAvailable()'),source.indexOf('function profile(){'));
+ const nodes=[];
+ const make=(tag)=>({tag,children:[],textContent:'',isConnected:true,append(...items){this.children.push(...items)},replaceChildren(...items){this.children=items},setAttribute(k,v){this[k]=v},get childElementCount(){return this.children.length}});
+ const root=make('div'),dialog={open:true},calls=[],state={demo:false};
+ const record={id:'order',offer_title:'Jersey klub',category:'MERCHANDISE',quantity:2,unit_price:5000,amount:10000,status:'CANCELLED',settlement_state:'NONE',created_at:'2026-12-12T00:00:00Z',cancelled_at:'2026-12-12T01:00:00Z',fulfilled_at:null};
+ const flatten=n=>[n,...n.children.flatMap(flatten)];
+ const flush=()=>new Promise(resolve=>setImmediate(resolve));
+ const context=vm.createContext({originalMode:true,state,leaving:false,window:{GASBOLA_SUPABASE_PREVIEW:{originalSuspendedHistoryCandidate:true,originalCommerceCandidate:true},GasbolaOriginalEntry:{async suspendedHistory(input){calls.push(input);return {clubId:'club',name:'Klub',financeScope:'CLUB',rows:input.op==='list'?[{id:'club',name:'Klub',role:'OWNER'}]:input.section==='commerce'?[record]:[],limit:20,total:input.op==='list'||input.section==='commerce'?1:0}}}},document:{createElement:make},openPanel(){},$:id=>id==='dialog'?dialog:root,roles:{OWNER:'Pemilik'}});
+ vm.runInContext(code+'\nsuspendedHistoryPanel()',context);await flush();
+ flatten(root).find(n=>n.textContent==='Lihat histori').onclick();await flush();
+ flatten(root).find(n=>n.textContent==='Pesanan & layanan').onclick();await flush();
+ const labels=flatten(root).map(n=>n.textContent);
+ a.ok(labels.includes('Jersey klub'));a.ok(labels.some(x=>x.includes('Dibatalkan')));a.ok(labels.some(x=>x.includes('Pesanan ditutup')));
+ a.equal(calls.at(-1).section,'commerce');
+ a.ok(!flatten(root).some(n=>n.tag==='button'&&/bayar|hapus|edit|simpan|ubah/i.test(n.textContent)));
+ context.window.GASBOLA_SUPABASE_PREVIEW.originalCommerceCandidate=false;
+ vm.runInContext('suspendedHistoryPanel()',context);await flush();flatten(root).find(n=>n.textContent==='Lihat histori').onclick();await flush();
+ a.ok(!flatten(root).some(n=>n.textContent==='Pesanan & layanan'));
+});
