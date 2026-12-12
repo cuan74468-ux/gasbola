@@ -34,6 +34,13 @@ CREATE TABLE gasbola_private.commerce_orders(
  cancelled_at timestamptz,
  cancelled_by uuid,
  cancel_reason text,
+ fulfilled_at timestamptz,
+ fulfilled_by uuid,
+ fulfillment_note text,
+ UNIQUE(club_id,id),
+ CHECK(amount<=10000000),
+ CHECK((fulfilled_at IS NULL AND fulfilled_by IS NULL AND fulfillment_note IS NULL) OR
+       (fulfilled_at IS NOT NULL AND fulfilled_by IS NOT NULL AND char_length(btrim(fulfillment_note)) BETWEEN 3 AND 180 AND status<>'CANCELLED')),
  FOREIGN KEY(club_id,offer_id) REFERENCES gasbola_private.commerce_offers(club_id,id) ON DELETE RESTRICT,
  CHECK((status='CANCELLED' AND cancelled_at IS NOT NULL AND cancelled_by IS NOT NULL AND char_length(cancel_reason) BETWEEN 3 AND 180) OR
        (status<>'CANCELLED' AND cancelled_at IS NULL AND cancelled_by IS NULL AND cancel_reason IS NULL)),
@@ -50,6 +57,20 @@ CREATE TABLE gasbola_private.commerce_receipts(
  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
  PRIMARY KEY(club_id,actor_id,request_id)
 );
+-- Links existing, immutable manual income; never inserts another cash entry.
+CREATE TABLE gasbola_private.commerce_settlement_links(
+ club_id uuid NOT NULL,
+ order_id uuid NOT NULL,
+ entry_id uuid PRIMARY KEY,
+ cycle_id uuid NOT NULL,
+ linked_by uuid NOT NULL,
+ linked_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+ FOREIGN KEY(club_id,order_id) REFERENCES gasbola_private.commerce_orders(club_id,id) ON DELETE RESTRICT,
+ FOREIGN KEY(club_id,cycle_id,entry_id) REFERENCES public.club_cash_entries(club_id,cycle_id,id) ON DELETE RESTRICT
+);
+CREATE INDEX commerce_settlement_order_idx ON gasbola_private.commerce_settlement_links(club_id,order_id);
+ALTER TABLE gasbola_private.commerce_settlement_links ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON gasbola_private.commerce_settlement_links FROM PUBLIC,anon,authenticated,service_role;
 ALTER TABLE gasbola_private.commerce_club_access ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gasbola_private.commerce_offers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE gasbola_private.commerce_orders ENABLE ROW LEVEL SECURITY;
@@ -72,6 +93,17 @@ BEGIN
  RETURN m;
 END $$;
 
+CREATE FUNCTION gasbola_private.commerce_settlement_state(p_club uuid,p_order uuid) RETURNS text
+LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $commerce_state$
+ SELECT CASE WHEN EXISTS(
+  SELECT 1 FROM gasbola_private.commerce_settlement_links l
+  WHERE l.club_id=p_club AND l.order_id=p_order
+  AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=l.club_id AND r.reversal_of=l.entry_id)
+ ) THEN 'RECORDED' WHEN EXISTS(
+  SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.club_id=p_club AND l.order_id=p_order
+ ) THEN 'REVERSED' ELSE 'NONE' END
+$commerce_state$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb;
@@ -85,7 +117,8 @@ BEGIN
  ) x;
  SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id),'[]') INTO orders FROM (
   SELECT q.id,q.offer_id,q.buyer_membership_id,q.offer_title,q.category,q.unit_price,q.quantity,q.amount,q.status,q.revision,q.created_at,q.cancelled_at,
-   CASE WHEN q.amount=0 THEN NULL WHEN q.status='CANCELLED' THEN 'CANCELLED' ELSE 'UNPAID' END AS invoice_status
+   q.fulfilled_at,gasbola_private.commerce_settlement_state(q.club_id,q.id) AS settlement_state,
+   CASE WHEN q.amount=0 THEN NULL WHEN q.status='CANCELLED' THEN 'CANCELLED' WHEN gasbola_private.commerce_settlement_state(q.club_id,q.id)='RECORDED' THEN 'PAID' ELSE 'UNPAID' END AS invoice_status
   FROM gasbola_private.commerce_orders q WHERE q.club_id=p_club AND (manager OR q.buyer_membership_id=m.id)
   ORDER BY q.created_at DESC,q.id OFFSET p_order_offset LIMIT 51
  ) x;
@@ -96,11 +129,12 @@ END $$;
 CREATE FUNCTION gasbola_private.commerce_command(p_club uuid,p_request uuid,p_action text,p_target uuid,p_expected bigint,p_payload jsonb) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,true); o gasbola_private.commerce_offers%ROWTYPE; q gasbola_private.commerce_orders%ROWTYPE;
- old_command jsonb; old_result jsonb; command jsonb; result jsonb; cat text; v_title text; price integer; cap integer; qty integer; reserved bigint; reason text;
+ old_command jsonb; old_result jsonb; command jsonb; result jsonb; cat text; v_title text; price integer; cap integer; qty integer; reserved bigint; reason text; cash public.club_cash_entries%ROWTYPE; settlement text; note text;
 BEGIN
  IF p_request IS NULL OR p_action IS NULL OR p_expected IS NULL OR p_expected<0 OR p_expected>=9223372036854775807 OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR octet_length(p_payload::text)>4096
- OR p_action NOT IN ('CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL') THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ OR p_action NOT IN ('CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
  IF p_action IN ('CREATE','EDIT','PUBLISH','ARCHIVE') AND m.role<>'OWNER' THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ IF p_action IN ('LINK_RECEIPT','FULFILL') AND m.role NOT IN ('OWNER','TREASURER') THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
  -- A fixed repeatable-read snapshot can miss a reservation committed while waiting on the lock.
  -- The PostgREST command contract is READ COMMITTED only.
  IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
@@ -138,6 +172,7 @@ BEGIN
    IF (p_payload->>'expectedUnitPrice')::integer<>o.unit_price THEN RAISE EXCEPTION 'STALE' USING ERRCODE='40001'; END IF;
    SELECT coalesce(sum(quantity),0) INTO reserved FROM gasbola_private.commerce_orders WHERE club_id=p_club AND offer_id=o.id AND status<>'CANCELLED';
    IF qty<1 OR qty>o.capacity-reserved THEN RAISE EXCEPTION 'CAPACITY_UNAVAILABLE' USING ERRCODE='22023'; END IF;
+   IF qty::bigint*o.unit_price>10000000 THEN RAISE EXCEPTION 'ORDER_AMOUNT_LIMIT' USING ERRCODE='22023'; END IF;
    INSERT INTO gasbola_private.commerce_orders(club_id,offer_id,buyer_membership_id,offer_title,category,offer_revision,unit_price,quantity,status)
    VALUES(p_club,o.id,m.id,o.title,o.category,o.revision,o.unit_price,qty,CASE WHEN o.unit_price=0 THEN 'NO_PAYMENT_REQUIRED' ELSE 'UNPAID' END) RETURNING * INTO q;
   END IF;
@@ -145,16 +180,38 @@ BEGIN
   SELECT * INTO q FROM gasbola_private.commerce_orders WHERE club_id=p_club AND id=p_target FOR UPDATE;
   IF NOT FOUND OR (m.role NOT IN ('OWNER','TREASURER') AND q.buyer_membership_id<>m.id) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
   IF q.revision<>p_expected THEN RAISE EXCEPTION 'STALE' USING ERRCODE='40001'; END IF;
-  IF q.status='CANCELLED' OR (SELECT count(*) FROM jsonb_object_keys(p_payload))<>1 OR jsonb_typeof(p_payload->'reason') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
-  reason:=btrim(p_payload->>'reason');
-  IF char_length(reason) NOT BETWEEN 3 AND 180 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
-  UPDATE gasbola_private.commerce_orders SET status='CANCELLED',cancelled_at=clock_timestamp(),cancelled_by=m.user_id,cancel_reason=reason,revision=revision+1 WHERE id=q.id RETURNING * INTO q;
+  IF q.status='CANCELLED' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
+  settlement:=gasbola_private.commerce_settlement_state(p_club,q.id);
+  IF p_action='LINK_RECEIPT' THEN
+   IF q.amount=0 OR settlement='RECORDED' OR (SELECT count(*) FROM jsonb_object_keys(p_payload))<>1 OR jsonb_typeof(p_payload->'entryId') IS DISTINCT FROM 'string' OR p_payload->>'entryId' !~ '^[0-9a-fA-F-]{36}$' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
+   -- commerce_actor holds club SHARE; canonical finance_mutate needs club UPDATE.
+   -- This serializes linkage against manual income/reversal without a lock upgrade.
+   SELECT * INTO cash FROM public.club_cash_entries e WHERE e.club_id=p_club AND e.id=(p_payload->>'entryId')::uuid
+    AND e.entry_kind='MANUAL_INCOME' AND e.direction='IN' AND e.due_id IS NULL
+    AND e.amount_idr=q.amount AND e.title='Commerce '||q.id::text AND e.recorded_at>=q.created_at;
+   IF NOT FOUND OR EXISTS(SELECT 1 FROM public.club_cash_entries e WHERE e.club_id=p_club AND e.reversal_of=cash.id)
+    OR EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.entry_id=cash.id)
+    OR (SELECT count(*) FROM public.club_cash_entries e WHERE e.club_id=p_club AND e.title='Commerce '||q.id::text AND e.entry_kind='MANUAL_INCOME' AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=p_club AND r.reversal_of=e.id))<>1
+   THEN RAISE EXCEPTION 'RECEIPT_NOT_ELIGIBLE' USING ERRCODE='22023'; END IF;
+   INSERT INTO gasbola_private.commerce_settlement_links(club_id,order_id,entry_id,cycle_id,linked_by) VALUES(p_club,q.id,cash.id,cash.cycle_id,m.user_id);
+   UPDATE gasbola_private.commerce_orders SET revision=revision+1 WHERE id=q.id RETURNING * INTO q;
+  ELSIF p_action='FULFILL' THEN
+   IF q.fulfilled_at IS NOT NULL OR (q.amount>0 AND settlement<>'RECORDED') OR (SELECT count(*) FROM jsonb_object_keys(p_payload))<>1 OR jsonb_typeof(p_payload->'note') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
+   note:=btrim(p_payload->>'note');
+   IF char_length(note) NOT BETWEEN 3 AND 180 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+   UPDATE gasbola_private.commerce_orders SET fulfilled_at=clock_timestamp(),fulfilled_by=m.user_id,fulfillment_note=note,revision=revision+1 WHERE id=q.id RETURNING * INTO q;
+  ELSE
+   IF settlement='RECORDED' OR q.fulfilled_at IS NOT NULL OR (SELECT count(*) FROM jsonb_object_keys(p_payload))<>1 OR jsonb_typeof(p_payload->'reason') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
+   reason:=btrim(p_payload->>'reason');
+   IF char_length(reason) NOT BETWEEN 3 AND 180 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+   UPDATE gasbola_private.commerce_orders SET status='CANCELLED',cancelled_at=clock_timestamp(),cancelled_by=m.user_id,cancel_reason=reason,revision=revision+1 WHERE id=q.id RETURNING * INTO q;
+  END IF;
  END IF;
  result:=jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'requestId',p_request,'paymentEnabled',false,
-  'id',CASE WHEN p_action IN ('ORDER','CANCEL') THEN q.id ELSE o.id END,
-  'revision',CASE WHEN p_action IN ('ORDER','CANCEL') THEN q.revision ELSE o.revision END,
-  'status',CASE WHEN p_action IN ('ORDER','CANCEL') THEN q.status ELSE o.status END,
-  'amount',CASE WHEN p_action IN ('ORDER','CANCEL') THEN q.amount ELSE NULL END);
+  'id',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.id ELSE o.id END,
+  'revision',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.revision ELSE o.revision END,
+  'status',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.status ELSE o.status END,
+  'amount',CASE WHEN p_action IN ('ORDER','CANCEL','LINK_RECEIPT','FULFILL') THEN q.amount ELSE NULL END);
  INSERT INTO gasbola_private.commerce_receipts(club_id,actor_id,request_id,command,result) VALUES(p_club,m.user_id,p_request,command,result);
  RETURN result;
 END $$;
@@ -167,7 +224,7 @@ GRANT EXECUTE ON FUNCTION gasbola_private.commerce_read(uuid,integer,integer),ga
 -- Inquiry and abandonment share the command serialization fence. An abandonment
 -- tombstone prevents delayed RPC execution for the exact same actor/club/request.
 CREATE FUNCTION gasbola_private.commerce_recovery(p_club uuid,p_request uuid,p_abandon boolean) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $commerce_recovery$
 DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,true); saved jsonb; state text;
 BEGIN
  IF p_request IS NULL OR p_abandon IS NULL THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
@@ -183,9 +240,9 @@ BEGIN
  ELSE state:='ABSENT'; END IF;
  RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_RECOVERY_V1','clubId',p_club,'requestId',p_request,'paymentEnabled',false,
   'state',state,'receipt',CASE WHEN state='COMMITTED' THEN saved ELSE NULL END);
-END $;
+END $commerce_recovery$;
 CREATE FUNCTION public.recover_club_commerce(p_club uuid,p_request uuid,p_abandon boolean) RETURNS jsonb
-LANGUAGE sql SECURITY INVOKER SET search_path='' AS $SELECT gasbola_private.commerce_recovery(p_club,p_request,p_abandon)$;
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $commerce_wrapper$SELECT gasbola_private.commerce_recovery(p_club,p_request,p_abandon)$commerce_wrapper$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean),public.recover_club_commerce(uuid,uuid,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION gasbola_private.commerce_recovery(uuid,uuid,boolean),public.recover_club_commerce(uuid,uuid,boolean) TO authenticated;
 COMMIT;

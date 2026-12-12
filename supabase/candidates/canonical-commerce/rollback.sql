@@ -1,9 +1,9 @@
 -- Safe removal only before any durable usage. For live data, disable access; never drop history.
 BEGIN;
 SET LOCAL lock_timeout='5s';
-LOCK TABLE gasbola_private.commerce_club_access,gasbola_private.commerce_offers,gasbola_private.commerce_orders,gasbola_private.commerce_receipts IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE gasbola_private.commerce_settlement_links,gasbola_private.commerce_club_access,gasbola_private.commerce_offers,gasbola_private.commerce_orders,gasbola_private.commerce_receipts IN ACCESS EXCLUSIVE MODE;
 DO $$ BEGIN
- IF EXISTS(SELECT 1 FROM gasbola_private.commerce_club_access) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_offers) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_orders) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_receipts) THEN
+ IF EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_club_access) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_offers) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_orders) OR EXISTS(SELECT 1 FROM gasbola_private.commerce_receipts) THEN
  RAISE EXCEPTION 'COMMERCE_HISTORY_PRESENT_DISABLE_ONLY'; END IF;
 END $$;
 DROP FUNCTION public.recover_club_commerce(uuid,uuid,boolean);
@@ -13,5 +13,6 @@ DROP FUNCTION public.get_club_commerce(uuid,integer,integer);
 DROP FUNCTION gasbola_private.commerce_command(uuid,uuid,text,uuid,bigint,jsonb);
 DROP FUNCTION gasbola_private.commerce_read(uuid,integer,integer);
 DROP FUNCTION gasbola_private.commerce_actor(uuid,boolean);
-DROP TABLE gasbola_private.commerce_receipts,gasbola_private.commerce_orders,gasbola_private.commerce_offers,gasbola_private.commerce_club_access;
+DROP FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid);
+DROP TABLE gasbola_private.commerce_settlement_links,gasbola_private.commerce_receipts,gasbola_private.commerce_orders,gasbola_private.commerce_offers,gasbola_private.commerce_club_access;
 COMMIT;

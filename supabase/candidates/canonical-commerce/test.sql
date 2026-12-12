@@ -72,4 +72,35 @@ RESET ROLE;
 DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001') OR (SELECT count(*) FROM gasbola_private.commerce_orders WHERE club_id='39100000-0000-4000-8000-000000000001')<>1 THEN RAISE EXCEPTION 'LEDGER_MUTATION_OR_DUPLICATE'; END IF;
 END $$;
+-- Actual finance RPC: a single manual income, link, fulfillment, reversal.
+INSERT INTO public.club_dues_cycles(id,club_id,starts_on,ends_on,fee_idr,goalkeeper_free,created_by)
+VALUES('69100000-0000-4000-8000-000000000001','39100000-0000-4000-8000-000000000001','2026-12-01','2026-12-31',0,false,'19100000-0000-4000-8000-000000000001');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000001","session_id":"29100000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+DO $settlement_test$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; offer uuid:=current_setting('commerce.test.offer')::uuid; q uuid; e uuid; r jsonb; req uuid:=gen_random_uuid(); p jsonb;
+BEGIN
+ r:=public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,'{"quantity":1,"expectedUnitPrice":25000}');
+ q:=(r->>'id')::uuid;
+ BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'FULFILL',q,1,'{"note":"Barang diserahkan"}'); RAISE EXCEPTION 'UNPAID_FULFILLMENT'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
+ r:=public.manage_club_finance(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle','69100000-0000-4000-8000-000000000001','amount',25000,'title','Commerce '||q::text));
+ e:=(r->>'entryId')::uuid;p:=jsonb_build_object('entryId',e);
+ r:=public.manage_club_commerce(c,req,'LINK_RECEIPT',q,1,p);
+ IF r->>'revision' IS DISTINCT FROM '2' OR r IS DISTINCT FROM public.manage_club_commerce(c,req,'LINK_RECEIPT',q,1,p) THEN RAISE EXCEPTION 'LINK_REPLAY'; END IF;
+ r:=public.get_club_commerce(c,0,0);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='PAID' AND x->>'settlement_state'='RECORDED') THEN RAISE EXCEPTION 'PAYMENT_PROJECTION'; END IF;
+ BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,2,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'PAID_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
+ PERFORM public.manage_club_commerce(c,gen_random_uuid(),'FULFILL',q,2,'{"note":"Barang diserahkan"}');
+ PERFORM public.manage_club_finance(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',e,'reason','Koreksi penerimaan'));
+ r:=public.get_club_commerce(c,0,0);
+ IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='UNPAID' AND x->>'settlement_state'='REVERSED' AND x->>'fulfilled_at' IS NOT NULL) THEN RAISE EXCEPTION 'REVERSAL_PROJECTION'; END IF;
+ BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,3,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'FULFILLED_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
+END $settlement_test$;
+RESET ROLE;
+DO $settlement_verify$ BEGIN
+ IF (SELECT count(*) FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001')<>2
+ OR (SELECT count(*) FROM gasbola_private.commerce_settlement_links WHERE club_id='39100000-0000-4000-8000-000000000001')<>1
+ OR (SELECT sum(CASE WHEN direction='IN' THEN amount_idr ELSE -amount_idr END) FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001')<>0 THEN RAISE EXCEPTION 'SETTLEMENT_LEDGER_DUPLICATE'; END IF;
+END $settlement_verify$;
 ROLLBACK;
