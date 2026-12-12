@@ -554,6 +554,17 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   }
   return a;
  }
+ function commerceReceiptHistory(d,club,offset){
+  const statuses={CREATE:['DRAFT'],EDIT:['DRAFT'],PUBLISH:['ACTIVE'],ARCHIVE:['ARCHIVED'],ORDER:['UNPAID','NO_PAYMENT_REQUIRED'],CANCEL:['CANCELLED'],LINK_RECEIPT:['UNPAID'],FULFILL:['UNPAID','NO_PAYMENT_REQUIRED']};
+  if(!d||d.contract!=='GASBOLA_COMMERCE_RECEIPT_HISTORY_V1'||d.clubId!==club||d.offset!==offset||d.paymentEnabled!==false||typeof d.more!=='boolean'||!Array.isArray(d.rows)||d.rows.length>50||(d.more&&d.rows.length!==50)||new Set(d.rows.map(x=>x?.request_id)).size!==d.rows.length)throw Error('INVALID_COMMERCE_RESPONSE');
+  for(const x of d.rows){
+   if(!x||Object.keys(x).sort().join(',')!=='action,amount,request_id,requested_at,result_status,state,target_id'||!uuid(x.request_id)||typeof x.requested_at!=='string'||!Number.isFinite(Date.parse(x.requested_at)))throw Error('INVALID_COMMERCE_RESPONSE');
+   if(x.state==='ABANDONED'){
+    if((x.action!==null&&!Object.hasOwn(statuses,x.action))||x.target_id!==null||x.result_status!==null||x.amount!==null)throw Error('INVALID_COMMERCE_RESPONSE');
+   }else if(x.state!=='COMMITTED'||!Object.hasOwn(statuses,x.action)||!statuses[x.action].includes(x.result_status)||!uuid(x.target_id)||(['ORDER','CANCEL','LINK_RECEIPT','FULFILL'].includes(x.action)?!Number.isSafeInteger(x.amount)||x.amount<0||x.amount>10000000:x.amount!==null))throw Error('INVALID_COMMERCE_RESPONSE');
+  }
+  return d;
+ }
  function commerceRecoveryReceipt(d,club,m,abandon){
   if(!d||d.contract!=='GASBOLA_COMMERCE_RECOVERY_V1'||d.clubId!==club||d.requestId!==m.requestId||d.paymentEnabled!==false||!['ABSENT','PENDING','ABANDONED','COMMITTED'].includes(d.state)||(abandon&&['ABSENT','PENDING'].includes(d.state)))throw Error('INVALID_COMMERCE_RESPONSE');
   if(d.state==='COMMITTED')commerceCommandReceipt(d.receipt,club,m);
@@ -573,6 +584,11 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return report;
   }
   const call=(name,args)=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc(name,args)});
+  if(input.op==='RECEIPTS'&&commercialKeys(input,['op','clubId','offset'])&&revision(input.offset)&&input.offset<=1000000){
+   const d=await call('get_club_commerce_receipts',{p_club:club,p_offset:input.offset});
+   if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED');
+   return commerceReceiptHistory(d,club,input.offset);
+  }
   const markerKey='gb.commerce.pending.v1:'+scope.userId+':'+club;
   const verifyScope=()=>{if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED')};
   const readMarker=()=>{try{const raw=recoveryStorage.getItem(markerKey);if(raw===null)return null;const m=JSON.parse(raw);if(!m||m.clubId!==club||m.op!=='COMMAND'||!uuid(m.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL','LINK_RECEIPT','FULFILL'].includes(m.action))throw Error();return m}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
