@@ -68,6 +68,14 @@ cmp "$preset/rollback.sql" supabase/rollback/20261208123936_gasbola_canonical_ai
 run_sql < supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql
 run_sql < "$preset/test.sql"
 run_sql < supabase/rollback/20261208123936_gasbola_canonical_ai_default_setup_rollback.sql
+# Candidate Jersey admission on disposable CI database only, with existing creative storage metadata schema.
+jersey=supabase/candidates/canonical-jersey-admission
+run_sql < supabase/candidates/canonical-creative-projects/apply.sql
+run_sql < "$jersey/apply.sql"
+run_sql < "$jersey/test.sql"
+run_sql < "$jersey/rollback.sql"
+run_sql < supabase/candidates/canonical-creative-projects/rollback.sql
+run_sql -At -c "SELECT to_regprocedure('public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)') IS NULL AND (SELECT version FROM gasbola_private.ai_skill_catalog WHERE task_id='identity.jersey')='1.0.0'" | grep -qx t
 run_sql < "$ai/rollback.sql"
 run_sql < "$integration/test.sql"
 run_sql < "$integration/rollback.sql"
