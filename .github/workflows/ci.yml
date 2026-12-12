@@ -34,6 +34,8 @@ jobs:
           printf '\n'
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/supabase-auth-entry-browser.cjs
+        env:
+          GB_DASHBOARD_QA: ${{ runner.temp }}/gasbola-dashboard-qa
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
         run: node tests/supabase-original-workspace-browser.cjs
         env:

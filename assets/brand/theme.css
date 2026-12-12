@@ -39,3 +39,36 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 :root{--gb-studio-stage:#171e1b;--gb-studio-well:#101713;--gb-studio-line:#35483d;--gb-studio-ink:#f3f7f4;--gb-studio-muted:#c4d2c9;--gb-studio-accent:#bfe878;--gb-studio-on-accent:#172719;--gb-studio-hero:#172522;--gb-studio-control:#28362e;--gb-studio-control-line:#50665a;--gb-panel-radius:12px;--gb-panel-gap:12px;--gb-panel-pad:clamp(12px,2vw,20px);--gb-control-height:44px;--gb-input-height:46px;--gb-page-title-size:clamp(19px,3vw,25px);--gb-section-title-size:clamp(15px,1.7vw,18px)}
 
 @media(max-width:767px){:root{--gb-page-title-size:clamp(20px,5.6vw,24px);--gb-section-title-size:15px}}
+
+/* Approved GASBOLA Premium Sports-Tech visual baseline v1.
+   Candidate: opt-in attribute is deliberately NOT set by any runtime entry.
+   Extend the existing token contract; no second theme engine or backend. */
+:root[data-gb-visual="sports-tech-v1"]{
+ --gb-visual-primary:#12633b;--gb-visual-primary-hover:#0d5030;--gb-visual-forest:#0c2118;
+ --gb-visual-space-1:4px;--gb-visual-space-2:8px;--gb-visual-space-3:12px;--gb-visual-space-4:16px;
+ --gb-visual-space-6:24px;--gb-visual-space-8:32px;--gb-visual-space-12:48px;
+ --gb-radius:16px;--gb-panel-radius:14px;--gb-control-radius:10px;--gb-panel-gap:16px;
+ --gb-panel-pad:clamp(14px,2vw,24px);--gb-control-height:44px;--gb-input-height:48px;
+ --gb-page-title-size:clamp(22px,2.3vw,30px);--gb-section-title-size:clamp(16px,1.4vw,19px);
+ --gb-visual-content-max:1440px;--gb-visual-sidebar:248px;--gb-visual-body-size:14px;--gb-visual-caption-size:12px;
+ --gb-visual-phone-ratio:390 / 844;
+ --gb-action:var(--gb-visual-primary);--gb-action-text:#fff;
+ --gb-pitch:var(--gb-visual-forest);--gb-on-pitch:#fff;--gb-on-pitch-muted:#c9ddd0;
+ --gb-chrome:var(--gb-visual-forest);--gb-chrome-text:#f4f8f5;--gb-chrome-line:#294537;
+}
+:root[data-gb-visual="sports-tech-v1"]:not([data-theme=dark]){
+ color-scheme:light;--bg-obsidian:#f6f8f5;--bg-surface:#fff;--bg-elevated:#e8f3eb;
+ --text-chrome:#17241d;--text-muted:#617168;--border-metallic:#dce5de;
+ --brand-emerald:var(--gb-visual-primary);--brand-emerald-dark:var(--gb-visual-primary-hover);--brand-lime:var(--gb-visual-primary);
+ --gb-success:#17653d;--gb-warning:#795a12;--gb-error:#a32b2b;--gb-shadow:0 2px 12px rgb(12 33 24 / 5%);
+}
+:root[data-gb-visual="sports-tech-v1"][data-theme=dark]{
+ color-scheme:dark;--bg-obsidian:#171a18;--bg-surface:#202522;--bg-elevated:#2b332e;
+ --text-chrome:#f2f6f3;--text-muted:#b5c3b9;--border-metallic:#405047;
+ --brand-emerald:#80d39a;--brand-emerald-dark:#65b980;--brand-lime:#80d39a;
+ --gb-action:#80d39a;--gb-action-text:#10271a;
+ --gb-success:#9ce9b7;--gb-warning:#f1d28d;--gb-error:#ffb1b1;--gb-shadow:0 2px 12px rgb(0 0 0 / 20%);
+}
+@media(max-width:767px){
+ :root[data-gb-visual="sports-tech-v1"]{--gb-panel-gap:12px;--gb-panel-pad:14px;--gb-page-title-size:clamp(22px,5.6vw,26px);--gb-section-title-size:16px}
+}
