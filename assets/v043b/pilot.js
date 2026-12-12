@@ -2174,7 +2174,7 @@ async function canonicalCommercePanel(){
    if(pending){
     msg.textContent='Ada permintaan yang belum terkonfirmasi. Periksa server sebelum mengulangi atau membatalkannya.';
     const recover=async op=>{working=true;try{const result=await api({op});if(!current())return;
-     if(result.state==='ABSENT'){msg.textContent='Belum ada catatan server. Permintaan mungkin masih dalam perjalanan; pilih ulangi permintaan yang sama atau hentikan dengan aman.';return}
+     if(result.state==='ABSENT'||result.state==='PENDING'){msg.textContent=result.state==='PENDING'?'Permintaan sudah disimpan di server, tetapi belum dieksekusi. Ulangi permintaan yang sama atau hentikan dengan aman.':'Belum ada catatan server. Permintaan mungkin masih dalam perjalanan; pilih ulangi permintaan yang sama atau hentikan dengan aman.';return}
      notice(result.state==='ABANDONED'?'Permintaan dihentikan. Permintaan terlambat tidak dapat dieksekusi.':'Permintaan terkonfirmasi di server.');
     }catch{if(current())notice('Status belum dapat diverifikasi. Jangan membuat permintaan baru.')}finally{working=false}};
     button(root,'Periksa status server',async()=>{await recover('CHECK');if(current()){const p=await api({op:'PENDING'});if(!p)await refresh()}},true);
