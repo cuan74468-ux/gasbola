@@ -1895,9 +1895,14 @@ function currentBusinessDraft(){return club().businessDraft||{payment:'UNDECIDED
 function businessContext(){if(!routeAllowed('business')||!cid)throw Error('FORBIDDEN');return currentBusinessDraft()}
 function businessDraftWritable(){return can('OWNER')&&(!originalMode||feature('canonicalBusinessDraftWrite')&&club()?.status==='APPROVED'&&Number.isSafeInteger(club()?.businessDraftRevision))}
 function businessWriteGuard(scope,before){if(!businessDraftWritable())throw Error('MIGRATION_READ_ONLY');if(cid!==scope||!routeAllowed('business')||!can('OWNER')||JSON.stringify(currentBusinessDraft())!==before)throw Error('STALE')}
+function membershipDueSummary(dues){
+ const paid=dues.filter(d=>d.paid===true&&d.amount>0),unpaid=dues.filter(d=>d.paid===false&&d.amount>0),free=dues.filter(d=>d.amount===0);
+ const sum=rows=>rows.reduce((n,d)=>n+d.amount,0);
+ return {paid:paid.length,paidAmount:sum(paid),unpaid:unpaid.length,unpaidAmount:sum(unpaid),free:free.length};
+}
 function businessOperations(category){
  const priv=privateSetupActive(),owner=can('OWNER'),finance=can('OWNER','TREASURER');
- if(category==='MEMBERSHIP')return finance?(priv?btn('Atur iuran klub','creatorRoute','finance'):btn('Buat periode iuran','cycle','',true)+btn('Lihat kas & iuran','businessFinance')):'';
+ if(category==='MEMBERSHIP')return finance?(priv?btn('Atur iuran klub','creatorRoute','finance'):(financeWritable()?btn('Buat periode iuran','cycle','',true):empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'))+btn('Lihat kas & iuran','businessFinance')):'';
  if(category==='MABAR'||category==='ACADEMY')return owner?btn('Buat jadwal','chooseScheduleMode','',true)+btn('Lihat jadwal','gotoSchedule'):'';
  if(category==='SEASON'||category==='TOURNAMENT')return owner?btn('Buka kompetisi','creatorRoute','league',true):'';
  if(owner&&routeAllowed('creative'))return btn('Siapkan materi promosi','creatorRoute','creative');
@@ -1927,8 +1932,8 @@ function businessExport(category){
 function businessLiveOutput(category){
  if(privateSetupActive())return empty('Operasional tersedia setelah verifikasi klub. Draf tetap dapat diperiksa dan diunduh.');
  if(category==='MEMBERSHIP'){
-  const cycles=scoped('cycles'),dues=scoped('dues'),outstanding=dues.filter(x=>!x.paid&&x.amount>0);
-  return '<p>'+E(cycles.length+' periode iuran · '+dues.length+' tagihan · '+outstanding.length+' belum lunas')+'</p>'+businessOperations(category)+(can('OWNER')&&club().inviteCode&&club().settings?.admission!=='CLOSED'&&state.demo!==true?btn('Bagikan undangan anggota','shareInvite'):'');
+  const cycles=scoped('cycles'),dues=scoped('dues'),summary=membershipDueSummary(dues);
+  return '<p>'+E(cycles.length+' periode iuran · '+dues.length+' tagihan · '+summary.unpaid+' belum lunas')+'</p>'+empty('Seluruh periode yang tersedia: '+summary.paid+' lunas ('+money(summary.paidAmount)+') · '+summary.unpaid+' belum lunas ('+money(summary.unpaidAmount)+') · '+summary.free+' gratis.')+empty('Nilai tagihan bukan saldo kas. Penerimaan dan koreksi mengacu pada jurnal kas.')+businessOperations(category)+(can('OWNER')&&club().inviteCode&&club().settings?.admission!=='CLOSED'&&state.demo!==true?btn('Bagikan undangan anggota','shareInvite'):'');
  }
  if(category==='MABAR'){
   if(!feature('openMabar'))return empty('Pendaftaran tamu belum tersedia pada backend ini.');

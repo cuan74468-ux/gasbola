@@ -19,3 +19,6 @@ Revenue uses the existing canonical agenda and guest journal, not a parallel lis
 
 ## STEP-21 candidate — Open Mabar registration state recap
 The guest directory allows a new application only if no recorded application exists or its status is WITHDRAWN or REJECTED, matching the existing canonical bridge. CANCELLED and unknown states cannot display a misleading application CTA. The existing manager panel reports counts and terminal history from the currently projected roster only; these are not payment, invoice, revenue, or complete historical-ledger evidence. Cost remains descriptive. No new RPC, schema, publication or payment activation. Full CI and hosted acceptance remain required.
+
+## STEP-21 candidate — Membership and finance
+Membership shows the existing finance write capability before offering creation of a dues cycle; read-only managers retain access to the canonical finance page. Registration/program drafts do not create invoices. Recorded dues are summarized across the available projection by paid, unpaid and free states; amounts are receivable/settled bill values, not cash balances. All actual cash movements, manual receipts and corrections remain in the existing canonical journal. No new data model, RPC, permissions, activation or migration. Exact-head CI and hosted acceptance required.
