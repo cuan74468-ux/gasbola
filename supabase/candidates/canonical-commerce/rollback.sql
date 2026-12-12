@@ -9,6 +9,8 @@ END $$;
 DROP TRIGGER zz_commerce_lifecycle_guard ON public.clubs;
 DROP FUNCTION gasbola_private.commerce_lifecycle_guard();
 DROP FUNCTION gasbola_private.commerce_lifecycle_obligations(uuid);
+DROP FUNCTION public.abandon_ineligible_club_commerce(uuid,text);
+DROP FUNCTION gasbola_private.commerce_abandon_ineligible(uuid,text);
 DROP FUNCTION public.reserve_club_commerce(uuid,uuid,text,uuid,bigint,jsonb);
 DROP FUNCTION public.get_pending_club_commerce(uuid);
 DROP FUNCTION gasbola_private.commerce_reserve(uuid,uuid,text,uuid,bigint,jsonb);
