@@ -119,8 +119,14 @@
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-shortcuts>button{border-radius:12px;background:var(--bg-elevated);border-color:var(--border-metallic);color:var(--text-chrome)}
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-row{background:var(--bg-surface);border-color:var(--border-metallic);border-radius:12px}
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-cms-preview{background:var(--bg-elevated)}
-:root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(>#nav:not([hidden]))>#nav{background:var(--gb-visual-forest)}
-:root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current=page]{background:#17663e;color:white}
+/* Keep the accessible existing mobile bottom-nav palette; forest is desktop rail chrome. */
+@media(min-width:768px){
+ :root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(>#nav:not([hidden]))>#nav{background:var(--gb-visual-forest)}
+ :root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current=page]{background:#17663e;color:white}
+}
+/* Override legacy light-mode hardcoded .primary without changing other controls. */
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .hero-actions a.google-cta{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius)}
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .hero-actions a.google-cta:hover{background:var(--brand-emerald-dark);color:var(--gb-action-text);border-color:var(--brand-emerald-dark)}
 @media(min-width:768px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary{grid-template-columns:repeat(3,minmax(0,1fr))}:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:430px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{gap:6px;padding:9px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon{width:28px;height:28px;flex-basis:28px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon svg{width:17px;height:17px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi:last-child,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary .gb-sports-kpi:last-child{grid-column:1/-1}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen>h1{background-size:auto,auto 100%}}
 
