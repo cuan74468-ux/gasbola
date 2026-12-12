@@ -11,7 +11,7 @@ const clubText=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().
 function clubEditAvailable(row){return !!row&&uuid(row.id)&&['PENDING','APPROVED'].includes(row.status)&&Number.isSafeInteger(row.revision)&&row.revision>=0&&typeof row.name==='string'&&typeof row.city==='string'&&typeof row.venue==='string'}
 function clubEditIntent(input,previous,newRequest){const key=JSON.stringify([input.clubId,input.revision,input.name.trim(),input.city.trim(),input.venue.trim(),input.reason.trim()]);if(previous?.key===key)return previous;return {key,request:newRequest()}}
 const obligationKeys=Object.freeze(["approvedOwners","pendingMemberships","pendingRoleRequests","unfinishedFixtures","openAgendas","openRegistrations","activeGuests","pendingRecovery","pendingUnscopedClubRecovery","openPaidOffers","ordersToReview","activeProofIntents","unpaidDues","unresolvedAiText","unresolvedAiMedia"]);
-const commerceObligationKeys=Object.freeze(['commerceOpenOrders','commerceUnlinkedReceipts']);
+const commerceObligationKeys=Object.freeze(['commercePendingRequests','commerceOpenOrders','commerceUnlinkedReceipts']);
 function clubLifecycleAvailable(row){return !!row&&uuid(row.id)&&['APPROVED','SUSPENDED'].includes(row.status)&&Number.isSafeInteger(row.revision)&&row.revision>=0}
 function clubLifecycleIntent(input,previous,newRequest){const key=JSON.stringify([input.clubId,input.revision,input.action,input.reason.trim()]);if(previous?.key===key)return previous;return {key,request:newRequest()}}
 function request(input){
