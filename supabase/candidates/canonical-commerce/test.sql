@@ -273,6 +273,8 @@ BEGIN
  OR second->>'offset' IS DISTINCT FROM '50' OR jsonb_array_length(second->'exceptions'->'receipts')<>1 OR second->'exceptions'->>'more_receipts' IS DISTINCT FROM 'false'
  OR jsonb_array_length(empty_page->'exceptions'->'receipts')<>0 OR empty_page->'exceptions'->>'more_receipts' IS DISTINCT FROM 'false'
  OR first->'ledger' IS DISTINCT FROM second->'ledger' OR first->'summary' IS DISTINCT FROM second->'summary'
+ OR first->'attribution' IS DISTINCT FROM second->'attribution'
+ OR first->'attribution' IS DISTINCT FROM '{"membership":"JOURNAL_LINKED","commerce":"JOURNAL_LINKED","openMabar":"EXTERNAL_EVIDENCE_ONLY","sponsorship":"NOT_JOURNAL_LINKED","competition":"NOT_JOURNAL_LINKED","includedInCash":false,"externalEvents":{"verified_count":0,"verified_value":0,"refund_count":0,"refund_value":0,"late_received_count":0,"late_received_value":0,"late_refund_count":0,"late_refund_value":0}}'::jsonb
  OR EXISTS(SELECT 1 FROM jsonb_array_elements(first->'exceptions'->'receipts') x JOIN jsonb_array_elements(second->'exceptions'->'receipts') y ON x->>'id'=y->>'id')
  OR first->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'INDEPENDENT_REPORT_PAGINATION'; END IF;
  BEGIN PERFORM public.get_club_commerce(c,0,0); RAISE EXCEPTION 'REPORT_ACTIVATED_COMMERCE'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'COMMERCE_DISABLED' THEN RAISE; END IF; END;
