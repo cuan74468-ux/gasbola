@@ -73,6 +73,31 @@ DO $$ BEGIN
  IF EXISTS(SELECT 1 FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001') OR (SELECT count(*) FROM gasbola_private.commerce_orders WHERE club_id='39100000-0000-4000-8000-000000000001')<>1 THEN RAISE EXCEPTION 'LEDGER_MUTATION_OR_DUPLICATE'; END IF;
 END $$;
 -- Actual finance RPC: a single manual income, link, fulfillment, reversal.
+-- Use the existing finance journal reserve/execute contract; direct mutation must remain denied.
+DO $finance_acl$ BEGIN
+ IF has_function_privilege('authenticated','public.manage_club_finance(uuid,uuid,text,jsonb)','EXECUTE') OR has_function_privilege('authenticated','gasbola_private.finance_mutate(uuid,uuid,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'DIRECT_FINANCE_ACL'; END IF;
+END $finance_acl$;
+CREATE SCHEMA zz_commerce_finance_test;
+REVOKE ALL ON SCHEMA zz_commerce_finance_test FROM PUBLIC;
+GRANT USAGE ON SCHEMA zz_commerce_finance_test TO authenticated;
+CREATE FUNCTION zz_commerce_finance_test.receipt(p_club uuid,p_request uuid) RETURNS jsonb LANGUAGE sql SECURITY DEFINER SET search_path='' AS $body$
+ SELECT result FROM gasbola_private.finance_requests WHERE club_id=p_club AND actor_id=auth.uid() AND request_id=p_request
+$body$;
+REVOKE ALL ON FUNCTION zz_commerce_finance_test.receipt(uuid,uuid) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION zz_commerce_finance_test.receipt(uuid,uuid) TO authenticated;
+CREATE FUNCTION zz_commerce_finance_test.call_ledger(p_club uuid,p_request uuid,p_action text,p_payload jsonb) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $body$
+DECLARE a jsonb:=jsonb_build_object('p_club',p_club,'p_request',p_request,'p_action',p_action,'p_payload',p_payload);j jsonb;result jsonb;
+BEGIN
+ j:=public.matchday_recovery_reserve('manage_club_finance',a);
+ IF j->>'requestId' IS DISTINCT FROM p_request::text OR j->>'status' NOT IN ('PENDING','COMMITTED') THEN RAISE EXCEPTION 'FINANCE_RESERVE_FAILED';END IF;
+ j:=public.matchday_recovery_execute('manage_club_finance',a);
+ IF j->>'status'='FAILED' THEN RAISE EXCEPTION 'FINANCE_DOMAIN_REJECTED' USING ERRCODE='55000';END IF;
+ IF j->>'status' IS DISTINCT FROM 'COMMITTED' OR j->>'requestId' IS DISTINCT FROM p_request::text THEN RAISE EXCEPTION 'FINANCE_COMMIT_FAILED';END IF;
+ result:=zz_commerce_finance_test.receipt(p_club,p_request);IF jsonb_typeof(result) IS DISTINCT FROM 'object' THEN RAISE EXCEPTION 'FINANCE_RECEIPT_MISSING';END IF;RETURN result;
+END $body$;
+REVOKE ALL ON FUNCTION zz_commerce_finance_test.call_ledger(uuid,uuid,text,jsonb) FROM PUBLIC,anon,service_role;
+GRANT EXECUTE ON FUNCTION zz_commerce_finance_test.call_ledger(uuid,uuid,text,jsonb) TO authenticated;
+
 INSERT INTO public.club_dues_cycles(id,club_id,starts_on,ends_on,fee_idr,goalkeeper_free,created_by)
 VALUES('69100000-0000-4000-8000-000000000001','39100000-0000-4000-8000-000000000001','2026-12-01','2026-12-31',0,false,'19100000-0000-4000-8000-000000000001');
 SET LOCAL ROLE authenticated;
@@ -84,7 +109,7 @@ BEGIN
  r:=public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,'{"quantity":1,"expectedUnitPrice":25000}');
  q:=(r->>'id')::uuid;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'FULFILL',q,1,'{"note":"Barang diserahkan"}'); RAISE EXCEPTION 'UNPAID_FULFILLMENT'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
- r:=public.manage_club_finance(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle','69100000-0000-4000-8000-000000000001','amount',25000,'title','Commerce '||q::text));
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle','69100000-0000-4000-8000-000000000001','amount',25000,'title','Commerce '||q::text));
  e:=(r->>'entryId')::uuid;p:=jsonb_build_object('entryId',e);
  r:=public.manage_club_commerce(c,req,'LINK_RECEIPT',q,1,p);
  IF r->>'revision' IS DISTINCT FROM '2' OR r IS DISTINCT FROM public.manage_club_commerce(c,req,'LINK_RECEIPT',q,1,p) THEN RAISE EXCEPTION 'LINK_REPLAY'; END IF;
@@ -92,7 +117,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='PAID' AND x->>'settlement_state'='RECORDED') THEN RAISE EXCEPTION 'PAYMENT_PROJECTION'; END IF;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,2,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'PAID_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
  PERFORM public.manage_club_commerce(c,gen_random_uuid(),'FULFILL',q,2,'{"note":"Barang diserahkan"}');
- PERFORM public.manage_club_finance(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',e,'reason','Koreksi penerimaan'));
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',e,'reason','Koreksi penerimaan'));
  r:=public.get_club_commerce(c,0,0);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='UNPAID' AND x->>'settlement_state'='REVERSED' AND x->>'fulfilled_at' IS NOT NULL) THEN RAISE EXCEPTION 'REVERSAL_PROJECTION'; END IF;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,3,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'FULFILLED_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
