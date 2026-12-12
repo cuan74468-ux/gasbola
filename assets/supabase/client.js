@@ -494,6 +494,41 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   for(const [category,x] of Object.entries(d.records)){if(!Object.hasOwn(commercialFields,category)||!commercialKeys(x,['baseRevision','offerTitle','offerPrice','details','provenance','recordedAt'])||!revision(x.baseRevision)||x.baseRevision<1||x.baseRevision>d.baseRevision||typeof x.offerTitle!=='string'||x.offerTitle.trim().length<2||x.offerTitle.length>80||!Number.isSafeInteger(x.offerPrice)||x.offerPrice<0||x.offerPrice>10000000||x.provenance!=='OWNER_RECORDED_DRAFT'||typeof x.recordedAt!=='string'||!Number.isFinite(Date.parse(x.recordedAt))||!commercialValid(category,x.details))throw Error('INVALID_COMMERCIAL_DETAILS')}
   return d;
  }
+ function commerceProjection(d,club,manager,membership){
+  const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+  const cat=x=>['MERCHANDISE','ACADEMY','VENUE'].includes(x);
+  const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
+  const title=x=>typeof x==='string'&&x.trim().length>=2&&x.length<=80;
+  const unique=rows=>new Set(rows.map(x=>x.id)).size===rows.length;
+  const fail=()=>{throw Error('INVALID_COMMERCE_RESPONSE')};
+  if(!d||d.contract!=='GASBOLA_COMMERCE_V1'||d.clubId!==club||d.manage!==manager||d.paymentEnabled!==false||typeof d.moreOffers!=='boolean'||typeof d.moreOrders!=='boolean'||!Array.isArray(d.offers)||!Array.isArray(d.orders)||d.offers.length>50||d.orders.length>50)fail();
+  if(d.offers.some(o=>!o||!uuid(o.id)||!cat(o.category)||!title(o.title)||!integer(o.unit_price,0,10000000)||!integer(o.capacity,1,10000)||!integer(o.remaining,0,o.capacity)||!integer(o.revision,1,Number.MAX_SAFE_INTEGER)||!stamp(o.created_at)||!['DRAFT','ACTIVE','ARCHIVED'].includes(o.status)||(!manager&&o.status!=='ACTIVE')))fail();
+  if(d.orders.some(q=>!q||!uuid(q.id)||!uuid(q.offer_id)||!uuid(q.buyer_membership_id)||(!manager&&q.buyer_membership_id!==membership)||!cat(q.category)||!title(q.offer_title)||!integer(q.unit_price,0,10000000)||!integer(q.quantity,1,10000)||q.amount!==q.unit_price*q.quantity||!integer(q.revision,1,Number.MAX_SAFE_INTEGER)||!stamp(q.created_at)||!['UNPAID','NO_PAYMENT_REQUIRED','CANCELLED'].includes(q.status)||(q.status==='CANCELLED'?!stamp(q.cancelled_at):q.cancelled_at!==null)||(q.status!=='CANCELLED'&&(q.amount===0)!==(q.status==='NO_PAYMENT_REQUIRED'))||q.invoice_status!==(q.amount===0?null:q.status==='CANCELLED'?'CANCELLED':'UNPAID')))fail();
+  if(!unique(d.offers)||!unique(d.orders))fail();
+  return d;
+ }
+ function commerceCommandReceipt(d,club,input){
+  const action=input.action,expected={CREATE:['DRAFT'],EDIT:['DRAFT'],PUBLISH:['ACTIVE'],ARCHIVE:['ARCHIVED'],ORDER:['UNPAID','NO_PAYMENT_REQUIRED'],CANCEL:['CANCELLED']}[action];
+  if(!d||d.contract!=='GASBOLA_COMMERCE_V1'||d.clubId!==club||d.requestId!==input.requestId||d.paymentEnabled!==false||!uuid(d.id)||!revision(d.revision)||d.revision<1||!expected?.includes(d.status)||(['EDIT','PUBLISH','ARCHIVE','CANCEL'].includes(action)&&(d.id!==input.target||d.revision!==input.expected+1))||(['CREATE','ORDER'].includes(action)&&d.revision!==1))throw Error('INVALID_COMMERCE_RESPONSE');
+  if(['ORDER','CANCEL'].includes(action)?(!Number.isSafeInteger(d.amount)||d.amount<0||d.amount>100000000000):d.amount!==null)throw Error('INVALID_COMMERCE_RESPONSE');
+  if(action==='ORDER'&&(d.amount!==input.payload.quantity*input.payload.expectedUnitPrice||(d.amount===0)!==(d.status==='NO_PAYMENT_REQUIRED')))throw Error('INVALID_COMMERCE_RESPONSE');
+  return d;
+ }
+ async function commerce(input){
+  const scope=originalScope,club=input?.clubId,member=scope?.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
+  if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCommerceCandidate!==true||!scope||scope.demo||!member||!uuid(member.membership_id))throw Error('FORBIDDEN');
+  const call=(name,args)=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc(name,args)});
+  if(input.op==='READ'&&commercialKeys(input,['op','clubId','offerOffset','orderOffset'])&&revision(input.offerOffset)&&revision(input.orderOffset)&&input.offerOffset<=2147483647&&input.orderOffset<=2147483647){
+   const d=await call('get_club_commerce',{p_club:club,p_offer_offset:input.offerOffset,p_order_offset:input.orderOffset});
+   if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+   return commerceProjection(d,club,['OWNER','TREASURER'].includes(member.role),member.membership_id);
+  }
+  if(input.op!=='COMMAND'||!commercialKeys(input,['op','clubId','requestId','action','target','expected','payload'])||!uuid(input.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL'].includes(input.action)||!revision(input.expected)||!input.payload||typeof input.payload!=='object'||Array.isArray(input.payload)||(input.action==='CREATE'?(input.target!==null||input.expected!==0):(!uuid(input.target)||input.expected<1)))throw Error('INVALID_INPUT');
+  if(['CREATE','EDIT','PUBLISH','ARCHIVE'].includes(input.action)&&member.role!=='OWNER')throw Error('FORBIDDEN');
+  const d=await call('manage_club_commerce',{p_club:club,p_request:input.requestId,p_action:input.action,p_target:input.target,p_expected:input.expected,p_payload:input.payload});
+  if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
+  return commerceCommandReceipt(d,club,input);
+ }
  async function commercialDetails(input){
   const scope=originalScope,club=input?.clubId,previous=scope?.rows.businessDrafts?.find(x=>x.clubId===club);
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalBusinessDraftCandidate!==true||!scope||scope.demo||!previous||!scope.rows.clubs.some(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&c.role==='OWNER'))throw Error('FORBIDDEN');
@@ -1129,7 +1164,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return response;
   })}finally{workspaceBusy=false}
  }
- return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,clubGallery,creativeProject,suspendedHistory,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
+ return Object.freeze({signedIn,login,logout,subscribe,profile,rpc,mutate,clubRows,readOriginalWorkspace,readOriginalMedia,identityMediaState,identityMediaWrite,squadLogoState,squadLogoWrite,businessDraftWrite,commercialDetails,commerce,clubGallery,creativeProject,suspendedHistory,platformControl,integrationControl,aiDefaultSetup,aiGatewayControl,aiProviderCheck,aiProduction,originalJersey,originalCover,mutateOriginal,getOriginalRecovery,recoverOriginalRequest,cancelOriginalRequest,readWorkspace,readFinance,saveFinance,readMigratedDemo,readMigratedMedia,downloadMigratedMedia,readMigratedSetup,readAgendaAttendance,readManualPlayers,readSeasonEntries,readAgendaPlan,readLeaguePlan,readMatch,readOfficialFixture,readCompetitionResults,readTeamEditor,readFormationDrafts,readAgendaFormationDrafts,readReplacementOptions,createWorkspaceItem,getMatchRecovery,retryMatchRecovery,clear})
 }
 return Object.freeze({create,configValid,PROJECT,STORAGE_KEY})
 });

@@ -617,6 +617,7 @@ DO $verify$ BEGIN
 END $verify$;
 COMMIT;
 SQL
+bash "$commerce/concurrency-ci.sh" "$container" "$race_db"
 docker exec "$container" dropdb -U postgres "$race_db"
 echo 'BUSINESS_CONCURRENT_SAVE_AND_OWNER_REVOCATION_PASS'
 run_sql < supabase/rollback/20261207105150_gasbola_canonical_business_draft_rollback.sql

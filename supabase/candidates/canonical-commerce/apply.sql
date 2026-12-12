@@ -101,6 +101,9 @@ BEGIN
  IF p_request IS NULL OR p_action IS NULL OR p_expected IS NULL OR p_expected<0 OR p_expected>=9223372036854775807 OR jsonb_typeof(p_payload) IS DISTINCT FROM 'object' OR octet_length(p_payload::text)>4096
  OR p_action NOT IN ('CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL') THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
  IF p_action IN ('CREATE','EDIT','PUBLISH','ARCHIVE') AND m.role<>'OWNER' THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ -- A fixed repeatable-read snapshot can miss a reservation committed while waiting on the lock.
+ -- The PostgREST command contract is READ COMMITTED only.
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
  -- All commands in a club serialize, including cancellation and reservation. No external calls.
  PERFORM pg_advisory_xact_lock(hashtextextended('commerce:'||p_club::text,0));
  command:=jsonb_build_object('action',p_action,'target',p_target,'expected',p_expected,'payload',p_payload);

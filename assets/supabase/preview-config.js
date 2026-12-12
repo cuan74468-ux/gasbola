@@ -39,6 +39,7 @@ const cfg={
   "originalSocialCandidate": true,
   "originalAIGatewayControlCandidate": true,
   "originalBusinessDraftCandidate": true,
+  "originalCommerceCandidate": false,
   "originalClubGalleryCandidate": false,
   "originalPublicClubCandidate": false,
   "originalCreativeProjectsCandidate": true,
