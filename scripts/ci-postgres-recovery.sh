@@ -549,7 +549,7 @@ commerce=supabase/candidates/canonical-commerce
 run_sql < "$commerce/apply.sql"
 run_sql < "$commerce/test.sql"
 run_sql < "$commerce/rollback.sql"
-run_sql -At -c "SELECT to_regclass('gasbola_private.commerce_orders') IS NULL AND to_regprocedure('public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb)') IS NULL" | grep -qx t
+run_sql -At -c "SELECT to_regclass('gasbola_private.commerce_orders') IS NULL AND to_regprocedure('public.manage_club_commerce(uuid,uuid,text,uuid,bigint,jsonb)') IS NULL AND to_regprocedure('gasbola_private.commerce_lifecycle_guard()') IS NULL AND to_regprocedure('gasbola_private.commerce_row_fence()') IS NULL AND NOT EXISTS(SELECT 1 FROM pg_trigger WHERE tgname IN ('zz_commerce_lifecycle_guard','aa_commerce_row_fence'))" | grep -qx t
 echo 'CANONICAL_COMMERCE_DEFAULT_OFF_ROLLBACK_PASS'
 # A separate disposable database proves actual concurrent transactions, not just stale sequential requests.
 race_db=gasbola_business_race_ci
