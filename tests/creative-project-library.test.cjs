@@ -32,3 +32,18 @@ test('failed canvas preparation or a concurrent revision change cannot rebind th
  const r=await f.api.open(first.id,{prepare:async doc=>{a.deepEqual(doc,S.validate(p))}});
  a.equal(r.id,first.id);a.equal(f.api.status().revision,r.revision);
 });
+
+test('failed reopen of bound project blocks stale writes without losing the local binding',async()=>{
+ const f=fixture(),p=design(),saved=await f.api.save(p,'Bound',{asNew:true});
+ f.projects.get(saved.id).revision++;
+ await a.rejects(f.api.open(saved.id,{prepare:async()=>{throw Error('DECODE_FAILED')}}),/DECODE_FAILED/);
+ a.equal(f.api.status().id,saved.id);a.equal(f.api.status().revision,saved.revision);a.equal(f.api.status().blocked,true);
+ const count=f.calls.length;
+ await a.rejects(f.api.save(p,'Bound'),/PROJECT_REFRESH_REQUIRED/);
+ await a.rejects(f.api.cleanup(),/PROJECT_REFRESH_REQUIRED/);
+ await a.rejects(f.api.remove(),/PROJECT_REFRESH_REQUIRED/);
+ a.equal(f.calls.length,count);
+ const recovered=await f.api.open(saved.id,{prepare:async()=>{}});
+ a.equal(f.api.status().blocked,false);a.equal(recovered.revision,saved.revision+1);
+ await f.api.save(p,'Bound');
+});

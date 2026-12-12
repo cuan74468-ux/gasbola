@@ -20,7 +20,7 @@ async function pngSource(blob){
 }
 function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>crypto.randomUUID()}){
  if(typeof invoke!=='function'||typeof validate!=='function'||clubId!==null&&!uuid(clubId))throw Error('INVALID_SCOPE');
- let busy=false,known=null,links=new Map(),uncertain=null;
+ let busy=false,known=null,links=new Map(),uncertain=null,blocked=false;
  const check=()=>{if(!current())throw Error('WORKSPACE_CHANGED')};
  const call=async(op,input={})=>{check();const r=await invoke({clubId,op,...input});check();return r};
  const exclusive=async fn=>{check();if(busy)throw Error('BUSY');busy=true;try{return await fn()}finally{busy=false}};
@@ -33,12 +33,14 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
  async function get(id){if(!uuid(id))throw Error('INVALID_PROJECT');return row(await call('GET',{id}),id)}
  async function list(){return exclusive(async()=>{const r=await call('LIST');if(r?.contract!==contract||!Array.isArray(r.projects)||r.projects.length>8||new Set(r.projects.map(x=>x?.id)).size!==r.projects.length||r.projects.some(x=>!uuid(x?.id)||!rev(x.revision)||!titleValid(x.title)))throw Error('INVALID_PROJECT_LIST');return r.projects})}
  async function hydrate(id){const r=await get(id),mapping=new Map(),sources=new Map(),layers=[];for(const l of r.document.layers){if(l.type!=='image'){layers.push({...l});continue}const asset=l.src.slice(6);if(!sources.has(asset)){const src=await pngSource(await call('DOWNLOAD',{id,assetId:asset}));check();sources.set(asset,src);if(!mapping.has(src))mapping.set(src,asset)}layers.push({...l,src:sources.get(asset)})}const project=validate({...r.document,layers});const confirm=await get(id);if(!same(r,confirm))throw Error('STALE');return {row:r,mapping,view:{id,title:r.title,revision:r.revision,project,unusedAssets:r.assets.filter(a=>!r.document.layers.some(l=>l.src==='asset:'+a.id)).length}}}
- function bind(h){known=h.row;links=h.mapping;uncertain=null;return h.view}
+ function bind(h){known=h.row;links=h.mapping;uncertain=null;blocked=false;return h.view}
  async function open(id,{prepare=null}={}){return exclusive(async()=>{
   if(prepare!==null&&typeof prepare!=='function')throw Error('INVALID_PROJECT');
-  const h=await hydrate(id);
-  if(prepare){await prepare(h.view.project);check();if(!same(h.row,await get(id)))throw Error('STALE')}
-  return bind(h);
+  try{
+   const h=await hydrate(id);
+   if(prepare){await prepare(h.view.project);check();if(!same(h.row,await get(id)))throw Error('STALE')}
+   return bind(h);
+  }catch(e){if(known?.id===id)blocked=true;throw e}
  })}
  // A lost final SAVE response can be resolved without overwriting the local canvas.
  // Only an exact hydrated document and title match clears the uncertain marker.
@@ -50,12 +52,12 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
   return bind(h);
  })}
  async function save(project,name,{asNew=false}={}){return exclusive(async()=>{
-  if(uncertain)throw Error('PROJECT_REFRESH_REQUIRED');
+  if(uncertain||blocked&&!asNew)throw Error('PROJECT_REFRESH_REQUIRED');
   if(!titleValid(name)||project?.demo!==false)throw Error('INVALID_PROJECT');name=name.trim();const normalized=validate(project),unique=[...new Set(normalized.layers.filter(l=>l.type==='image').map(l=>l.src))];if(unique.length>8)throw Error('ASSET_QUOTA');
   const bytes=new Map(unique.map(src=>[src,pngBytes(src)]));let r=asNew?null:known,mapping=asNew?new Map():new Map(links);
   const id=r?.id||randomUUID();if(!uuid(id))throw Error('INVALID_PROJECT');
   // Check current revision before any writes; never silently merge another device's changes.
-  if(r){const latest=await get(id);if(!same(r,latest))throw Error('STALE');const needed=unique.filter(src=>!mapping.has(src)).length;if(r.assets.length+needed>8)throw Error('ASSET_QUOTA')}
+  if(r){const latest=await get(id);if(!same(r,latest)){blocked=true;throw Error('STALE')}const needed=unique.filter(src=>!mapping.has(src)).length;if(r.assets.length+needed>8)throw Error('ASSET_QUOTA')}
   let started=false;
   try{
    if(!r){started=true;r=row(await call('SAVE',{id,revision:0,title:name,document:{...normalized,layers:normalized.layers.filter(l=>l.type!=='image')}}),id);if(r.revision!==1)throw Error('INVALID_PROJECT_RESPONSE')}
@@ -63,12 +65,12 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
    const document={...normalized,layers:normalized.layers.map(l=>l.type==='image'?{...l,src:'asset:'+mapping.get(l.src)}:l)};
    // The server returns the normalized JSON, then the independent GET must agree exactly.
    started=true;const prev=r.revision;r=row(await call('SAVE',{id,revision:prev,title:name,document}),id);if(r.revision!==prev+1||r.title!==name||!same(r.document,document))throw Error('PROJECT_SAVE_NOT_VERIFIED');
-   const confirmed=await get(id);if(!same(r,confirmed))throw Error('PROJECT_SAVE_NOT_VERIFIED');known=confirmed;links=mapping;return {id,title:name,revision:confirmed.revision,unusedAssets:confirmed.assets.filter(a=>!document.layers.some(l=>l.src==='asset:'+a.id)).length};
+   const confirmed=await get(id);if(!same(r,confirmed))throw Error('PROJECT_SAVE_NOT_VERIFIED');known=confirmed;links=mapping;blocked=false;return {id,title:name,revision:confirmed.revision,unusedAssets:confirmed.assets.filter(a=>!document.layers.some(l=>l.src==='asset:'+a.id)).length};
   }catch(e){if(started){uncertain=id;const err=Error('PROJECT_REFRESH_REQUIRED');err.projectId=id;throw err}throw e}
  })}
- async function cleanup(){return exclusive(async()=>{if(uncertain||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;let r=await get(id);if(!same(r,known))throw Error('STALE');let started=false;try{for(const a of r.assets.filter(a=>!r.document.layers.some(l=>l.src==='asset:'+a.id))){if(!a.retired){started=true;r=row(await call('RETIRE',{id,revision:r.revision,assetId:a.id}),id)}started=true;await call('REMOVE',{id,assetId:a.id});r=row(await call('RELEASE',{id,revision:r.revision,assetId:a.id}),id)}const confirmed=await get(id);if(!same(r,confirmed))throw Error('PROJECT_SAVE_NOT_VERIFIED');known=confirmed;links=new Map([...links].filter(([,asset])=>confirmed.assets.some(a=>a.id===asset&&!a.retired)));return {id,revision:confirmed.revision}}catch(e){if(started){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}throw e}})}
- async function remove(){return exclusive(async()=>{if(uncertain||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;const r=await get(id);if(!same(r,known))throw Error('STALE');if(r.assets.length)throw Error('ASSETS_REMAIN');try{const deleted=await call('DELETE',{id,revision:r.revision});if(deleted?.contract!==contract||deleted.id!==id||deleted.deleted!==true)throw Error('PROJECT_DELETE_NOT_VERIFIED');const list=await call('LIST');if(list?.contract!==contract||!Array.isArray(list.projects)||list.projects.some(p=>p.id===id))throw Error('PROJECT_DELETE_NOT_VERIFIED');known=null;links.clear();return true}catch(e){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}})}
- return Object.freeze({list,open,verifySaved,save,cleanup,remove,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,busy})});
+ async function cleanup(){return exclusive(async()=>{if(uncertain||blocked||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;let r=await get(id);if(!same(r,known)){blocked=true;throw Error('STALE')}let started=false;try{for(const a of r.assets.filter(a=>!r.document.layers.some(l=>l.src==='asset:'+a.id))){if(!a.retired){started=true;r=row(await call('RETIRE',{id,revision:r.revision,assetId:a.id}),id)}started=true;await call('REMOVE',{id,assetId:a.id});r=row(await call('RELEASE',{id,revision:r.revision,assetId:a.id}),id)}const confirmed=await get(id);if(!same(r,confirmed))throw Error('PROJECT_SAVE_NOT_VERIFIED');known=confirmed;links=new Map([...links].filter(([,asset])=>confirmed.assets.some(a=>a.id===asset&&!a.retired)));return {id,revision:confirmed.revision}}catch(e){if(started){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}throw e}})}
+ async function remove(){return exclusive(async()=>{if(uncertain||blocked||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;const r=await get(id);if(!same(r,known)){blocked=true;throw Error('STALE')}if(r.assets.length)throw Error('ASSETS_REMAIN');try{const deleted=await call('DELETE',{id,revision:r.revision});if(deleted?.contract!==contract||deleted.id!==id||deleted.deleted!==true)throw Error('PROJECT_DELETE_NOT_VERIFIED');const list=await call('LIST');if(list?.contract!==contract||!Array.isArray(list.projects)||list.projects.some(p=>p.id===id))throw Error('PROJECT_DELETE_NOT_VERIFIED');known=null;links.clear();return true}catch(e){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}})}
+ return Object.freeze({list,open,verifySaved,save,cleanup,remove,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,blocked,busy})});
 }
 return Object.freeze({create,pngBytes,pngSource});
 });
