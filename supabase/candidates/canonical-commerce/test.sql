@@ -242,4 +242,39 @@ BEGIN
  SELECT to_jsonb(o) INTO current_row FROM gasbola_private.commerce_orders o WHERE id=q;
  IF current_row IS DISTINCT FROM snapshot OR (SELECT count(*) FROM gasbola_private.commerce_settlement_links WHERE order_id=q)<>2 THEN RAISE EXCEPTION 'REACTIVATION_HISTORY_CHANGED'; END IF;
 END $closed_guard$;
+-- Independent reporting remains available without enabling the catalogue.
+UPDATE gasbola_private.commerce_club_access SET enabled=false WHERE club_id='39100000-0000-4000-8000-000000000001';
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000001',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000001","session_id":"29100000-0000-4000-8000-000000000001","is_anonymous":false}',true);
+DO $finance_report$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; cy uuid; first jsonb; second jsonb; empty_page jsonb;
+BEGIN
+ SELECT id INTO STRICT cy FROM public.club_dues_cycles WHERE club_id=c AND starts_on='2027-01-01';
+ FOR i IN 1..50 LOOP
+  PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle',cy,'amount',100,'title','Independent receipt '||i));
+ END LOOP;
+ first:=public.get_club_business_finance(c,0); second:=public.get_club_business_finance(c,50); empty_page:=public.get_club_business_finance(c,100);
+ IF first->>'contract' IS DISTINCT FROM 'GASBOLA_BUSINESS_FINANCE_V1' OR first->>'offset' IS DISTINCT FROM '0' OR first->>'paymentEnabled' IS DISTINCT FROM 'false'
+ OR first->'exceptions'->>'receipt_count' IS DISTINCT FROM '51' OR first->'exceptions'->>'receipt_value' IS DISTINCT FROM '10000'
+ OR jsonb_array_length(first->'exceptions'->'receipts')<>50 OR first->'exceptions'->>'more_receipts' IS DISTINCT FROM 'true'
+ OR second->>'offset' IS DISTINCT FROM '50' OR jsonb_array_length(second->'exceptions'->'receipts')<>1 OR second->'exceptions'->>'more_receipts' IS DISTINCT FROM 'false'
+ OR jsonb_array_length(empty_page->'exceptions'->'receipts')<>0 OR empty_page->'exceptions'->>'more_receipts' IS DISTINCT FROM 'false'
+ OR first->'ledger' IS DISTINCT FROM second->'ledger' OR first->'summary' IS DISTINCT FROM second->'summary'
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(first->'exceptions'->'receipts') x JOIN jsonb_array_elements(second->'exceptions'->'receipts') y ON x->>'id'=y->>'id')
+ OR first->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'INDEPENDENT_REPORT_PAGINATION'; END IF;
+ BEGIN PERFORM public.get_club_commerce(c,0,0); RAISE EXCEPTION 'REPORT_ACTIVATED_COMMERCE'; EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'COMMERCE_DISABLED' THEN RAISE; END IF; END;
+ BEGIN PERFORM public.get_club_business_finance(c,-1); RAISE EXCEPTION 'REPORT_INVALID_OFFSET'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+END $finance_report$;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000002',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000002","session_id":"29100000-0000-4000-8000-000000000002","is_anonymous":false}',true);
+DO $ BEGIN
+ BEGIN PERFORM public.get_club_business_finance('39100000-0000-4000-8000-000000000001',0); RAISE EXCEPTION 'MEMBER_REPORT_LEAK'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $;
+SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000003',true);
+SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000003","session_id":"29100000-0000-4000-8000-000000000003","is_anonymous":false}',true);
+DO $ BEGIN
+ BEGIN PERFORM public.get_club_business_finance('39100000-0000-4000-8000-000000000001',0); RAISE EXCEPTION 'OUTSIDER_REPORT_LEAK'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $;
+RESET ROLE;
 ROLLBACK;
