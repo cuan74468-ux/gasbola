@@ -13,7 +13,31 @@ jobs:
         with:
           node-version: '22'
       - run: node scripts/check-syntax.cjs
+      - run: npm ci --prefix tests/gallery-codec-deps --ignore-scripts --no-audit --no-fund
       - run: node --test tests/*.test.cjs
+      - name: Verify gallery HTTP entrypoint on Supabase Edge Runtime
+        timeout-minutes: 4
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Same image version as Supabase's self-hosted stack. No project credentials.
+          container="$(docker run --detach --publish 127.0.0.1::9000 \
+            --volume "$PWD/supabase/functions:/functions:ro" \
+            --workdir /functions/club-gallery-upload \
+            supabase/edge-runtime:v1.79.2 start --main-service /functions/club-gallery-upload)"
+          trap 'docker logs "$container"; docker rm -f "$container" >/dev/null' EXIT
+          url="http://$(docker port "$container" 9000/tcp)/"
+          origin='https://cuan74468-ux.github.io'
+          headers="$RUNNER_TEMP/gallery-edge-headers"
+          body="$RUNNER_TEMP/gallery-edge-body"
+          status="$(curl -sS --retry 12 --retry-delay 1 --retry-all-errors --max-time 5 \
+            -X OPTIONS -H "Origin: $origin" -D "$headers" -o "$body" -w '%{http_code}' "$url")"
+          test "$status" = 204
+          tr -d '\r' < "$headers" | grep -Fxi "access-control-allow-origin: $origin"
+          status="$(curl -sS --max-time 5 -X POST -H "Origin: $origin" -o "$body" -w '%{http_code}' "$url")"
+          test "$status" = 403
+          node -e "require('node:assert/strict').equal(JSON.parse(require('node:fs').readFileSync(process.argv[1])).error,'GALLERY_DISABLED')" "$body"
+          echo 'GALLERY_EDGE_HTTP_DEFAULT_OFF_PASS'
       - run: npm install --no-save --no-package-lock playwright
       - id: browser_setup
         run: npx playwright install chromium --with-deps
@@ -136,6 +160,8 @@ jobs:
           GB_TEST_STUDIO_IMAGES: ${{ runner.temp }}/gasbola-studio-qa
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
         run: node tests/owner-parity-shell-browser.cjs
+      - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' }}
+        run: node tests/canonical-public-club-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
         run: node tests/ui-kit-controls-browser.cjs
       - if: ${{ !cancelled() && steps.browser_setup.outcome == 'success' && steps.sdk_check.outcome == 'success' && steps.historical_policy.outcome == 'success' }}
@@ -219,6 +245,9 @@ jobs:
             if [[ "$f" == "supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql" ]]; then continue; fi
+            if [[ "$f" == "supabase/migrations/20261210134645_gasbola_canonical_suspension_recovery_scope.sql" ]]; then continue; fi
+            # The fenced recovery step replays the STEP-18 bundle after its prerequisites.
+            if [[ "$f" == "supabase/migrations/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off.sql" || "$f" == "supabase/migrations/20261211105235_gasbola_step18_storage_operation_restrictive_policies.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
             if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" || "$f" == "supabase/migrations/20261209061831_gasbola_canonical_commercial_details.sql" || "$f" == "supabase/migrations/20261209072114_gasbola_canonical_official_formation.sql" || "$f" == "supabase/migrations/20261209082521_gasbola_canonical_manual_fixtures_squad_logos_match_discipline.sql" || "$f" == "supabase/migrations/20261209104920_gasbola_canonical_fixture_formation_discipline_policy.sql" || "$f" == "supabase/migrations/20261209110421_gasbola_canonical_eligible_fixture_formation.sql" || "$f" == "supabase/migrations/20261209114938_gasbola_canonical_live_substitution_discipline_finalization.sql" || "$f" == "supabase/migrations/20261209121756_gasbola_canonical_starting_lineup_active_player.sql" || "$f" == "supabase/migrations/20261209123759_gasbola_canonical_dismissal_replacement.sql" ]]; then continue; fi
             echo "Replay $f"

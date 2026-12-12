@@ -22,6 +22,8 @@ export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  }
  if(body.op==='mediaDownload'){
   need(exact(body,['op','requestId'])&&id(body.requestId));
+  // Service-role signing bypasses RLS: separate release gate, default OFF.
+  need(env.get('GASBOLA_AI_MEDIA_DOWNLOAD_ENABLED')==='true','AI_EXECUTION_DISABLED');
   const current=await own(body.requestId);
   need(current.state==='IMPORTED'&&current.assetReady,'FORBIDDEN');
   const a=await rpc('get_my_ai_media_asset',{p_request:body.requestId});

@@ -144,3 +144,10 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-cover:has(img[hidden])::before{content:"Ilustrasi stadion";position:absolute;top:10px;right:10px;color:#fff;background:#0c2118d9;border-radius:6px;padding:4px 8px;font-size:11px}
 :root[data-gb-visual="sports-tech-v1"] .gb-club-hub .gb-club-cover:has(img[hidden]) .gb-cover-status{background:#0c2118d9;border-radius:6px;padding:4px 8px}
 @media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art{display:none!important}:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('sports-tech/stadium-panorama.webp')}:root[data-gb-visual="sports-tech-v1"] .gb-sports-landing-art{margin-top:4px}}
+
+/* Mobile selected tab: keep the accessible button foreground on label and icon.
+   ui-kit desktop chrome previously supplied a pale mint child color on a pale mobile background. */
+@media(max-width:767px){
+ :root[data-gb-visual="sports-tech-v1"]:not([data-theme=dark]) .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page]{color:var(--gb-visual-primary)}
+ :root[data-gb-visual="sports-tech-v1"] .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page] :is(svg,.gb-nav-label){color:inherit}
+}

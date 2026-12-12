@@ -39,9 +39,14 @@ const cfg={
   "originalSocialCandidate": true,
   "originalAIGatewayControlCandidate": true,
   "originalBusinessDraftCandidate": true,
+  "originalCommerceCandidate": false,
+  "originalClubGalleryCandidate": false,
+  "originalPublicClubCandidate": false,
   "originalCreativeProjectsCandidate": true,
   "originalPlatformConsoleCandidate": true,
   "originalPlatformClubEditCandidate": false,
+  "originalPlatformClubLifecycleCandidate": false,
+  "originalSuspendedHistoryCandidate": false,
   "originalPlatformPublicContentCandidate": false,
   "originalAIDefaultSetupCandidate": true
 };
