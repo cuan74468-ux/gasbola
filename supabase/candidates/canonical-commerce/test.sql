@@ -103,11 +103,22 @@ VALUES('69100000-0000-4000-8000-000000000001','39100000-0000-4000-8000-000000000
 SET LOCAL ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000001',true);
 SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000001","session_id":"29100000-0000-4000-8000-000000000001","is_anonymous":false}',true);
-DO $settlement_test$
-DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; offer uuid:=current_setting('commerce.test.offer')::uuid; q uuid; e uuid; r jsonb; req uuid:=gen_random_uuid(); p jsonb;
+-- This rollback fixture uses one transaction, unlike separate HTTP requests.
+-- Canonical ledger defaults to transaction_timestamp(); preserve the production
+-- chronology guard by aligning only this fixture's order timestamp.
+DO $settlement_order$
+DECLARE r jsonb;
 BEGIN
- r:=public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,'{"quantity":1,"expectedUnitPrice":25000}');
- q:=(r->>'id')::uuid;
+ r:=public.manage_club_commerce('39100000-0000-4000-8000-000000000001',gen_random_uuid(),'ORDER',current_setting('commerce.test.offer')::uuid,3,'{"quantity":1,"expectedUnitPrice":25000}');
+ PERFORM set_config('commerce.test.settlement_order',r->>'id',true);
+END $settlement_order$;
+RESET ROLE;
+UPDATE gasbola_private.commerce_orders SET created_at=transaction_timestamp()
+ WHERE club_id='39100000-0000-4000-8000-000000000001' AND id=current_setting('commerce.test.settlement_order')::uuid;
+SET LOCAL ROLE authenticated;
+DO $settlement_test$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; offer uuid:=current_setting('commerce.test.offer')::uuid; q uuid:=current_setting('commerce.test.settlement_order')::uuid; e uuid; r jsonb; req uuid:=gen_random_uuid(); p jsonb;
+BEGIN
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'FULFILL',q,1,'{"note":"Barang diserahkan"}'); RAISE EXCEPTION 'UNPAID_FULFILLMENT'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
  r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle','69100000-0000-4000-8000-000000000001','amount',25000,'title','Commerce '||q::text));
  e:=(r->>'entryId')::uuid;p:=jsonb_build_object('entryId',e);
