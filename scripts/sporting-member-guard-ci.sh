@@ -11,6 +11,7 @@ run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
 for f in supabase/migrations/*.sql; do
   if [[ "$f" == "supabase/migrations/20261208110201_canonical_creative_projects.sql" ]]; then continue; fi
   # Later platform and AI migrations have dedicated chronological replay tests.
+  if [[ "$f" == "supabase/migrations/20261212230612_gasbola_canonical_jersey_admission_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql" || "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
   # Admin edit depends on platform_control_read; replayed and rolled back in ci-postgres-recovery.sh.
