@@ -2,6 +2,7 @@
 import {prepare,digest,executeText,publicCatalog,buildRequest,previewCanonicalFixture,previewCanonicalFinance,previewCanonicalMabar} from './ai-gateway-core.mjs';
 import {mediaOperation} from './ai-media-http.mjs';
 import {inspectJerseyReferences} from './jersey-reference-check.mjs';
+import {jerseyOperation} from './jersey-gateway.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -35,7 +36,7 @@ export function handler(env,fetcher=fetch){
    const rpc=async(name,args,worker=false)=>{
     const h=worker?{apikey:svc,Authorization:'Bearer '+svc}:userHeaders;
     const res=await call(PROJECT+'/rest/v1/rpc/'+name,{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(args)},40000);
-    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
+    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','JERSEY_REFERENCE_STALE','JERSEY_ADMISSION_INVALID','AI_CONFIRMATION_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
     return JSON.parse(res.body);
    };
    // AIport catalog is a read-only, fixed-host operation; no prompt, user data, or paid generation.
@@ -59,6 +60,7 @@ export function handler(env,fetcher=fetch){
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
+   if(['jerseyQuote','jerseyReservePilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
    if(['mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(exact(body,['op','modality','requestId'])&&body.op==='cancelUnclaimed'){
@@ -169,7 +171,7 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
-    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
+    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{jerseyQuoteReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
    }
    const isQuote=body?.op==='quote',isRun=body?.op==='run';
    need(isQuote?exact(body,['op','task','clubId','input']):isRun&&exact(body,['op','task','clubId','input','requestId','quote','confirmed']));
@@ -197,7 +199,7 @@ export function handler(env,fetcher=fetch){
    }});
    return json(await ownStatus(body.requestId));
   }catch(e){
-   const safe=['JERSEY_REFERENCE_DENIED','JERSEY_REFERENCE_STALE','AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
+   const safe=['JERSEY_ADMISSION_INVALID','JERSEY_INPUT_INVALID','JERSEY_REFERENCE_DENIED','JERSEY_REFERENCE_STALE','AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
    return json({error:code,automaticRetry:false},code==='AUTH_REQUIRED'?401:code==='FORBIDDEN'||code==='RPC_DENIED'?403:code==='AI_REQUEST_UNCERTAIN'?503:400);
   }

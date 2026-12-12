@@ -9,7 +9,7 @@ const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).le
 const need=(v,c='JERSEY_ADMISSION_INVALID')=>{if(!v)throw Error(c)};
 const digest=async x=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(x)))),b=>b.toString(16).padStart(2,'0')).join('');
 const roles=jerseyManifest.wrapper.referenceRoles.map(x=>x.role);
-export async function prepareJerseyAdmission({authority,requestId,input,inspection,policy,consent}){
+export async function prepareJerseyQuote({authority,requestId,input,inspection,policy}){
  need(authority?.trusted===true&&authority.admin===true&&authority.demo===false&&authority.role==='OWNER'&&authority.clubStatus==='APPROVED'&&authority.memberStatus==='APPROVED'&&id(authority.actor)&&id(authority.clubId)&&id(authority.sessionId)&&id(requestId),'FORBIDDEN');
  const {actor,clubId,sessionId}=authority,task=jerseyManifest.id,version=jerseyManifest.version;
  need(inspection?.contract==='GASBOLA_JERSEY_REFERENCE_CHECK_V1'&&inspection.clubId===clubId&&inspection.task===task&&inspection.version===version&&inspection.structuralCheckOnly===false&&inspection.executionEnabled===false&&inspection.providerTransferEnabled===false&&inspection.consentRecorded===false&&inspection.reviewRequired===true&&sha(inspection.manifestDigest)&&Array.isArray(inspection.references)&&inspection.references.length>=1&&inspection.references.length<=3);
@@ -24,6 +24,11 @@ export async function prepareJerseyAdmission({authority,requestId,input,inspecti
  const brief=normalizeJerseyBrief(input);
  const canonical={actor,clubId,sessionId,requestId,task,version,mode:policy.mode,model:policy.model,resolution:policy.resolution,aspect:'16:9',brief,manifestDigest,references,policyRevision:policy.policyRevision,mediaRevision:policy.mediaRevision,estimatedIdr:policy.estimatedIdr,creditUnits:policy.creditUnits};
  const inputDigest=await digest(canonical);
+ return {canonical,inputDigest};
+}
+export async function prepareJerseyAdmission({authority,requestId,input,inspection,policy,consent}){
+ const {canonical,inputDigest}=await prepareJerseyQuote({authority,requestId,input,inspection,policy});
+ const {manifestDigest}=canonical;
  need(exact(consent,['provider','termsVersion','requestId','manifestDigest','inputDigest','confirmed'])&&consent.provider==='AIPORT'&&consent.termsVersion==='AIPORT_REFERENCE_TRANSFER_V1'&&consent.requestId===requestId&&consent.manifestDigest===manifestDigest&&consent.inputDigest===inputDigest&&consent.confirmed===true,'AI_CONFIRMATION_REQUIRED');
  return {contract:'GASBOLA_JERSEY_ADMISSION_CANDIDATE_V1',canonical,inputDigest,consent:{...consent},durableAdmission:false,providerTransferEnabled:false,executionEnabled:false};
 }

@@ -273,7 +273,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck'];
+  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   const contextTasks={
    'competition.preview':{record:'fixtureId',fields:'home,away,date,time,venue,context',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
@@ -285,8 +285,8 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   };
   const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
   const ctx=body.op==='contextPreview'&&Object.hasOwn(contextTasks,body.task)?contextTasks[body.task]:null;
-  if(body.op==='jerseyReferenceCheck'){
-   if(!keys(body,'op,clubId,references')||!uuid(body.clubId)||!Array.isArray(body.references)||body.references.length<1||body.references.length>3||body.references.some(x=>!keys(x,'role,projectId,revision,assetId,consent')||!['CLUB_CREST','SPONSOR_LOGO','DESIGN_REFERENCE'].includes(x.role)||!uuid(x.projectId)||!uuid(x.assetId)||!Number.isSafeInteger(x.revision)||x.revision<1||x.consent!==true))throw Error('INVALID_INPUT');
+  if(['jerseyReferenceCheck','jerseyQuote'].includes(body.op)){
+   if(!keys(body,body.op==='jerseyQuote'?'op,clubId,references,requestId,input':'op,clubId,references')||body.op==='jerseyQuote'&&(!uuid(body.requestId)||!body.input||typeof body.input!=='object'||Array.isArray(body.input))||!uuid(body.clubId)||!Array.isArray(body.references)||body.references.length<1||body.references.length>3||body.references.some(x=>!keys(x,'role,projectId,revision,assetId,consent')||!['CLUB_CREST','SPONSOR_LOGO','DESIGN_REFERENCE'].includes(x.role)||!uuid(x.projectId)||!uuid(x.assetId)||!Number.isSafeInteger(x.revision)||x.revision<1||x.consent!==true))throw Error('INVALID_INPUT');
    if(!scope.rows.clubs.some(c=>c.id===body.clubId&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&c.role==='OWNER'))throw Error('FORBIDDEN');
   }
   if(body.op==='contextReadiness'&&!keys(body,'op'))throw Error('INVALID_INPUT');
