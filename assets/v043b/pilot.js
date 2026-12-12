@@ -2078,12 +2078,6 @@ function canonicalCommerceSettlementActions(q,role,manage){
  const finance=manage===true&&['OWNER','TREASURER'].includes(role)&&q.status!=='CANCELLED';
  return {link:finance&&q.amount>0&&q.settlement_state!=='RECORDED',fulfill:finance&&!q.fulfilled_at&&(q.amount===0||q.settlement_state==='RECORDED')};
 }
-function canonicalCommerceReceiptCandidates(q,cash){
- const title='Commerce '+q.id;
- const active=cash.filter(e=>e.title===title&&e.entryKind==='MANUAL_INCOME'&&!cash.some(r=>r.reversalOf===e.id));
- if(active.length!==1)return [];
- return active.filter(e=>e.type==='IN'&&!e.dueId&&!e.reversalOf&&e.amount===q.amount&&Number.isFinite(Date.parse(e.at))&&Date.parse(e.at)>=Date.parse(q.created_at));
-}
 async function canonicalCommercePanel(){
  if(!canonicalCommerceAvailable())throw Error('FORBIDDEN');
  const scope=cid,uid=state.profile.uid,role=mine().role;let offerOffset=0,orderOffset=0,working=false,view=null;
@@ -2124,17 +2118,18 @@ async function canonicalCommercePanel(){
  function cancel(q){formScreen('Batalkan permohonan',f=>{el('p',q.offer_title,f);input(f,'Alasan pembatalan','reason','','text',3,180)},p=>command('CANCEL',q.id,q.revision,{reason:p.reason.trim()}))}
  function linkReceipt(q){
   if(!canonicalCommerceSettlementActions(q,role,view?.manage).link)return;
-  const entries=canonicalCommerceReceiptCandidates(q,scoped('cash'));
-  if(entries.length!==1){
-   root.replaceChildren();el('h3','Hubungkan penerimaan kas');el('p',q.offer_title+' · '+money(q.amount));
-   el('p','Belum ditemukan satu penerimaan kas yang cocok dalam data pembukuan yang dimuat. Periksa jurnal terlebih dahulu; jangan mencatat pemasukan kedua.');
-   el('p','Jika uang memang sudah diterima tetapi belum dicatat, gunakan Catat pemasukan di tab Keuangan dengan sumber berikut dan nominal tepat seperti tagihan.');
-   const reference=el('input');reference.readOnly=true;reference.value='Commerce '+q.id;reference.setAttribute('aria-label','Referensi sumber pemasukan');
-   el('p','Setelah pencatatan, muat ulang workspace dan buka kembali katalog. Server akan memeriksa kelayakan penerimaan.');
+  if(q.receipt_state!=='ELIGIBLE'){
+   root.replaceChildren();el('h3','Rekonsiliasi penerimaan');el('p',q.offer_title+' · '+money(q.amount));
+   if(q.receipt_state==='REVIEW'){
+    el('p','Jurnal memiliki penerimaan terkait yang tidak memenuhi syarat pengaitan. Periksa nominal, referensi, waktu, atau penerimaan ganda di Keuangan. Jangan mencatat pemasukan baru.');
+   }else if(q.receipt_state==='NONE'){
+    el('p','Server tidak menemukan penerimaan aktif dengan referensi pesanan ini. Periksa bukti penerimaan dan jurnal; hanya catat uang yang benar-benar sudah diterima dan belum pernah dicatat.');
+    const reference=el('input');reference.readOnly=true;reference.value='Commerce '+q.id;reference.setAttribute('aria-label','Referensi sumber pemasukan');
+    el('p','Gunakan referensi di atas sebagai sumber pemasukan di Keuangan, dengan nominal sesuai tagihan. Buka kembali katalog setelah pencatatan.');
+   }else el('p','Status penerimaan belum dapat digunakan. Segarkan katalog.');
    button(root,'Kembali',refresh);return
   }
-  const entry=entries[0];
-  formScreen('Hubungkan penerimaan kas',f=>{el('p',q.offer_title+' · '+money(q.amount),f);el('p',entry.title+' · '+money(entry.amount),f);el('p','Gunakan penerimaan yang sudah tercatat. Tidak ada uang masuk tambahan.',f);const l=el('label',' Saya telah memeriksa penerimaan ini',f),check=el('input',undefined,l);check.type='checkbox';check.required=true},()=>command('LINK_RECEIPT',q.id,q.revision,{entryId:entry.id}));
+  formScreen('Hubungkan penerimaan kas',f=>{el('p',q.offer_title+' · '+money(q.amount),f);el('p','Referensi jurnal: '+q.receipt_entry_id,f);el('p','Server menemukan tepat satu penerimaan yang memenuhi syarat. Periksa jurnal sebelum mengaitkan; tidak ada uang masuk tambahan.',f);const l=el('label',' Saya telah memeriksa penerimaan ini',f),check=el('input',undefined,l);check.type='checkbox';check.required=true},()=>command('LINK_RECEIPT',q.id,q.revision,{entryId:q.receipt_entry_id}));
  }
  function fulfill(q){
   if(!canonicalCommerceSettlementActions(q,role,view?.manage).fulfill)return;
@@ -2158,6 +2153,11 @@ async function canonicalCommercePanel(){
    }
    view=await api({op:'READ',offerOffset,orderOffset});if(!current())return;
    msg.textContent='Katalog internal anggota. Tagihan bukan pembayaran atau bukti pemenuhan.';
+   if(view.manage){
+    const report=el('section');report.className='card';el('h3','Ringkasan pesanan & penerimaan',report);
+    el('p','Seluruh histori kategori klub, bukan hanya halaman ini. Nilai pesanan bukan pendapatan aktual. Penerimaan terkait sudah termasuk jurnal kas; jangan dijumlahkan kembali.',report);
+    for(const x of view.summary){const section=el('section',undefined,report);el('strong',categories[x.category],section);el('p',x.active_orders+' pesanan tidak batal · '+x.fulfilled_orders+' terpenuhi · '+x.cancelled_orders+' dibatalkan',section);el('p','Nilai pesanan: '+money(x.order_value),section);el('p','Penerimaan terkait: '+money(x.linked_receipts),section);el('p','Tagihan belum direkonsiliasi: '+money(x.open_invoice_value),section)}
+   }
    if(role==='OWNER')button(root,'Buat penawaran',()=>edit(null),true);
    el('h3','Produk & layanan');
    if(!view.offers.length)el('p','Belum ada penawaran pada halaman ini.');
@@ -2169,7 +2169,7 @@ async function canonicalCommercePanel(){
    if(offerOffset>0)button(root,'Produk sebelumnya',()=>{offerOffset=Math.max(0,offerOffset-50);return refresh()});if(view.moreOffers)button(root,'Produk berikutnya',()=>{offerOffset+=50;return refresh()});
    el('h3',view.manage?'Pesanan klub':'Pesanan saya');
    if(!view.orders.length)el('p','Belum ada pesanan pada halaman ini.');
-   for(const q of view.orders){const card=el('section',undefined);card.className='card';el('strong',q.offer_title,card);el('p',q.quantity+' unit · '+money(q.amount)+' · '+canonicalCommerceOrderLabel(q),card);if(q.invoice_status)button(card,'Lihat tagihan',()=>invoice(q));const actions=canonicalCommerceSettlementActions(q,role,view.manage);if(actions.link)button(card,'Hubungkan penerimaan kas',()=>linkReceipt(q));if(actions.fulfill)button(card,'Catat pemenuhan',()=>fulfill(q));if(q.status!=='CANCELLED'&&q.settlement_state!=='RECORDED'&&!q.fulfilled_at)button(card,'Batalkan',()=>cancel(q))}
+   for(const q of view.orders){const card=el('section',undefined);card.className='card';el('strong',q.offer_title,card);el('p',q.quantity+' unit · '+money(q.amount)+' · '+canonicalCommerceOrderLabel(q),card);if(q.invoice_status)button(card,'Lihat tagihan',()=>invoice(q));const actions=canonicalCommerceSettlementActions(q,role,view.manage);if(actions.link)button(card,'Hubungkan penerimaan kas',()=>linkReceipt(q));if(actions.fulfill)button(card,'Catat pemenuhan',()=>fulfill(q));if(!q.cancel_blocked)button(card,'Batalkan',()=>cancel(q));else if(view.manage&&['ELIGIBLE','REVIEW'].includes(q.receipt_state))el('p','Pembatalan dikunci sampai penerimaan direkonsiliasi.',card)}
    if(orderOffset>0)button(root,'Pesanan sebelumnya',()=>{orderOffset=Math.max(0,orderOffset-50);return refresh()});if(view.moreOrders)button(root,'Pesanan berikutnya',()=>{orderOffset+=50;return refresh()});
    button(root,'Segarkan katalog',refresh);
   }catch{if(current()){root.replaceChildren();el('p','Katalog belum tersedia atau tidak dapat diverifikasi. Tidak ada perpindahan ke server lama.');button(root,'Coba lagi',refresh)}}
