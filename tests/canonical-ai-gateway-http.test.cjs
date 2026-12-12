@@ -150,3 +150,37 @@ test('context readiness is admin-only and discloses read-only adapter capability
  const mock=async(url,opt)=>{a.equal(opt.headers.Authorization,'Bearer mock.valid.token');if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);unexpected++;throw Error('Unexpected transport')};
  const h=handler(env,mock),read=()=>h(req({op:'contextReadiness'})),res=await read();a.equal(res.status,200);const d=await res.json();a.equal(d.previewTasks.length,6);a.equal(d.executionEnabled,false);a.equal(d.reviewRequired,true);a.equal(d.actor,actor);admin=false;a.equal((await read()).status,403);a.equal(unexpected,0);
 });
+
+test('Jersey reference inspection reuses caller-owned private assets and rechecks live authorization, never dispatches AI',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ const clubId='19800000-0000-4000-8000-000000000002',projectId='19800000-0000-4000-8000-000000000003',assetId='19800000-0000-4000-8000-000000000004',secondId='19800000-0000-4000-8000-000000000005';
+ const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lQAAAABJRU5ErkJggg==','base64');
+ const crest={role:'CLUB_CREST',projectId,revision:3,assetId,consent:true},sponsor={...crest,role:'SPONSOR_LOGO',assetId:secondId};
+ const body={op:'jerseyReferenceCheck',clubId,references:[sponsor,crest]};
+ let on=false,reads=0,gets=0,admins=0,stale=false,revoked=false,retired=false,invalid=false,changed=false;
+ const e={get:k=>k==='GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED'?String(on):env.get(k)};
+ const mock=async(url,opt)=>{
+  a.equal(opt.headers.Authorization,'Bearer mock.valid.token');
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control'){admins++;return response({contract:'GASBOLA_AI_CONTROL_V1',actor})}
+  if(url===project+'/rest/v1/rpc/creative_project_command'){
+   gets++;const p=JSON.parse(opt.body);a.deepEqual(p,{p_club:clubId,p_project:projectId,p_op:'GET',p_revision:null,p_title:null,p_doc:null,p_asset:null});
+   if(revoked&&reads)return response({message:'FORBIDDEN'},403);
+   return response({contract:'GASBOLA_CREATIVE_PROJECT_V1',id:projectId,clubId,revision:stale&&reads?4:3,publicationEnabled:false,assets:[assetId,secondId].map(id=>({id,retired,path:projectId+'/'+id+'.png'})),document:{demo:false,layers:[assetId,secondId].map(id=>({type:'image',src:'asset:'+id}))}});
+  }
+  a.ok([assetId,secondId].some(id=>url===project+'/storage/v1/object/authenticated/gasbola-creative/'+projectId+'/'+id+'.png'));a.equal(opt.method,'GET');a.equal(opt.redirect,'error');reads++;
+  const b=invalid?Buffer.alloc(50):Buffer.from(png);if(changed)b[35]^=1;return new Response(b,{headers:{'content-type':'image/png'}});
+ };
+ const h=handler(e,mock),run=async b=>{const res=await h(req(b));return {status:res.status,data:await res.json()}};
+ a.equal((await run(body)).data.error,'AI_EXECUTION_DISABLED');a.equal(reads,0);a.equal(gets,0);on=true;
+ for(const references of [[sponsor],[crest,{...sponsor,assetId}],[crest,{...sponsor,consent:false}],[{...crest,url:'https://evil.test'}],[crest,{...sponsor,revision:4}]]){
+  a.ok((await run({...body,references})).status>=400);a.equal(reads,0);
+ }
+ const first=await run(body);a.equal(first.status,200);a.equal(first.data.references[0].role,'CLUB_CREST');a.equal(first.data.references[1].role,'SPONSOR_LOGO');a.equal(first.data.executionEnabled,false);a.equal(first.data.providerTransferEnabled,false);a.equal(first.data.consentRecorded,false);a.match(first.data.manifestDigest,/^[a-f0-9]{64}$/);a.equal(reads,2);a.equal(gets,2);a.equal(admins,2);a.doesNotMatch(JSON.stringify(first.data),/https:|Bearer|iVBOR/);
+ const ordered=await run({...body,references:[crest,sponsor]});a.equal(first.data.manifestDigest,ordered.data.manifestDigest);
+ changed=true;const altered=await run(body);a.notEqual(first.data.manifestDigest,altered.data.manifestDigest);changed=false;
+ reads=0;stale=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_STALE');a.equal(reads,2);stale=false;
+ reads=0;revoked=true;a.equal((await run(body)).status,403);a.equal(reads,2);revoked=false;
+ reads=0;retired=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_DENIED');a.equal(reads,0);retired=false;
+ invalid=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_DENIED');
+});
