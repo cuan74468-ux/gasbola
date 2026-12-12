@@ -51,6 +51,7 @@ GRANT EXECUTE ON FUNCTION zz_journal_test.call_route(text,jsonb,boolean) TO auth
  return 'CREATE FUNCTION zz_journal_test.'+s.name+'('+decl+') RETURNS jsonb LANGUAGE sql SECURITY INVOKER SET search_path=\'\' AS $body$ SELECT zz_journal_test.call_route('+quote(s.name)+',jsonb_build_object('+args+'),'+(s.name==='save_my_profile')+') $body$;\nREVOKE ALL ON FUNCTION zz_journal_test.'+s.name+'('+s.sig+') FROM PUBLIC,anon,authenticated,service_role;\nGRANT EXECUTE ON FUNCTION zz_journal_test.'+s.name+'('+s.sig+') TO authenticated;';
 }).join('\n')+'\n';
 const fixtures=[
+ {name:'season_league_plan',clearPlan:true,expect:['save_club_season','save_club_season_plan']},
  {name:'competition_generation',expect:['save_club_season','save_club_season_plan','manage_club_season_entry','save_club_agenda_plan','generate_club_competition','manage_club_formation_draft']},
  {name:'competition_team_editor',stop:"then raise exception 'roster edit result'; end if;",expect:['edit_club_competition_teams']},
  {name:'fixture_schedule_editor',stop:"perform public.set_club_session_motm(c,z,d+1,v_played[1],gen_random_uuid(),rev);",expect:['edit_club_fixture_schedule','finalize_club_match','set_club_session_motm']},
@@ -71,6 +72,20 @@ for(const f of fixtures.filter(f=>!historyOnly||f.name==='external_match_results
  if(f.manual){const marker='-- Atomic roster+season enrollment and reserved keeper slots.';const off=src.indexOf(marker);assert.ok(off>0);body=src.slice(off+marker.length);}
  if(f.stop){const stop=body.indexOf(f.stop);assert.ok(stop>0,f.name+' missing stop');body=body.slice(0,stop+f.stop.length)+'\nend $$;\n';}
  else {const stop=body.indexOf('end $$;');assert.ok(stop>0,f.name+' missing block boundary');body=body.slice(0,stop+'end $$;'.length);}
+ if(f.clearPlan){
+  const marker=" if r->>'count' is distinct from '5' or r->>'revision' is distinct from '2' then raise exception 'custom count failed'; end if;";
+  assert.ok(body.includes(marker),'season clear fixture drift');
+  body=body.replace(marker,marker+`
+ -- Existing editable season and actor, actual journal route, no new fixture accounts.
+ req:=gen_random_uuid();
+ r:=public.save_club_season_plan(c,s,req,2,null,null,null,null,null,null,null,null);
+ if r->>'revision' is distinct from '3' or r->>'teams' is not null or r->>'days' is not null or r->>'preparation' is not null then raise exception 'JOURNAL_CLEAR_RESULT_INVALID'; end if;
+ if public.save_club_season_plan(c,s,req,2,null,null,null,null,null,null,null,null) is distinct from r then raise exception 'JOURNAL_CLEAR_REPLAY_INVALID'; end if;
+ if not exists(select 1 from public.club_seasons where id=s and club_id=c and name='League' and revision=3 and plan_teams is null and plan_days is null and team_preparation is null) then raise exception 'JOURNAL_CLEAR_PARENT_INVALID'; end if;
+ perform public.save_club_season_plan(c,s,gen_random_uuid(),3,3,20,6,'LEAGUE_TABLE',2,days,'Arena',prep);
+ if not exists(select 1 from public.club_seasons where id=s and club_id=c and revision=4 and plan_teams=3) then raise exception 'JOURNAL_CLEAR_REPLAN_INVALID'; end if;
+ `);
+ }
  // Original negatives are checked by the unchanged direct suite; journal negatives are in journal/test.sql.
  body=body.split('\n').filter(line=>!/^\s*begin perform .*exception when .*end;\s*$/i.test(line)).join('\n');
  body=body.replace(/select set_config\('request.jwt.claim.sub','([a-f0-9-]+)',true\);/gi,(_,uid)=>"select set_config('request.jwt.claim.sub','"+uid+"',true);\nselect set_config('request.jwt.claims',jsonb_build_object('sub','"+uid+"','session_id',md5('journal-ci-session:"+uid+"')::uuid,'is_anonymous',false)::text,true);");
