@@ -53,7 +53,7 @@ BEGIN
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,3,payload); RAISE EXCEPTION 'OVERBOOK'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'CAPACITY_UNAVAILABLE' THEN RAISE; END IF; END;
  r:=public.get_club_commerce(c,0,0);
  IF r->'offers'->0->>'remaining'<>'0' OR r->'orders'->0->>'invoice_status'<>'UNPAID' OR r->>'manage'<>'false' THEN RAISE EXCEPTION 'PROJECTION'; END IF;
- IF r->'ledger' IS DISTINCT FROM 'null'::jsonb OR r->'summary' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->'receipt_state' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->'receipt_entry_id' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->>'cancel_blocked' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'MEMBER_RECEIPT_PRIVACY'; END IF;
+ IF r->'exceptions' IS DISTINCT FROM 'null'::jsonb OR r->'ledger' IS DISTINCT FROM 'null'::jsonb OR r->'summary' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->'receipt_state' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->'receipt_entry_id' IS DISTINCT FROM 'null'::jsonb OR r->'orders'->0->>'cancel_blocked' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'MEMBER_RECEIPT_PRIVACY'; END IF;
  r:=public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,1,'{"reason":"Tidak jadi"}');
  IF r->>'status'<>'CANCELLED' THEN RAISE EXCEPTION 'CANCEL'; END IF;
  r:=public.get_club_commerce(c,0,0);
@@ -127,6 +127,7 @@ BEGIN
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'receipt_state'='ELIGIBLE' AND x->>'receipt_entry_id'=e::text AND x->>'cancel_blocked'='true') THEN RAISE EXCEPTION 'AUTHORITATIVE_RECEIPT'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'summary') x WHERE x->>'category'='MERCHANDISE' AND x->>'active_orders'='1' AND x->>'cancelled_orders'='1' AND x->>'order_value'='25000' AND x->>'linked_receipts'='0' AND x->>'open_invoice_value'='25000') THEN RAISE EXCEPTION 'UNLINKED_SUMMARY'; END IF;
  IF public.get_club_commerce(c,50,50)->'summary' IS DISTINCT FROM r->'summary' THEN RAISE EXCEPTION 'SUMMARY_PAGE_DEPENDENCE'; END IF;
+ IF r->'exceptions'->>'receipt_count' IS DISTINCT FROM '1' OR r->'exceptions'->>'link_required_count' IS DISTINCT FROM '1' OR r->'exceptions'->'receipts'->0->>'reason' IS DISTINCT FROM 'LINK_REQUIRED' THEN RAISE EXCEPTION 'RECEIPT_QUEUE_LINK'; END IF;
  IF r->'ledger'->>'cash_in' IS DISTINCT FROM '25000' OR r->'ledger'->>'cash_balance' IS DISTINCT FROM '25000' OR r->'ledger'->>'unattributed_receipts' IS DISTINCT FROM '25000' OR r->'ledger'->>'commerce_receipts' IS DISTINCT FROM '0' OR r->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'UNLINKED_LEDGER'; END IF;
  IF public.get_club_commerce(c,50,50)->'ledger' IS DISTINCT FROM r->'ledger' THEN RAISE EXCEPTION 'LEDGER_PAGE_DEPENDENCE'; END IF;
  r:=public.manage_club_commerce(c,req,'LINK_RECEIPT',q,1,p);
@@ -134,6 +135,7 @@ BEGIN
  r:=public.get_club_commerce(c,0,0);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='PAID' AND x->>'settlement_state'='RECORDED') THEN RAISE EXCEPTION 'PAYMENT_PROJECTION'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'summary') x WHERE x->>'category'='MERCHANDISE' AND x->>'linked_receipts'='25000' AND x->>'open_invoice_value'='0') THEN RAISE EXCEPTION 'LINKED_SUMMARY'; END IF;
+ IF r->'exceptions'->>'receipt_count' IS DISTINCT FROM '0' OR r->'exceptions'->>'paid_unfulfilled_count' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'RECEIPT_QUEUE_SETTLED'; END IF;
  IF r->'ledger'->>'cash_in' IS DISTINCT FROM '25000' OR r->'ledger'->>'cash_balance' IS DISTINCT FROM '25000' OR r->'ledger'->>'commerce_receipts' IS DISTINCT FROM '25000' OR r->'ledger'->>'unattributed_receipts' IS DISTINCT FROM '0' OR r->'ledger'->>'net_receipts' IS DISTINCT FROM '25000' OR r->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'LINKED_LEDGER_DOUBLE_COUNT'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'receipt_state'='NOT_APPLICABLE' AND x->'receipt_entry_id'='null'::jsonb) THEN RAISE EXCEPTION 'LINKED_RECEIPT_PROJECTION'; END IF;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,2,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'PAID_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
@@ -142,6 +144,7 @@ BEGIN
  r:=public.get_club_commerce(c,0,0);
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'invoice_status'='UNPAID' AND x->>'settlement_state'='REVERSED' AND x->>'fulfilled_at' IS NOT NULL) THEN RAISE EXCEPTION 'REVERSAL_PROJECTION'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'summary') x WHERE x->>'category'='MERCHANDISE' AND x->>'linked_receipts'='0' AND x->>'open_invoice_value'='25000' AND x->>'fulfilled_orders'='1') THEN RAISE EXCEPTION 'REVERSED_SUMMARY'; END IF;
+ IF r->'exceptions'->>'receipt_count' IS DISTINCT FROM '0' OR r->'exceptions'->>'fulfilled_unpaid_count' IS DISTINCT FROM '1' OR r->'exceptions'->>'fulfilled_unpaid_value' IS DISTINCT FROM '25000' THEN RAISE EXCEPTION 'RECEIPT_QUEUE_REVERSED'; END IF;
  IF r->'ledger'->>'cash_in' IS DISTINCT FROM '25000' OR r->'ledger'->>'cash_out' IS DISTINCT FROM '25000' OR r->'ledger'->>'cash_balance' IS DISTINCT FROM '0' OR r->'ledger'->>'net_receipts' IS DISTINCT FROM '0' OR r->'ledger'->>'net_expense' IS DISTINCT FROM '0' OR r->'ledger'->>'correction_count' IS DISTINCT FROM '1' OR r->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'REVERSED_LEDGER'; END IF;
  IF NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'orders') x WHERE x->>'id'=q::text AND x->>'receipt_state'='NONE' AND x->>'cancel_blocked'='true') THEN RAISE EXCEPTION 'REVERSED_RECEIPT_PROJECTION'; END IF;
  BEGIN PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',q,3,'{"reason":"Tidak jadi"}'); RAISE EXCEPTION 'FULFILLED_CANCEL'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'INVALID_STATE' THEN RAISE; END IF; END;
@@ -173,5 +176,24 @@ BEGIN
  l:=public.get_club_commerce(c,0,0)->'ledger';
  IF l->>'membership_receipts' IS DISTINCT FROM '0' OR l->>'open_dues_count' IS DISTINCT FROM '1' OR l->>'open_dues_value' IS DISTINCT FROM '20000' OR l->>'net_expense' IS DISTINCT FROM '0' OR l->>'cash_balance' IS DISTINCT FROM '0' OR l->>'correction_count' IS DISTINCT FROM '3' OR l->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'CROSS_DOMAIN_REVERSAL'; END IF;
 END $cross_domain$;
+DO $exception_queue$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; cy uuid; q uuid:=current_setting('commerce.test.settlement_order')::uuid; a uuid; b uuid; r jsonb; ex jsonb;
+BEGIN
+ SELECT id INTO STRICT cy FROM public.club_dues_cycles WHERE club_id=c AND starts_on='2027-01-01';
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle',cy,'amount',24000,'title','Commerce '||q::text)); a:=(r->>'entryId')::uuid;
+ ex:=public.get_club_commerce(c,0,0)->'exceptions';
+ IF ex->'receipts'->0->>'reason' IS DISTINCT FROM 'RECEIPT_MISMATCH' THEN RAISE EXCEPTION 'MISMATCH_NOT_FLAGGED'; END IF;
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle',cy,'amount',25000,'title','Commerce '||q::text)); b:=(r->>'entryId')::uuid;
+ ex:=public.get_club_commerce(c,0,0)->'exceptions';
+ IF ex->>'receipt_count' IS DISTINCT FROM '2' OR ex->>'receipt_review_count' IS DISTINCT FROM '2' OR (SELECT count(*) FROM jsonb_array_elements(ex->'receipts') x WHERE x->>'reason'='DUPLICATE_REFERENCE')<>2 THEN RAISE EXCEPTION 'DUPLICATE_NOT_FLAGGED'; END IF;
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',a,'reason','Incorrect receipt'));
+ ex:=public.get_club_commerce(c,0,0)->'exceptions';
+ IF ex->>'receipt_count' IS DISTINCT FROM '1' OR ex->>'link_required_count' IS DISTINCT FROM '1' OR ex->'receipts'->0->>'id' IS DISTINCT FROM b::text THEN RAISE EXCEPTION 'DUPLICATE_CORRECTION'; END IF;
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle',cy,'amount',5000,'title','Sponsor receipt'));
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'INCOME',jsonb_build_object('cycle',cy,'amount',1000,'title','Commerce 00000000-0000-4000-8000-000000000099'));
+ ex:=public.get_club_commerce(c,0,0)->'exceptions';
+ IF ex->>'receipt_count' IS DISTINCT FROM '3' OR ex->>'receipt_value' IS DISTINCT FROM '31000' OR ex->>'receipt_review_count' IS DISTINCT FROM '1' OR ex->>'link_required_count' IS DISTINCT FROM '1' OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(ex->'receipts') x WHERE x->>'reason'='UNATTRIBUTED') OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(ex->'receipts') x WHERE x->>'reason'='UNKNOWN_ORDER') THEN RAISE EXCEPTION 'UNATTRIBUTED_QUEUE'; END IF;
+ IF public.get_club_commerce(c,50,50)->'exceptions' IS DISTINCT FROM ex THEN RAISE EXCEPTION 'EXCEPTION_PAGE_DEPENDENCE'; END IF;
+END $exception_queue$;
 RESET ROLE;
 ROLLBACK;
