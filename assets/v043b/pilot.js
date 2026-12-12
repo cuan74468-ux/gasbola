@@ -2542,7 +2542,7 @@ function suspendedHistoryPanel(){
  const button=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=()=>{if(current())fn()};return b};
  const money=v=>new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(v);
  const date=v=>new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeZone:'Asia/Jakarta'}).format(new Date(v));
- const labels={fixtures:'Pertandingan internal',external:'Pertandingan eksternal',dues:'Iuran',cash:'Catatan kas'};
+ const labels={fixtures:'Pertandingan internal',external:'Pertandingan eksternal',dues:'Iuran',cash:'Catatan kas',...(window.GASBOLA_SUPABASE_PREVIEW?.originalCommerceCandidate===true?{commerce:'Pesanan & layanan'}:{})};
  async function load(input,club=null){
   if(!current())return;
   const seq=++ticket;root.replaceChildren(el('p','Memuat histori…'));
@@ -2563,6 +2563,13 @@ function suspendedHistoryPanel(){
     else if(input.section==='external')item.append(el('strong',d.name+' '+r.score_for+' – '+r.score_against+' '+r.opponent_name),el('p',date(r.starts_at||r.recorded_at)+' · Hasil tercatat'));
     else if(input.section==='dues')item.append(el('strong',money(r.amount_idr)),el('p',date(r.created_at)+' · Tagihan iuran'));
     else if(input.section==='cash')item.append(el('strong',(r.direction==='IN'?'+ ':'− ')+money(r.amount_idr)),el('p',r.title+' · '+date(r.recorded_at)));
+    else if(input.section==='commerce'){
+     const categories={MERCHANDISE:'Merchandise',ACADEMY:'Akademi',VENUE:'Lapangan'};
+     const payment=r.status==='CANCELLED'?'Dibatalkan':r.amount===0?'Gratis':r.settlement_state==='RECORDED'?'Penerimaan tercatat':r.settlement_state==='REVERSED'?'Penerimaan dikoreksi':'Belum lunas';
+     item.append(el('strong',r.offer_title),el('p',categories[r.category]+' · '+r.quantity+' × '+money(r.unit_price)),el('p',money(r.amount)+' · '+payment),el('p',date(r.created_at)+' · '+(r.fulfilled_at?'Terpenuhi':r.status==='CANCELLED'?'Pesanan ditutup':'Belum terpenuhi')));
+     if(r.cancelled_at)item.append(el('p','Dibatalkan '+date(r.cancelled_at)));
+     if(r.fulfilled_at)item.append(el('p','Terpenuhi '+date(r.fulfilled_at)));
+    }
     root.append(item);
    }
   }
