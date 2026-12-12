@@ -268,13 +268,13 @@ BEGIN
 END $finance_report$;
 SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000002',true);
 SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000002","session_id":"29100000-0000-4000-8000-000000000002","is_anonymous":false}',true);
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN PERFORM public.get_club_business_finance('39100000-0000-4000-8000-000000000001',0); RAISE EXCEPTION 'MEMBER_REPORT_LEAK'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 SELECT set_config('request.jwt.claim.sub','19100000-0000-4000-8000-000000000003',true);
 SELECT set_config('request.jwt.claims','{"sub":"19100000-0000-4000-8000-000000000003","session_id":"29100000-0000-4000-8000-000000000003","is_anonymous":false}',true);
-DO $ BEGIN
+DO $$ BEGIN
  BEGIN PERFORM public.get_club_business_finance('39100000-0000-4000-8000-000000000001',0); RAISE EXCEPTION 'OUTSIDER_REPORT_LEAK'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-END $;
+END $$;
 RESET ROLE;
 ROLLBACK;
