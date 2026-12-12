@@ -545,7 +545,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   return d;
  }
  function commerceRecoveryReceipt(d,club,m,abandon){
-  if(!d||d.contract!=='GASBOLA_COMMERCE_RECOVERY_V1'||d.clubId!==club||d.requestId!==m.requestId||d.paymentEnabled!==false||!['ABSENT','ABANDONED','COMMITTED'].includes(d.state)||(abandon&&d.state==='ABSENT'))throw Error('INVALID_COMMERCE_RESPONSE');
+  if(!d||d.contract!=='GASBOLA_COMMERCE_RECOVERY_V1'||d.clubId!==club||d.requestId!==m.requestId||d.paymentEnabled!==false||!['ABSENT','PENDING','ABANDONED','COMMITTED'].includes(d.state)||(abandon&&['ABSENT','PENDING'].includes(d.state)))throw Error('INVALID_COMMERCE_RESPONSE');
   if(d.state==='COMMITTED')commerceCommandReceipt(d.receipt,club,m);
   else if(d.receipt!==null)throw Error('INVALID_COMMERCE_RESPONSE');
   return d;
@@ -567,7 +567,17 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const readMarker=()=>{try{const raw=recoveryStorage.getItem(markerKey);if(raw===null)return null;const m=JSON.parse(raw);if(!m||m.clubId!==club||m.op!=='COMMAND'||!uuid(m.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL','LINK_RECEIPT','FULFILL'].includes(m.action))throw Error();return m}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
   const putMarker=m=>{try{const raw=JSON.stringify(m);recoveryStorage.setItem(markerKey,raw);if(recoveryStorage.getItem(markerKey)!==raw)throw Error()}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
   const clearMarker=m=>{try{if(readMarker()?.requestId!==m.requestId)throw Error();recoveryStorage.removeItem(markerKey);if(recoveryStorage.getItem(markerKey)!==null)throw Error()}catch{throw Error('COMMERCE_RECOVERY_REQUIRED')}};
-  if(input.op==='PENDING'&&commercialKeys(input,['op','clubId']))return recoveryLock(scope.userId,async()=>{verifyScope();const m=readMarker();return m?{requestId:m.requestId,action:m.action}:null});
+  if(input.op==='PENDING'&&commercialKeys(input,['op','clubId']))return recoveryLock(scope.userId,async()=>{
+   verifyScope();const local=readMarker();
+   const remote=await call('get_pending_club_commerce',{p_club:club});verifyScope();
+   if(!remote||remote.contract!=='GASBOLA_COMMERCE_PENDING_V1'||remote.clubId!==club||remote.paymentEnabled!==false||!Object.hasOwn(remote,'pending'))throw Error('INVALID_COMMERCE_RESPONSE');
+   const m=remote.pending;
+   if(m!==null&&(!commercialKeys(m,['op','clubId','requestId','action','target','expected','payload'])||m.op!=='COMMAND'||m.clubId!==club||!uuid(m.requestId)||!['CREATE','EDIT','PUBLISH','ARCHIVE','ORDER','CANCEL','LINK_RECEIPT','FULFILL'].includes(m.action)||!revision(m.expected)||!m.payload||typeof m.payload!=='object'||Array.isArray(m.payload)||(m.action==='CREATE'?(m.target!==null||m.expected!==0):(!uuid(m.target)||m.expected<1))))throw Error('INVALID_COMMERCE_RESPONSE');
+   // Never overwrite an unresolved local intent with a different server intent.
+   // The user resolves the local request first, then discovers the server reservation.
+   if(!local&&m)putMarker(m);
+   const pending=local||m;return pending?{requestId:pending.requestId,action:pending.action}:null;
+  });
   if(input.op==='READ'&&commercialKeys(input,['op','clubId','offerOffset','orderOffset'])&&revision(input.offerOffset)&&revision(input.orderOffset)&&input.offerOffset<=2147483647&&input.orderOffset<=2147483647){
    const d=await call('get_club_commerce',{p_club:club,p_offer_offset:input.offerOffset,p_order_offset:input.orderOffset});
    if(originalScope!==scope)throw Error('WORKSPACE_CHANGED');
@@ -578,7 +588,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    const d=await call('recover_club_commerce',{p_club:club,p_request:m.requestId,p_abandon:input.op==='ABANDON'});
    verifyScope();
    const result=commerceRecoveryReceipt(d,club,m,input.op==='ABANDON');
-   if(result.state!=='ABSENT')clearMarker(m);
+   if(!['ABSENT','PENDING'].includes(result.state))clearMarker(m);
    return result;
   });
   const retry=input.op==='RETRY'&&commercialKeys(input,['op','clubId']);
@@ -591,6 +601,9 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(['CREATE','EDIT','PUBLISH','ARCHIVE'].includes(input.action)&&member.role!=='OWNER')throw Error('FORBIDDEN');
   if(['LINK_RECEIPT','FULFILL'].includes(input.action)&&!['OWNER','TREASURER'].includes(member.role))throw Error('FORBIDDEN');
   if(!retry)putMarker(input);
+  const reserved=await call('reserve_club_commerce',{p_club:club,p_request:input.requestId,p_action:input.action,p_target:input.target,p_expected:input.expected,p_payload:input.payload});
+  verifyScope();
+  if(!reserved||reserved.contract!=='GASBOLA_COMMERCE_RESERVATION_V1'||reserved.clubId!==club||reserved.requestId!==input.requestId||reserved.paymentEnabled!==false||!['PENDING','COMMITTED'].includes(reserved.state))throw Error('INVALID_COMMERCE_RESPONSE');
   const d=await call('manage_club_commerce',{p_club:club,p_request:input.requestId,p_action:input.action,p_target:input.target,p_expected:input.expected,p_payload:input.payload});
   verifyScope();
   const result=commerceCommandReceipt(d,club,input);
