@@ -104,6 +104,54 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $commerce_state$
  ) THEN 'REVERSED' ELSE 'NONE' END
 $commerce_state$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+-- Extend lifecycle protection without rewriting an already installed migration.
+-- The existing transition holds the global exclusive gate and the club row.
+-- Commerce obligations must be checked even when Commerce access is disabled.
+CREATE FUNCTION gasbola_private.commerce_lifecycle_guard() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $commerce_lifecycle$
+BEGIN
+ IF OLD.status IS DISTINCT FROM NEW.status AND NEW.status IN ('SUSPENDED','ARCHIVED','REJECTED') THEN
+  IF NOT pg_try_advisory_xact_lock(20261210,1801) THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BUSY' USING ERRCODE='55P03'; END IF;
+  IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+  IF EXISTS(SELECT 1 FROM gasbola_private.commerce_orders q WHERE q.club_id=OLD.id AND q.status<>'CANCELLED'
+    AND (q.fulfilled_at IS NULL OR (q.amount>0 AND gasbola_private.commerce_settlement_state(q.club_id,q.id)<>'RECORDED')))
+   OR EXISTS(SELECT 1 FROM public.club_cash_entries e WHERE e.club_id=OLD.id AND e.entry_kind='MANUAL_INCOME'
+     AND e.direction='IN' AND e.title LIKE 'Commerce %'
+     AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
+     AND NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.club_id=e.club_id AND l.entry_id=e.id))
+  THEN RAISE EXCEPTION 'COMMERCE_OBLIGATIONS_REVIEW_REQUIRED' USING ERRCODE='55000'; END IF;
+ END IF;
+ RETURN NEW;
+END $commerce_lifecycle$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_lifecycle_guard() FROM PUBLIC,anon,authenticated,service_role;
+CREATE TRIGGER zz_commerce_lifecycle_guard BEFORE UPDATE OF status ON public.clubs
+ FOR EACH ROW EXECUTE FUNCTION gasbola_private.commerce_lifecycle_guard();
+
+-- Row-level defense in depth for all Commerce relations, including privileged
+-- internal writes. The API still owns authorization and command validation.
+CREATE FUNCTION gasbola_private.commerce_row_fence() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path='' AS $commerce_fence$
+DECLARE before_id uuid; after_id uuid; cid uuid; current_status text;
+BEGIN
+ IF TG_OP<>'INSERT' THEN before_id:=OLD.club_id; END IF;
+ IF TG_OP<>'DELETE' THEN after_id:=NEW.club_id; END IF;
+ IF NOT pg_try_advisory_xact_lock_shared(20261210,1801) THEN RAISE EXCEPTION 'CLUB_LIFECYCLE_BUSY' USING ERRCODE='55P03'; END IF;
+ FOR cid IN SELECT DISTINCT u.id FROM unnest(ARRAY[before_id,after_id]) u(id) WHERE u.id IS NOT NULL ORDER BY u.id LOOP
+  SELECT c.status INTO current_status FROM public.clubs c WHERE c.id=cid FOR KEY SHARE NOWAIT;
+  IF NOT FOUND OR current_status<>'APPROVED' THEN RAISE EXCEPTION 'COMMERCE_CLUB_READ_ONLY' USING ERRCODE='42501'; END IF;
+ END LOOP;
+ IF TG_OP='DELETE' THEN RETURN OLD; ELSE RETURN NEW; END IF;
+END $commerce_fence$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_row_fence() FROM PUBLIC,anon,authenticated,service_role;
+DO $commerce_triggers$
+DECLARE rel regclass;
+BEGIN
+ FOREACH rel IN ARRAY ARRAY['gasbola_private.commerce_club_access'::regclass,'gasbola_private.commerce_offers'::regclass,
+  'gasbola_private.commerce_orders'::regclass,'gasbola_private.commerce_receipts'::regclass,'gasbola_private.commerce_settlement_links'::regclass] LOOP
+  EXECUTE format('CREATE TRIGGER aa_commerce_row_fence BEFORE INSERT OR UPDATE OR DELETE ON %s FOR EACH ROW EXECUTE FUNCTION gasbola_private.commerce_row_fence()',rel);
+ END LOOP;
+END $commerce_triggers$;
+
 CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL; exceptions jsonb:=NULL;
