@@ -106,7 +106,7 @@ $commerce_state$;
 REVOKE ALL ON FUNCTION gasbola_private.commerce_settlement_state(uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
 CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL;
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL;
 BEGIN
  IF p_offer_offset IS NULL OR p_order_offset IS NULL OR p_offer_offset<0 OR p_order_offset<0 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
  -- Match command lock order (club/membership, then commerce). Finance holds club UPDATE.
@@ -153,8 +153,40 @@ BEGIN
    LEFT JOIN gasbola_private.commerce_orders q ON q.club_id=p_club AND q.category=cats.category
    GROUP BY cats.category
   ) x;
+ -- Reconcile one canonical cash journal, not the sum of business projections.
+ -- Reversed original entries and reversal rows do not count as net receipts.
+ -- A manual entry without an immutable settlement link remains unattributed;
+ -- labels, sponsor proposals, guest fees and provider events are not proof of cash.
+ WITH cash AS (
+  SELECT e.*,l.entry_id IS NOT NULL AS commerce_linked,
+   e.reversal_of IS NULL AND NOT EXISTS(
+    SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id
+   ) AS active
+  FROM public.club_cash_entries e
+  LEFT JOIN gasbola_private.commerce_settlement_links l ON l.club_id=e.club_id AND l.entry_id=e.id
+  WHERE e.club_id=p_club
+ ), totals AS (
+  SELECT coalesce(sum(amount_idr) FILTER(WHERE direction='IN'),0) AS cash_in,
+   coalesce(sum(amount_idr) FILTER(WHERE direction='OUT'),0) AS cash_out,
+   coalesce(sum(amount_idr) FILTER(WHERE active AND entry_kind='DUES_PAYMENT'),0) AS membership_receipts,
+   coalesce(sum(amount_idr) FILTER(WHERE active AND entry_kind='MANUAL_INCOME' AND commerce_linked),0) AS commerce_receipts,
+   coalesce(sum(amount_idr) FILTER(WHERE active AND entry_kind='MANUAL_INCOME' AND NOT commerce_linked),0) AS unattributed_receipts,
+   coalesce(sum(amount_idr) FILTER(WHERE active AND entry_kind='EXPENSE'),0) AS net_expense,
+   count(*) FILTER(WHERE entry_kind='REVERSAL') AS correction_count
+  FROM cash
+ ), dues AS (
+  SELECT count(*) FILTER(WHERE d.amount_idr>0 AND NOT EXISTS(SELECT 1 FROM cash e WHERE e.active AND e.entry_kind='DUES_PAYMENT' AND e.due_id=d.id)) AS open_dues_count,
+   coalesce(sum(d.amount_idr) FILTER(WHERE d.amount_idr>0 AND NOT EXISTS(SELECT 1 FROM cash e WHERE e.active AND e.entry_kind='DUES_PAYMENT' AND e.due_id=d.id)),0) AS open_dues_value
+  FROM public.club_dues d WHERE d.club_id=p_club
+ )
+ SELECT to_jsonb(t)||to_jsonb(d)||jsonb_build_object(
+  'cash_balance',t.cash_in-t.cash_out,
+  'net_receipts',t.membership_receipts+t.commerce_receipts+t.unattributed_receipts,
+  'reconciled',(t.cash_in-t.cash_out=t.membership_receipts+t.commerce_receipts+t.unattributed_receipts-t.net_expense)
+   AND t.commerce_receipts=(SELECT coalesce(sum((v->>'linked_receipts')::bigint),0) FROM jsonb_array_elements(summary) v)
+ ) INTO ledger FROM totals t CROSS JOIN dues d;
  END IF;
- RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'manage',manager,'paymentEnabled',false,'summary',summary,
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'manage',manager,'paymentEnabled',false,'summary',summary,'ledger',ledger,
   'offers',offers-50,'orders',orders-50,'moreOffers',jsonb_array_length(offers)>50,'moreOrders',jsonb_array_length(orders)>50);
 END $$;
 
