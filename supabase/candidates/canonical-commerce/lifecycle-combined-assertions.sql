@@ -27,6 +27,17 @@ BEGIN
  IF r->>'status' IS DISTINCT FROM 'SUSPENDED' THEN RAISE EXCEPTION 'COMMERCE_COMBINED_SUSPEND'; END IF;
  PERFORM pg_temp.actor(o);
  BEGIN PERFORM public.get_club_commerce(c,0,0); RAISE EXCEPTION 'SUSPENDED_COMMERCE_READ'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ r:=public.get_suspended_club_history(c,'commerce',20,0);
+ IF r->>'readOnly' IS DISTINCT FROM 'true' OR r->>'financeScope' IS DISTINCT FROM 'CLUB' OR r->>'total' IS DISTINCT FROM '1'
+ OR r->'rows'->0->>'id' IS DISTINCT FROM q::text OR r->'rows'->0->>'status' IS DISTINCT FROM 'CANCELLED'
+ OR (r->'rows'->0) ? 'buyer_membership_id' OR (r->'rows'->0) ? 'entry_id' THEN RAISE EXCEPTION 'COMMERCE_OWNER_HISTORY: %',r; END IF;
+ IF public.get_suspended_club_history(c,'commerce',20,1)->'rows' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'COMMERCE_HISTORY_PAGINATION'; END IF;
+ PERFORM pg_temp.actor('16100000-0000-4000-8000-000000000002');
+ r:=public.get_suspended_club_history(c,'commerce',20,0);
+ IF r->>'financeScope' IS DISTINCT FROM 'SELF' OR r->>'total' IS DISTINCT FROM '0' OR r->'rows' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'COMMERCE_MEMBER_HISTORY_LEAK'; END IF;
+ PERFORM pg_temp.actor(adm);
+ BEGIN PERFORM public.get_suspended_club_history(c,'commerce',20,0); RAISE EXCEPTION 'COMMERCE_ADMIN_HISTORY_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+
  PERFORM pg_temp.actor(adm);
  r:=public.transition_platform_club(c,gen_random_uuid(),rev+1,'REACTIVATE','Commerce history retained');
  IF r->>'status' IS DISTINCT FROM 'APPROVED' OR r->>'publicShowcase' IS DISTINCT FROM 'false' THEN RAISE EXCEPTION 'COMMERCE_COMBINED_REACTIVATION'; END IF;
