@@ -72,6 +72,22 @@ function mount(root,{current,invoke,connected=false,services=[],openService=()=>
   reason.required=true;reason.minLength=3;reason.maxLength=180;reason.rows=3;reason.disabled=!permitted;submit.type='submit';submit.className='primary';submit.disabled=!permitted;error.setAttribute('role','alert');
   const field=el('label','Alasan tindakan');field.append(reason);
   form.append(el('h2',label),el('p',item.name),details,el('p','Histori tetap disimpan. Undangan dan publikasi ditutup; reaktivasi tidak membuka kembali publikasi atau pendaftaran otomatis.'),el('p',!p.transitionEnabled?'Perubahan status belum diaktifkan.':!permitted?'Kewajiban atau kepemilikan klub perlu ditinjau.':'Pemeriksaan awal tersedia. Server akan memeriksa ulang sebelum perubahan.'),field,error,submit,button('Kembali',()=>{if(canLeave(root))load()}));body.replaceChildren(form);dirty=()=>reason.value.trim()!=='';
+  if(p.status==='APPROVED'&&p.obligations.commercePendingRequests>0&&window.GASBOLA_SUPABASE_PREVIEW?.originalCommerceCandidate===true){
+   const cleanup=el('section'),why=el('textarea'),feedback=el('p');
+   why.minLength=3;why.maxLength=180;why.rows=2;why.setAttribute('aria-label','Alasan penyelesaian permintaan tanpa akses');
+   feedback.setAttribute('role','status');
+   const resolve=button('Selesaikan permintaan tanpa akses',async()=>{
+    if(!current()||busy||!cleanup.isConnected||!clubLifecycle()||window.GASBOLA_SUPABASE_PREVIEW?.originalCommerceCandidate!==true)return;
+    const note=why.value.trim();if(note.length<3||note.length>180){feedback.textContent='Isi alasan 3–180 karakter.';return}
+    if(!confirm('Hentikan hanya permintaan yang kehilangan hak akses? Pesanan dan kas yang sudah tercatat tidak berubah.'))return;
+    busy=true;resolve.disabled=true;why.disabled=true;
+    try{const result=await invoke({op:'commerceCleanup',clubId:item.id,reason:note});if(current()&&cleanup.isConnected){message.textContent=result.cleared+' permintaan tanpa akses diselesaikan. Permintaan yang masih memenuhi syarat dipertahankan.';busy=false;await reviewClubStatus(item)}}
+    catch{if(current()&&cleanup.isConnected)feedback.textContent='Penyelesaian belum terkonfirmasi. Tinjau ulang sebelum mencoba kembali.'}
+    finally{busy=false;if(current()&&cleanup.isConnected){resolve.disabled=false;why.disabled=false}}
+   });
+   cleanup.append(el('h3','Pemulihan Commerce'),el('p','Hanya permintaan tertunda yang kehilangan akses atau kewenangan dapat dihentikan. Alasan tindakan dicatat.'),why,resolve,feedback);body.append(cleanup);
+   dirty=()=>reason.value.trim()!==''||why.value.trim()!=='';
+  }
   form.onsubmit=async e=>{
    e.preventDefault();if(!current()||busy||!form.isConnected||!clubLifecycle()||!permitted)return;
    const input={op:'transitionClub',clubId:item.id,revision:p.revision,action,reason:reason.value.trim()},prior=statusAttempts.get(item.id),attempt=contract.clubLifecycleIntent(input,prior,()=>crypto.randomUUID());
