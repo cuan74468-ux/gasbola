@@ -1268,7 +1268,7 @@ function finance() {
     empty('Belum ada periode iuran.');
   const dueSummary=period?'<p>'+E((manager?'Tagihan iuran periode ini':'Iuran saya belum lunas')+': '+money(outstanding.amount)+' · '+outstanding.count+' tagihan. Tidak termasuk saldo kas.')+'</p>':'';
   const overview = card('Kas & iuran','<div class="gb-finance-overview"><div class="gb-finance-balance"><p>Saldo kas seluruh periode</p><h2 class="cash-total">' +
-    money(balance) + '</h2></div><div class="gb-finance-period">'+selector+dueSummary+'</div><div class="gb-finance-actions">'+controls+(businessFinanceReportAvailable()?btn('Rekonsiliasi keuangan','businessFinanceReportOpen'):'')+(manager&&!writable?empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'): '')+'</div></div>' + empty('Kas masuk dan keluar adalah mutasi jurnal tercatat, termasuk koreksi.'));
+    money(balance) + '</h2></div><div class="gb-finance-period">'+selector+dueSummary+'</div><div class="gb-finance-actions">'+controls+(businessFinanceReportAvailable()?btn('Rekonsiliasi keuangan','businessFinanceReportOpen',''):'')+(manager&&!writable?empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'): '')+'</div></div>' + empty('Kas masuk dan keluar adalah mutasi jurnal tercatat, termasuk koreksi.'));
   if (!period) return overview;
   const dueLabel = d => d.amount === 0 ? 'Gratis' : d.paid ? 'Lunas' : 'Belum lunas';
   if (!manager) {
