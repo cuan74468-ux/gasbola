@@ -271,7 +271,9 @@ done
  commerce_combined=supabase/candidates/canonical-commerce
  transaction_body "$commerce_combined/apply.sql"
  transaction_body "$commerce_combined/lifecycle-preflight-apply.sql"
+ transaction_body "$commerce_combined/lifecycle-history-apply.sql"
  cat "$commerce_combined/lifecycle-combined-assertions.sql"
+ transaction_body "$commerce_combined/lifecycle-history-rollback.sql"
  transaction_body "$commerce_combined/lifecycle-preflight-rollback.sql"
 
  for sql_file in "$lifecycle/creative-asset-fence-rollback.sql" "$lifecycle/creative-storage-gate-rollback.sql" "$lifecycle/media-write-fence-rollback.sql" "$lifecycle/write-fence-assets-rollback.sql" "$lifecycle/history-discovery-rollback.sql"; do
