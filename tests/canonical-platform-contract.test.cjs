@@ -74,3 +74,12 @@ test('suspended commerce order history validates amounts and excludes private id
  a.equal(P.historyResponse(input,d,user),d);
  for(const patch of [{amount:1},{buyer_membership_id:id},{entry_id:id},{cancelled_at:null},{quantity:0},{settlement_state:'UNKNOWN'}])a.throws(()=>P.historyResponse(input,{...d,rows:[{...row,...patch}]},user),/INVALID_RESPONSE/);
 });
+
+test('administrative Commerce recovery binds actor, club and reason without enabling payment',()=>{
+ const input={op:'commerceCleanup',clubId:id,reason:' Access revoked '};
+ const result={contract:'GASBOLA_COMMERCE_ADMIN_RECOVERY_V1',userId:user,clubId:id,cleared:1,paymentEnabled:false};
+ a.deepEqual(P.request(input),{name:'abandon_ineligible_club_commerce',args:{p_club:id,p_reason:'Access revoked'}});
+ a.equal(P.response(input,result,user),result);
+ for(const v of [{...result,clubId:request},{...result,userId:request},{...result,cleared:-1},{...result,cleared:1.5},{...result,paymentEnabled:true}])a.throws(()=>P.response(input,v,user),/INVALID_RESPONSE/);
+ a.throws(()=>P.request({...input,reason:' '}),/INVALID_INPUT/);
+});
