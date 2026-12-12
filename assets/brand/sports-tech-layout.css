@@ -65,3 +65,20 @@
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-main{border-radius:16px;box-shadow:var(--gb-shadow)}
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-metrics>div{border-radius:14px;box-shadow:var(--gb-shadow);min-width:0;overflow-wrap:anywhere}
 :root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-sidebar button{min-height:44px}
+
+/* Cash totals and selected-period figures stay distinct. No invented history or revenue. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-overview{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-balance{min-width:0;padding:18px;border-radius:14px;background:var(--gb-pitch);color:var(--gb-on-pitch);border:1px solid #315844}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-balance p{color:#d7e9dc;font-size:13px;font-weight:650;margin:0 0 6px}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-balance .cash-total{color:#fff!important;margin:0;font-size:clamp(29px,4vw,46px);font-weight:800;line-height:1.15;overflow-wrap:anywhere}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-balance .cash-total::before{display:none}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-period{min-width:0;padding:12px;border-radius:14px;background:var(--bg-surface);border:1px solid var(--border-metallic)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-period:empty,:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions:empty{display:none}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-period>p{font-size:13px;line-height:1.5}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-period .money-grid{margin:10px 0}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions .gb-task-guide{margin:0 0 10px}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions .actions{display:flex;flex-wrap:wrap;gap:8px}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions .actions>button{flex:1 1 145px;min-width:0;min-height:44px;white-space:normal}
+@media(min-width:1050px){:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-overview{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions{grid-column:1/-1}}
+/* Existing promotional photograph remains decorative; stronger contrast for mobile copy. */
+@media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('../gasbola-community-banner.webp')}}
