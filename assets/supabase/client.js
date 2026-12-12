@@ -515,7 +515,12 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    if(!Array.isArray(d.summary)||d.summary.length!==3||new Set(d.summary.map(x=>x?.category)).size!==3||
     d.summary.some(x=>!x||!cat(x.category)||!['active_orders','cancelled_orders','fulfilled_orders','order_value','linked_receipts','open_invoice_value'].every(k=>integer(x[k],0,Number.MAX_SAFE_INTEGER))||
       x.fulfilled_orders>x.active_orders||x.linked_receipts+x.open_invoice_value!==x.order_value||!Number.isSafeInteger(x.linked_receipts+x.open_invoice_value)))fail();
-  }else if(d.summary!==null)fail();
+   const l=d.ledger;
+   if(!l||!['cash_in','cash_out','membership_receipts','commerce_receipts','unattributed_receipts','net_expense','correction_count','open_dues_count','open_dues_value','net_receipts'].every(k=>integer(l[k],0,Number.MAX_SAFE_INTEGER))||
+    !Number.isSafeInteger(l.cash_balance)||l.cash_balance!==l.cash_in-l.cash_out||
+    l.net_receipts!==l.membership_receipts+l.commerce_receipts+l.unattributed_receipts||
+    typeof l.reconciled!=='boolean'||l.reconciled!==(l.cash_balance===l.net_receipts-l.net_expense&&l.commerce_receipts===d.summary.reduce((n,x)=>n+x.linked_receipts,0)))fail();
+  }else if(d.summary!==null||d.ledger!==null)fail();
   if(!unique(d.offers)||!unique(d.orders))fail();
   return d;
  }
