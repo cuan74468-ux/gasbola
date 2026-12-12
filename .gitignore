@@ -18,7 +18,14 @@ __pycache__/
 *.key
 *.p12
 *.pfx
-credentials.json
-service-account*.json
+*credentials*.json
+*service-account*.json
+*secrets*.json
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.sql.gz
+private/
 secrets/
 backups/
