@@ -50,7 +50,7 @@ function guidedCreativePlan(kind,context={},ratio='4:5',personal=false){
  if(!route)return null;
  return {task:route[0],initial:route[1],aspect:['1:1','4:5','16:9','9:16'].includes(ratio)?ratio:'4:5'};
 }
-function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null,onText=null,onImage=null,fixedTask=false,initialAspect=null}){
+function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubName,initial={},onApply=null,onBack=null,onText=null,onImage=null,fixedTask=false,initialAspect=null,onBackLabel='Kembali ke editor'}){
  need(validCatalog(catalog));if(fixedTask)need(catalog.skills.some(s=>s.id===task));const taskLocked=fixedTask||!!onApply;host.replaceChildren();host.classList.add('gb-ai-workspace');
  const el=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
  const button=(label,parent,fn)=>{const b=el('button',label,parent);b.type='button';b.onclick=fn;return b};
@@ -58,7 +58,7 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
  const work=el('div');work.className='gb-ai-workspace-grid';const briefPane=el('section',undefined,work);briefPane.className='gb-ai-brief';el('h4','1 · Apa yang ingin Anda buat?',briefPane);const outputPane=el('section',undefined,work);outputPane.className='gb-ai-output';el('h4','2 · Estimasi & hasil',outputPane);
  const label=el('label','Kebutuhan',briefPane);const pick=el('select',undefined,label);
  const groups={};for(const [cap,label] of [['TEXT','Teks & dokumen'],['IMAGE','Gambar & desain'],['VIDEO','Video']]){const g=el('optgroup',undefined,pick);g.label=label;groups[cap]=g}for(const s of catalog.skills.filter(s=>!fixedTask||s.id===task)){const o=el('option',s.label+(mediaAllowed(catalog,s)?'':s.execution==='BLOCKED_PENDING_ADAPTER'?' · belum tersedia':''),groups[s.capability]);o.value=s.id}
- if(catalog.skills.some(s=>s.id===task))pick.value=task;if(taskLocked)pick.disabled=true;if(onBack)button('Kembali ke editor',top,()=>{if(active()&&!busy&&(!pending||confirm('Pekerjaan belum selesai. Simpan ID pekerjaan untuk pemulihan. Kembali?'))){clearPreview();onBack()}});
+ if(catalog.skills.some(s=>s.id===task))pick.value=task;if(taskLocked)pick.disabled=true;if(onBack)button(onBackLabel,top,()=>{if(active()&&!busy&&(!pending||confirm('Pekerjaan belum selesai. Simpan ID pekerjaan untuk pemulihan. Kembali?'))){clearPreview();onBack()}});
  const fields=el('section',undefined,briefPane),status=el('p',undefined,outputPane);status.setAttribute('role','status');
  const recovery=el('details',undefined,briefPane);el('summary','Pulihkan pekerjaan sebelumnya',recovery);
  const recoveryLabel=el('label','ID pekerjaan (pilih kebutuhan dan klub yang sama)',recovery);const recoveryId=el('input',undefined,recoveryLabel);recoveryId.type='text';recoveryId.maxLength=36;recoveryId.autocomplete='off';
@@ -121,6 +121,18 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
   if(!active()||busy||pending)return;epoch++;fields.replaceChildren();clearResult();history.replaceChildren();status.textContent='';
   const s=catalog.skills.find(x=>x.id===pick.value);if(!s)return;
   const c=s.scope==='SELF'?null:clubId;
+  if(s.id==='identity.jersey'){
+   if(s.version!=='2.0.0'||s.wrapper?.kind!=='JERSEY'||s.wrapper.executionReady!==false||!Array.isArray(s.wrapper.referenceRoles)||s.wrapper.referenceRoles.map(x=>x.role).join(',')!=='CLUB_CREST,SPONSOR_LOGO,DESIGN_REFERENCE'||!uuid(c)){el('p','Jersey Generator belum tersedia untuk akun atau versi layanan ini.',fields);return}
+   el('h4','Jersey Generator',fields);el('p','Desain depan dan belakang dalam satu konsep. Editor manual tidak diperlukan untuk membuat konsep AI.',fields);
+   const form=el('form',undefined,fields);form.onsubmit=e=>e.preventDefault();
+   const roleLabels={CLUB_CREST:'Logo klub (wajib)',SPONSOR_LOGO:'Logo sponsor (opsional)',DESIGN_REFERENCE:'Referensi jersey (opsional)'};
+   const valueLabels={HOME:'Utama',AWAY:'Tandang',GOALKEEPER:'Kiper',FOOTBALL:'Sepak bola',FUTSAL:'Futsal',MINI_SOCCER:'Mini soccer',MODERN:'Modern',MINIMAL:'Minimalis',CLASSIC:'Klasik',BOLD:'Ekspresif',CREW:'Bulat',V_NECK:'V-neck',POLO:'Polo',SHORT:'Pendek',LONG:'Panjang'};
+   for(const role of s.wrapper.referenceRoles){const l=el('label',roleLabels[role.role],form),input=el('input',undefined,l);input.type='file';input.accept='image/png,image/jpeg,image/webp';input.required=role.role==='CLUB_CREST';const note=el('small','Belum dipilih',l);input.onchange=()=>{const f=input.files[0];if(f&&(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size<1||f.size>5*1024*1024)){input.value='';note.textContent='Pilih PNG, JPG, atau WebP maksimal 5 MiB.'}else note.textContent=f?'Dipilih secara lokal: '+f.name:'Belum dipilih'}}
+   for(const f of s.fields){const l=el('label',(f.label||f.key)+(f.required?' *':''),form),t=el(Array.isArray(f.choices)?'select':f.max>160?'textarea':'input',undefined,l);t.required=f.required;if(Array.isArray(f.choices)){for(const v of f.choices){const o=el('option',valueLabels[v]||v,t);o.value=v}}else{t.maxLength=f.max;t.value=typeof initial[f.key]==='string'?initial[f.key].slice(0,f.max):''}}
+   el('p','Referensi hanya dipilih di perangkat ini. Belum diunggah atau disimpan. Jangan tutup jika masih perlu menyalin arahan desain.',form);
+   const submit=el('button','Periksa estimasi — belum tersedia',form);submit.type='button';submit.disabled=true;
+   status.textContent='Produksi Jersey Generator belum aktif. Pengiriman referensi privat dan kebijakan biaya belum terverifikasi.';return;
+  }
   const isMedia=mediaAllowed(catalog,s);
   if((!isMedia&&(s.execution!=='TEXT_PILOT_CANDIDATE'||s.capability!=='TEXT'))||s.scope!=='SELF'&&!uuid(c)){el('p','Fasilitas ini belum tersedia untuk produksi. Gunakan alur manual di workspace.',fields);return}
   const form=el('form',undefined,fields);const inputs={};const requiredFields=s.fields.filter(f=>f.required),optionalFields=s.fields.filter(f=>!f.required);const requiredPane=el('div',undefined,form);requiredPane.className='gb-ai-required-fields';const optionalPane=optionalFields.length?el('details',undefined,form):null;if(optionalPane){optionalPane.className='gb-ai-optional-fields';el('summary','Informasi tambahan (opsional)',optionalPane)}

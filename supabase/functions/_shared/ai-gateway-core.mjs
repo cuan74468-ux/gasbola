@@ -2,6 +2,7 @@
  * The source snapshots are byte-identical to pilot/; CI rejects drift.
  */
 import './locked-skills.mjs';
+import {jerseyManifest} from './jersey-skill.mjs';
 import './provider-registry.mjs';
 import routes from './routes.json' with {type:'json'};
 const S=globalThis.GBAISkills,R=globalThis.GBIntegrationRegistry;
@@ -10,7 +11,7 @@ const exact=(o,ks)=>o&&typeof o==='object'&&!Array.isArray(o)&&Object.keys(o).le
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const providers=Object.freeze({GEMINI_TEXT:'GEMINI',DEEPSEEK_TEXT:'DEEPSEEK',CLAUDE_TEXT:'CLAUDE',AIPORT_TEXT:'AIPORT'});
 export const catalog=Object.freeze(routes.map(x=>Object.freeze({...x})));
-export const publicCatalog=()=>catalog.map(({id,workflow,capability,label,scope,context,execution})=>({id,workflow,capability,label,scope,context,execution,version:S.get(id).version,fields:S.manifest().find(x=>x.id===id).fields,reviewRequired:true}));
+export const publicCatalog=()=>catalog.map(({id,workflow,capability,label,scope,context,execution})=>({id,workflow,capability,label,scope,context,execution,version:id===jerseyManifest.id?jerseyManifest.version:S.get(id).version,fields:id===jerseyManifest.id?jerseyManifest.fields:S.manifest().find(x=>x.id===id).fields,...(id===jerseyManifest.id?{label:jerseyManifest.label,wrapper:jerseyManifest.wrapper}:{}),reviewRequired:true}));
 export function prepare(raw,authority){
  need(exact(raw,['task','clubId','input'])&&typeof raw.task==='string','AI_GATEWAY_INVALID');
  const route=catalog.find(x=>x.id===raw.task);need(route,'UNKNOWN_TASK');

@@ -167,7 +167,7 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
-    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','identity.jersey','recruitment.poster','media.poster','media.video']:[]});
+    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
    }
    const isQuote=body?.op==='quote',isRun=body?.op==='run';
    need(isQuote?exact(body,['op','task','clubId','input']):isRun&&exact(body,['op','task','clubId','input','requestId','quote','confirmed']));

@@ -52,6 +52,8 @@ export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  need(quote?exact(body,['op','task','clubId','input','options']):run&&exact(body,['op','task','clubId','input','options','requestId','quote','confirmed']));
  need(allowed.includes(body.task)&&id(body.clubId),'CONTEXT_OR_CONNECTOR_NOT_READY');
  need(env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true','AI_EXECUTION_DISABLED');
+ // Jersey v2 requires server-resolved private references and an EDIT_IMAGE admission contract. Never fall back to the old text-only route.
+ need(body.task!=='identity.jersey','CONTEXT_OR_CONNECTOR_NOT_READY');
  // Restrict video to one duration until cost policy is parameter-specific. Never silently crop ratio.
  need(body.task==='media.video'?exact(body.options,['aspect','duration'])&&['16:9','9:16','1:1'].includes(body.options.aspect)&&body.options.duration===6:exact(body.options,['aspect'])&&['1:1','4:5','16:9','9:16'].includes(body.options.aspect));
  const q=await rpc('quote_ai_media_job',{p_task:body.task,p_club:body.clubId});
