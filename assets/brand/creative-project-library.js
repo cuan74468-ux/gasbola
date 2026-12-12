@@ -70,7 +70,14 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
  })}
  async function cleanup(){return exclusive(async()=>{if(uncertain||blocked||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;let r=await get(id);if(!same(r,known)){blocked=true;throw Error('STALE')}let started=false;try{for(const a of r.assets.filter(a=>!r.document.layers.some(l=>l.src==='asset:'+a.id))){if(!a.retired){started=true;r=row(await call('RETIRE',{id,revision:r.revision,assetId:a.id}),id)}started=true;await call('REMOVE',{id,assetId:a.id});r=row(await call('RELEASE',{id,revision:r.revision,assetId:a.id}),id)}const confirmed=await get(id);if(!same(r,confirmed))throw Error('PROJECT_SAVE_NOT_VERIFIED');known=confirmed;links=new Map([...links].filter(([,asset])=>confirmed.assets.some(a=>a.id===asset&&!a.retired)));return {id,revision:confirmed.revision}}catch(e){if(started){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}throw e}})}
  async function remove(){return exclusive(async()=>{if(uncertain||blocked||!known)throw Error('PROJECT_REFRESH_REQUIRED');const id=known.id;const r=await get(id);if(!same(r,known)){blocked=true;throw Error('STALE')}if(r.assets.length)throw Error('ASSETS_REMAIN');try{const deleted=await call('DELETE',{id,revision:r.revision});if(deleted?.contract!==contract||deleted.id!==id||deleted.deleted!==true)throw Error('PROJECT_DELETE_NOT_VERIFIED');const list=await call('LIST');if(list?.contract!==contract||!Array.isArray(list.projects)||list.projects.some(p=>p.id===id))throw Error('PROJECT_DELETE_NOT_VERIFIED');known=null;links.clear();return true}catch(e){uncertain=id;throw Error('PROJECT_REFRESH_REQUIRED')}})}
- return Object.freeze({list,open,verifySaved,save,cleanup,remove,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,blocked,busy})});
+ async function jerseyReferences(){return exclusive(async()=>{
+  if(!clubId||uncertain||blocked||!known||!known.title.startsWith('Jersey · Referensi '))throw Error('PROJECT_REFRESH_REQUIRED');
+  const row=await get(known.id);if(!same(row,known)){blocked=true;throw Error('STALE')}
+  const roles=['CLUB_CREST','SPONSOR_LOGO','DESIGN_REFERENCE'],seen=new Set(),assets=new Set(),references=[];
+  for(const l of row.document.layers){const role=roles.find(k=>l.id==='jersey-'+k&&l.name==='JERSEY_REF:'+k);if(l.type!=='image'||!role||seen.has(role))throw Error('INVALID_ASSET_REFERENCE');const assetId=l.src.slice(6);if(assets.has(assetId)||!row.assets.some(a=>a.id===assetId&&!a.retired))throw Error('INVALID_ASSET_REFERENCE');seen.add(role);assets.add(assetId);references.push({role,projectId:row.id,revision:row.revision,assetId,consent:true})}
+  if(!seen.has('CLUB_CREST'))throw Error('INVALID_ASSET_REFERENCE');return references.sort((a,b)=>roles.indexOf(a.role)-roles.indexOf(b.role));
+ })}
+ return Object.freeze({list,open,verifySaved,save,cleanup,remove,jerseyReferences,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,blocked,busy})});
 }
 return Object.freeze({create,pngBytes,pngSource});
 });

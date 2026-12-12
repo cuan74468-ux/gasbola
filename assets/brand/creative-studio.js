@@ -223,5 +223,5 @@ function mount(host,{context={},active=()=>true,onAI=null,initialProject=null,li
   async insertImage(file){if(!current()||busy||drag)throw Error('Workspace sedang tidak tersedia.');busy=true;refresh();try{const src=await imageAsset(file,{cloud:!!library&&!context.demo}),im=await decode(src);if(!current())throw Error('Workspace berubah.');images.set(src,im);add(base('image',{name:'Visual AI · ditinjau',src,x:p.width*.1,y:p.height*.1,w:p.width*.8,h:p.height*.8}));}finally{busy=false;refresh()}}
  });
 }
-const api={template,contextualProject,quickTextLayers,templatePhotoSlot,placeTemplatePhoto,imageGeometry,fitText,exportName,validate,resize,hit,moveLayer,history,mount,transformHandles,resizeObject,snapObject,angleObject};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCreativeStudio=api;
+const api={template,contextualProject,imageAsset,quickTextLayers,templatePhotoSlot,placeTemplatePhoto,imageGeometry,fitText,exportName,validate,resize,hit,moveLayer,history,mount,transformHandles,resizeObject,snapObject,angleObject};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCreativeStudio=api;
 })(globalThis);
