@@ -1,6 +1,6 @@
 'use strict';
 // Visual acceptance evidence from existing isolated browser tests only.
-// Never set the candidate attribute in a shipped runtime entry.
+// Isolated visual release: verify active default and retain baseline comparison.
 const a=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
 const sizes=[[320,568],[360,780],[390,844],[430,932],[768,1024],[1024,768],[1440,900]];
 async function captureVisual(page,{name,dir,landing=false,capture=true}){
@@ -10,7 +10,7 @@ async function captureVisual(page,{name,dir,landing=false,capture=true}){
  a.ok(['127.0.0.1','localhost'].includes(new URL(page.url()).hostname),'visual test must remain local');
  a.match(name,/^[a-z0-9-]+$/);
  const before=await page.evaluate(()=>({visual:document.documentElement.getAttribute('data-gb-visual'),theme:document.documentElement.getAttribute('data-theme')}));
- a.equal(before.visual,null,'candidate theme must be inactive outside the test');
+ a.equal(before.visual,'sports-tech-v1','visual-only release must be active on initial load');
  const viewport=page.viewportSize();fs.mkdirSync(dir,{recursive:true});
  try{
   for(const variant of ['baseline','candidate']){
