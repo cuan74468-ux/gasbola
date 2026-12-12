@@ -4,7 +4,7 @@ const source=fs.readFileSync('assets/supabase/client.js','utf8');
 const code=source.slice(source.indexOf(' function commerceProjection('),source.indexOf(' async function commerce(input)'));
 const uid=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const club=uid(1),membership=uid(2),offer=uid(3),order=uid(4),requestId=uid(5),date='2026-12-12T00:00:00Z';
-const projection={contract:'GASBOLA_COMMERCE_V1',clubId:club,manage:false,paymentEnabled:false,summary:null,moreOffers:false,moreOrders:false,offers:[{id:offer,category:'MERCHANDISE',title:'Jersey',unit_price:10000,capacity:2,remaining:1,revision:2,created_at:date,status:'ACTIVE'}],orders:[{id:order,offer_id:offer,buyer_membership_id:membership,offer_title:'Jersey',category:'MERCHANDISE',unit_price:10000,quantity:1,amount:10000,status:'UNPAID',revision:1,created_at:date,cancelled_at:null,fulfilled_at:null,settlement_state:'NONE',invoice_status:'UNPAID',cancel_blocked:false,receipt_state:null,receipt_entry_id:null}]};
+const projection={contract:'GASBOLA_COMMERCE_V1',clubId:club,manage:false,paymentEnabled:false,summary:null,ledger:null,moreOffers:false,moreOrders:false,offers:[{id:offer,category:'MERCHANDISE',title:'Jersey',unit_price:10000,capacity:2,remaining:1,revision:2,created_at:date,status:'ACTIVE'}],orders:[{id:order,offer_id:offer,buyer_membership_id:membership,offer_title:'Jersey',category:'MERCHANDISE',unit_price:10000,quantity:1,amount:10000,status:'UNPAID',revision:1,created_at:date,cancelled_at:null,fulfilled_at:null,settlement_state:'NONE',invoice_status:'UNPAID',cancel_blocked:false,receipt_state:null,receipt_entry_id:null}]};
 const run=(expression,vars)=>vm.runInNewContext(code+'\n'+expression,{uuid:x=>typeof x==='string'&&/^[0-9a-f-]{36}$/.test(x),revision:x=>Number.isSafeInteger(x)&&x>=0,club,membership,...vars});
 test('commerce projection rejects scope leakage, payment enablement and impossible totals',()=>{
  const read=d=>run('commerceProjection(d,club,false,membership)',{d});
@@ -26,11 +26,23 @@ test('settlement projection follows journal state and preserves fulfillment afte
 test('authoritative receipt projection and full-club totals are manager-only and internally consistent',()=>{
  const q=projection.orders[0],entry=uid(6);
  const summary=['ACADEMY','MERCHANDISE','VENUE'].map(category=>({category,active_orders:category==='MERCHANDISE'?1:0,cancelled_orders:0,fulfilled_orders:0,order_value:category==='MERCHANDISE'?10000:0,linked_receipts:0,open_invoice_value:category==='MERCHANDISE'?10000:0}));
- const d={...projection,manage:true,summary,orders:[{...q,cancel_blocked:true,receipt_state:'ELIGIBLE',receipt_entry_id:entry}]};
+ const ledger={cash_in:10000,cash_out:0,cash_balance:10000,membership_receipts:0,commerce_receipts:0,unattributed_receipts:10000,net_receipts:10000,net_expense:0,correction_count:0,open_dues_count:0,open_dues_value:0,reconciled:true};
+ const d={...projection,manage:true,summary,ledger,orders:[{...q,cancel_blocked:true,receipt_state:'ELIGIBLE',receipt_entry_id:entry}]};
  const read=x=>run('commerceProjection(d,club,true,membership)',{d:x});
  a.equal(read(d),d);
  const page={...d,orders:[],moreOrders:false};a.equal(read(page),page); 
  for(const x of [{...d,summary:null},{...d,summary:[summary[0],summary[0],summary[2]]},{...d,summary:summary.map(v=>({...v,linked_receipts:1}))},{...d,orders:[{...d.orders[0],cancel_blocked:false}]},{...d,orders:[{...d.orders[0],receipt_entry_id:null}]},{...d,orders:[{...d.orders[0],receipt_state:'REVIEW'}]}])a.throws(()=>read(x),/INVALID_COMMERCE_RESPONSE/);
  a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,summary}}),/INVALID_COMMERCE_RESPONSE/);
  a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,orders:[{...q,receipt_entry_id:entry}]}}),/INVALID_COMMERCE_RESPONSE/);
+});
+
+test('canonical journal report preserves corrections and refuses arithmetic or scope forgery',()=>{
+ const summary=['ACADEMY','MERCHANDISE','VENUE'].map(category=>({category,active_orders:0,cancelled_orders:0,fulfilled_orders:0,order_value:0,linked_receipts:0,open_invoice_value:0}));
+ const ledger={cash_in:35000,cash_out:10000,cash_balance:25000,membership_receipts:20000,commerce_receipts:0,unattributed_receipts:5000,net_receipts:25000,net_expense:0,correction_count:1,open_dues_count:2,open_dues_value:40000,reconciled:true};
+ const d={...projection,manage:true,summary,ledger,orders:[]};
+ const read=x=>run('commerceProjection(d,club,true,membership)',{d:x});
+ a.equal(read(d),d);
+ for(const l of [null,{...ledger,cash_balance:35000},{...ledger,net_receipts:35000},{...ledger,commerce_receipts:1000},{...ledger,reconciled:false},{...ledger,open_dues_value:-1}])a.throws(()=>read({...d,ledger:l}),/INVALID_COMMERCE_RESPONSE/);
+ const discrepant={...d,ledger:{...ledger,cash_out:11000,cash_balance:24000,reconciled:false}};a.equal(read(discrepant),discrepant);
+ a.throws(()=>run('commerceProjection(d,club,false,membership)',{d:{...projection,ledger}}),/INVALID_COMMERCE_RESPONSE/);
 });
