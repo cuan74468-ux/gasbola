@@ -519,6 +519,31 @@ LANGUAGE sql SECURITY INVOKER SET search_path='' AS $abandon_wrapper$ SELECT gas
 REVOKE ALL ON FUNCTION public.abandon_ineligible_club_commerce(uuid,text),gasbola_private.commerce_abandon_ineligible(uuid,text) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.abandon_ineligible_club_commerce(uuid,text),gasbola_private.commerce_abandon_ineligible(uuid,text) TO authenticated;
 
+-- Read the actor's own terminal receipts even if the browser lost its request ID.
+-- Do not expose original payload, administrative reason or another actor's data.
+CREATE FUNCTION gasbola_private.commerce_receipt_history(p_club uuid,p_offset integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $receipt_history$
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); rows jsonb;
+BEGIN
+ IF p_offset IS NULL OR p_offset<0 OR p_offset>1000000 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
+ SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.requested_at DESC,x.request_id),'[]') INTO rows
+ FROM (SELECT r.request_id,r.created_at AS requested_at,r.command->>'action' AS action,
+  CASE WHEN r.result->>'state'='ABANDONED' THEN 'ABANDONED' ELSE 'COMMITTED' END AS state,
+  CASE WHEN r.result->>'state'='ABANDONED' THEN NULL ELSE r.result->>'id' END AS target_id,
+  CASE WHEN r.result->>'state'='ABANDONED' THEN NULL ELSE r.result->>'status' END AS result_status,
+  CASE WHEN r.result->>'state'='ABANDONED' THEN NULL ELSE r.result->'amount' END AS amount
+ FROM gasbola_private.commerce_receipts r WHERE r.club_id=p_club AND r.actor_id=m.user_id
+  AND r.result->>'state' IS DISTINCT FROM 'PENDING'
+ ORDER BY r.created_at DESC,r.request_id LIMIT 51 OFFSET p_offset) x;
+ RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_RECEIPT_HISTORY_V1','clubId',p_club,'offset',p_offset,'paymentEnabled',false,'rows',rows-50,'more',jsonb_array_length(rows)>50);
+END $receipt_history$;
+CREATE FUNCTION public.get_club_commerce_receipts(p_club uuid,p_offset integer) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $receipt_history_wrapper$ SELECT gasbola_private.commerce_receipt_history(p_club,p_offset) $receipt_history_wrapper$;
+REVOKE ALL ON FUNCTION public.get_club_commerce_receipts(uuid,integer),gasbola_private.commerce_receipt_history(uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.get_club_commerce_receipts(uuid,integer),gasbola_private.commerce_receipt_history(uuid,integer) TO authenticated;
+
 CREATE FUNCTION public.reserve_club_commerce(p_club uuid,p_request uuid,p_action text,p_target uuid,p_expected bigint,p_payload jsonb) RETURNS jsonb
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $reserve_wrapper$ SELECT gasbola_private.commerce_reserve(p_club,p_request,p_action,p_target,p_expected,p_payload) $reserve_wrapper$;
 CREATE FUNCTION public.get_pending_club_commerce(p_club uuid) RETURNS jsonb
