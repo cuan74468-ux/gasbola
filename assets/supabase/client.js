@@ -504,6 +504,18 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   if(!d||d.contract!=='GASBOLA_COMMERCE_V1'||d.clubId!==club||d.manage!==manager||d.paymentEnabled!==false||typeof d.moreOffers!=='boolean'||typeof d.moreOrders!=='boolean'||!Array.isArray(d.offers)||!Array.isArray(d.orders)||d.offers.length>50||d.orders.length>50)fail();
   if(d.offers.some(o=>!o||!uuid(o.id)||!cat(o.category)||!title(o.title)||!integer(o.unit_price,0,10000000)||!integer(o.capacity,1,10000)||!integer(o.remaining,0,o.capacity)||!integer(o.revision,1,Number.MAX_SAFE_INTEGER)||!stamp(o.created_at)||!['DRAFT','ACTIVE','ARCHIVED'].includes(o.status)||(!manager&&o.status!=='ACTIVE')))fail();
   if(d.orders.some(q=>!q||!uuid(q.id)||!uuid(q.offer_id)||!uuid(q.buyer_membership_id)||(!manager&&q.buyer_membership_id!==membership)||!cat(q.category)||!title(q.offer_title)||!integer(q.unit_price,0,10000000)||!integer(q.quantity,1,10000)||q.amount!==q.unit_price*q.quantity||!integer(q.revision,1,Number.MAX_SAFE_INTEGER)||!stamp(q.created_at)||!['UNPAID','NO_PAYMENT_REQUIRED','CANCELLED'].includes(q.status)||(q.status==='CANCELLED'?!stamp(q.cancelled_at):q.cancelled_at!==null)||(q.status!=='CANCELLED'&&(q.amount===0)!==(q.status==='NO_PAYMENT_REQUIRED'))||!['NONE','RECORDED','REVERSED'].includes(q.settlement_state)||(q.amount===0&&q.settlement_state!=='NONE')||(q.status==='CANCELLED'&&(q.settlement_state==='RECORDED'||q.fulfilled_at!==null))||(q.fulfilled_at!==null&&!stamp(q.fulfilled_at))||q.invoice_status!==(q.amount===0?null:q.status==='CANCELLED'?'CANCELLED':q.settlement_state==='RECORDED'?'PAID':'UNPAID')))fail();
+  if(d.orders.some(q=>!integer(q.amount,0,10000000)||typeof q.cancel_blocked!=='boolean'||
+    ((q.status==='CANCELLED'||q.fulfilled_at!==null||q.settlement_state==='RECORDED')&&!q.cancel_blocked)||
+    (manager?(!['NONE','ELIGIBLE','REVIEW','NOT_APPLICABLE'].includes(q.receipt_state)||
+     (q.receipt_state==='ELIGIBLE'?!uuid(q.receipt_entry_id):q.receipt_entry_id!==null)||
+     (['ELIGIBLE','REVIEW'].includes(q.receipt_state)&&!q.cancel_blocked)||
+     ((q.status==='CANCELLED'||q.amount===0||q.settlement_state==='RECORDED')!==(q.receipt_state==='NOT_APPLICABLE'))):
+     (q.receipt_state!==null||q.receipt_entry_id!==null))))fail();
+  if(manager){
+   if(!Array.isArray(d.summary)||d.summary.length!==3||new Set(d.summary.map(x=>x?.category)).size!==3||
+    d.summary.some(x=>!x||!cat(x.category)||!['active_orders','cancelled_orders','fulfilled_orders','order_value','linked_receipts','open_invoice_value'].every(k=>integer(x[k],0,Number.MAX_SAFE_INTEGER))||
+      x.fulfilled_orders>x.active_orders||x.linked_receipts+x.open_invoice_value!==x.order_value||!Number.isSafeInteger(x.linked_receipts+x.open_invoice_value)))fail();
+  }else if(d.summary!==null)fail();
   if(!unique(d.offers)||!unique(d.orders))fail();
   return d;
  }
