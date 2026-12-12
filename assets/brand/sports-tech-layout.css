@@ -82,3 +82,44 @@
 @media(min-width:1050px){:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-overview{grid-template-columns:minmax(0,1fr) minmax(0,1.4fr)}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page=finance] .gb-finance-actions{grid-column:1/-1}}
 /* Existing promotional photograph remains decorative; stronger contrast for mobile copy. */
 @media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(105deg,#09291df5,#0b3428d9),url('../gasbola-community-banner.webp')}}
+
+/* Reference-led shared visual language, on the existing candidate attribute only. */
+.gb-sports-only{display:none!important}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-only{display:block!important}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-icon{display:grid!important}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-only.gb-sports-home-extra{display:grid!important}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen>.gb-sports-page-intro{grid-column:1/-1;line-height:1.55;font-size:14px;margin:-6px 0 12px;color:var(--text-muted)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page=members],[data-page=schedule],[data-page=finance],[data-page=business],[data-page=platform],[data-page=league],[data-page=creator],[data-page=creative],[data-page=settings])>h1{grid-column:1/-1;box-sizing:border-box;min-width:0;margin:0;padding:18px clamp(12px,2vw,24px);border-radius:14px;background:linear-gradient(100deg,var(--bg-surface) 0%,var(--bg-surface) 58%,transparent 100%),url('../gasbola-community-banner.webp') right center/cover no-repeat;border:1px solid var(--border-metallic);font-size:clamp(24px,2.7vw,36px);font-weight:850;line-height:1.15;letter-spacing:-.04em;color:var(--text-chrome)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-home-extra{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-home-extra{margin-bottom:10px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{display:flex;align-items:flex-start;gap:10px;padding:12px;background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:14px;min-width:0;box-shadow:var(--gb-shadow)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi>div{display:grid;gap:4px;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi strong{font-size:clamp(18px,2vw,25px);line-height:1.15;letter-spacing:-.025em;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi small,:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi>div>span{font-size:12px;color:var(--text-muted);line-height:1.35;overflow-wrap:anywhere}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon{display:grid;place-items:center;width:34px;height:34px;flex:0 0 34px;border-radius:10px;background:var(--bg-elevated);color:var(--brand-lime)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon svg{width:20px;height:20px}
+:root[data-gb-visual="sports-tech-v1"] .gb-dash-main-grid .gb-dash-metric{min-height:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-dash-main-grid .gb-dash-metric>.gb-sports-icon{grid-row:auto}
+:root[data-gb-visual="sports-tech-v1"] .gb-dash-main-grid .gb-dash-ring{position:absolute;right:10px;top:10px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster,:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-history,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary{grid-column:1/-1;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi-grid{margin-bottom:18px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-distribution{display:grid;gap:10px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-distribution>div{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 30px;gap:10px;align-items:center;font-size:13px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-distribution strong{text-align:right}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-track{display:block;height:9px;border-radius:999px;background:var(--bg-elevated);overflow:hidden;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-track i{display:block;height:100%;border-radius:inherit;background:var(--brand-lime)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods{display:grid;gap:12px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods>article{border:1px solid var(--border-metallic);border-radius:12px;padding:12px;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods>article>strong{font-size:12px;color:var(--text-muted)}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-line{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0;font-size:12px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-line>span:first-child{flex:0 0 43px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-line>.gb-sports-track{flex:1 1 44px}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-line>b{margin-left:auto;overflow-wrap:anywhere}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-line.out .gb-sports-track i{background:var(--gb-error)}
+:root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-shortcuts>button{border-radius:12px;background:var(--bg-elevated);border-color:var(--border-metallic);color:var(--text-chrome)}
+:root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-platform-row{background:var(--bg-surface);border-color:var(--border-metallic);border-radius:12px}
+:root[data-gb-visual="sports-tech-v1"] #screen[data-page=platform] .gb-cms-preview{background:var(--bg-elevated)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(>#nav:not([hidden]))>#nav{background:var(--gb-visual-forest)}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current=page]{background:#17663e;color:white}
+@media(min-width:768px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi-grid,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary{grid-template-columns:repeat(3,minmax(0,1fr))}:root[data-gb-visual="sports-tech-v1"] .gb-sports-cash-periods{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:430px){:root[data-gb-visual="sports-tech-v1"] .gb-sports-kpi{gap:6px;padding:9px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon{width:28px;height:28px;flex-basis:28px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-icon svg{width:17px;height:17px}:root[data-gb-visual="sports-tech-v1"] .gb-sports-roster .gb-sports-kpi:last-child,:root[data-gb-visual="sports-tech-v1"] .gb-sports-schedule-summary .gb-sports-kpi:last-child{grid-column:1/-1}:root[data-gb-visual="sports-tech-v1"] .brand-app #screen>h1{background-size:auto,auto 100%}}

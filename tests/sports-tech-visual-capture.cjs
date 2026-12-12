@@ -21,6 +21,9 @@ async function captureVisual(page,{name,dir,landing=false,capture=true}){
      await page.evaluate(async()=>{await document.fonts.ready;await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)))});
      const m=await page.evaluate(()=>{const r=document.documentElement,s=getComputedStyle(r),p=document.querySelector('.landing-phone'),b=p?.getBoundingClientRect();return {width:innerWidth,scrollWidth:r.scrollWidth,canvas:s.getPropertyValue('--bg-obsidian').trim().toLowerCase(),phoneRatio:b&&b.width>0&&b.height>0?b.width/b.height:null}});
      a.ok(m.scrollWidth<=m.width+1,name+' '+variant+' '+theme+' '+width+'x'+height+' overflow');
+     const extras=await page.evaluate(()=>[...document.querySelectorAll('.gb-sports-only')].map(el=>({display:getComputedStyle(el).display,clientWidth:el.clientWidth,scrollWidth:el.scrollWidth})));
+     if(variant==='baseline')a.ok(extras.every(x=>x.display==='none'),name+' candidate-only components leaked into baseline');
+     else a.ok(extras.every(x=>x.display==='none'||x.scrollWidth<=x.clientWidth+1),name+' candidate component overflow');
      if(variant==='candidate'){
       a.equal(m.canvas,theme==='light'?'#f6f8f5':'#171a18',name+' candidate canvas token');
       if(landing&&m.phoneRatio!==null)a.ok(Math.abs(m.phoneRatio-390/844)<.035,name+' handset ratio '+m.phoneRatio);
