@@ -202,6 +202,12 @@ BEGIN
    UPDATE gasbola_private.commerce_orders SET fulfilled_at=clock_timestamp(),fulfilled_by=m.user_id,fulfillment_note=note,revision=revision+1 WHERE id=q.id RETURNING * INTO q;
   ELSE
    IF settlement='RECORDED' OR q.fulfilled_at IS NOT NULL OR (SELECT count(*) FROM jsonb_object_keys(p_payload))<>1 OR jsonb_typeof(p_payload->'reason') IS DISTINCT FROM 'string' THEN RAISE EXCEPTION 'INVALID_STATE' USING ERRCODE='22023'; END IF;
+   -- A payment may already exist in the canonical journal but not be linked yet.
+   -- Do not release capacity or cancel until the manager reconciles/corrects it.
+   IF EXISTS(SELECT 1 FROM public.club_cash_entries e WHERE e.club_id=p_club
+     AND e.entry_kind='MANUAL_INCOME' AND e.direction='IN' AND e.title='Commerce '||q.id::text
+     AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id))
+   THEN RAISE EXCEPTION 'COMMERCE_RECEIPT_RECONCILIATION_REQUIRED' USING ERRCODE='22023'; END IF;
    reason:=btrim(p_payload->>'reason');
    IF char_length(reason) NOT BETWEEN 3 AND 180 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
    UPDATE gasbola_private.commerce_orders SET status='CANCELLED',cancelled_at=clock_timestamp(),cancelled_by=m.user_id,cancel_reason=reason,revision=revision+1 WHERE id=q.id RETURNING * INTO q;
