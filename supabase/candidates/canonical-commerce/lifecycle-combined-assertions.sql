@@ -174,4 +174,23 @@ BEGIN
 END $membership_restored$;
 RESET ROLE;
 SELECT 'CANONICAL_COMMERCE_ROLE_AND_MEMBERSHIP_RECOVERY_PASS';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $receipt_history_test$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; r jsonb; req uuid:=current_setting('commerce.test.revoked_request')::uuid;
+BEGIN
+ r:=public.get_club_commerce_receipts(c,0);
+ IF r->>'contract' IS DISTINCT FROM 'GASBOLA_COMMERCE_RECEIPT_HISTORY_V1' OR r->>'paymentEnabled' IS DISTINCT FROM 'false' OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'request_id'=req::text AND x->>'state'='ABANDONED' AND x->>'action'='ORDER')
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'state'='COMMITTED' AND x->>'action'='ORDER')
+ OR EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') x WHERE x->>'request_id'=current_setting('commerce.test.disabled_request') OR x ? 'payload' OR x ? 'actor_id' OR x ? 'reason' OR x ? 'resolvedBy') THEN RAISE EXCEPTION 'PERSONAL_TERMINAL_HISTORY: %',r; END IF;
+ IF public.get_club_commerce_receipts(c,50)->'rows' IS DISTINCT FROM '[]'::jsonb THEN RAISE EXCEPTION 'RECEIPT_HISTORY_PAGING'; END IF;
+END $receipt_history_test$;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000003');
+DO $receipt_history_denial$
+BEGIN
+ BEGIN PERFORM public.get_club_commerce_receipts('26100000-0000-4000-8000-000000000001',0); RAISE EXCEPTION 'ADMIN_PRIVATE_RECEIPT_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $receipt_history_denial$;
+RESET ROLE;
+SELECT 'CANONICAL_COMMERCE_TERMINAL_HISTORY_PASS';
+
 
