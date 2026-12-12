@@ -99,3 +99,79 @@ BEGIN
 END $late_replay$;
 RESET ROLE;
 SELECT 'CANONICAL_COMMERCE_ADMIN_RECOVERY_PASS';
+-- Existing fixture only: verify a real Treasurer can read the report,
+-- then loss of role and membership prevents execution and permits audited cleanup.
+UPDATE public.club_memberships SET role='TREASURER'
+ WHERE club_id='26100000-0000-4000-8000-000000000001' AND user_id='16100000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $treasurer_reserve$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=gen_random_uuid(); offer uuid; q uuid; r jsonb;
+BEGIN
+ r:=public.get_club_business_finance(c,0);
+ IF r->>'contract' IS DISTINCT FROM 'GASBOLA_BUSINESS_FINANCE_V1' OR r->>'paymentEnabled' IS DISTINCT FROM 'false' OR r->'ledger'->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'TREASURER_REPORT_DENIED'; END IF;
+ SELECT (x->>'id')::uuid INTO STRICT offer FROM jsonb_array_elements(public.get_club_commerce(c,0,0)->'offers') x WHERE x->>'title'='Fixture shirt';
+ r:=public.manage_club_commerce(c,gen_random_uuid(),'ORDER',offer,2,'{"quantity":1,"expectedUnitPrice":0}');
+ q:=(r->>'id')::uuid;
+ IF public.reserve_club_commerce(c,req,'FULFILL',q,1,'{"note":"Fixture delivered"}')->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'TREASURER_RESERVATION'; END IF;
+ PERFORM set_config('commerce.test.role_request',req::text,true);
+ PERFORM set_config('commerce.test.role_order',q::text,true);
+ PERFORM set_config('commerce.test.role_offer',offer::text,true);
+END $treasurer_reserve$;
+RESET ROLE;
+UPDATE public.club_memberships SET role='MEMBER'
+ WHERE club_id='26100000-0000-4000-8000-000000000001' AND user_id='16100000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $role_denied$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001';
+BEGIN
+ BEGIN PERFORM public.get_club_business_finance(c,0); RAISE EXCEPTION 'FORMER_TREASURER_REPORT_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.manage_club_commerce(c,current_setting('commerce.test.role_request')::uuid,'FULFILL',current_setting('commerce.test.role_order')::uuid,1,'{"note":"Fixture delivered"}'); RAISE EXCEPTION 'FORMER_TREASURER_EXECUTION_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $role_denied$;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000003');
+DO $role_cleanup$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001';
+BEGIN
+ IF public.abandon_ineligible_club_commerce(c,'Treasurer authority revoked')->>'cleared' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'ROLE_LOSS_NOT_CLEARED'; END IF;
+END $role_cleanup$;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $member_reserve$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=gen_random_uuid();
+BEGIN
+ IF public.recover_club_commerce(c,current_setting('commerce.test.role_request')::uuid,false)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'ROLE_LOSS_RECEIPT'; END IF;
+ PERFORM public.manage_club_commerce(c,gen_random_uuid(),'CANCEL',current_setting('commerce.test.role_order')::uuid,1,'{"reason":"Fixture cleanup"}');
+ IF public.reserve_club_commerce(c,req,'ORDER',current_setting('commerce.test.role_offer')::uuid,2,'{"quantity":1,"expectedUnitPrice":0}')->>'state' IS DISTINCT FROM 'PENDING' THEN RAISE EXCEPTION 'MEMBER_RESERVATION'; END IF;
+ PERFORM set_config('commerce.test.revoked_request',req::text,true);
+END $member_reserve$;
+RESET ROLE;
+UPDATE public.club_memberships SET status='INACTIVE'
+ WHERE club_id='26100000-0000-4000-8000-000000000001' AND user_id='16100000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $membership_denied$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001';
+BEGIN
+ BEGIN PERFORM public.get_pending_club_commerce(c); RAISE EXCEPTION 'INACTIVE_MEMBER_DISCOVERY_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+ BEGIN PERFORM public.manage_club_commerce(c,current_setting('commerce.test.revoked_request')::uuid,'ORDER',current_setting('commerce.test.role_offer')::uuid,2,'{"quantity":1,"expectedUnitPrice":0}'); RAISE EXCEPTION 'INACTIVE_MEMBER_EXECUTION_BYPASS'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $membership_denied$;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000003');
+DO $membership_cleanup$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001';
+BEGIN
+ IF public.abandon_ineligible_club_commerce(c,'Membership revoked')->>'cleared' IS DISTINCT FROM '1' THEN RAISE EXCEPTION 'MEMBERSHIP_LOSS_NOT_CLEARED'; END IF;
+END $membership_cleanup$;
+RESET ROLE;
+UPDATE public.club_memberships SET status='APPROVED'
+ WHERE club_id='26100000-0000-4000-8000-000000000001' AND user_id='16100000-0000-4000-8000-000000000002';
+SET LOCAL ROLE authenticated;
+SELECT pg_temp.actor('16100000-0000-4000-8000-000000000002');
+DO $membership_restored$
+DECLARE c uuid:='26100000-0000-4000-8000-000000000001'; req uuid:=current_setting('commerce.test.revoked_request')::uuid;
+BEGIN
+ IF public.recover_club_commerce(c,req,false)->>'state' IS DISTINCT FROM 'ABANDONED' THEN RAISE EXCEPTION 'REVOKED_RECEIPT_NOT_TERMINAL'; END IF;
+ BEGIN PERFORM public.manage_club_commerce(c,req,'ORDER',current_setting('commerce.test.role_offer')::uuid,2,'{"quantity":1,"expectedUnitPrice":0}'); RAISE EXCEPTION 'REACTIVATED_MEMBER_LATE_EXECUTION'; EXCEPTION WHEN invalid_parameter_value THEN IF SQLERRM<>'REQUEST_ABANDONED' THEN RAISE; END IF; END;
+END $membership_restored$;
+RESET ROLE;
+SELECT 'CANONICAL_COMMERCE_ROLE_AND_MEMBERSHIP_RECOVERY_PASS';
+
