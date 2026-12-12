@@ -1238,6 +1238,12 @@ function businessFinanceReportPanel(){
   for(const [label,value] of [['Saldo kas',l.cash_balance],['Kas masuk bruto',l.cash_in],['Kas keluar bruto',l.cash_out],['Penerimaan iuran',l.membership_receipts],['Penerimaan Commerce',l.commerce_receipts],['Penerimaan belum teratribusi',l.unattributed_receipts],['Pengeluaran bersih',l.net_expense],['Iuran belum lunas',l.open_dues_value]])el('p',label+': '+money(value),report);
   el('p',l.reconciled?'Rekap jurnal konsisten.':'Selisih rekonsiliasi perlu diperiksa.',report);
   el('p','Koreksi jurnal: '+l.correction_count+' · '+l.open_dues_count+' tagihan iuran belum lunas.',report);
+  const evidence=el('section');evidence.className='card';el('h3','Sumber pendapatan & bukti transaksi',evidence);
+  el('p','Iuran dan Commerce: penerimaan dikaitkan dengan jurnal kas. Sponsor, liga dan turnamen: belum memiliki kaitan penerimaan yang terverifikasi; pencatatan manual tetap masuk jurnal tanpa atribusi kategori.',evidence);
+  const ev=d.attribution.externalEvents;
+  el('h4','Open Mabar · catatan eksternal',evidence);
+  for(const [label,key] of [['Pembayaran diverifikasi manual','verified'],['Refund tercatat','refund'],['Penerimaan terlambat','late_received'],['Refund penerimaan terlambat','late_refund']])el('p',label+': '+ev[key+'_count']+' catatan · '+money(ev[key+'_value']),evidence);
+  el('p','Catatan eksternal tidak ditambahkan ke saldo kas. Nilai penawaran, pendaftaran dan proposal bukan penerimaan. Tidak ada konfirmasi bank otomatis.',evidence);
   const review=el('section');review.className='card';el('h3','Penerimaan perlu ditinjau',review);
   el('p',ex.receipt_count+' penerimaan · '+money(ex.receipt_value)+' · '+ex.link_required_count+' siap dikaitkan · '+ex.receipt_review_count+' perlu pemeriksaan.',review);
   el('p',ex.fulfilled_unpaid_count+' pesanan terpenuhi belum lunas ('+money(ex.fulfilled_unpaid_value)+') · '+ex.paid_unfulfilled_count+' lunas belum terpenuhi.',review);
