@@ -158,44 +158,12 @@ BEGIN
  END LOOP;
 END $commerce_triggers$;
 
-CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
-LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
-DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL; exceptions jsonb:=NULL;
+-- One read projection shared by catalogue and independent financial reporting.
+CREATE FUNCTION gasbola_private.commerce_finance_projection(p_club uuid,p_offset integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $finance_projection$
+DECLARE summary jsonb; ledger jsonb; exceptions jsonb;
 BEGIN
- IF p_offer_offset IS NULL OR p_order_offset IS NULL OR p_offer_offset<0 OR p_order_offset<0 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
- -- Match command lock order (club/membership, then commerce). Finance holds club UPDATE.
- IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
- PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
- SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id),'[]') INTO offers FROM (
-  SELECT o.id,o.category,o.title,o.unit_price,o.capacity,o.status,o.revision,o.created_at,
-   o.capacity-coalesce((SELECT sum(q.quantity) FROM gasbola_private.commerce_orders q WHERE q.club_id=o.club_id AND q.offer_id=o.id AND q.status<>'CANCELLED'),0) AS remaining
-  FROM gasbola_private.commerce_offers o WHERE o.club_id=p_club AND (manager OR o.status='ACTIVE')
-  ORDER BY o.created_at DESC,o.id OFFSET p_offer_offset LIMIT 51
- ) x;
- SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id),'[]') INTO orders FROM (
-  SELECT q.id,q.offer_id,q.buyer_membership_id,q.offer_title,q.category,q.unit_price,q.quantity,q.amount,q.status,q.revision,q.created_at,q.cancelled_at,
-   q.fulfilled_at,st.state AS settlement_state,
-   CASE WHEN q.amount=0 THEN NULL WHEN q.status='CANCELLED' THEN 'CANCELLED' WHEN st.state='RECORDED' THEN 'PAID' ELSE 'UNPAID' END AS invoice_status,
-   (q.status='CANCELLED' OR q.fulfilled_at IS NOT NULL OR st.state='RECORDED' OR rc.active_count>0) AS cancel_blocked,
-   CASE WHEN NOT manager THEN NULL WHEN q.status='CANCELLED' OR q.amount=0 OR st.state='RECORDED' THEN 'NOT_APPLICABLE'
-     WHEN rc.active_count=0 THEN 'NONE' WHEN rc.active_count=1 AND rc.eligible_id IS NOT NULL THEN 'ELIGIBLE' ELSE 'REVIEW' END AS receipt_state,
-   CASE WHEN manager AND q.status<>'CANCELLED' AND q.amount>0 AND st.state<>'RECORDED' AND rc.active_count=1 THEN rc.eligible_id ELSE NULL END AS receipt_entry_id
-  FROM gasbola_private.commerce_orders q
-  CROSS JOIN LATERAL (SELECT gasbola_private.commerce_settlement_state(q.club_id,q.id) AS state) st
-  CROSS JOIN LATERAL (
-   SELECT count(*) AS active_count,
-    min(e.id::text) FILTER (WHERE e.due_id IS NULL AND e.amount_idr=q.amount AND e.recorded_at>=q.created_at
-      AND NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.entry_id=e.id)) AS eligible_id
-   FROM public.club_cash_entries e WHERE e.club_id=q.club_id AND e.entry_kind='MANUAL_INCOME' AND e.direction='IN'
-    AND e.title='Commerce '||q.id::text
-    AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
-  ) rc
-  WHERE q.club_id=p_club AND (manager OR q.buyer_membership_id=m.id)
-  ORDER BY q.created_at DESC,q.id OFFSET p_order_offset LIMIT 51
- ) x;
- -- All orders, not the current page. Linked receipts are attribution of the
- -- existing cash journal, not additional revenue. Cancelled orders excluded from value.
- IF manager THEN
+ IF p_offset IS NULL OR p_offset<0 OR p_offset>1000000 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
   SELECT jsonb_agg(to_jsonb(x) ORDER BY x.category) INTO summary FROM (
    SELECT cats.category,count(q.id) FILTER (WHERE q.status<>'CANCELLED') AS active_orders,
     count(q.id) FILTER (WHERE q.status='CANCELLED') AS cancelled_orders,
@@ -272,8 +240,72 @@ BEGIN
  )
  SELECT to_jsonb(queue)||to_jsonb(obligations)||jsonb_build_object('receipts',(
   SELECT coalesce(jsonb_agg(to_jsonb(x) ORDER BY x.recorded_at DESC,x.id),'[]'::jsonb)
-  FROM (SELECT id,title,amount_idr,recorded_at,order_id,reason FROM pending ORDER BY recorded_at DESC,id LIMIT 50) x
- ),'more_receipts',queue.receipt_count>50) INTO exceptions FROM queue CROSS JOIN obligations;
+  FROM (SELECT id,title,amount_idr,recorded_at,order_id,reason FROM pending ORDER BY recorded_at DESC,id LIMIT 50 OFFSET p_offset) x
+ ),'more_receipts',queue.receipt_count>p_offset::bigint+50) INTO exceptions FROM queue CROSS JOIN obligations;
+ RETURN jsonb_build_object('summary',summary,'ledger',ledger,'exceptions',exceptions);
+END $finance_projection$;
+REVOKE ALL ON FUNCTION gasbola_private.commerce_finance_projection(uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+-- Independent read: no Commerce access or paid entitlement prerequisite.
+CREATE FUNCTION gasbola_private.club_business_finance(p_club uuid,p_offset integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $business_finance$
+DECLARE actor uuid:=gasbola_private.workspace_read_actor(); m public.club_memberships%ROWTYPE;
+BEGIN
+ IF gasbola_private.migrated_demo_snapshot()->>'available'='true' THEN RAISE EXCEPTION 'DEMO_READ_ONLY' USING ERRCODE='42501'; END IF;
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ SELECT cm.* INTO m FROM public.club_memberships cm JOIN public.clubs c ON c.id=cm.club_id
+ WHERE c.id=p_club AND c.status='APPROVED' AND c.workspace_kind='REGULAR' AND cm.user_id=actor AND cm.status='APPROVED' AND cm.role IN ('OWNER','TREASURER')
+ FOR SHARE OF c,cm;
+ IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
+ RETURN jsonb_build_object('contract','GASBOLA_BUSINESS_FINANCE_V1','clubId',p_club,'offset',p_offset,'paymentEnabled',false)||gasbola_private.commerce_finance_projection(p_club,p_offset);
+END $business_finance$;
+CREATE FUNCTION public.get_club_business_finance(p_club uuid,p_offset integer) RETURNS jsonb
+LANGUAGE sql SECURITY INVOKER SET search_path='' AS $business_finance_wrapper$
+ SELECT gasbola_private.club_business_finance(p_club,p_offset)
+$business_finance_wrapper$;
+REVOKE ALL ON FUNCTION public.get_club_business_finance(uuid,integer),gasbola_private.club_business_finance(uuid,integer) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.get_club_business_finance(uuid,integer),gasbola_private.club_business_finance(uuid,integer) TO authenticated;
+
+CREATE FUNCTION gasbola_private.commerce_read(p_club uuid,p_offer_offset integer,p_order_offset integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+DECLARE m public.club_memberships:=gasbola_private.commerce_actor(p_club,false); manager boolean:=m.role IN ('OWNER','TREASURER'); offers jsonb; orders jsonb; summary jsonb:=NULL; ledger jsonb:=NULL; exceptions jsonb:=NULL; report jsonb;
+BEGIN
+ IF p_offer_offset IS NULL OR p_order_offset IS NULL OR p_offer_offset<0 OR p_order_offset<0 THEN RAISE EXCEPTION 'INVALID_INPUT' USING ERRCODE='22023'; END IF;
+ -- Match command lock order (club/membership, then commerce). Finance holds club UPDATE.
+ IF current_setting('transaction_isolation')<>'read committed' THEN RAISE EXCEPTION 'COMMERCE_ISOLATION_REQUIRED' USING ERRCODE='25000'; END IF;
+ PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
+ SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id),'[]') INTO offers FROM (
+  SELECT o.id,o.category,o.title,o.unit_price,o.capacity,o.status,o.revision,o.created_at,
+   o.capacity-coalesce((SELECT sum(q.quantity) FROM gasbola_private.commerce_orders q WHERE q.club_id=o.club_id AND q.offer_id=o.id AND q.status<>'CANCELLED'),0) AS remaining
+  FROM gasbola_private.commerce_offers o WHERE o.club_id=p_club AND (manager OR o.status='ACTIVE')
+  ORDER BY o.created_at DESC,o.id OFFSET p_offer_offset LIMIT 51
+ ) x;
+ SELECT coalesce(jsonb_agg(x ORDER BY x.created_at DESC,x.id),'[]') INTO orders FROM (
+  SELECT q.id,q.offer_id,q.buyer_membership_id,q.offer_title,q.category,q.unit_price,q.quantity,q.amount,q.status,q.revision,q.created_at,q.cancelled_at,
+   q.fulfilled_at,st.state AS settlement_state,
+   CASE WHEN q.amount=0 THEN NULL WHEN q.status='CANCELLED' THEN 'CANCELLED' WHEN st.state='RECORDED' THEN 'PAID' ELSE 'UNPAID' END AS invoice_status,
+   (q.status='CANCELLED' OR q.fulfilled_at IS NOT NULL OR st.state='RECORDED' OR rc.active_count>0) AS cancel_blocked,
+   CASE WHEN NOT manager THEN NULL WHEN q.status='CANCELLED' OR q.amount=0 OR st.state='RECORDED' THEN 'NOT_APPLICABLE'
+     WHEN rc.active_count=0 THEN 'NONE' WHEN rc.active_count=1 AND rc.eligible_id IS NOT NULL THEN 'ELIGIBLE' ELSE 'REVIEW' END AS receipt_state,
+   CASE WHEN manager AND q.status<>'CANCELLED' AND q.amount>0 AND st.state<>'RECORDED' AND rc.active_count=1 THEN rc.eligible_id ELSE NULL END AS receipt_entry_id
+  FROM gasbola_private.commerce_orders q
+  CROSS JOIN LATERAL (SELECT gasbola_private.commerce_settlement_state(q.club_id,q.id) AS state) st
+  CROSS JOIN LATERAL (
+   SELECT count(*) AS active_count,
+    min(e.id::text) FILTER (WHERE e.due_id IS NULL AND e.amount_idr=q.amount AND e.recorded_at>=q.created_at
+      AND NOT EXISTS(SELECT 1 FROM gasbola_private.commerce_settlement_links l WHERE l.entry_id=e.id)) AS eligible_id
+   FROM public.club_cash_entries e WHERE e.club_id=q.club_id AND e.entry_kind='MANUAL_INCOME' AND e.direction='IN'
+    AND e.title='Commerce '||q.id::text
+    AND NOT EXISTS(SELECT 1 FROM public.club_cash_entries r WHERE r.club_id=e.club_id AND r.reversal_of=e.id)
+  ) rc
+  WHERE q.club_id=p_club AND (manager OR q.buyer_membership_id=m.id)
+  ORDER BY q.created_at DESC,q.id OFFSET p_order_offset LIMIT 51
+ ) x;
+ -- All orders, not the current page. Linked receipts are attribution of the
+ -- existing cash journal, not additional revenue. Cancelled orders excluded from value.
+ IF manager THEN
+  report:=gasbola_private.commerce_finance_projection(p_club,0);
+  summary:=report->'summary'; ledger:=report->'ledger'; exceptions:=report->'exceptions';
  END IF;
  RETURN jsonb_build_object('contract','GASBOLA_COMMERCE_V1','clubId',p_club,'manage',manager,'paymentEnabled',false,'summary',summary,'ledger',ledger,'exceptions',exceptions,
   'offers',offers-50,'orders',orders-50,'moreOffers',jsonb_array_length(offers)>50,'moreOrders',jsonb_array_length(orders)>50);
