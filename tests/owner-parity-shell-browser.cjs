@@ -253,6 +253,7 @@ async function checkOfficialMatchEntry(browser,url){
  const s=P.empty();run(s,owner,'club.request',{name:'Real Match Club',city:'City',venue:'Pitch',sport:'FUTSAL'});const clubId=s.clubs[0].id;run(s,admin,'club.review',{clubId,approve:true});run(s,player,'club.join',{clubId});run(s,owner,'member.review',{clubId,memberId:s.members[1].id,approve:true});
  run(s,owner,'season.create',{clubId,name:'Official League',start:ctx.day,end:'2026-12-18',cap:8,leaguePlan:{venue:'Pitch',n:2,count:1,duration:15,days:[{date:'2026-12-18',time:'21:00'}]}});
  const q=s.seasons[0],page=await browser.newPage({viewport:{width:390,height:850}}),writes=[],errors=[];page.on('pageerror',e=>errors.push(e.message));
+ await page.clock.setFixedTime(new Date(ctx.now));
  await page.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'official-only',expiresAt:Date.now()+600000})));
  await page.route('https://script.google.com/macros/s/**',r=>{const req=r.request().postDataJSON();if(req.action==='media.get')return r.fulfill({json:{ok:true,data:{jpeg:null}}});if(req.action==='pilot.mutate'){writes.push(req.payload.action);run(s,owner,req.payload.action,req.payload)}return r.fulfill({json:{ok:true,data:rosterMockView(s,owner)}})});
  try{
@@ -341,6 +342,8 @@ async function checkMatchdayResults(browser,url){
   run(state,owner,'match.event',{clubId,compId:comp.id,fixtureId:f.id,event:{kind:'OWN_GOAL',memberId:opponent.id,minute:2}});
   const page=await browser.newPage({viewport:{width:390,height:850}});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));
+  // Fixed historical matchday within the fixture season, after its scheduled match.
+  await page.clock.setFixedTime(new Date('2026-12-11T06:00:00Z'));
   let actor=owner,jpeg=null,flags=true,awardHistory=false;
   await page.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test',expiresAt:Date.now()+600000})));
   await page.route('https://script.google.com/macros/s/**',async route=>{
@@ -429,6 +432,8 @@ async function checkMatchdayResults(browser,url){
 
 async function checkNestedPagination(browser, url, view) {
   const page = await browser.newPage({viewport:{width:390,height:850}});
+  // Match the deterministic domain fixture; do not depend on the CI execution date.
+  await page.clock.setFixedTime(new Date(ctx.now));
   const template = view.seasons.find(season => season.leaguePlan);
   view.seasons = Array.from({length:9}, (_, i) => ({
     ...template, id:'season-'+i, name:'Season '+(i+1), open:false,
@@ -436,12 +441,13 @@ async function checkNestedPagination(browser, url, view) {
   }));
   let expanded = false;
   await page.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token:'fixture',expiresAt:Date.now()+60000})));
-  await page.route('https://script.google.com/macros/s/**', route => {
+  const respond = route => {
     const req=route.request().postDataJSON();
     if(req.action==='media.get'){a.equal(req.payload.kind,'PROFILE');a.equal(req.payload.subject,undefined);return route.fulfill({json:{ok:true,data:{jpeg:null}}});}
     a.equal(req.action,'pilot.view');
     return route.fulfill({json:{ok:true,data:{...view,features:{...view.features,expandedPlayingFormats:expanded}}}});
-  });
+  };
+  await page.route('https://script.google.com/macros/s/**', respond);
   try {
     await page.goto(url+'/app.html#schedule');
     await page.getByRole('button',{name:'Buka liga',exact:true}).click();
@@ -479,6 +485,27 @@ async function checkNestedPagination(browser, url, view) {
         await page.getByRole('button',{name:'Buka liga',exact:true}).click();
       }
     }
+    // Check the expiration boundary in an independent, freshly authenticated fixture page.
+    // A clock jump must not invalidate the positive scenario's session.
+    const expired=new Date(template.end+'T12:00:00Z');expired.setUTCDate(expired.getUTCDate()+1);
+    a.ok(Number.isFinite(expired.getTime()),'valid fixture expiration date');
+    const pastPage=await browser.newPage({viewport:{width:390,height:850}});
+    try {
+      await pastPage.clock.setFixedTime(expired);
+      await pastPage.addInitScript(() => sessionStorage.setItem('gb.auth.session.v1', JSON.stringify({token:'fixture',expiresAt:Date.now()+600000})));
+      await pastPage.route('https://script.google.com/macros/s/**',respond);
+      await pastPage.goto(url+'/app.html#schedule');
+      const leagueTab=pastPage.locator('.schedule-tabs [data-a=scheduleSection][data-id=league]');
+      await leagueTab.waitFor({state:'visible'});
+      await leagueTab.click();
+      const pastSeason=pastPage.locator('.league-block').filter({has:pastPage.getByRole('heading',{name:'Season 1',exact:true})});
+      await pastSeason.waitFor({state:'visible'});
+      a.match(await pastSeason.innerText(),new RegExp(template.end));
+      a.equal(await pastSeason.locator('.competition-preparation').count(),1);
+      a.ok(await pastPage.evaluate(end=>new Date().toISOString().slice(0,10)>end,template.end),'browser date after season end');
+      a.equal(await pastSeason.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);
+    } finally {await pastPage.close();}
+    console.log('EXPIRED SEASON CONFIGURATION DENIED PASS');
     console.log('NESTED SEASON AND FIXTURE PAGINATION / FORMAT FLAGS PASS');
   } finally { await page.close(); }
 }
@@ -491,7 +518,7 @@ for(const demo of [false,true]){const s=P.empty();run(s,owner,'club.request',{na
 await p.getByRole('navigation',{name:'Navigasi utama'}).getByRole('button',{name:'Dashboard',exact:true}).click();await p.getByRole('button',{name:'Buka ruang pengurus',exact:true}).click();await p.getByRole('heading',{name:'Pusat operasional klub'}).waitFor();a.equal(await p.locator('.club-readiness .readiness-row').count(),6);a.equal(new URL(p.url()).hash,'#team');a.equal(await p.locator('#dialog').evaluate(el=>el.open),false);if(await p.locator('.gb-owner-setup-details').count()&&!await p.locator('.gb-owner-setup-details').evaluate(el=>el.open))await p.locator('.gb-owner-setup-details summary').click();await p.getByRole('button',{name:'Atur identitas',exact:true}).click();a.equal(await p.locator('#dialog').evaluate(el=>el.open),true);await p.getByRole('button',{name:'Tutup',exact:true}).click();a.equal(await p.locator('#dialog').evaluate(el=>el.open),false);
 await p.close();console.log('OWNER CAPABILITY PARITY PASS '+demo)}
 // A real-like empty roster must configure four squads and see six planned fixtures, even on an old backend.
-{const s=P.empty();run(s,owner,'club.request',{name:'Test Club',city:'City',venue:'Pitch',sport:'MINI_SOCCER'});const c=s.clubs[0];run(s,admin,'club.review',{clubId:c.id,approve:true});const plan={venue:'Pitch',n:4,count:6,duration:13,days:[{date:'2026-12-04',time:'21:00'},{date:'2026-12-11',time:'21:00'}],format:'',legs:1};run(s,owner,'season.create',{clubId:c.id,name:'First Season',start:'2026-12-04',end:'2026-12-11',cap:28,leaguePlan:plan});run(s,owner,'season.join',{clubId:c.id,seasonId:s.seasons[0].id});run(s,owner,'season.close',{clubId:c.id,seasonId:s.seasons[0].id});run(s,owner,'season.create',{clubId:c.id,name:'Next Season',start:'2026-12-04',end:'2026-12-11',cap:24,leaguePlan:plan});const p=await b.newPage({viewport:{width:390,height:850}}),errors=[];p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:Date.now()+120000})));let old=true;await p.route('https://script.google.com/macros/s/**',r=>{const req=r.request().postDataJSON();try{if(req.action==='pilot.mutate')run(s,owner,req.payload.action,req.payload);const data=P.view(s,owner);if(old){delete data.features.competitionPreparation;delete data.features.seasonLifecycle;}return r.fulfill({json:{ok:true,data}})}catch(e){return r.fulfill({json:{ok:false,error:e.message}})}});await p.goto(url+'/app.html#schedule');await p.getByRole('button',{name:'Buka liga',exact:true}).click();a.equal(await p.locator('.competition-preparation').count(),2);a.equal(await p.locator('.prep-fixture').count(),12);a.equal(await p.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);old=false;await p.reload();await p.getByRole('button',{name:'Buka liga',exact:true}).click();const block=p.locator('.league-block').filter({has:p.getByRole('heading',{name:'Next Season',exact:true})});await block.getByRole('button',{name:'Konfigurasi skuad & format'}).click();await p.locator('[name=playersPerTeam]').selectOption('7');await p.locator('[name=label0]').fill('Merah FC');await p.getByRole('button',{name:'Simpan',exact:true}).click();await block.getByRole('rowheader',{name:'Merah FC',exact:true}).waitFor();a.equal(s.seasons[1].preparation.teams[0].label,'Merah FC');a.equal(s.comps.length,0);await p.reload();await p.getByRole('button',{name:'Buka liga',exact:true}).click();await p.locator('.league-block').filter({has:p.getByRole('heading',{name:'Next Season',exact:true})}).getByRole('rowheader',{name:'Merah FC',exact:true}).waitFor();a.equal(await p.locator('.prep-fixture').count(),12);// Layout regression: actual season and synthetic action groups share the production CSS.
+{const s=P.empty();run(s,owner,'club.request',{name:'Test Club',city:'City',venue:'Pitch',sport:'MINI_SOCCER'});const c=s.clubs[0];run(s,admin,'club.review',{clubId:c.id,approve:true});const plan={venue:'Pitch',n:4,count:6,duration:13,days:[{date:'2026-12-04',time:'21:00'},{date:'2026-12-11',time:'21:00'}],format:'',legs:1};run(s,owner,'season.create',{clubId:c.id,name:'First Season',start:'2026-12-04',end:'2026-12-11',cap:28,leaguePlan:plan});run(s,owner,'season.join',{clubId:c.id,seasonId:s.seasons[0].id});run(s,owner,'season.close',{clubId:c.id,seasonId:s.seasons[0].id});run(s,owner,'season.create',{clubId:c.id,name:'Next Season',start:'2026-12-04',end:'2026-12-11',cap:24,leaguePlan:plan});const p=await b.newPage({viewport:{width:390,height:850}}),errors=[];await p.clock.setFixedTime(new Date(ctx.now));p.on('pageerror',e=>errors.push(e.message));await p.addInitScript(()=>sessionStorage.setItem('gb.auth.session.v1',JSON.stringify({token:'test-only',expiresAt:Date.now()+120000})));let old=true;await p.route('https://script.google.com/macros/s/**',r=>{const req=r.request().postDataJSON();try{if(req.action==='pilot.mutate')run(s,owner,req.payload.action,req.payload);const data=P.view(s,owner);if(old){delete data.features.competitionPreparation;delete data.features.seasonLifecycle;}return r.fulfill({json:{ok:true,data}})}catch(e){return r.fulfill({json:{ok:false,error:e.message}})}});await p.goto(url+'/app.html#schedule');await p.getByRole('button',{name:'Buka liga',exact:true}).click();a.equal(await p.locator('.competition-preparation').count(),2);a.equal(await p.locator('.prep-fixture').count(),12);a.equal(await p.getByRole('button',{name:'Konfigurasi skuad & format'}).count(),0);old=false;await p.reload();await p.getByRole('button',{name:'Buka liga',exact:true}).click();const block=p.locator('.league-block').filter({has:p.getByRole('heading',{name:'Next Season',exact:true})});await block.getByRole('button',{name:'Konfigurasi skuad & format'}).click();await p.locator('[name=playersPerTeam]').selectOption('7');await p.locator('[name=label0]').fill('Merah FC');await p.getByRole('button',{name:'Simpan',exact:true}).click();await block.getByRole('rowheader',{name:'Merah FC',exact:true}).waitFor();a.equal(s.seasons[1].preparation.teams[0].label,'Merah FC');a.equal(s.comps.length,0);await p.reload();await p.getByRole('button',{name:'Buka liga',exact:true}).click();await p.locator('.league-block').filter({has:p.getByRole('heading',{name:'Next Season',exact:true})}).getByRole('rowheader',{name:'Merah FC',exact:true}).waitFor();a.equal(await p.locator('.prep-fixture').count(),12);// Layout regression: actual season and synthetic action groups share the production CSS.
 for(const width of [360,390,768,1280]){
  await p.setViewportSize({width,height:850});
  const result=await block.evaluate(el=>{

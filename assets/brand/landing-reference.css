@@ -154,3 +154,19 @@
  .brand-public.landing-reference :is(.landing-match,.landing-phone,.match-score .live-dot,.preview-tactical-paths,.landing-steps svg,.hero-actions a) {animation:none!important;transition:none!important}
  .brand-public.landing-reference :is(.landing-match,.landing-phone,.hero-actions a):active {transform:none}
 }
+
+/* Premium Sports-Tech v1 candidate: correct physical device proportion.
+   Do not extend the outer frame when preview contents are taller. */
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .landing-phone{
+ align-self:start;justify-self:center;width:min(100%,268px);max-width:268px;
+ aspect-ratio:var(--gb-visual-phone-ratio,390 / 844);height:auto;min-height:0;
+ box-sizing:border-box;display:flex;flex-direction:column;overflow:hidden;
+ background:#171a18;border:1px solid #405047;box-shadow:0 6px 18px #0c21181c;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .phone-glass{
+ flex:1 1 0;height:auto;min-height:0;min-width:0;overflow:hidden;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference .phone-body{
+ flex:1 1 0;min-height:0;overflow:auto;overscroll-behavior:contain;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-public.landing-reference :is(.phone-top,.phone-brand,.phone-tabbar,.phone-home){flex-shrink:0}
