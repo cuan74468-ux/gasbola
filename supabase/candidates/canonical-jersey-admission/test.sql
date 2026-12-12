@@ -56,5 +56,44 @@ RESET ROLE;
 DO $release$ BEGIN
  IF (SELECT held FROM gasbola_private.ai_credit_account WHERE actor_id='19900000-0000-4000-8000-000000000001')<>0 OR (SELECT available FROM gasbola_private.ai_credit_account WHERE actor_id='19900000-0000-4000-8000-000000000001')<>10 OR (SELECT count(*) FROM gasbola_private.ai_credit_event WHERE kind='RELEASE' AND modality='MEDIA')<>1 THEN RAISE EXCEPTION 'JERSEY_RELEASE';END IF;
 END $release$;
+-- New request uses the same existing ledger. Default-off claim denies transfer.
+SAVEPOINT jersey_claim_fixture;
+DO $acl$ BEGIN
+ IF (SELECT jersey_dispatch_enabled FROM gasbola_private.ai_media_policy WHERE singleton) OR has_function_privilege('authenticated','public.claim_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') OR has_function_privilege('anon','public.claim_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'JERSEY_CLAIM_ACL';END IF;
+END $acl$;
+-- Build fresh confirmed request from the test's prior cancelled row, only in CI.
+CREATE TEMP TABLE jersey_claim_input ON COMMIT DROP AS SELECT actor_id,session_id,club_id,'79900000-0000-4000-8000-000000000003'::uuid request_id,jsonb_set(jersey_admission->'canonical','{requestId}','"79900000-0000-4000-8000-000000000003"')::text canonical FROM gasbola_private.ai_media_jobs WHERE request_id='79900000-0000-4000-8000-000000000002';
+ALTER TABLE jersey_claim_input ADD COLUMN consent jsonb;
+UPDATE jersey_claim_input SET consent=jsonb_build_object('provider','AIPORT','termsVersion','AIPORT_REFERENCE_TRANSFER_V1','requestId',request_id,'manifestDigest',canonical::jsonb->>'manifestDigest','inputDigest',encode(sha256(convert_to(canonical,'UTF8')),'hex'),'confirmed',true);
+GRANT SELECT ON jersey_claim_input TO service_role;
+SET LOCAL ROLE service_role;
+DO $claim_off$ DECLARE x record; BEGIN
+ SELECT * INTO x FROM jersey_claim_input;
+ PERFORM public.reserve_ai_jersey_job(x.actor_id,x.session_id,x.request_id,x.club_id,x.canonical,x.consent);
+ BEGIN PERFORM public.claim_ai_jersey_job(x.actor_id,x.session_id,x.request_id,x.club_id,x.canonical,x.consent);RAISE EXCEPTION 'JERSEY_CLAIM_OFF_BYPASS';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'JERSEY_DISPATCH_DISABLED' THEN RAISE;END IF;END;
+END $claim_off$;
+RESET ROLE;
+UPDATE gasbola_private.ai_media_policy SET jersey_dispatch_enabled=true WHERE singleton;
+UPDATE gasbola_private.creative_projects SET revision=4 WHERE id='59900000-0000-4000-8000-000000000001';
+SET LOCAL ROLE service_role;
+DO $claim_stale$ DECLARE x record;BEGIN SELECT * INTO x FROM jersey_claim_input;BEGIN PERFORM public.claim_ai_jersey_job(x.actor_id,x.session_id,x.request_id,x.club_id,x.canonical,x.consent);RAISE EXCEPTION 'JERSEY_STALE_CLAIM_BYPASS';EXCEPTION WHEN insufficient_privilege THEN IF SQLERRM<>'JERSEY_REFERENCE_STALE' THEN RAISE;END IF;END;END $claim_stale$;
+RESET ROLE;
+UPDATE gasbola_private.creative_projects SET revision=3 WHERE id='59900000-0000-4000-8000-000000000001';
+SET LOCAL ROLE service_role;
+DO $claim_once$ DECLARE x record;r jsonb;BEGIN
+ SELECT * INTO x FROM jersey_claim_input;
+ r:=public.claim_ai_jersey_job(x.actor_id,x.session_id,x.request_id,x.club_id,x.canonical,x.consent);
+ IF r->>'admitted' IS DISTINCT FROM 'true' OR r->>'inputDigest' IS DISTINCT FROM x.consent->>'inputDigest' THEN RAISE EXCEPTION 'JERSEY_CLAIM';END IF;
+ r:=public.claim_ai_jersey_job(x.actor_id,x.session_id,x.request_id,x.club_id,x.canonical,x.consent);
+ IF r->>'admitted' IS DISTINCT FROM 'false' OR r->>'state' IS DISTINCT FROM 'SUBMITTING' THEN RAISE EXCEPTION 'JERSEY_DOUBLE_CLAIM';END IF;
+ PERFORM public.transition_ai_media_job(x.actor_id,x.request_id,'UNKNOWN','{}');
+END $claim_once$;
+RESET ROLE;
+DO $claim_hold$ BEGIN
+ IF (SELECT state FROM gasbola_private.ai_media_jobs WHERE request_id='79900000-0000-4000-8000-000000000003') IS DISTINCT FROM 'UNKNOWN' OR (SELECT held FROM gasbola_private.ai_credit_account WHERE actor_id='19900000-0000-4000-8000-000000000001')<>4 OR (SELECT count(*) FROM gasbola_private.ai_credit_event WHERE request_id='79900000-0000-4000-8000-000000000003' AND kind='HOLD')<>1 THEN RAISE EXCEPTION 'JERSEY_UNKNOWN_HOLD';END IF;
+END $claim_hold$;
+ROLLBACK TO SAVEPOINT jersey_claim_fixture;
+RELEASE SAVEPOINT jersey_claim_fixture;
+SELECT 'CANONICAL_JERSEY_CLAIM_PASS' result;
 SELECT 'CANONICAL_JERSEY_ADMISSION_PASS' result;
 ROLLBACK;

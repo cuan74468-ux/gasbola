@@ -18,9 +18,9 @@ async function boundedPng(res){
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;need(n<=MAX);chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
  const bytes=new Uint8Array(n);let off=0;for(const c of chunks){bytes.set(c,off);off+=c.byteLength}
  const clean=await sanitizeJerseyPng(bytes);
- return {digest:await sha(bytes),bytes:n,mime:'image/png',width:clean.width,height:clean.height,sanitizedDigest:await sha(clean.bytes),sanitizedBytes:clean.bytes.length};
+ return {info:{digest:await sha(bytes),bytes:n,mime:'image/png',width:clean.width,height:clean.height,sanitizedDigest:await sha(clean.bytes),sanitizedBytes:clean.bytes.length},clean:clean.bytes};
 }
-export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}){
+export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders,privatePayload=null}){
  need(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true','AI_EXECUTION_DISABLED');
  need(env.get('SUPABASE_URL')===PROJECT&&id(user?.id)&&user.is_anonymous===false,'FORBIDDEN');
  need(exact(body,['op','clubId','references'])&&body.op==='jerseyReferenceCheck'&&id(body.clubId)&&Array.isArray(body.references)&&body.references.length>=1&&body.references.length<=3,'INVALID_INPUT');
@@ -43,11 +43,12 @@ export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHea
  await admin();
  const before=new Map();for(const [projectId,revision] of projects)before.set(projectId,await get(projectId,revision));
  for(const r of refs)check(before.get(r.projectId),r);
- const result=[];
+ const result=[],payload=[];
  for(const r of refs){
   const res=await fetcher(PROJECT+'/storage/v1/object/authenticated/gasbola-creative/'+r.projectId+'/'+r.assetId+'.png',{method:'GET',headers:{...userHeaders,'Cache-Control':'no-cache, no-store'},redirect:'error',signal:AbortSignal.timeout(15000)});
-  const info=await boundedPng(res);
+  const {info,clean}=await boundedPng(res);
   result.push({role:r.role,projectId:r.projectId,revision:r.revision,assetId:r.assetId,...info});
+  if(privatePayload)payload.push({role:r.role,bytes:clean});
  }
  need(new Set(result.map(x=>x.sanitizedDigest)).size===result.length,'JERSEY_REFERENCE_DENIED');
  // Storage/CDN can cache authorized reads. The independent live RPC rechecks owner,
@@ -56,6 +57,7 @@ export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHea
  const after=new Map();for(const [projectId,revision] of projects)after.set(projectId,await get(projectId,revision));
  for(const r of refs)check(after.get(r.projectId),r);
  await admin();
+ if(privatePayload){need(Array.isArray(privatePayload)&&privatePayload.length===0);privatePayload.push(...payload)}
  const canonical=JSON.stringify({task:'identity.jersey',version:jerseyManifest.version,actor:user.id,clubId:body.clubId,references:result});
  return {contract:'GASBOLA_JERSEY_REFERENCE_CHECK_V1',clubId:body.clubId,task:'identity.jersey',version:jerseyManifest.version,references:result,manifestDigest:await sha(new TextEncoder().encode(canonical)),structuralCheckOnly:false,consentRecorded:false,providerTransferEnabled:false,executionEnabled:false,estimatedOnly:false,reviewRequired:true};
 }

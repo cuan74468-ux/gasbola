@@ -2,10 +2,12 @@ BEGIN;
 SET LOCAL lock_timeout='5s';
 DO $guard$ BEGIN
  PERFORM 1 FROM gasbola_private.ai_execution_policy WHERE singleton AND NOT enabled FOR UPDATE;
- IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_media_policy WHERE singleton AND NOT enabled) OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_credit_policy WHERE singleton AND NOT enabled) THEN RAISE EXCEPTION 'JERSEY_DISABLE_FIRST';END IF;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_media_policy WHERE singleton AND NOT enabled AND NOT jersey_dispatch_enabled) OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_credit_policy WHERE singleton AND NOT enabled) THEN RAISE EXCEPTION 'JERSEY_DISABLE_FIRST';END IF;
  IF EXISTS(SELECT 1 FROM gasbola_private.ai_media_jobs WHERE jersey_admission IS NOT NULL OR (task_id='identity.jersey' AND skill_version='2.0.0')) THEN RAISE EXCEPTION 'JERSEY_HISTORY_EXISTS';END IF;
 END $guard$;
+DROP FUNCTION public.claim_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb);
 DROP FUNCTION public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb);
+ALTER TABLE gasbola_private.ai_media_policy DROP COLUMN jersey_dispatch_enabled;
 CREATE OR REPLACE FUNCTION public.reserve_ai_media_job(p_actor uuid,p_session uuid,p_request uuid,p_task text,p_club uuid,p_digest text,p_policy_revision bigint,p_media_revision bigint,p_estimate integer,p_credit_units integer) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $media_reserve$
 DECLARE g gasbola_private.ai_execution_policy%ROWTYPE; m gasbola_private.ai_media_policy%ROWTYPE; t gasbola_private.ai_media_task_policy%ROWTYPE; s gasbola_private.ai_skill_catalog%ROWTYPE; j gasbola_private.ai_media_jobs%ROWTYPE; d date:=(clock_timestamp() AT TIME ZONE 'UTC')::date; total bigint; media_total bigint; calls bigint;
 BEGIN

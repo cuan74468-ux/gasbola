@@ -141,6 +141,7 @@ END $expected$ THEN RAISE EXCEPTION 'JERSEY_BASELINE_CHANGED:gasbola_private.ai_
  PERFORM 1 FROM gasbola_private.ai_execution_policy WHERE singleton AND NOT enabled FOR UPDATE;
  IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_media_policy WHERE singleton AND NOT enabled) OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_credit_policy WHERE singleton AND NOT enabled) OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_skill_catalog WHERE task_id='identity.jersey' AND version='1.0.0') OR EXISTS(SELECT 1 FROM gasbola_private.ai_media_task_policy WHERE task_id='identity.jersey' AND (mode<>'TEXT_IMAGE' OR model_id<>'gpt-image-2' OR resolution<>'1k')) THEN RAISE EXCEPTION 'JERSEY_REQUIRES_DISABLED_BASELINE'; END IF;
 END $guard$;
+ALTER TABLE gasbola_private.ai_media_policy ADD COLUMN jersey_dispatch_enabled boolean NOT NULL DEFAULT false;
 ALTER TABLE gasbola_private.ai_media_jobs ADD COLUMN jersey_admission jsonb;
 ALTER TABLE gasbola_private.ai_media_jobs ADD CONSTRAINT ai_media_jersey_admission_check CHECK ((task_id='identity.jersey' AND skill_version='2.0.0')=(jersey_admission IS NOT NULL) AND (jersey_admission IS NULL OR (jsonb_typeof(jersey_admission)='object' AND octet_length(jersey_admission::text)<=16000 AND mode='EDIT_IMAGE' AND model_id='gpt-image-2-img2img' AND resolution='1k' AND credit_units>0)));
 UPDATE gasbola_private.ai_skill_catalog SET version='2.0.0' WHERE task_id='identity.jersey';
@@ -341,4 +342,34 @@ BEGIN
 END $jersey$;
 REVOKE ALL ON FUNCTION public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.reserve_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb) TO service_role;
+-- Dedicated claim: same durable job, no new reserve or second submission.
+-- Offline dispatch policy remains false until approved real provider validation.
+CREATE FUNCTION public.claim_ai_jersey_job(p_actor uuid,p_session uuid,p_request uuid,p_club uuid,p_canonical text,p_consent jsonb) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $jersey_claim$
+DECLARE j gasbola_private.ai_media_jobs%ROWTYPE; g gasbola_private.ai_execution_policy%ROWTYPE; m gasbola_private.ai_media_policy%ROWTYPE; t gasbola_private.ai_media_task_policy%ROWTYPE; d text; v jsonb; replay jsonb;
+BEGIN
+ IF current_setting('role',true) IS DISTINCT FROM 'service_role' OR p_actor IS NULL OR p_session IS NULL OR p_request IS NULL OR p_club IS NULL OR p_canonical IS NULL OR octet_length(p_canonical)>12000 THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ d:=encode(sha256(convert_to(p_canonical,'UTF8')),'hex');v:=p_canonical::jsonb;
+ PERFORM pg_advisory_xact_lock_shared(20261210,1801);
+ SELECT * INTO g FROM gasbola_private.ai_execution_policy WHERE singleton FOR UPDATE;
+ SELECT * INTO m FROM gasbola_private.ai_media_policy WHERE singleton FOR SHARE;
+ SELECT * INTO j FROM gasbola_private.ai_media_jobs WHERE actor_id=p_actor AND request_id=p_request FOR UPDATE;
+ IF NOT FOUND OR j.task_id<>'identity.jersey' OR j.skill_version<>'2.0.0' OR j.session_id<>p_session OR j.club_id IS DISTINCT FROM p_club OR j.input_digest<>d OR j.jersey_admission IS DISTINCT FROM jsonb_build_object('canonical',v,'consent',p_consent) OR NOT gasbola_private.ai_media_scope(p_actor,p_session,j.task_id,p_club) THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501';END IF;
+ IF j.state<>'RESERVED' THEN RETURN jsonb_build_object('admitted',false,'state',j.state);END IF;
+ IF NOT m.jersey_dispatch_enabled OR NOT g.enabled OR NOT m.enabled OR g.provider_id IS DISTINCT FROM 'AIPORT_TEXT' THEN RAISE EXCEPTION 'JERSEY_DISPATCH_DISABLED' USING ERRCODE='42501';END IF;
+ SELECT * INTO t FROM gasbola_private.ai_media_task_policy WHERE task_id=j.task_id FOR SHARE;
+ IF NOT FOUND OR g.revision<>j.policy_revision OR m.revision<>j.media_revision OR j.budget_day<>(clock_timestamp() AT TIME ZONE 'UTC')::date OR j.created_at<clock_timestamp()-interval '5 minutes' OR t.mode<>'EDIT_IMAGE' OR t.model_id<>'gpt-image-2-img2img' OR t.resolution<>'1k' OR t.estimated_idr<>j.estimated_idr OR t.estimated_idr>g.estimated_idr_per_call THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
+ PERFORM 1 FROM gasbola_private.ai_credit_policy WHERE singleton AND enabled FOR SHARE;
+ IF NOT FOUND THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
+ PERFORM 1 FROM gasbola_private.ai_credit_price WHERE task_id=j.task_id AND units=j.credit_units FOR SHARE;
+ IF NOT FOUND OR NOT EXISTS(SELECT 1 FROM gasbola_private.ai_credit_event WHERE actor_id=p_actor AND modality='MEDIA' AND request_id=p_request AND kind='HOLD' AND units=j.credit_units) OR EXISTS(SELECT 1 FROM gasbola_private.ai_credit_event WHERE actor_id=p_actor AND modality='MEDIA' AND request_id=p_request AND kind IN ('CAPTURE','RELEASE')) THEN RAISE EXCEPTION 'AI_POLICY_CHANGED' USING ERRCODE='42501';END IF;
+ -- The existing reserve validates all live scope/revision/asset rows under locks.
+ -- Existing row was locked above; this is a replay, never a new hold.
+ replay:=public.reserve_ai_jersey_job(p_actor,p_session,p_request,p_club,p_canonical,p_consent);
+ IF replay->>'state' IS DISTINCT FROM 'RESERVED' OR replay->>'replayed' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'JERSEY_ADMISSION_INVALID' USING ERRCODE='42501';END IF;
+ UPDATE gasbola_private.ai_media_jobs SET state='SUBMITTING',updated_at=clock_timestamp() WHERE actor_id=p_actor AND request_id=p_request;
+ RETURN jsonb_build_object('admitted',true,'actor',p_actor,'clubId',p_club,'requestId',p_request,'sessionId',p_session,'task',j.task_id,'version',j.skill_version,'inputDigest',d,'manifestDigest',v->>'manifestDigest','mode',j.mode,'provider','AIPORT_MEDIA','model',j.model_id,'resolution',j.resolution);
+END $jersey_claim$;
+REVOKE ALL ON FUNCTION public.claim_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.claim_ai_jersey_job(uuid,uuid,uuid,uuid,text,jsonb) TO service_role;
 COMMIT;
