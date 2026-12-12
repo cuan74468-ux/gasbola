@@ -60,7 +60,7 @@ test('suspended history is read-only and rejects other actors, invalid pages and
 
 test('Commerce preflight extension accepts complete counts but never partial or inconsistent obligations',()=>{
  const input={op:'clubPreflight',clubId:id},obligations=Object.fromEntries(P.obligationKeys.map(k=>[k,k==='approvedOwners'?1:0]));
- const pre={contract:'GASBOLA_PLATFORM_SUSPENSION_PREFLIGHT_V1',userId:user,clubId:id,status:'APPROVED',revision:3,obligations:{...obligations,commerceOpenOrders:1,commerceUnlinkedReceipts:0},hasDetectedObligations:true,publicShowcase:false,admissionMode:'CLOSED',inviteExists:false,transitionEnabled:false};
+ const pre={contract:'GASBOLA_PLATFORM_SUSPENSION_PREFLIGHT_V1',userId:user,clubId:id,status:'APPROVED',revision:3,obligations:{...obligations,commercePendingRequests:0,commerceOpenOrders:1,commerceUnlinkedReceipts:0},hasDetectedObligations:true,publicShowcase:false,admissionMode:'CLOSED',inviteExists:false,transitionEnabled:false};
  a.equal(P.response(input,pre,user),pre);
  a.throws(()=>P.response(input,{...pre,hasDetectedObligations:false},user),/INVALID_RESPONSE/);
  a.throws(()=>P.response(input,{...pre,obligations:{...obligations,commerceOpenOrders:1}},user),/INVALID_RESPONSE/);
