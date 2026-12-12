@@ -34,7 +34,12 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
  async function list(){return exclusive(async()=>{const r=await call('LIST');if(r?.contract!==contract||!Array.isArray(r.projects)||r.projects.length>8||new Set(r.projects.map(x=>x?.id)).size!==r.projects.length||r.projects.some(x=>!uuid(x?.id)||!rev(x.revision)||!titleValid(x.title)))throw Error('INVALID_PROJECT_LIST');return r.projects})}
  async function hydrate(id){const r=await get(id),mapping=new Map(),sources=new Map(),layers=[];for(const l of r.document.layers){if(l.type!=='image'){layers.push({...l});continue}const asset=l.src.slice(6);if(!sources.has(asset)){const src=await pngSource(await call('DOWNLOAD',{id,assetId:asset}));check();sources.set(asset,src);if(!mapping.has(src))mapping.set(src,asset)}layers.push({...l,src:sources.get(asset)})}const project=validate({...r.document,layers});const confirm=await get(id);if(!same(r,confirm))throw Error('STALE');return {row:r,mapping,view:{id,title:r.title,revision:r.revision,project,unusedAssets:r.assets.filter(a=>!r.document.layers.some(l=>l.src==='asset:'+a.id)).length}}}
  function bind(h){known=h.row;links=h.mapping;uncertain=null;return h.view}
- async function open(id){return exclusive(async()=>bind(await hydrate(id)))}
+ async function open(id,{prepare=null}={}){return exclusive(async()=>{
+  if(prepare!==null&&typeof prepare!=='function')throw Error('INVALID_PROJECT');
+  const h=await hydrate(id);
+  if(prepare){await prepare(h.view.project);check();if(!same(h.row,await get(id)))throw Error('STALE')}
+  return bind(h);
+ })}
  // A lost final SAVE response can be resolved without overwriting the local canvas.
  // Only an exact hydrated document and title match clears the uncertain marker.
  async function verifySaved(project,name){return exclusive(async()=>{
