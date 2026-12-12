@@ -678,6 +678,10 @@ function revenueMabarActions(d){if(!feature('openMabar')||!revenueMabarEligible(
  if(hidden)return (can('OWNER')?btn('Atur publikasi klub','editClub','',true):'')+(d.openGuest?btn('Kelola pendaftar','guestManage',d.id):'');
  return btn(d.openGuest?'Kelola pendaftar':'Buka slot tamu',d.openGuest?'guestManage':'guestConfig',d.id,true)+(d.openGuest?btn('Bagikan Open Mabar','businessShareMabar',d.id):'');
 }
+function canonicalCatalogDraftStatus(category,offer,writable){
+ if(!['MERCHANDISE','ACADEMY','VENUE'].includes(category))return null;
+ return {detail:offer?'Draf tersimpan · katalog transaksi belum tersedia':'Belum ada draf · katalog transaksi belum tersedia',next:writable?(offer?'Lengkapi detail program':'Siapkan penawaran'):'Lihat rencana'};
+}
 function businessWorkStatus(category,preview=false){
  if(preview||!cid)return {detail:'Buat klub terlebih dahulu',next:'Siapkan identitas'};
  if(privateSetupActive())return {detail:'Persiapan privat',next:'Siapkan rencana'};
@@ -685,6 +689,7 @@ function businessWorkStatus(category,preview=false){
  if(category==='MEMBERSHIP'){const dues=scoped('dues').filter(x=>!x.paid&&x.amount>0);return {detail:dues.length?dues.length+' tagihan belum lunas · '+money(dues.reduce((n,x)=>n+x.amount,0)):scoped('cycles').length?scoped('cycles').length+' periode iuran tercatat':'Belum ada periode iuran',next:dues.length?'Periksa tagihan':'Kelola iuran'}}
  if(category==='SPONSOR'){const draft=club().businessDraft?.offers?.find(o=>o.category==='SPONSOR');return {detail:draft?'Rencana paket: '+draft.title:'Belum ada paket sponsor',next:'Susun proposal'}}
  if(category==='CREATIVE')return {detail:'Poster dan buletin manual tersedia',next:'Buat materi klub'};
+ if(originalMode){const draft=canonicalCatalogDraftStatus(category,club()?.businessDraft?.offers?.find(o=>o.category===category),businessDraftWritable());if(draft)return draft;}
  const records=revenueCatalog()?.records,offers=records?.offers.filter(o=>o.category===category)||[],active=offers.filter(o=>o.status==='ACTIVE').length,draft=offers.filter(o=>o.status==='DRAFT').length;
  return {detail:records?active+' terbit · '+draft+' draf':'Katalog internal belum dibuka',next:active?'Kelola produk':draft?'Tinjau dan terbitkan':'Buat produk / layanan'}
 }
@@ -2016,18 +2021,22 @@ function sponsorProposal(){
  }catch(e){report(e)}};
 }
 const commercialFormFields={MEMBERSHIP:[['benefits','Manfaat program'],['period','Periode program'],['eligibility','Persyaratan'],['registration','Cara pengajuan']],MERCHANDISE:[['specs','Spesifikasi produk'],['stockRecorded','Jumlah fisik tercatat (bukan stok tersedia)'],['orderMethod','Cara menghubungi pengurus']],ACADEMY:[['audience','Peserta sasaran'],['objective','Tujuan program'],['schedule','Rencana jadwal'],['coach','Pelatih'],['registration','Cara pendaftaran']],VENUE:[['venue','Nama lapangan'],['facilities','Fasilitas'],['plannedSlots','Rencana slot (bukan ketersediaan)'],['bookingMethod','Cara meminta konfirmasi']],SPONSOR:[['period','Periode kerja sama'],['agreedDeliverables','Kewajiban yang dicatat'],['evidenceReferences','Referensi bukti internal (belum terverifikasi)'],['gaps','Kekurangan atau tindak lanjut']]};
+function commercialDetailsPayload(fields,p){
+ return Object.fromEntries(fields.map(([k])=>{const value=String(p[k]??'').trim();if(k!=='stockRecorded')return [k,value];if(!/^\d+$/.test(value)||!Number.isSafeInteger(Number(value))||Number(value)>999999)throw Error('INVALID_INPUT');return [k,Number(value)]}));
+}
 async function commercialDetailsPanel(category){
- if(!originalMode||!businessDraftWritable()||!Object.hasOwn(commercialFormFields,category))throw Error('FORBIDDEN');
+ if(!originalMode||state.demo===true||!businessDraftWritable()||!Object.hasOwn(commercialFormFields,category))throw Error('FORBIDDEN');
  const offer=currentBusinessDraft().offers.find(x=>x.category===category),scope=cid,before=JSON.stringify(currentBusinessDraft()),actor=state.profile.uid;
  if(!offer||club().businessDraftRevision<1)throw Error('STALE');
- const current=()=>!leaving&&cid===scope&&state.profile.uid===actor&&businessDraftWritable()&&JSON.stringify(currentBusinessDraft())===before;
+ const baseRevision=club().businessDraftRevision;
+ const current=()=>!leaving&&cid===scope&&state?.profile?.uid===actor&&businessDraftWritable()&&club()?.businessDraftRevision===baseRevision&&JSON.stringify(currentBusinessDraft())===before;
  configPanel('Detail '+businessGuides[category][0],empty('Memuat detail program…')+'<span id="gbCommercialLoading"></span>');const marker=$('gbCommercialLoading');
  let d;try{d=await window.GasbolaOriginalEntry.commercialDetails({op:'READ',clubId:scope})}catch(e){if(current()&&marker.isConnected)configPanel('Detail program',empty('Detail belum dapat dibaca. Segarkan workspace sebelum mencoba kembali.')+btn('Kembali','businessOffer',category));return}
  if(!current()||!marker.isConnected||!$('dialog').open)return;
  const rec=d.records[category],stale=rec&&rec.baseRevision!==d.baseRevision,fields=commercialFormFields[category];
  configForm('Detail '+businessGuides[category][0],row(offer.title,money(offer.price)+' · Harga rencana')+empty('Catatan privat pengurus. Tidak mengaktifkan penjualan, pembayaran, ketersediaan, atau pemenuhan sponsor.')+(stale?empty('Rencana dasar berubah. Tinjau dan konfirmasi ulang detail lama sebelum menyimpan.'):'')+fields.map(([k,label])=>field(label,k,rec?.details?.[k]??'',k==='stockRecorded'?'number':'text',k==='stockRecorded'?'min="0" max="999999" step="1"':'maxlength="'+(k==='period'?160:800)+'"')).join(''),async p=>{
   if(!current())throw Error('STALE');if(busy) return false;
-  const details=Object.fromEntries(fields.map(([k])=>[k,k==='stockRecorded'?Number(p[k]):String(p[k]??'').trim()]));
+  const details=commercialDetailsPayload(fields,p);
   busy=true;try{await window.GasbolaOriginalEntry.commercialDetails({op:'SAVE',clubId:scope,baseRevision:d.baseRevision,revision:d.revision,category,details});if(current())notice('Detail program tersimpan dan diverifikasi. Tetap berupa draf.');return true}catch(e){notice(e.message==='STALE'?'Data berubah. Tutup dan buka ulang detail program.':'Penyimpanan belum terkonfirmasi. Buka ulang detail untuk memeriksa hasil, jangan ulangi secara buta.');return false}finally{busy=false}
  });
 }
@@ -2036,9 +2045,9 @@ function businessOfferPanel(category){
  const o=d.offers.find(x=>x.category===category),owner=can('OWNER'),operational=['MEMBERSHIP','MABAR','SEASON','TOURNAMENT','ACADEMY'].includes(category),live=businessLiveOutput(category);
  const info=o?o.title+' · '+money(o.price)+' · Draf tersimpan':'Belum ada draf penawaran.';
  const catalogCategory=['MERCHANDISE','ACADEMY','VENUE'].includes(category),catalog=revenueCatalog(),catalogOffers=catalog?.records?.offers.filter(x=>x.category===category)||[];
- const work=catalogCategory&&catalog?.manage?'<section class="gb-business-output"><h3>Produk dan layanan nyata</h3>'+empty(businessWorkStatus(category).detail)+(owner?btn('Buat produk / layanan','revenueOfferCategory',category,true):'')+(catalogOffers.length?pageList(catalogOffers.map(x=>row(x.title,money(x.unitPrice)+' · '+(x.status==='ACTIVE'?'Terbit untuk anggota':x.status==='DRAFT'?'Draf':'Arsip'),owner&&x.status!=='ARCHIVED'?btn('Edit produk','revenueOfferEdit',x.id)+(x.status==='DRAFT'?btn('Terbitkan','revenuePublish',x.id,true):''):''))):'') +btn('Lihat pesanan & invoice','creatorRoute','business')+'</section>':catalogCategory?empty('Katalog internal belum dibuka untuk klub ini. Draf manual tetap tersedia.'):'';
+ const work=catalogCategory&&catalog?.manage?'<section class="gb-business-output"><h3>Produk dan layanan nyata</h3>'+empty(businessWorkStatus(category).detail)+(owner?btn('Buat produk / layanan','revenueOfferCategory',category,true):'')+(catalogOffers.length?pageList(catalogOffers.map(x=>row(x.title,money(x.unitPrice)+' · '+(x.status==='ACTIVE'?'Terbit untuk anggota':x.status==='DRAFT'?'Draf':'Arsip'),owner&&x.status!=='ARCHIVED'?btn('Edit produk','revenueOfferEdit',x.id)+(x.status==='DRAFT'?btn('Terbitkan','revenuePublish',x.id,true):''):''))):'') +btn('Lihat pesanan & invoice','creatorRoute','business')+'</section>':catalogCategory?empty(originalMode?'Katalog transaksi belum tersedia pada jalur ini. Gunakan rencana dan detail program privat; stok, kuota, pemesanan dan invoice belum dapat diproses.':'Katalog internal belum dibuka untuk klub ini. Draf manual tetap tersedia.'):'';
  const edit=owner&&businessDraftWritable()?btn(o?'Edit penawaran':'Siapkan penawaran','businessOfferEdit',category,true)+(o?trashButton('Hapus rencana','businessOfferRemove',category):''):'';
- const details=originalMode&&owner&&o&&businessDraftWritable()&&club().businessDraftRevision>0&&Object.hasOwn(commercialFormFields,category)?btn('Lengkapi detail program','commercialDetailsOpen',category,true):'';
+ const details=originalMode&&state.demo!==true&&owner&&o&&businessDraftWritable()&&club().businessDraftRevision>0&&Object.hasOwn(commercialFormFields,category)?btn('Lengkapi detail program','commercialDetailsOpen',category,true):'';
  const preview=owner&&o?btn('Pratinjau penawaran','businessOfferPreview',category)+btn('Unduh draf','businessExport',category,true):empty('Simpan penawaran terlebih dahulu untuk menghasilkan draf.');
  const second=operational?businessStep(2,output[2],category==='MABAR'?'Pilih agenda dan buka slot agar tampil pada daftar Open Mabar.':category==='MEMBERSHIP'?'Periode iuran menghasilkan tagihan melalui modul kas, bukan harga rencana.':'Gunakan modul operasional. Tidak ada hasil resmi sebelum kegiatan berlangsung.',live):businessStep(2,output[2],g[2],owner&&o?btn('Pratinjau penawaran','businessOfferPreview',category):'');
  const third=businessStep(3,output[3],operational?'Output mengikuti data aktual pada modul operasional. Draf teks tersedia terpisah.':'File dapat ditinjau dan dibagikan sendiri. Belum ada publikasi, kontrak atau pesanan otomatis.',preview);
@@ -2062,7 +2071,7 @@ function businessPaymentPlan(){if(!businessDraftWritable())throw Error('MIGRATIO
  const d=businessContext();if(!can('OWNER'))throw Error('FORBIDDEN');const scope=cid,before=JSON.stringify(d);
  configForm('Metode penerimaan klub',empty('Pilih rencana metode penerimaan. Tidak mendaftarkan merchant atau mengaktifkan pembayaran.')+settingsSelect('Metode penerimaan','payment',d.payment,[['UNDECIDED','Belum dipilih'],['DANA','DANA Bisnis'],['EXISTING_QRIS','QRIS usaha yang sudah dimiliki'],['TRANSFER','Transfer langsung']]),async(p,_,r)=>{businessWriteGuard(scope,before);return mutate('club.businessDraft',{draft:{payment:p.payment,offers:d.offers}},r)});
 }
-function revenueCatalog(){return (state.businessTransactions||[]).find(x=>x.clubId===cid)}
+function revenueCatalog(){return originalMode?undefined:(state.businessTransactions||[]).find(x=>x.clubId===cid)}
 function revenueOfferEditor(id='',category=''){
  const x=revenueCatalog();if(!x?.manage||!can('OWNER'))throw Error('FORBIDDEN');const o=x.records.offers.find(o=>o.id===id),scope=cid;if(id&&!o)throw Error('NOT_FOUND');
  configForm(o?'Edit produk':'Buat produk',settingsSelect('Kategori','category',o?.category||(['MERCHANDISE','ACADEMY','VENUE'].includes(category)?category:'MERCHANDISE'),[['MERCHANDISE','Merchandise'],['ACADEMY','Akademi'],['VENUE','Sewa lapangan']])+field('Nama produk / layanan','title',o?.title||'','text','minlength="2" maxlength="80"')+field('Harga per unit (Rp)','price',o?.unitPrice??0,'number','min="0" max="10000000" step="1"')+field('Kapasitas / jumlah unit','capacity',o?.capacity??1,'number','min="1" max="10000" step="1"')+empty('Produk baru disimpan sebagai draf. Publikasi hanya untuk anggota klub; pembayaran belum aktif.'),(p,_,r)=>{if(cid!==scope||!revenueCatalog()?.manage||!can('OWNER'))throw Error('FORBIDDEN');return mutate(o?'business.offer.edit':'business.offer.create',{...(o?{offerId:o.id}:{}),offer:{category:p.category,title:p.title,unitPrice:Number(p.price),capacity:Number(p.capacity)}},r)});
