@@ -152,4 +152,26 @@ DO $settlement_verify$ BEGIN
  OR (SELECT count(*) FROM gasbola_private.commerce_settlement_links WHERE club_id='39100000-0000-4000-8000-000000000001')<>1
  OR (SELECT sum(CASE WHEN direction='IN' THEN amount_idr ELSE -amount_idr END) FROM public.club_cash_entries WHERE club_id='39100000-0000-4000-8000-000000000001')<>0 THEN RAISE EXCEPTION 'SETTLEMENT_LEDGER_DUPLICATE'; END IF;
 END $settlement_verify$;
+-- Exercise actual membership and expense journal actions in the same rollback fixture.
+INSERT INTO public.club_players(id,club_id,membership_id,display_name,position) VALUES
+ ('59100000-0000-4000-8000-000000000001','39100000-0000-4000-8000-000000000001','49100000-0000-4000-8000-000000000002','Commerce member','FW');
+SET LOCAL ROLE authenticated;
+DO $cross_domain$
+DECLARE c uuid:='39100000-0000-4000-8000-000000000001'; cy uuid; d uuid; payment uuid; expense uuid; r jsonb; l jsonb;
+BEGIN
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'CREATE_CYCLE','{"start":"2027-01-01","end":"2027-01-31","fee":20000,"goalkeeperFree":false}');
+ cy:=(r->>'cycleId')::uuid;
+ SELECT id INTO STRICT d FROM public.club_dues WHERE club_id=c AND cycle_id=cy AND player_id='59100000-0000-4000-8000-000000000001';
+ l:=public.get_club_commerce(c,0,0)->'ledger';
+ IF l->>'open_dues_count' IS DISTINCT FROM '1' OR l->>'open_dues_value' IS DISTINCT FROM '20000' OR l->>'net_receipts' IS DISTINCT FROM '0' THEN RAISE EXCEPTION 'DUES_NOT_CASH'; END IF;
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'PAY_DUE',jsonb_build_object('due',d));payment:=(r->>'entryId')::uuid;
+ r:=zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'EXPENSE',jsonb_build_object('cycle',cy,'amount',5000,'title','Operating expense'));expense:=(r->>'entryId')::uuid;
+ l:=public.get_club_commerce(c,0,0)->'ledger';
+ IF l->>'membership_receipts' IS DISTINCT FROM '20000' OR l->>'open_dues_value' IS DISTINCT FROM '0' OR l->>'net_expense' IS DISTINCT FROM '5000' OR l->>'cash_balance' IS DISTINCT FROM '15000' OR l->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'CROSS_DOMAIN_LEDGER'; END IF;
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',expense,'reason','Expense correction'));
+ PERFORM zz_commerce_finance_test.call_ledger(c,gen_random_uuid(),'REVERSE',jsonb_build_object('entry',payment,'reason','Dues correction'));
+ l:=public.get_club_commerce(c,0,0)->'ledger';
+ IF l->>'membership_receipts' IS DISTINCT FROM '0' OR l->>'open_dues_count' IS DISTINCT FROM '1' OR l->>'open_dues_value' IS DISTINCT FROM '20000' OR l->>'net_expense' IS DISTINCT FROM '0' OR l->>'cash_balance' IS DISTINCT FROM '0' OR l->>'correction_count' IS DISTINCT FROM '3' OR l->>'reconciled' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'CROSS_DOMAIN_REVERSAL'; END IF;
+END $cross_domain$;
+RESET ROLE;
 ROLLBACK;
