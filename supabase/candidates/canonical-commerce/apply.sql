@@ -258,7 +258,23 @@ BEGIN
  FOR SHARE OF c,cm;
  IF NOT FOUND THEN RAISE EXCEPTION 'FORBIDDEN' USING ERRCODE='42501'; END IF;
  PERFORM pg_advisory_xact_lock_shared(hashtextextended('commerce:'||p_club::text,0));
- RETURN jsonb_build_object('contract','GASBOLA_BUSINESS_FINANCE_V1','clubId',p_club,'offset',p_offset,'paymentEnabled',false)||gasbola_private.commerce_finance_projection(p_club,p_offset);
+ -- Domain evidence is not a second cash journal. Never infer attribution
+ -- from a payment event, offer, participation, or free-text cash entry title.
+ RETURN jsonb_build_object('contract','GASBOLA_BUSINESS_FINANCE_V1','clubId',p_club,'offset',p_offset,'paymentEnabled',false,
+ 'attribution',jsonb_build_object(
+  'membership','JOURNAL_LINKED','commerce','JOURNAL_LINKED',
+  'openMabar','EXTERNAL_EVIDENCE_ONLY','sponsorship','NOT_JOURNAL_LINKED','competition','NOT_JOURNAL_LINKED',
+  'externalEvents',(SELECT jsonb_build_object(
+   'verified_count',count(*) FILTER(WHERE e.kind='MANUAL_VERIFIED'),
+   'verified_value',coalesce(sum(e.amount_idr) FILTER(WHERE e.kind='MANUAL_VERIFIED'),0),
+   'refund_count',count(*) FILTER(WHERE e.kind='REFUND_RECORDED'),
+   'refund_value',coalesce(sum(e.amount_idr) FILTER(WHERE e.kind='REFUND_RECORDED'),0),
+   'late_received_count',count(*) FILTER(WHERE e.kind='LATE_RECEIVED'),
+   'late_received_value',coalesce(sum(e.amount_idr) FILTER(WHERE e.kind='LATE_RECEIVED'),0),
+   'late_refund_count',count(*) FILTER(WHERE e.kind='LATE_REFUND_RECORDED'),
+   'late_refund_value',coalesce(sum(e.amount_idr) FILTER(WHERE e.kind='LATE_REFUND_RECORDED'),0))
+   FROM gasbola_private.paid_mabar_payment_events e WHERE e.club_id=p_club),
+  'includedInCash',false))||gasbola_private.commerce_finance_projection(p_club,p_offset);
 END $business_finance$;
 CREATE FUNCTION public.get_club_business_finance(p_club uuid,p_offset integer) RETURNS jsonb
 LANGUAGE sql SECURITY INVOKER SET search_path='' AS $business_finance_wrapper$
