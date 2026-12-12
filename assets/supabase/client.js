@@ -494,7 +494,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   for(const [category,x] of Object.entries(d.records)){if(!Object.hasOwn(commercialFields,category)||!commercialKeys(x,['baseRevision','offerTitle','offerPrice','details','provenance','recordedAt'])||!revision(x.baseRevision)||x.baseRevision<1||x.baseRevision>d.baseRevision||typeof x.offerTitle!=='string'||x.offerTitle.trim().length<2||x.offerTitle.length>80||!Number.isSafeInteger(x.offerPrice)||x.offerPrice<0||x.offerPrice>10000000||x.provenance!=='OWNER_RECORDED_DRAFT'||typeof x.recordedAt!=='string'||!Number.isFinite(Date.parse(x.recordedAt))||!commercialValid(category,x.details))throw Error('INVALID_COMMERCIAL_DETAILS')}
   return d;
  }
- function commerceProjection(d,club,manager,membership){
+ function commerceProjection(d,club,manager,membership,receiptOffset=0){
   const integer=(x,min,max)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
   const cat=x=>['MERCHANDISE','ACADEMY','VENUE'].includes(x);
   const stamp=x=>typeof x==='string'&&Number.isFinite(Date.parse(x));
@@ -524,13 +524,13 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    if(!ex||!['receipt_count','receipt_value','link_required_count','receipt_review_count','fulfilled_unpaid_count','fulfilled_unpaid_value','paid_unfulfilled_count'].every(k=>integer(ex[k],0,Number.MAX_SAFE_INTEGER))||
     ex.receipt_value!==l.unattributed_receipts||ex.link_required_count+ex.receipt_review_count>ex.receipt_count||
     ex.fulfilled_unpaid_value>d.summary.reduce((n,x)=>n+x.open_invoice_value,0)||
-    ex.more_receipts!==(ex.receipt_count>50)||!Array.isArray(ex.receipts)||ex.receipts.length!==Math.min(ex.receipt_count,50)||!unique(ex.receipts)||
+    ex.more_receipts!==(ex.receipt_count>receiptOffset+50)||!Array.isArray(ex.receipts)||ex.receipts.length!==Math.min(Math.max(0,ex.receipt_count-receiptOffset),50)||!unique(ex.receipts)||
     ex.receipts.some(e=>!e||!uuid(e.id)||typeof e.title!=='string'||!e.title.trim()||e.title.length>180||!integer(e.amount_idr,1,10000000)||!stamp(e.recorded_at)||
      !['UNATTRIBUTED','UNKNOWN_ORDER','CANCELLED_ORDER','FREE_ORDER','ALREADY_SETTLED','DUPLICATE_REFERENCE','RECEIPT_MISMATCH','LINK_REQUIRED'].includes(e.reason)||
      (['UNATTRIBUTED','UNKNOWN_ORDER'].includes(e.reason)?e.order_id!==null:!uuid(e.order_id))||
      (e.order_id!==null&&e.title!=='Commerce '+e.order_id))||
     ex.receipts.reduce((n,e)=>n+e.amount_idr,0)>ex.receipt_value||
-    (!ex.more_receipts&&(ex.receipts.reduce((n,e)=>n+e.amount_idr,0)!==ex.receipt_value||
+    (receiptOffset===0&&!ex.more_receipts&&(ex.receipts.reduce((n,e)=>n+e.amount_idr,0)!==ex.receipt_value||
       ex.receipts.filter(e=>e.reason==='LINK_REQUIRED').length!==ex.link_required_count||
       ex.receipts.filter(e=>!['LINK_REQUIRED','UNATTRIBUTED'].includes(e.reason)).length!==ex.receipt_review_count)))fail();
   }else if(d.summary!==null||d.ledger!==null||d.exceptions!==null)fail();
@@ -553,6 +553,14 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function commerce(input){
   const scope=originalScope,club=input?.clubId,member=scope?.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
   if(!identityOnly||config.originalReadOnly!==true||config.originalWriteCandidate!==true||config.originalCommerceCandidate!==true||!scope||scope.demo||!member||!uuid(member.membership_id))throw Error('FORBIDDEN');
+  if(input.op==='REPORT'&&commercialKeys(input,['op','clubId','offset'])&&revision(input.offset)&&input.offset<=1000000){
+   if(!['OWNER','TREASURER'].includes(member.role))throw Error('FORBIDDEN');
+   const report=await guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc('get_club_business_finance',{p_club:club,p_offset:input.offset})});
+   if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED');
+   if(!report||report.contract!=='GASBOLA_BUSINESS_FINANCE_V1'||report.clubId!==club||report.offset!==input.offset||report.paymentEnabled!==false)throw Error('INVALID_COMMERCE_RESPONSE');
+   commerceProjection({...report,contract:'GASBOLA_COMMERCE_V1',manage:true,offers:[],orders:[],moreOffers:false,moreOrders:false},club,true,member.membership_id,input.offset);
+   return report;
+  }
   const call=(name,args)=>guarded(user=>{if(originalScope!==scope||user.id!==scope.userId)throw Error('WORKSPACE_CHANGED');return client.rpc(name,args)});
   const markerKey='gb.commerce.pending.v1:'+scope.userId+':'+club;
   const verifyScope=()=>{if(originalScope!==scope||activeUser!==scope.userId)throw Error('WORKSPACE_CHANGED')};
