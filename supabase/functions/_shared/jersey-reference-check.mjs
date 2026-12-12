@@ -3,6 +3,7 @@
  * A manifest is an inspection receipt, NOT permission to send bytes to a provider.
  */
 import {jerseyManifest} from './jersey-skill.mjs';
+import {sanitizeJerseyPng} from './jersey-png.mjs';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co',MAX=524288;
 const roles=jerseyManifest.wrapper.referenceRoles.map(x=>x.role);
 const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===ks.length&&ks.every(k=>Object.hasOwn(x,k));
@@ -16,13 +17,8 @@ async function boundedPng(res){
  const reader=res.body.getReader(),chunks=[];let n=0;
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;need(n<=MAX);chunks.push(value)}}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
  const bytes=new Uint8Array(n);let off=0;for(const c of chunks){bytes.set(c,off);off+=c.byteLength}
- // Bounded PNG structural check, not full decoding or sanitization.
- need(n>=45&&[137,80,78,71,13,10,26,10].every((x,i)=>bytes[i]===x));
- const view=new DataView(bytes.buffer);need(view.getUint32(8)===13&&view.getUint32(12)===0x49484452);
- const width=view.getUint32(16),height=view.getUint32(20);
- need(width>0&&height>0&&width<=2048&&height<=2048&&width*height<=4194304);
- need(view.getUint32(n-12)===0&&view.getUint32(n-8)===0x49454e44);
- return {digest:await sha(bytes),bytes:n,mime:'image/png',width,height};
+ const clean=await sanitizeJerseyPng(bytes);
+ return {digest:await sha(bytes),bytes:n,mime:'image/png',width:clean.width,height:clean.height,sanitizedDigest:await sha(clean.bytes),sanitizedBytes:clean.bytes.length};
 }
 export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}){
  need(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true','AI_EXECUTION_DISABLED');
@@ -43,7 +39,7 @@ export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHea
   need(Array.isArray(x.assets)&&x.assets.length<=8&&new Set(x.assets.map(a=>a?.id)).size===x.assets.length&&x.document?.demo===false&&Array.isArray(x.document.layers)&&x.document.layers.length<=32);
   return x;
  };
- const check=(x,r)=>need(x.assets.some(a=>a?.id===r.assetId&&a.retired===false&&a.path===r.projectId+'/'+r.assetId+'.png')&&x.document.layers.some(l=>l?.type==='image'&&l.src==='asset:'+r.assetId),'JERSEY_REFERENCE_DENIED');
+ const check=(x,r)=>need(x.assets.some(a=>a?.id===r.assetId&&a.retired===false&&a.path===r.projectId+'/'+r.assetId+'.png')&&x.document.layers.some(l=>l?.type==='image'&&l.id==='jersey-'+r.role&&l.name==='JERSEY_REF:'+r.role&&l.src==='asset:'+r.assetId),'JERSEY_REFERENCE_DENIED');
  await admin();
  const before=new Map();for(const [projectId,revision] of projects)before.set(projectId,await get(projectId,revision));
  for(const r of refs)check(before.get(r.projectId),r);
@@ -53,6 +49,7 @@ export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHea
   const info=await boundedPng(res);
   result.push({role:r.role,projectId:r.projectId,revision:r.revision,assetId:r.assetId,...info});
  }
+ need(new Set(result.map(x=>x.sanitizedDigest)).size===result.length,'JERSEY_REFERENCE_DENIED');
  // Storage/CDN can cache authorized reads. The independent live RPC rechecks owner,
  // regular club status, suspension, project revision and retirement after byte reads.
  // It does not grant atomic admission for a later provider transfer.
@@ -60,5 +57,5 @@ export async function inspectJerseyReferences({body,user,rpc,env,fetcher,userHea
  for(const r of refs)check(after.get(r.projectId),r);
  await admin();
  const canonical=JSON.stringify({task:'identity.jersey',version:jerseyManifest.version,actor:user.id,clubId:body.clubId,references:result});
- return {contract:'GASBOLA_JERSEY_REFERENCE_CHECK_V1',clubId:body.clubId,task:'identity.jersey',version:jerseyManifest.version,references:result,manifestDigest:await sha(new TextEncoder().encode(canonical)),structuralCheckOnly:true,consentRecorded:false,providerTransferEnabled:false,executionEnabled:false,estimatedOnly:false,reviewRequired:true};
+ return {contract:'GASBOLA_JERSEY_REFERENCE_CHECK_V1',clubId:body.clubId,task:'identity.jersey',version:jerseyManifest.version,references:result,manifestDigest:await sha(new TextEncoder().encode(canonical)),structuralCheckOnly:false,consentRecorded:false,providerTransferEnabled:false,executionEnabled:false,estimatedOnly:false,reviewRequired:true};
 }

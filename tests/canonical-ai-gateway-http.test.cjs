@@ -154,7 +154,7 @@ test('context readiness is admin-only and discloses read-only adapter capability
 test('Jersey reference inspection reuses caller-owned private assets and rechecks live authorization, never dispatches AI',async()=>{
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
  const clubId='19800000-0000-4000-8000-000000000002',projectId='19800000-0000-4000-8000-000000000003',assetId='19800000-0000-4000-8000-000000000004',secondId='19800000-0000-4000-8000-000000000005';
- const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/lQAAAABJRU5ErkJggg==','base64');
+ const {makePng}=require('./jersey-png-fixture.cjs');
  const crest={role:'CLUB_CREST',projectId,revision:3,assetId,consent:true},sponsor={...crest,role:'SPONSOR_LOGO',assetId:secondId};
  const body={op:'jerseyReferenceCheck',clubId,references:[sponsor,crest]};
  let on=false,reads=0,gets=0,admins=0,stale=false,revoked=false,retired=false,invalid=false,changed=false;
@@ -166,17 +166,17 @@ test('Jersey reference inspection reuses caller-owned private assets and recheck
   if(url===project+'/rest/v1/rpc/creative_project_command'){
    gets++;const p=JSON.parse(opt.body);a.deepEqual(p,{p_club:clubId,p_project:projectId,p_op:'GET',p_revision:null,p_title:null,p_doc:null,p_asset:null});
    if(revoked&&reads)return response({message:'FORBIDDEN'},403);
-   return response({contract:'GASBOLA_CREATIVE_PROJECT_V1',id:projectId,clubId,revision:stale&&reads?4:3,publicationEnabled:false,assets:[assetId,secondId].map(id=>({id,retired,path:projectId+'/'+id+'.png'})),document:{demo:false,layers:[assetId,secondId].map(id=>({type:'image',src:'asset:'+id}))}});
+   return response({contract:'GASBOLA_CREATIVE_PROJECT_V1',id:projectId,clubId,revision:stale&&reads?4:3,publicationEnabled:false,assets:[assetId,secondId].map(id=>({id,retired,path:projectId+'/'+id+'.png'})),document:{demo:false,layers:[assetId,secondId].map((id,i)=>({type:'image',id:'jersey-'+['CLUB_CREST','SPONSOR_LOGO'][i],name:'JERSEY_REF:'+['CLUB_CREST','SPONSOR_LOGO'][i],src:'asset:'+id}))}});
   }
   a.ok([assetId,secondId].some(id=>url===project+'/storage/v1/object/authenticated/gasbola-creative/'+projectId+'/'+id+'.png'));a.equal(opt.method,'GET');a.equal(opt.redirect,'error');reads++;
-  const b=invalid?Buffer.alloc(50):Buffer.from(png);if(changed)b[35]^=1;return new Response(b,{headers:{'content-type':'image/png'}});
+  const b=invalid?Buffer.alloc(50):makePng(url.includes(secondId)?77:changed?55:33);return new Response(b,{headers:{'content-type':'image/png'}});
  };
  const h=handler(e,mock),run=async b=>{const res=await h(req(b));return {status:res.status,data:await res.json()}};
  a.equal((await run(body)).data.error,'AI_EXECUTION_DISABLED');a.equal(reads,0);a.equal(gets,0);on=true;
  for(const references of [[sponsor],[crest,{...sponsor,assetId}],[crest,{...sponsor,consent:false}],[{...crest,url:'https://evil.test'}],[crest,{...sponsor,revision:4}]]){
   a.ok((await run({...body,references})).status>=400);a.equal(reads,0);
  }
- const first=await run(body);a.equal(first.status,200);a.equal(first.data.references[0].role,'CLUB_CREST');a.equal(first.data.references[1].role,'SPONSOR_LOGO');a.equal(first.data.executionEnabled,false);a.equal(first.data.providerTransferEnabled,false);a.equal(first.data.consentRecorded,false);a.match(first.data.manifestDigest,/^[a-f0-9]{64}$/);a.equal(reads,2);a.equal(gets,2);a.equal(admins,2);a.doesNotMatch(JSON.stringify(first.data),/https:|Bearer|iVBOR/);
+ const first=await run(body);a.equal(first.status,200);a.equal(first.data.references[0].role,'CLUB_CREST');a.equal(first.data.references[1].role,'SPONSOR_LOGO');a.equal(first.data.executionEnabled,false);a.equal(first.data.providerTransferEnabled,false);a.equal(first.data.consentRecorded,false);a.equal(first.data.structuralCheckOnly,false);a.match(first.data.references[0].sanitizedDigest,/^[a-f0-9]{64}$/);a.match(first.data.manifestDigest,/^[a-f0-9]{64}$/);a.equal(reads,2);a.equal(gets,2);a.equal(admins,2);a.doesNotMatch(JSON.stringify(first.data),/https:|Bearer|iVBOR/);
  const ordered=await run({...body,references:[crest,sponsor]});a.equal(first.data.manifestDigest,ordered.data.manifestDigest);
  changed=true;const altered=await run(body);a.notEqual(first.data.manifestDigest,altered.data.manifestDigest);changed=false;
  reads=0;stale=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_STALE');a.equal(reads,2);stale=false;
