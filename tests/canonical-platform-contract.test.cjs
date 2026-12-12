@@ -57,3 +57,20 @@ test('suspended history is read-only and rejects other actors, invalid pages and
  a.throws(()=>P.historyResponse(input,{...history,rows:[{...history.rows[0],home_label:''}]},user),/INVALID_RESPONSE/);
  for(const bad of [{offset:-1},{op:'write'},{clubId:'bad'},{section:'private'}])a.throws(()=>P.historyRequest({...input,...bad}),/INVALID_INPUT/);
 });
+
+test('Commerce preflight extension accepts complete counts but never partial or inconsistent obligations',()=>{
+ const input={op:'clubPreflight',clubId:id},obligations=Object.fromEntries(P.obligationKeys.map(k=>[k,k==='approvedOwners'?1:0]));
+ const pre={contract:'GASBOLA_PLATFORM_SUSPENSION_PREFLIGHT_V1',userId:user,clubId:id,status:'APPROVED',revision:3,obligations:{...obligations,commerceOpenOrders:1,commerceUnlinkedReceipts:0},hasDetectedObligations:true,publicShowcase:false,admissionMode:'CLOSED',inviteExists:false,transitionEnabled:false};
+ a.equal(P.response(input,pre,user),pre);
+ a.throws(()=>P.response(input,{...pre,hasDetectedObligations:false},user),/INVALID_RESPONSE/);
+ a.throws(()=>P.response(input,{...pre,obligations:{...obligations,commerceOpenOrders:1}},user),/INVALID_RESPONSE/);
+ a.throws(()=>P.response(input,{...pre,obligations:{...pre.obligations,commerceOpenOrders:-1}},user),/INVALID_RESPONSE/);
+});
+test('suspended commerce order history validates amounts and excludes private identities',()=>{
+ const input={op:'history',clubId:id,section:'commerce',offset:0};
+ const row={id:request,offer_title:'Jersey',category:'MERCHANDISE',quantity:2,unit_price:5000,amount:10000,status:'CANCELLED',created_at:'2026-12-12T00:00:00Z',cancelled_at:'2026-12-12T01:00:00Z',fulfilled_at:null,settlement_state:'NONE'};
+ const d={contract:'GASBOLA_SUSPENDED_CLUB_HISTORY_V1',userId:user,clubId:id,name:'Klub',status:'SUSPENDED',revision:1,role:'OWNER',financeScope:'CLUB',section:'commerce',readOnly:true,total:1,limit:20,offset:0,rows:[row]};
+ a.deepEqual(P.historyRequest(input),{name:'get_suspended_club_history',args:{p_club:id,p_section:'commerce',p_limit:20,p_offset:0}});
+ a.equal(P.historyResponse(input,d,user),d);
+ for(const patch of [{amount:1},{buyer_membership_id:id},{entry_id:id},{cancelled_at:null},{quantity:0},{settlement_state:'UNKNOWN'}])a.throws(()=>P.historyResponse(input,{...d,rows:[{...row,...patch}]},user),/INVALID_RESPONSE/);
+});
