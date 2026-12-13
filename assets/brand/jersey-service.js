@@ -52,13 +52,13 @@ function createJournal({actor,clubId,storage,withLock,invoke,current,recovery}){
  });
  return Object.freeze({read,recover,start});
 }
-function mount({root:host,actor,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset}){
+function mount({root:host,actor,assetTarget=null,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset}){
  need(uuid(clubId)&&host&&typeof current==='function');host.replaceChildren();host.classList.add('gb-jersey-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  el('h3','Desain jersey · '+clubName);el('p','Satu desain dengan tampilan depan dan belakang. Hasil akhirnya ditujukan untuk kartu katalog 4:5 tanpa editor manual.');
  if(!compatible(catalog)){el('p','Kontrak jersey tidak cocok. Tidak ada produksi atau biaya.');return}
  const history=el('section'),activeHistory=()=>current()&&host.isConnected;let recoveryBusy=false,preparationBusy=()=>false;
- if(root.GBMediaResultRecovery&&root.GBAIProduction)root.GBMediaResultRecovery.mount({root:history,task:'identity.jersey',clubId,capability:'IMAGE',current:activeHistory,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,canWork:()=>!preparationBusy(),setWorking:v=>{recoveryBusy=v}});
+ if(root.GBMediaResultRecovery&&root.GBAIProduction)root.GBMediaResultRecovery.mount({root:history,task:'identity.jersey',clubId,capability:'IMAGE',current:activeHistory,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,assetTarget,canWork:()=>!preparationBusy(),setWorking:v=>{recoveryBusy=v}});
  if(catalog.jerseyReferenceCheckReady!==true||!library){el('p','Persiapan referensi belum tersedia untuk akun ini. Tidak ada produksi atau biaya.');return}
  const form=el('form');form.onsubmit=e=>e.preventDefault();const local={},controls={},notes={},brief={};let busy=false,dirty=true,bound=false,blocked=false,receipt=null;
  const active=()=>current()&&host.isConnected;preparationBusy=()=>busy;let journal=null;

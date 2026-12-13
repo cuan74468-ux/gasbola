@@ -113,6 +113,27 @@ function creativeRebuildContent(personal=false){
  const recovery=archive?btn(scope?'Arsip karya klub':'Arsip karya pribadi','creativeArchive',scope?'club':'personal'):empty('Arsip hanya tersedia bagi pemilik karya yang memiliki akses.');
  return '<section class="gb-creative-reset" data-creative-reset="true"><header><small>GASBOLA CREATIVE SERVICES</small><h2>'+E(title)+'</h2><p>Layanan kreatif sedang dibangun ulang menjadi hasil profesional yang siap digunakan. Produksi AI baru belum dibuka.</p></header><div class="gb-creative-reset-phases">'+group('BUILD','Identitas','Logo, jersey, branding, profil dan foto profesional.')+group('MANAGE','Publikasi olahraga','Poster pertandingan, hasil, susunan pemain, statistik dan laporan.')+group('GROW','Promosi & bisnis','Open Mabar, rekrutmen, sponsor, merchandise dan kampanye.')+'</div><section class="gb-creative-reset-recovery"><h3>Arsip karya</h3><p>Karya lama tidak dihapus. Buka atau unduh salinan proyek yang sudah tersimpan tanpa mengubah data.</p><div class="actions">'+recovery+(!personal&&scope&&personalCreativeAllowed()&&!state.demo?btn('Arsip karya pribadi','creativeArchive','personal'):'')+'</div></section></section>'+(!personal&&scope?card('Fasilitas klub yang tetap tersedia',empty('Publikasi manual dan pengelolaan aset klub tetap berjalan.')+(!privateSetupActive()&&club()?.status==='APPROVED'&&clubCreativeAllowed()?btn('Buat pengumuman','manualAnnouncement'):'')+btn('Profil & aset klub','gotoClubProfile')+btn('Papan taktik','tacticalBoard')):card('Fasilitas pribadi',btn('Profil saya','gotoProfile')+btn('Papan taktik','tacticalBoard')));
 }
+// Explicit application of verified media; reuse canonical identity revision and jersey storage ACL.
+function creativeAssetTarget(task,scope,current){
+ const bridge=window.GasbolaOriginalEntry;
+ const allowed=()=>current()&&originalMode&&!state.demo&&cid===scope&&club()?.status==='APPROVED'&&mine()?.status==='APPROVED'&&can('OWNER')&&dashboardWritable();
+ if(task==='identity.logo'&&feature('canonicalMediaWrite')&&bridge?.mediaWrite){
+  const writable=()=>allowed()&&feature('canonicalMediaWrite');
+  return {kind:'logo',current:writable,prepare:async file=>{
+   if(!writable())throw Error('FORBIDDEN');const src=await GBPlayerPoster.prepare(file,8*1024*1024,'#fff'),img=await GBPlayerPoster.decode(src);
+   if(!writable())throw Error('WORKSPACE_CHANGED');return GBPlayerPoster.square(img,{x:0,y:0,zoom:100,rotation:0,flip:false,brightness:100},false);
+  },read:async()=>{if(!writable())throw Error('FORBIDDEN');const v=await api('media.get',{kind:'CLUB',subject:scope});if(!writable())throw Error('WORKSPACE_CHANGED');return v;},save:async(revision,jpeg)=>{
+   if(!writable())throw Error('FORBIDDEN');const v=await bridge.mediaWrite({kind:'CLUB',subject:scope,revision,jpeg});if(!writable())throw Error('WORKSPACE_CHANGED');return v;
+  },refresh:jpeg=>{if(!writable())return;mediaCache.set(mediaKey('CLUB',scope),jpeg);render()}};
+ }
+ if(task==='identity.jersey'&&feature('jerseyAssets')&&bridge?.jersey){
+  const writable=()=>allowed()&&feature('jerseyAssets');
+  return {kind:'jersey',current:writable,read:async slot=>{if(!writable())throw Error('FORBIDDEN');const v=await bridge.jersey(scope,slot,'read');if(!writable())throw Error('WORKSPACE_CHANGED');return v;},create:async(slot,file)=>{
+   if(!writable())throw Error('FORBIDDEN');const v=await bridge.jersey(scope,slot,'create',file);if(!writable())throw Error('WORKSPACE_CHANGED');return v;
+  },refresh:()=>{if(writable())render()}};
+ }
+ return null;
+}
 function jerseyServiceAllowed(){return !!(originalMode&&cid&&state?.profile?.uid&&state.originalWriteCandidate===true&&!state.demo&&!leaving&&club()?.status==='APPROVED'&&mine()?.status==='APPROVED'&&can('OWNER')&&clubCreativeAllowed()&&aiControlAllowed()&&creativeCloudAvailable(cid)&&window.GBJerseyService&&window.GasbolaOriginalEntry?.aiProduction)}
 async function jerseyServiceOpen(){
  if(!jerseyServiceAllowed())throw Error('FORBIDDEN');
@@ -122,7 +143,7 @@ async function jerseyServiceOpen(){
  const current=()=>root.isConnected&&$('dialog').open&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&jerseyServiceAllowed();
  const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
  try{const catalog=await invoke({op:'catalog'});if(!current())return;const library=creativeProjectLibrary(aiDesignContext(),current,scope);
- window.GBJerseyService.mount({root,actor:uid,clubId:scope,clubName:c.name,sport:c.sport,colors:c.jerseyPrimary||'',catalog,library,current,invoke,validate:GBCreativeStudio.validate,imageAsset:f=>GBCreativeStudio.imageAsset(f,{cloud:true})});
+ window.GBJerseyService.mount({root,actor:uid,assetTarget:creativeAssetTarget('identity.jersey',scope,current),clubId:scope,clubName:c.name,sport:c.sport,colors:c.jerseyPrimary||'',catalog,library,current,invoke,validate:GBCreativeStudio.validate,imageAsset:f=>GBCreativeStudio.imageAsset(f,{cloud:true})});
  }catch{if(current())root.textContent='Persiapan jersey belum tersedia untuk akun ini.'}
 }
 // Fixed outputs using the existing workspace projection. No AI or mutations.
@@ -163,7 +184,7 @@ async function guidedServiceOpen(id){
  configPanel(definition.title,'<section id="gbGuidedService"><p role="status">Memeriksa kontrak layanan…</p></section>');
  const root=$('gbGuidedService'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&guidedServiceIds(personal).includes(id);
  const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
- try{const catalog=await invoke({op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke,actor:uid});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
+ try{const catalog=await invoke({op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke,actor:uid,assetTarget:id==='club-logo'?creativeAssetTarget('identity.logo',scope,current):null});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
 }
 // Read-only document/cover outputs, no paid gateway call or commercial mutation.
 function playerPhotoPreparationAllowed(){

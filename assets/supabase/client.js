@@ -352,7 +352,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  }
  async function originalClubAsset(kind,club,slot,operation,blob=null){
   const scope=originalScope;
-  if(!identityOnly||config.originalReadOnly!==true||(kind==='cover'?config.originalClubCoverCandidate!==true:kind!=='jersey'||config.originalJerseyAssets!==true)||!scope||scope.demo||!(kind==='cover'?slot==='profile':['primary','secondary'].includes(slot))||!['read','save','remove'].includes(operation)||typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(club))throw Error('FORBIDDEN');
+  if(!identityOnly||config.originalReadOnly!==true||(kind==='cover'?config.originalClubCoverCandidate!==true:kind!=='jersey'||config.originalJerseyAssets!==true)||!scope||scope.demo||!(kind==='cover'?slot==='profile':['primary','secondary'].includes(slot))||!['read','save','remove','create'].includes(operation)||operation==='create'&&kind!=='jersey'||typeof club!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(club))throw Error('FORBIDDEN');
   const membership=scope.rows.clubs.find(c=>c.id===club&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED');
   if(!membership||(operation!=='read'&&(membership.role!=='OWNER'||kind==='cover'&&config.originalWriteCandidate!==true)))throw Error('FORBIDDEN');
   const folder=kind+'/'+club,name=slot+'.webp',key=folder+'/'+name;
@@ -373,7 +373,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    return data;
   }
   if(operation==='read')return read();
-  if(operation==='save'){if(!valid(blob))throw Error('INVALID_MEDIA');await run(b=>b.upload(key,blob,{upsert:true,contentType:'image/webp',cacheControl:'0'}));check();const saved=await read(true);if(!saved||saved.size!==blob.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');const x=new Uint8Array(await blob.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());if(x.some((v,i)=>v!==y[i]))throw Error('MEDIA_SAVE_NOT_VERIFIED');check();return saved}
+  if(operation==='save'||operation==='create'){if(!valid(blob))throw Error('INVALID_MEDIA');await run(b=>b.upload(key,blob,{upsert:operation==='save',contentType:'image/webp',cacheControl:'0'}));check();const saved=await read(true);if(!saved||saved.size!==blob.size)throw Error('MEDIA_SAVE_NOT_VERIFIED');const x=new Uint8Array(await blob.arrayBuffer()),y=new Uint8Array(await saved.arrayBuffer());if(x.some((v,i)=>v!==y[i]))throw Error('MEDIA_SAVE_NOT_VERIFIED');check();return saved}
   await run(b=>b.remove([key]));check();if(await read())throw Error('MEDIA_DELETE_NOT_VERIFIED');return null;
  }
  async function originalJersey(club,slot,operation,blob=null){return originalClubAsset('jersey',club,slot,operation,blob)}

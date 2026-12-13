@@ -87,7 +87,7 @@ function createMediaJournal({id,clubId,actor,storage,withLock,invoke,current,ran
  });
  return Object.freeze({read,recover,start});
 }
-function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor}){
+function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor,assetTarget=null}){
  const d=get(id);need(d&&host&&typeof current==='function'&&(d.scope==='SELF'?clubId===null:uuid(clubId)));host.replaceChildren();host.classList.add('gb-guided-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  el('h3',d.title);el('p',d.outcome);const textRunReady=d.capability==='TEXT'&&catalog.guidedTextRunReady===true,mediaRunReady=d.capability!=='TEXT'&&catalog.guidedMediaRunReady===true&&catalog.mediaPilotTasks?.includes(d.task);el('p',textRunReady||mediaRunReady?'Produksi memerlukan estimasi dan konfirmasi kredit terpisah. Hasil tetap privat untuk ditinjau.':'Persiapan pilot. Produksi baru belum dibuka melalui layanan ini. Tidak ada publikasi otomatis.');
@@ -123,7 +123,7 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor}){
     }}
    }catch{if(active())el('p','Riwayat belum tersedia.',list)}finally{busy=false;if(active())load.disabled=false}
   };
- }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:el('section',undefined,history),task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
+ }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:el('section',undefined,history),task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,assetTarget,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
 }
 const api=Object.freeze({definitions,get,allowed,compatible,normalize,brief,validQuote,validHistory,recovered,createTextJournal,createMediaJournal,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

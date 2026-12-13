@@ -28,7 +28,7 @@ async function cancelReserved({modality,requestId,read,invoke,current,confirm}){
  need(current()&&exact(result,['requestId','modality','state','cancelled','actualBillingVerified'])&&result.requestId===requestId&&result.modality===modality&&result.actualBillingVerified===false&&typeof result.cancelled==='boolean'&&result.cancelled===(result.state==='CANCELLED'));
  const fresh=await read(requestId);need(current()&&(!result.cancelled||fresh[key]==='CANCELLED'));return fresh;
 }
-function mount({root:host,task,clubId,capability,current,invoke,verify,split,canWork=()=>true,setWorking=()=>{}}){
+function mount({root:host,task,clubId,capability,current,invoke,verify,split,assetTarget=null,canWork=()=>true,setWorking=()=>{}}){
  need(host&&scope(task,clubId,capability)&&typeof verify==='function'&&typeof current==='function'&&typeof invoke==='function');
  host.replaceChildren();host.classList.add('gb-media-recovery');const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  el('h4','Riwayat hasil AI privat');el('p','Buka pekerjaan yang sudah tercatat. Pemeriksaan dan impor tidak mengirim ulang permintaan generasi. Biaya historis yang belum pasti tetap belum pasti.');
@@ -73,6 +73,7 @@ function mount({root:host,task,clubId,capability,current,invoke,verify,split,can
     const fresh=await status(requestId);if(!active()||seq!==revision||!check.checked||!panel.isConnected)return;need(nextActions(fresh).includes('mediaDownload'));
     const a=document.createElement('a');a.href=url;a.download=asset.name||'gasbola-result';document.body.append(a);try{a.click()}finally{a.remove()}
    });save.disabled=true;check.addEventListener('change',()=>{save.disabled=!check.checked})}
+   if(assetTarget&&root.GBCreativeAssetApply&&['identity.logo','identity.jersey'].includes(task)){const dest=el('section',undefined,panel);root.GBCreativeAssetApply.mount({root:dest,target:assetTarget,file:task==='identity.jersey'?assets[1][1]:file,current:()=>active()&&seq===revision&&panel.isConnected&&check.checked,canWork:guard,run,verifySource:async()=>{const fresh=await status(requestId);need(nextActions(fresh).includes('mediaDownload'));}})}
    msg.textContent='Berkas diperiksa melalui gateway dan pemeriksa aset existing. Hasil belum diterapkan atau dipublikasikan.';
   });
  };
