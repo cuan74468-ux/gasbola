@@ -74,6 +74,13 @@ run_sql < "$admission/apply.sql"
 run_sql < "$admission/test.sql"
 run_sql < "$admission/rollback.sql"
 echo 'Canonical AI open-job fence apply/test/rollback/reapply passed'
+# Read-only customer entitlement candidate; no hosted deployment or execution.
+entitlement=supabase/candidates/canonical-ai-user-entitlement
+run_sql < "$entitlement/apply.sql"
+run_sql < "$entitlement/test.sql"
+run_sql < "$entitlement/rollback.sql"
+run_sql -At -c "SELECT to_regclass('gasbola_private.ai_user_entitlement') IS NULL AND to_regprocedure('public.get_my_ai_service_entitlement(text,uuid)') IS NULL" | grep -qx t
+echo 'Canonical AI user entitlement read-only apply/test/rollback passed'
 preset=supabase/candidates/canonical-ai-default-setup
 cmp "$preset/apply.sql" supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql
 cmp "$preset/rollback.sql" supabase/rollback/20261208123936_gasbola_canonical_ai_default_setup_rollback.sql
