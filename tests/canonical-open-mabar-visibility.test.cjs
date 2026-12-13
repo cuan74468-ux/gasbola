@@ -32,3 +32,12 @@ test('Open Mabar roster recap counts recorded states without financial inference
  a.equal(summary,'Menunggu persetujuan: 1 · Disetujui: 2 · Ditolak: 1 · Ditarik: 1 · Dibatalkan: 1');
  a.match(source,/Status pendaftaran bukan bukti pembayaran atau penerimaan kas/);
 });
+
+const revenue=cut('function revenueMabarEligible','function businessWorkStatus');
+test('Revenue uses real guest dispatcher, respects publication and agenda lifecycle',()=>{
+ const run=(opts={})=>{const d={id:'agenda',clubId:'club',date:'2027-01-01',status:'OPEN',openGuest:true,...opts.day};return vm.runInNewContext(revenue+'\nrevenueMabarActions(d)',{d,cid:'club',originalMode:true,club:()=>({publicShowcase:opts.publicShowcase!==false}),feature:()=>opts.available!==false,can:(...roles)=>roles.includes(opts.role||'OWNER'),dashboardWritable:()=>opts.writable!==false,privateSetupActive:()=>opts.privateSetup===true,scoped:()=>opts.comps||[],today:()=> '2026-12-07',btn:(label,action)=>'['+action+']'})};
+ a.equal(run(),'[guestManage][businessShareMabar]');a.equal(run({day:{openGuest:false}}),'[guestConfig]');a.equal(run({publicShowcase:false}),'[editClub][guestManage]');a.equal(run({publicShowcase:false,role:'MATCH_ADMIN'}),'[guestManage]');a.equal(run({publicShowcase:false,day:{openGuest:false},role:'MATCH_ADMIN'}),'');
+ for(const opts of [{day:{clubId:'other'}},{day:{status:'CLOSED'}},{day:{archivedAt:'2026-12-01'}},{day:{date:'2026-12-01'}},{day:{externalResult:{}}},{comps:[{dayId:'agenda'}]},{role:'MEMBER'},{writable:false},{available:false},{privateSetup:true}])a.equal(run(opts),'',JSON.stringify(opts));
+ a.match(source,/case 'guestManage':guestAdmin\(id\)/);a.doesNotMatch(source,/btn\([^\n]*['"]guestAdmin['"]/);
+});
+
