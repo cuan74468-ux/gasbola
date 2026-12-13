@@ -79,7 +79,7 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke}){
     }}
    }catch{if(active())el('p','Riwayat belum tersedia.',list)}finally{busy=false;if(active())load.disabled=false}
   };
- }else el('p','Pemulihan dan peninjauan hasil media spesifik belum tersedia.',history);
+ }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:history,task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
 }
 const api=Object.freeze({definitions,get,allowed,compatible,normalize,brief,validQuote,validHistory,recovered,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
