@@ -150,11 +150,16 @@ function localPlayerPhotoOpen(){
  const root=$('gbLocalPhoto'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&localPlayerPhotoAllowed();
  window.GBPlayerPhotoPreparation.mount({root,current,prepare:file=>GBPlayerPoster.prepare(file,5*1024*1024,'#fff')});
 }
+// Shared output catalogue; availability changes controls, never the page structure.
 function localCreativeOutputs(personal=false){
  const names={'player-card':'Kartu pemain','matchday':'Poster Matchday','match-result':'Poster hasil pertandingan','lineup':'Starting Lineup','motm':'Man of the Match','standings':'Klasemen & statistik'};
- const ids=sportingServiceIds(personal),photo=personal&&localPlayerPhotoAllowed();
- if(!ids.length&&!photo)return '';
- return '<section class="gb-creative-quick gb-local-outputs"><h2>'+ (personal?'Karya pemain siap pakai':'Materi pertandingan siap pakai')+'</h2><p>Pilih data olahraga yang sudah tercatat, tinjau hasil dan unduh. Tanpa kredit AI atau publikasi otomatis.</p><div class="gb-creative-quick-grid">'+ids.map(id=>btn(names[id],'sportingServiceOpen',id)).join('')+(photo?btn('Siapkan foto pribadi','localPlayerPhotoOpen'):'')+'</div></section>';
+ const clubIds=['matchday','match-result','lineup','motm','standings'],personalIds=['player-card'];
+ const enabled=new Set([...sportingServiceIds(false),...sportingServiceIds(true)]),photo=localPlayerPhotoAllowed();
+ const control=(id)=>enabled.has(id)?btn(names[id],'sportingServiceOpen',id):'<button type="button" disabled title="Belum tersedia untuk akun ini">'+E(names[id])+'</button>';
+ const photoControl=photo?btn('Siapkan foto pribadi','localPlayerPhotoOpen'):'<button type="button" disabled title="Belum tersedia untuk akun ini">Siapkan foto pribadi</button>';
+ const group=(title,contents)=>'<div class="gb-local-output-group"><h3>'+E(title)+'</h3><div class="gb-creative-quick-grid">'+contents+'</div></div>';
+ const personalGroup=group('Materi pribadi',personalIds.map(control).join('')+photoControl);
+ return '<section class="gb-creative-quick gb-local-outputs"><h2>Materi siap pakai</h2><p>Pilih data olahraga yang sudah tercatat, tinjau hasil dan unduh. Tanpa kredit AI atau publikasi otomatis.</p>'+(personal?'':group('Materi pertandingan',clubIds.map(control).join('')))+personalGroup+(!enabled.size&&!photo?'<p>Produksi materi belum tersedia untuk akun ini.</p>':'')+'</section>';
 }
 
 function creatorCreative(){
@@ -170,7 +175,7 @@ function creatorCreative(){
  const tactics=block('tactics','04','Susun taktik','Atur susunan pemain dan strategi.',btn('Papan taktik','tacticalBoard','',true)+btn('Buka kompetisi','creatorRoute','league'));
  const assets=block('asset','05','Identitas visual klub',clubCoverAvailable()?'Buat konsep banner dan jersey, lalu kelola aset privat melalui profil klub.':'Buat konsep banner dan jersey, lalu unduh desain. Aset jersey dapat diunggah melalui profil klub. Penyimpanan banner pada profil belum tersedia.',btn('Desain banner klub','creativeDesignStudio','cover')+btn('Konsep jersey','creativeDesignStudio','jersey')+btn('Aset jersey klub','viewClubJerseys')+(owner&&feature('media')?btn('Unggah logo klub','clubLogo'):'')+(owner&&feature('dynamicCms')?btn(priv?'Kelola draft & aset':'Kelola konten klub','clubCms'):'')+(aiPrepAvailable('library')?btn('Buka aset & dokumen','privateLibrary','',true):'<p>Gunakan aset lokal di Creative Studio.</p>'));
  const ai=block('ai','06','Bantuan AI',aiControlAllowed()?'Jelaskan kebutuhan Anda, tinjau hasil, lalu konfirmasi biaya.':'AI belum tersedia. Anda tetap bisa membuat desain sendiri.',aiProductionLink()+(studioAvailable()&&!originalMode?btn('Tulis pengumuman dengan AI','studioText','',true):'')+integrationTile('ai-club')+integrationTile('ai-bulletin')+integrationTile('ai-poster')+(aiPrepAvailable('visual')?btn('Buka studio gambar & video','visualBrief','',true):''));
- const quick='<section class="gb-creative-quick"><h2>Buat desain apa?</h2><div class="gb-creative-quick-grid">'+[['matchday','Poster pertandingan'],['lineup','Susunan pemain'],['motm','Pemain terbaik'],['sponsor','Sponsor']].map(([kind,label])=>btn(label,'creativeDesignStudio',kind)).join('')+'</div><p>Pilih template, ganti teks atau foto, lalu unduh.</p></section>';return creatorPage('Studio kreatif',hero+localCreativeOutputs(false)+localCreativeOutputs(true)+quick+'<div class="gb-creative-catalog" aria-label="Alat produksi klub">'+design+publication+promotion+tactics+assets+ai+'</div>');
+ const quick='<section class="gb-creative-quick"><h2>Buat desain apa?</h2><div class="gb-creative-quick-grid">'+[['matchday','Poster pertandingan'],['lineup','Susunan pemain'],['motm','Pemain terbaik'],['sponsor','Sponsor']].map(([kind,label])=>btn(label,'creativeDesignStudio',kind)).join('')+'</div><p>Pilih template, ganti teks atau foto, lalu unduh.</p></section>';return creatorPage('Studio kreatif',hero+localCreativeOutputs(false)+quick+'<div class="gb-creative-catalog" aria-label="Alat produksi klub">'+design+publication+promotion+tactics+assets+ai+'</div>');
 }
 
 function manualAnnouncementPanel(){

@@ -9,7 +9,7 @@ function referenceBlob(src){need(validData(src));const raw=atob(src.split(',')[1
 function mount({root:host,current,prepare,assetTarget=null}){
  need(host&&typeof current==='function'&&typeof prepare==='function');host.replaceChildren();host.classList.add('gb-player-photo-prep');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
- el('h3','Siapkan foto pribadi');el('p','Pilih foto diri sendiri. Sistem menormalkan foto menjadi JPEG lokal tanpa metadata asli. Tidak ada perubahan wajah, penggantian latar atau pengiriman ke AIport. Foto hanya disimpan ke profil jika Anda memilih dan menyetujuinya.');
+ el('h3','Siapkan foto pribadi');el('p','Pilih foto diri sendiri. Sistem menormalkan foto menjadi JPEG lokal tanpa metadata asli. Tidak ada perubahan wajah, penggantian latar atau pengiriman ke AIport. Foto referensi dapat diunduh setelah Anda meninjau hasilnya.');
  const l=el('label','Foto JPG, PNG atau WebP · maksimal 5 MB'),file=el('input',undefined,l);file.type='file';file.accept='image/jpeg,image/png,image/webp';
  const consent=el('label','Foto ini menampilkan diri saya dan saya berhak menggunakannya.'),check=el('input',undefined,consent);check.type='checkbox';
  const build=el('button','Siapkan referensi');build.type='button';build.disabled=true;
