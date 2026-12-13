@@ -15,3 +15,5 @@
 
 /* Outcome discovery, not an AI launcher. */
 .gb-creative-contracts{display:grid;gap:7px;margin-top:12px;min-width:0}.gb-creative-contract{min-width:0;border-top:1px solid var(--line,#dce3df);padding:9px 0}.gb-creative-contract summary{cursor:pointer;font-weight:650;overflow-wrap:anywhere;min-height:28px}.gb-creative-contract div{display:grid;gap:4px;padding:8px 0;font-size:.86rem;overflow-wrap:anywhere}.gb-creative-contract small{color:var(--text-muted);font-size:.75rem}
+
+.gb-jersey-service,.gb-jersey-service form{display:grid;gap:12px;min-width:0}.gb-jersey-service label,.gb-jersey-service details{display:grid;gap:6px;min-width:0}.gb-jersey-service :is(input:not([type=checkbox]),select,textarea){width:100%;min-width:0;box-sizing:border-box}.gb-jersey-service [role=status]{overflow-wrap:anywhere}.gb-jersey-service h3,.gb-jersey-service h4,.gb-jersey-service p{margin:0}.gb-creative-contract button{white-space:normal;min-height:44px}
