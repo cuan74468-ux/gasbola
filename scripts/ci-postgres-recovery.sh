@@ -67,6 +67,7 @@ admission=supabase/candidates/canonical-ai-open-job-fence
 run_sql < "$admission/preflight.sql"
 run_sql < "$admission/apply.sql"
 run_sql < "$admission/test.sql"
+bash "$admission/concurrency-ci.sh" "$container" "$db"
 run_sql < "$admission/rollback.sql"
 run_sql -At -c "SELECT to_regclass('gasbola_private.ai_text_one_open_scope_idx') IS NULL AND to_regclass('gasbola_private.ai_media_one_open_scope_idx') IS NULL" | grep -qx t
 run_sql < "$admission/apply.sql"

@@ -19,6 +19,15 @@ function nextActions(x){
  if(!x||x.state==='NOT_FOUND')return ['mediaStatus'];
  return ['mediaStatus',...(x.canImport===true&&['PENDING','PROCESSING','IMPORTING'].includes(x.state)?['mediaImport']:[]),...(x.state==='IMPORTED'&&x.assetReady===true?['mediaDownload']:[])];
 }
+// Cancellation is only for an existing RESERVED job. Never retry a dispatch.
+async function cancelReserved({modality,requestId,read,invoke,current,confirm}){
+ need(['TEXT','MEDIA'].includes(modality)&&uuid(requestId)&&typeof confirm==='function');
+ const key=modality==='TEXT'?'status':'state',before=await read(requestId);need(current()&&confirm()===true);
+ if(before[key]!=='RESERVED')return before;
+ const result=await invoke({op:'cancelUnclaimed',modality,requestId});
+ need(current()&&exact(result,['requestId','modality','state','cancelled','actualBillingVerified'])&&result.requestId===requestId&&result.modality===modality&&result.actualBillingVerified===false&&typeof result.cancelled==='boolean'&&result.cancelled===(result.state==='CANCELLED'));
+ const fresh=await read(requestId);need(current()&&(!result.cancelled||fresh[key]==='CANCELLED'));return fresh;
+}
 function mount({root:host,task,clubId,capability,current,invoke,verify,split,canWork=()=>true,setWorking=()=>{}}){
  need(host&&scope(task,clubId,capability)&&typeof verify==='function'&&typeof current==='function'&&typeof invoke==='function');
  host.replaceChildren();host.classList.add('gb-media-recovery');const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
@@ -40,6 +49,7 @@ function mount({root:host,task,clubId,capability,current,invoke,verify,split,can
  const draw=async(requestId,x)=>{
   if(!active())return;clear();const seq=revision;el('strong',labels[x.state]||'Belum ditemukan',output);if(x.estimatedIdr)el('p','Estimasi provider Rp'+x.estimatedIdr.toLocaleString('id-ID')+' · bukan tagihan akhir',output);
   button('Periksa status',output,async()=>draw(requestId,await status(requestId)));
+  if(x.state==='RESERVED'){const l=el('label','Saya ingin membatalkan reservasi yang belum diklaim worker.',output),check=el('input',undefined,l);check.type='checkbox';const stop=button('Batalkan reservasi',output,async()=>{if(!check.checked)return;const fresh=await cancelReserved({modality:'MEDIA',requestId,read:status,invoke,current:active,confirm:()=>check.checked});await draw(requestId,fresh)});stop.disabled=true;check.onchange=()=>{stop.disabled=!check.checked}}
   if(nextActions(x).includes('mediaImport'))button('Periksa & impor hasil existing',output,async()=>{
    const before=await status(requestId);if(!active())return;
    if(!nextActions(before).includes('mediaImport')){await draw(requestId,before);return}
@@ -68,5 +78,5 @@ function mount({root:host,task,clubId,capability,current,invoke,verify,split,can
  };
  load.onclick=()=>run(async()=>{clear();list.replaceChildren();const h=await invoke({op:'mediaHistory',task,clubId});if(!active())return;need(validHistory(h,task,clubId,capability));if(!h.jobs.length){el('p','Belum ada pekerjaan tercatat.',list);return}for(const j of h.jobs)button(new Date(j.createdAt).toLocaleString('id-ID')+' · '+labels[j.state],list,async()=>draw(j.requestId,await status(j.requestId)));msg.textContent='Riwayat berhasil dibaca.'});
 }
-const api=Object.freeze({validHistory,validStatus,nextActions,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBMediaResultRecovery=api;
+const api=Object.freeze({validHistory,validStatus,nextActions,cancelReserved,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBMediaResultRecovery=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
