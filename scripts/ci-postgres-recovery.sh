@@ -62,6 +62,17 @@ console=supabase/candidates/canonical-platform-console
 ai=supabase/candidates/canonical-ai-production-engine
 run_sql < "$ai/apply.sql"
 run_sql < "$ai/test.sql"
+# Existing ledger admission invariant; candidate only, never installed on hosted Supabase by CI.
+admission=supabase/candidates/canonical-ai-open-job-fence
+run_sql < "$admission/preflight.sql"
+run_sql < "$admission/apply.sql"
+run_sql < "$admission/test.sql"
+run_sql < "$admission/rollback.sql"
+run_sql -At -c "SELECT to_regclass('gasbola_private.ai_text_one_open_scope_idx') IS NULL AND to_regclass('gasbola_private.ai_media_one_open_scope_idx') IS NULL" | grep -qx t
+run_sql < "$admission/apply.sql"
+run_sql < "$admission/test.sql"
+run_sql < "$admission/rollback.sql"
+echo 'Canonical AI open-job fence apply/test/rollback/reapply passed'
 preset=supabase/candidates/canonical-ai-default-setup
 cmp "$preset/apply.sql" supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql
 cmp "$preset/rollback.sql" supabase/rollback/20261208123936_gasbola_canonical_ai_default_setup_rollback.sql
