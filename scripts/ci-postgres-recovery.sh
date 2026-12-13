@@ -92,6 +92,14 @@ bash "$credit_admin/concurrency-ci.sh" "$container" "$db"
 run_sql < "$credit_admin/rollback.sql"
 run_sql < "$credit_admin/apply.sql"
 run_sql < "$credit_admin/rollback.sql"
+customer_media=supabase/candidates/canonical-ai-customer-media
+run_sql < "$customer_media/apply.sql"
+run_sql < "$customer_media/test.sql"
+run_sql < "$customer_media/rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_quote(uuid,uuid,text,uuid)') IS NULL AND to_regprocedure('gasbola_private.ai_customer_media_scope(uuid,uuid,text,uuid)') IS NULL" | grep -qx t
+run_sql < "$customer_media/apply.sql"
+run_sql < "$customer_media/rollback.sql"
+echo 'Canonical customer media quote apply/test/rollback/reapply passed'
 run_sql < "$entitlement_admin/rollback.sql"
 run_sql < "$customer_text/rollback.sql"
 run_sql < "$admission/rollback.sql"

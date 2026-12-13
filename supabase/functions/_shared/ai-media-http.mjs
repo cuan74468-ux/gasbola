@@ -1,5 +1,5 @@
 /* Authenticated media operations within existing gateway. Initial pilot is no-reference only. */
-import {prepareMedia,mediaDigest,mediaRequest,submitMedia,importMediaResult} from './aiport-media.mjs';
+import {prepareMedia,prepareCustomerMediaQuote,mediaDigest,mediaRequest,submitMedia,importMediaResult} from './aiport-media.mjs';
 import {mediaLedger} from './ai-media-ledger.mjs';
 import {privateMediaStore} from './ai-media-storage.mjs';
 const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===ks.length&&ks.every(k=>Object.hasOwn(x,k));
@@ -12,6 +12,19 @@ const checkStatus=(x,requestId)=>{
  need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&typeof x.task==='string'&&(x.clubId===null||id(x.clubId))&&['IMAGE','VIDEO'].includes(x.capability)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&x.assetReady===(x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
  return x;
 };
+// Separate customer quote route: only validates and estimates, never reserves or sends provider requests.
+export async function customerMediaQuote({body,user,identity,rpc,env}){
+ need(env.get('GASBOLA_AI_CUSTOMER_MEDIA_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true','AI_EXECUTION_DISABLED');
+ need(exact(body,['op','task','clubId','input','options'])&&body.op==='customerMediaQuote'&&id(body.clubId)&&identity?.p_actor===user.id&&id(identity.p_session));
+ need(['identity.logo','media.video'].includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');
+ need(body.task==='identity.logo'?exact(body.options,['aspect'])&&body.options.aspect==='1:1':exact(body.options,['aspect','duration'])&&body.options.aspect==='9:16'&&body.options.duration===6);
+ const q=await rpc('customer_ai_media_quote',{...identity,p_task:body.task,p_club:body.clubId},true);
+ need(exact(q,['contract','actor','sessionId','task','clubId','role','policyRevision','mediaRevision','estimatedIdr','creditUnits','model','mode','resolution','dispatchEnabled','actualBillingVerified'])&&q.contract==='GASBOLA_CUSTOMER_MEDIA_QUOTE_V1'&&q.actor===user.id&&q.sessionId===identity.p_session&&q.task===body.task&&q.clubId===body.clubId&&q.dispatchEnabled===false&&q.actualBillingVerified===false,'FORBIDDEN');
+ const prepared=prepareCustomerMediaQuote({task:body.task,clubId:body.clubId,input:body.input,options:body.options},{trusted:true,actor:user.id,customer:true,admin:false,demo:false,clubId:body.clubId,clubStatus:'APPROVED',memberStatus:'APPROVED',role:q.role});
+ need(q.mode===prepared.mode&&Number.isSafeInteger(q.policyRevision)&&q.policyRevision>=0&&Number.isSafeInteger(q.mediaRevision)&&q.mediaRevision>=0&&Number.isSafeInteger(q.estimatedIdr)&&q.estimatedIdr>0&&q.estimatedIdr<=1000000&&Number.isSafeInteger(q.creditUnits)&&q.creditUnits>0&&q.creditUnits<=100000,'AI_POLICY_INVALID');
+ need(q.mode==='TEXT_IMAGE'?q.model==='gpt-image-2'&&q.resolution==='1k':q.mode==='TEXT_VIDEO'&&q.model==='seedance-2.0-fast'&&q.resolution==='720p','AI_POLICY_INVALID');
+ return {quote:{inputDigest:await mediaDigest(prepared),policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits,model:q.model,mode:q.mode,resolution:q.resolution},estimatedOnly:true,reviewRequired:true,actualBillingVerified:false,dispatchEnabled:false};
+}
 export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
  const own=async requestId=>checkStatus(await rpc('get_ai_media_job',{p_request:requestId}),requestId);
  if(body.op==='mediaHistory'){

@@ -23,8 +23,11 @@ const auth=env=>{
  need(typeof key==='string'&&key.length<=512&&/^aip_live_[A-Za-z0-9_-]+$/.test(key),'AI_CREDENTIAL_NOT_READY');
  return {Authorization:'Bearer '+key};
 };
-export function prepareMedia(raw,authority,refs=[]){
- need(exact(raw,['task','clubId','input','options'])&&authority?.trusted===true&&authority.admin===true&&authority.demo===false&&uuid(authority.actor),'FORBIDDEN');
+export function prepareMedia(raw,authority,refs=[]){return prepareMediaInternal(raw,authority,refs,false)}
+// Quote-only preparation cannot grant admin authority or bypass a reference-required service.
+export function prepareCustomerMediaQuote(raw,authority){return prepareMediaInternal(raw,authority,[],true)}
+function prepareMediaInternal(raw,authority,refs,customerQuote){
+ need(exact(raw,['task','clubId','input','options'])&&authority?.trusted===true&&authority.demo===false&&uuid(authority.actor)&&(customerQuote?authority.customer===true&&authority.admin===false&&['identity.logo','media.video'].includes(raw.task):authority.admin===true),'FORBIDDEN');
  const r=routes.find(s=>s.id===raw.task);need(r&&r.capability!=='TEXT');
  if(r.scope==='SELF')need(raw.clubId===null&&authority.profileExists===true,'FORBIDDEN');
  else need(uuid(raw.clubId)&&authority.clubId===raw.clubId&&authority.clubStatus==='APPROVED'&&authority.memberStatus==='APPROVED'&&(r.scope==='OWNER'?authority.role==='OWNER':['OWNER','MATCH_ADMIN'].includes(authority.role)),'FORBIDDEN');

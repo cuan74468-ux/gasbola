@@ -1,0 +1,31 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict');
+const actor='19700000-0000-4000-8000-000000000001',session='29700000-0000-4000-8000-000000000001',clubId='39700000-0000-4000-8000-000000000001';
+const body={op:'customerMediaQuote',task:'identity.logo',clubId,input:{name:'Klub',colors:'Hijau',concept:'Minimal'},options:{aspect:'1:1'}};
+const identity={p_actor:actor,p_session:session},user={id:actor};
+const quote={contract:'GASBOLA_CUSTOMER_MEDIA_QUOTE_V1',actor,sessionId:session,task:body.task,clubId,role:'OWNER',policyRevision:1,mediaRevision:2,estimatedIdr:100,creditUnits:7,model:'gpt-image-2',mode:'TEXT_IMAGE',resolution:'1k',dispatchEnabled:false,actualBillingVerified:false};
+const env={get:k=>['GASBOLA_AI_CUSTOMER_MEDIA_QUOTE_ENABLED','GASBOLA_AI_EXECUTION_ENABLED','GASBOLA_AI_MEDIA_ENABLED'].includes(k)?'true':undefined};
+test('customer multimedia quote is read-only, service scoped and default-off',async()=>{
+ const {customerMediaQuote}=await import('../supabase/functions/_shared/ai-media-http.mjs');
+ let calls=0,reply=quote;
+ const rpc=async(name,args,worker)=>{calls++;a.equal(name,'customer_ai_media_quote');a.equal(worker,true);a.deepEqual(args,{...identity,p_task:body.task,p_club:clubId});return reply};
+ const op=(b=body,e=env,i=identity)=>customerMediaQuote({body:b,user,identity:i,rpc,env:e});
+ await a.rejects(op(body,{get:()=>undefined}),/AI_EXECUTION_DISABLED/);
+ await a.rejects(op({...body,task:'identity.jersey'}),/CONTEXT_OR_CONNECTOR_NOT_READY/);
+ await a.rejects(op({...body,options:{aspect:'16:9'}}),/INVALID_INPUT/);
+ await a.rejects(op(body,env,{...identity,p_actor:session}),/INVALID_INPUT/);
+ a.equal(calls,0);
+ const result=await op();a.equal(result.dispatchEnabled,false);a.equal(result.quote.creditUnits,7);a.match(result.quote.inputDigest,/^[a-f0-9]{64}$/);a.equal(calls,1);
+ reply={...quote,role:'MATCH_ADMIN'};await a.rejects(op(),/FORBIDDEN/);
+ reply={...quote,sessionId:actor};await a.rejects(op(),/FORBIDDEN/);
+ reply={...quote,creditUnits:0};await a.rejects(op(),/AI_POLICY_INVALID/);
+ reply={...quote,dispatchEnabled:true};await a.rejects(op(),/FORBIDDEN/);
+});
+test('quote preparation does not expand the existing admin production adapter',async()=>{
+ const {prepareMedia,prepareCustomerMediaQuote}=await import('../supabase/functions/_shared/aiport-media.mjs');
+ const {op,...raw}=body;
+ const authority={trusted:true,actor,customer:true,admin:false,demo:false,clubId,clubStatus:'APPROVED',memberStatus:'APPROVED',role:'OWNER'};
+ a.throws(()=>prepareMedia(raw,authority),/FORBIDDEN/);
+ a.equal(prepareCustomerMediaQuote(raw,authority).mode,'TEXT_IMAGE');
+ a.throws(()=>prepareCustomerMediaQuote({...raw,task:'identity.jersey'},authority),/FORBIDDEN/);
+});
