@@ -46,8 +46,8 @@ export async function customerMediaOperation({body,user,identity,rpc,env,fetcher
   return h;
  }
  if(body.op==='customerMediaRun'){
-  // Do not create a paid job unless the independent recovery route is configured.
-  need(['GASBOLA_AI_CUSTOMER_MEDIA_RUN_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_IMPORT_ENABLED','GASBOLA_AI_MEDIA_IMPORT_ENABLED'].every(k=>env.get(k)==='true'),'AI_EXECUTION_DISABLED');
+  // Do not create a paid job unless independent recovery and delivery routes are configured.
+  need(['GASBOLA_AI_CUSTOMER_MEDIA_RUN_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_IMPORT_ENABLED','GASBOLA_AI_MEDIA_IMPORT_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_DOWNLOAD_ENABLED','GASBOLA_AI_MEDIA_DOWNLOAD_ENABLED'].every(k=>env.get(k)==='true'),'AI_EXECUTION_DISABLED');
   need(exact(body,['op','task','clubId','input','options','requestId','quote','confirmed'])&&id(body.requestId));
   need(body.confirmed===true,'AI_CONFIRMATION_REQUIRED');
   const {prepared,estimate}=await customerMediaEstimate({body:{op:'customerMediaQuote',task:body.task,clubId:body.clubId,input:body.input,options:body.options},user,identity,rpc,env});
