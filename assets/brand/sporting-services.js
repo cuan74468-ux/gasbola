@@ -70,6 +70,16 @@ function recruitment(club,snapshot){
  const rows=[['Homebase',optional(c.venue)||'Belum dicantumkan'],['Slot anggota',String(num(snapshot.available))],['Pendaftaran',open?'Cari klub di GASBOLA':'Hubungi pengurus untuk undangan'],['Ketentuan','Pengajuan ditinjau pengurus']];
  return [make('recruitment','club:'+clean(club.id),open?'REKRUTMEN PEMAIN':'KEANGGOTAAN UNDANGAN',owner,[({FOOTBALL:'Sepak bola',FUTSAL:'Futsal',MINI_SOCCER:'Mini soccer'})[c.sport]||clean(c.sport),optional(c.city)].filter(Boolean).join(' · '),rows,{accent,context:'PENGEMBANGAN KLUB'})];
 }
+// Only roster introductions: no inference of transfer date, debut, or achievement.
+function announcement(club,members){
+ need(Array.isArray(members));const owner=clean(club.name),accent=/^#[0-9a-f]{6}$/i.test(club.color)?club.color:'#1b6741',out=[],ids=new Set();
+ for(const m of members){if(m.clubId!==club.id||m.status!=='APPROVED'||ids.has(m.id))continue;
+  try{const name=clean(m.name),position=optional(m.position);need(typeof m.id==='string'&&m.id.length>0);const rows=[['Pemain',name],...(position?[['Posisi',position]]:[]),...(Number.isSafeInteger(m.jersey)&&m.jersey>=1&&m.jersey<=99?[['Nomor punggung',String(m.jersey)]]:[]),['Status','Tercatat sebagai anggota aktif']];
+   out.push(make('player-announcement','member:'+clean(m.id),'PERKENALAN PEMAIN',owner,'Skuad klub',rows,{accent,context:'IDENTITAS SKUAD',selectionLabel:name}));ids.add(m.id)
+  }catch{/* No invented or incomplete identity. */}
+ }
+ return out.sort((a,b)=>a.selectionLabel.localeCompare(b.selectionLabel,'id'));
+}
 function caption(m){return [m.title,m.owner,m.context,m.home?m.home+' '+m.marker+' '+m.away:'',m.detail,...m.rows.map(([k,v])=>k+': '+v),...(m.table?[m.headers.join(' | '),...m.table.map(r=>r.join(' | '))]:[])].filter(Boolean).join('\n')}
 function paint(canvas,m,image=null){
  canvas.width=1080;canvas.height=1350;const g=canvas.getContext('2d');need(g);g.textBaseline='middle';
@@ -97,10 +107,10 @@ function paint(canvas,m,image=null){
 }
 function mount({root:host,rows,current,fresh,photo,share}){
  host.replaceChildren();host.classList.add('gb-sporting-service');const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
- el('p','Pilih data resmi untuk membuat materi siap ditinjau, tanpa editor manual atau kredit AI.');
+ el('p','Pilih data resmi untuk membuat materi siap ditinjau, tanpa editor manual atau kredit AI.');if(rows.some(m=>m.kind==='player-announcement'))el('p','Perkenalan skuad, bukan pengumuman transfer atau prestasi baru. Pastikan pemain memberi izin publikasi identitas. Foto anggota privat tidak digunakan.');
  if(!rows.length){el('p','Belum ada data yang memenuhi syarat. Lengkapi data pada modul asal.');return}
  const label=el('label','Pilih data'),select=el('select',undefined,label);for(const m of rows){const o=el('option',m.selectionLabel?m.selectionLabel+' · '+m.detail:m.home?m.home+' '+m.marker+' '+m.away+' · '+m.detail:m.owner+' · '+m.detail,select);o.value=m.id}
- let usePhoto=null;if(photo&&!rows.some(m=>m.table)){const l=el('label','Sertakan foto profil atau logo klub tersimpan (jika berizin)');usePhoto=el('input',undefined,l);usePhoto.type='checkbox'}
+ let usePhoto=null;if(photo&&!rows.some(m=>m.table)){const l=el('label',rows.some(m=>m.kind==='player-announcement')?'Sertakan logo klub berizin (bukan foto pemain)':'Sertakan foto profil atau logo klub tersimpan (jika berizin)');usePhoto=el('input',undefined,l);usePhoto.type='checkbox'}
  const status=el('p');status.setAttribute('role','status');const preview=el('section'),actions=el('div');let revision=0,busy=false;
  const active=()=>current()&&host.isConnected;
  const clear=()=>{revision++;preview.replaceChildren();actions.replaceChildren();status.textContent='Buat ulang pratinjau setelah mengubah pilihan.'};
@@ -115,11 +125,11 @@ function mount({root:host,rows,current,fresh,photo,share}){
    const filename='gasbola-'+m.kind+'.png',file=new File([blob],filename,{type:'image/png'});
    const valid=()=>{try{return active()&&seq===revision&&JSON.stringify(fresh(id))===key}catch{return false}};
    const download=()=>{if(!valid())return;const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename;document.body.append(a);try{a.click()}finally{a.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)}};
-   const l=el('label','Saya sudah memeriksa data dan berhak membagikan materi ini.',actions),check=el('input',undefined,l);check.type='checkbox';const output=el('div',undefined,actions);
+   const l=el('label',m.kind==='player-announcement'?'Saya telah mendapat izin pemain untuk publikasi identitasnya dan memeriksa materi.':'Saya sudah memeriksa data dan berhak membagikan materi ini.',actions),check=el('input',undefined,l);check.type='checkbox';const output=el('div',undefined,actions);
    check.onchange=()=>{output.replaceChildren();if(!check.checked||!valid())return;if(typeof share==='function')share(output,{text:caption(m),title:m.title,file,active:()=>check.checked&&valid(),download});else{const b=el('button','Unduh PNG',output);b.type='button';b.onclick=()=>{if(check.checked&&valid())download()}}};
    status.textContent='Pratinjau PNG siap ditinjau. Tidak ada publikasi otomatis.'+(image?'':' Foto/logo tidak disertakan.');
   }catch{if(active()&&seq===revision){preview.replaceChildren();actions.replaceChildren();status.textContent='Materi belum dapat dibuat. Periksa data atau nonaktifkan pilihan foto/logo.'}}finally{busy=false;if(active()){create.disabled=select.disabled=false;if(usePhoto)usePhoto.disabled=false}}
  };
 }
-const api=Object.freeze({player,collect,advanced,recruitment,caption,paint,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBSportingServices=api;
+const api=Object.freeze({player,collect,advanced,recruitment,announcement,caption,paint,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBSportingServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
