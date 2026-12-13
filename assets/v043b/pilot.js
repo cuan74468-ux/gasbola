@@ -130,18 +130,20 @@ function sportingServiceIds(personal){
  if(!originalMode||!state?.profile?.uid||state.demo||leaving||!window.GBSportingServices)return [];
  if(personal)return personalCreativeAllowed()?['player-card']:[];
  if(!dashboardActiveClub()||!clubCreativeAllowed())return [];
- return ['matchday','match-result',...(feature('openMabar')&&dashboardWritable()&&club()?.publicShowcase===true?['mabar']:[])];
+ return ['matchday','match-result','lineup','motm','standings',...(can('OWNER')&&club()?.publicShowcase===true&&window.GBRecruit?['recruitment']:[]),...(feature('openMabar')&&dashboardWritable()&&club()?.publicShowcase===true?['mabar']:[])];
 }
 function sportingServiceModels(kind){
  const personal=kind==='player-card';if(!sportingServiceIds(personal).includes(kind))throw Error('FORBIDDEN');
  const S=window.GBSportingServices;
  if(personal){const m=playerCardModel('');return m?[S.player(m)]:[]}
  const c=club(),ctx={id:cid,name:c.name,color:c.jerseyPrimary||''};
+ if(kind==='recruitment'){const m=GBRecruit.snapshot(state,cid,today());return S.recruitment(ctx,m);}
+ if(['lineup','motm','standings'].includes(kind))return S.advanced(kind,ctx,scoped('days'),scoped('comps'),{score,rank:comp=>sportingRankedRows(GBCompetition.standings(comp)),participants:(comp,f)=>GBCompetition.participants(comp,f),today:today()});
  return S.collect(kind,ctx,scoped('days'),scoped('comps'),today(),score,kind==='mabar'?d=>revenueMabarEligible(d)&&d.openGuest===true:()=>false);
 }
 function sportingServiceOpen(kind){
  const rows=sportingServiceModels(kind),scope=cid,snapshot=state,uid=state.profile.uid,epoch=mediaEpoch,personal=kind==='player-card';
- configPanel({'player-card':'Kartu pemain',matchday:'Poster Matchday','match-result':'Poster hasil pertandingan',mabar:'Poster Open Mabar'}[kind],'<section id="gbSportingService"></section>');
+ configPanel({'player-card':'Kartu pemain',matchday:'Poster Matchday','match-result':'Poster hasil pertandingan',mabar:'Poster Open Mabar',lineup:'Starting Lineup',motm:'Man of the Match',standings:'Klasemen & statistik',recruitment:'Kampanye rekrutmen'}[kind],'<section id="gbSportingService"></section>');
  const root=$('gbSportingService'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&sportingServiceIds(personal).includes(kind);
  const fresh=id=>{if(!current())throw Error('WORKSPACE_CHANGED');return sportingServiceModels(kind).find(m=>m.id===id)||null};
  window.GBSportingServices.mount({root,rows,current,fresh,photo:feature('media')?()=>readMedia(personal?'PROFILE':'CLUB',personal?'':scope):null,share:window.GBShare?.mount});
