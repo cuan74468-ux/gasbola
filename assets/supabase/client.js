@@ -273,7 +273,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness'];
+  const allowedOps=['catalog','quote','run','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','entitlementAdminRead','entitlementAdminSave','customerCreditAdminRead','customerCreditAdminGrant'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   const contextTasks={
    'competition.preview':{record:'fixtureId',fields:'home,away,date,time,venue,context',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
@@ -284,6 +284,18 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    'agenda.mabar':{record:'agendaId',fields:'date,time,venue,capacity,fee,registration',contract:'GASBOLA_CANONICAL_MABAR_CONTEXT_V1',source:'CANONICAL_AGENDA'}
   };
   const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
+  if(['entitlementAdminRead','entitlementAdminSave'].includes(body.op)&&config.originalAIEntitlementAdminCandidate!==true)throw Error('FORBIDDEN');
+  if(['customerCreditAdminRead','customerCreditAdminGrant'].includes(body.op)){
+   if(config.originalAIEntitlementAdminCandidate!==true||config.originalAICustomerCreditAdminCandidate!==true||body.target===scope.userId)throw Error('FORBIDDEN');
+   if(!uuid(body.target))throw Error('INVALID_INPUT');
+   if(body.op==='customerCreditAdminRead'){
+    if(!keys(body,'op,target,requestId')||body.requestId!==null&&!uuid(body.requestId))throw Error('INVALID_INPUT');
+   }else if(!keys(body,'op,target,requestId,units,reason,balance,confirmed')||!uuid(body.requestId)||body.confirmed!==true||
+    !Number.isSafeInteger(body.units)||body.units<1||body.units>1000||!keys(body.balance,'available,held,spent')||
+    !Object.values(body.balance).every(x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000000)||
+    typeof body.reason!=='string'||body.reason.trim()!==body.reason||body.reason.length<3||body.reason.length>240||
+    /[\u0000-\u001f\u007f]/.test(body.reason))throw Error('INVALID_INPUT');
+  }
   const ctx=body.op==='contextPreview'&&Object.hasOwn(contextTasks,body.task)?contextTasks[body.task]:null;
   if(body.op==='contextReadiness'&&!keys(body,'op'))throw Error('INVALID_INPUT');
   if(body.op==='contextPreview'){

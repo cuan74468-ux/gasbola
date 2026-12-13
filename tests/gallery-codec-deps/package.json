@@ -1,0 +1,8 @@
+{
+  "name": "gasbola-gallery-codec-ci",
+  "version": "1.0.0",
+  "private": true,
+  "dependencies": {
+    "jpeg-js": "0.4.4"
+  }
+}

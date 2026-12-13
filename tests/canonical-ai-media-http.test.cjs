@@ -26,3 +26,23 @@ test('media quote and confirmed run share one gateway, durable claim and no repe
  off=false;deny=true;await a.rejects(op({op:'mediaQuote',...raw}),/FORBIDDEN/);a.equal(paid,1);
  await a.rejects(op({op:'mediaQuote',...raw,task:'identity.photo'}),/CONTEXT_OR_CONNECTOR_NOT_READY/);
 });
+
+test('media signed download has an independent default-off gate before RPC or storage calls',async()=>{
+ const {mediaOperation}=await import('../supabase/functions/_shared/ai-media-http.mjs');
+ let calls=0;const deny=async()=>{calls++;throw Error('unexpected network')};
+ for(const value of [undefined,'false','TRUE'])await a.rejects(mediaOperation({body:{op:'mediaDownload',requestId},user:{id:actor},env:{get:k=>k==='GASBOLA_AI_MEDIA_DOWNLOAD_ENABLED'?value:undefined},rpc:deny,fetcher:deny,transport:deny}),/AI_EXECUTION_DISABLED/);
+ a.equal(calls,0);
+});
+
+test('dedicated media dispatch is independently default-off and strictly fixed to the approved pilot formats',async()=>{
+ const {mediaOperation}=await import('../supabase/functions/_shared/ai-media-http.mjs');
+ let calls=0;const deny=async()=>{calls++;throw Error('unexpected network')};
+ const env=enabled=>({get:k=>k==='GASBOLA_AI_GUIDED_MEDIA_RUN_ENABLED'?enabled:undefined});
+ const body={op:'guidedMediaRun',...raw,requestId,quote:{},confirmed:true};
+ const run=(b,enabled)=>mediaOperation({body:b,user:{id:actor},env:env(enabled),rpc:deny,fetcher:deny,transport:deny});
+ await a.rejects(run(body,undefined),/AI_EXECUTION_DISABLED/);
+ await a.rejects(run(body,'true'),/INVALID_INPUT/); // 4:5 is not the dedicated logo format
+ await a.rejects(run({...body,task:'identity.jersey'},'true'),/CONTEXT_OR_CONNECTOR_NOT_READY/);
+ await a.rejects(run({...body,options:{aspect:'1:1'}},'true'),/AI_EXECUTION_DISABLED/); // original gates still required
+ a.equal(calls,0);
+});

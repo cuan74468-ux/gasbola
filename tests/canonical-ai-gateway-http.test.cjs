@@ -27,9 +27,12 @@ test('HTTP gateway exact quote confirmation, authenticated worker boundary and n
  const h=handler(env,mock),quote=(await (await h(req({op:'quote',...raw}))).json()).quote;
  a.equal(quote.estimatedIdr,50);a.equal(paid,0);
  const run={op:'run',...raw,quote,requestId,confirmed:true};
+ a.equal((await (await h(req({...run,op:'guidedRun'}))).json()).error,'AI_EXECUTION_DISABLED');a.equal(paid,0);
+ const guarded=handler({get:k=>k==='GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED'?'true':env.get(k)},mock);
+ a.equal((await (await guarded(req({...run,op:'guidedRun',task:'finance.summary'}))).json()).error,'CONTEXT_OR_CONNECTOR_NOT_READY');a.equal(paid,0);
  a.equal((await (await h(req({...run,confirmed:false}))).json()).error,'AI_CONFIRMATION_REQUIRED');
  rev=2;a.equal((await (await h(req(run))).json()).error,'AI_QUOTE_CHANGED');a.equal(paid,0);rev=1;
- const result=await (await h(req(run))).json();a.equal(result.status,'SUCCEEDED');a.equal(result.output.sections.bio,'Draf profil pemain');a.equal(paid,1);
+ const result=await (await guarded(req({...run,op:'guidedRun'}))).json();a.equal(result.status,'SUCCEEDED');a.equal(result.output.sections.bio,'Draf profil pemain');a.equal(paid,1);
  a.equal((await (await h(req(run))).json()).status,'SUCCEEDED');a.equal(paid,1);
  a.equal((await (await h(req({op:'status',requestId}))).json()).status,'SUCCEEDED');a.equal(paid,1);
  a.equal((await h(req({op:'catalog'},'Bearer FAKE_SERVER_ROLE'))).status,401);a.equal((await h(req({op:'catalog'},undefined,'https://evil.example'))).status,403);
@@ -149,4 +152,70 @@ test('context readiness is admin-only and discloses read-only adapter capability
  const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');let admin=true,unexpected=0;
  const mock=async(url,opt)=>{a.equal(opt.headers.Authorization,'Bearer mock.valid.token');if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return admin?response({contract:'GASBOLA_AI_CONTROL_V1',actor}):response({message:'FORBIDDEN'},403);unexpected++;throw Error('Unexpected transport')};
  const h=handler(env,mock),read=()=>h(req({op:'contextReadiness'})),res=await read();a.equal(res.status,200);const d=await res.json();a.equal(d.previewTasks.length,6);a.equal(d.executionEnabled,false);a.equal(d.reviewRequired,true);a.equal(d.actor,actor);admin=false;a.equal((await read()).status,403);a.equal(unexpected,0);
+});
+
+test('Jersey reference inspection reuses caller-owned private assets and rechecks live authorization, never dispatches AI',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs');
+ const clubId='19800000-0000-4000-8000-000000000002',projectId='19800000-0000-4000-8000-000000000003',assetId='19800000-0000-4000-8000-000000000004',secondId='19800000-0000-4000-8000-000000000005';
+ const {makePng}=require('./jersey-png-fixture.cjs');
+ const crest={role:'CLUB_CREST',projectId,revision:3,assetId,consent:true},sponsor={...crest,role:'SPONSOR_LOGO',assetId:secondId};
+ const body={op:'jerseyReferenceCheck',clubId,references:[sponsor,crest]};
+ let on=false,reads=0,gets=0,admins=0,stale=false,revoked=false,retired=false,invalid=false,changed=false;
+ const e={get:k=>k==='GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED'?String(on):env.get(k)};
+ const mock=async(url,opt)=>{
+  a.equal(opt.headers.Authorization,'Bearer mock.valid.token');
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control'){admins++;return response({contract:'GASBOLA_AI_CONTROL_V1',actor})}
+  if(url===project+'/rest/v1/rpc/creative_project_command'){
+   gets++;const p=JSON.parse(opt.body);a.deepEqual(p,{p_club:clubId,p_project:projectId,p_op:'GET',p_revision:null,p_title:null,p_doc:null,p_asset:null});
+   if(revoked&&reads)return response({message:'FORBIDDEN'},403);
+   return response({contract:'GASBOLA_CREATIVE_PROJECT_V1',id:projectId,clubId,revision:stale&&reads?4:3,publicationEnabled:false,assets:[assetId,secondId].map(id=>({id,retired,path:projectId+'/'+id+'.png'})),document:{demo:false,layers:[assetId,secondId].map((id,i)=>({type:'image',id:'jersey-'+['CLUB_CREST','SPONSOR_LOGO'][i],name:'JERSEY_REF:'+['CLUB_CREST','SPONSOR_LOGO'][i],src:'asset:'+id}))}});
+  }
+  a.ok([assetId,secondId].some(id=>url===project+'/storage/v1/object/authenticated/gasbola-creative/'+projectId+'/'+id+'.png'));a.equal(opt.method,'GET');a.equal(opt.redirect,'error');reads++;
+  const b=invalid?Buffer.alloc(50):makePng(url.includes(secondId)?77:changed?55:33);return new Response(b,{headers:{'content-type':'image/png'}});
+ };
+ const h=handler(e,mock),run=async b=>{const res=await h(req(b));return {status:res.status,data:await res.json()}};
+ a.equal((await run(body)).data.error,'AI_EXECUTION_DISABLED');a.equal(reads,0);a.equal(gets,0);on=true;
+ for(const references of [[sponsor],[crest,{...sponsor,assetId}],[crest,{...sponsor,consent:false}],[{...crest,url:'https://evil.test'}],[crest,{...sponsor,revision:4}]]){
+  a.ok((await run({...body,references})).status>=400);a.equal(reads,0);
+ }
+ const first=await run(body);a.equal(first.status,200);a.equal(first.data.references[0].role,'CLUB_CREST');a.equal(first.data.references[1].role,'SPONSOR_LOGO');a.equal(first.data.executionEnabled,false);a.equal(first.data.providerTransferEnabled,false);a.equal(first.data.consentRecorded,false);a.equal(first.data.structuralCheckOnly,false);a.match(first.data.references[0].sanitizedDigest,/^[a-f0-9]{64}$/);a.match(first.data.manifestDigest,/^[a-f0-9]{64}$/);a.equal(reads,2);a.equal(gets,2);a.equal(admins,2);a.doesNotMatch(JSON.stringify(first.data),/https:|Bearer|iVBOR/);
+ const ordered=await run({...body,references:[crest,sponsor]});a.equal(first.data.manifestDigest,ordered.data.manifestDigest);
+ changed=true;const altered=await run(body);a.notEqual(first.data.manifestDigest,altered.data.manifestDigest);changed=false;
+ reads=0;stale=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_STALE');a.equal(reads,2);stale=false;
+ reads=0;revoked=true;a.equal((await run(body)).status,403);a.equal(reads,2);revoked=false;
+ reads=0;retired=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_DENIED');a.equal(reads,0);retired=false;
+ invalid=true;a.equal((await run(body)).data.error,'JERSEY_REFERENCE_DENIED');
+});
+
+test('Jersey quote and explicit reservation pilot re-inspect bytes and policy, never dispatch to provider',async()=>{
+ const {handler}=await import('../supabase/functions/_shared/ai-gateway-http.mjs'),{makePng}=require('./jersey-png-fixture.cjs'),{createHash}=require('node:crypto');
+ const clubId='19800000-0000-4000-8000-000000000002',projectId='19800000-0000-4000-8000-000000000003',assetId='19800000-0000-4000-8000-000000000004',sessionId='19800000-0000-4000-8000-000000000005';
+ const references=[{role:'CLUB_CREST',projectId,revision:3,assetId,consent:true}],input={kitType:'HOME',sport:'FOOTBALL',colors:'Hijau',style:'MODERN',collar:'CREW',sleeve:'SHORT'},body={op:'jerseyQuote',clubId,requestId,input,references};
+ let enabled=false,pilot=false,price=380,revision=3,pixel=33,worker=0,read=0,unexpected=0,saved=null,role='OWNER',policyReads=0,changeDuring=false;
+ const e={get:k=>k==='GASBOLA_AI_JERSEY_QUOTE_ENABLED'?String(enabled):k==='GASBOLA_AI_JERSEY_RESERVE_PILOT_ENABLED'?String(pilot):['GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED','GASBOLA_AI_MEDIA_ENABLED'].includes(k)?'true':env.get(k)};
+ const mock=async(url,opt)=>{
+  if(url===project+'/auth/v1/user')return response({id:actor,is_anonymous:false});
+  const p=opt.body?JSON.parse(opt.body):null;
+  if(url===project+'/rest/v1/rpc/reserve_ai_jersey_job'){worker++;a.equal(opt.headers.Authorization,'Bearer FAKE_SERVER_ROLE');a.equal(p.p_actor,actor);a.equal(p.p_session,sessionId);a.equal(p.p_club,clubId);a.equal(p.p_request,requestId);const canonical=JSON.parse(p.p_canonical);a.equal(canonical.brief.colors,'Hijau');a.equal(p.p_consent.inputDigest,createHash('sha256').update(p.p_canonical).digest('hex'));const replayed=!!saved;if(saved)a.deepEqual(p,saved);saved=p;return response({requestId,state:'RESERVED',replayed,consentRecorded:true,providerTransferEnabled:false})}
+  a.equal(opt.headers.Authorization,'Bearer mock.valid.token');
+  if(url===project+'/rest/v1/rpc/quote_ai_media_job'){policyReads++;a.deepEqual(p,{p_task:'identity.jersey',p_club:clubId});return response({contract:'GASBOLA_MEDIA_QUOTE_V1',actor,sessionId,task:'identity.jersey',clubId,role,policyRevision:2,mediaRevision:3,estimatedIdr:price+(changeDuring&&policyReads%2===0?1:0),creditUnits:4,model:'gpt-image-2-img2img',mode:'EDIT_IMAGE',resolution:'1k',version:'2.0.0'})}
+  if(url===project+'/rest/v1/rpc/get_ai_gateway_control')return response({contract:'GASBOLA_AI_CONTROL_V1',actor});
+  if(url===project+'/rest/v1/rpc/creative_project_command')return response({contract:'GASBOLA_CREATIVE_PROJECT_V1',id:projectId,clubId,revision,publicationEnabled:false,assets:[{id:assetId,retired:false,path:projectId+'/'+assetId+'.png'}],document:{demo:false,layers:[{type:'image',id:'jersey-CLUB_CREST',name:'JERSEY_REF:CLUB_CREST',src:'asset:'+assetId}]}});
+  if(url===project+'/storage/v1/object/authenticated/gasbola-creative/'+projectId+'/'+assetId+'.png'){read++;return new Response(makePng(pixel),{headers:{'content-type':'image/png'}})}
+  unexpected++;throw Error('Unexpected transport');
+ };
+ const h=handler(e,mock),run=async b=>{const res=await h(req(b));return {status:res.status,data:await res.json()}};
+ a.equal((await run(body)).data.error,'AI_EXECUTION_DISABLED');a.equal(read,0);enabled=true;
+ const first=await run(body);a.equal(first.status,200);a.equal(first.data.executionEnabled,false);a.equal(first.data.quote.creditUnits,4);a.equal(worker,0);a.doesNotMatch(JSON.stringify(first.data),/FAKE_|Bearer|https:/);
+ const reserve={...body,op:'jerseyReservePilot',quote:first.data.quote,confirmed:true,transferConsent:true};
+ a.equal((await run(reserve)).data.error,'AI_EXECUTION_DISABLED');pilot=true;
+ a.equal((await run({...reserve,transferConsent:false})).data.error,'AI_CONFIRMATION_REQUIRED');
+ price=381;a.equal((await run(reserve)).data.error,'AI_QUOTE_CHANGED');price=380;
+ pixel=44;a.equal((await run(reserve)).data.error,'AI_QUOTE_CHANGED');pixel=33;
+ revision=4;a.equal((await run(reserve)).data.error,'JERSEY_REFERENCE_STALE');revision=3;
+ role='MATCH_ADMIN';a.equal((await run(reserve)).status,403);role='OWNER';
+ changeDuring=true;policyReads=0;a.equal((await run(body)).data.error,'AI_QUOTE_CHANGED');changeDuring=false;
+ a.equal(worker,0);a.equal((await run({...reserve,input:{...input,colors:'Merah'}})).data.error,'AI_QUOTE_CHANGED');
+ const accepted=await run(reserve);a.equal(accepted.status,200);a.equal(accepted.data.state,'RESERVED');a.equal(accepted.data.canCancel,true);a.equal(accepted.data.providerTransferEnabled,false);a.equal((await run(reserve)).data.replayed,true);a.equal(worker,2);a.equal(unexpected,0);
 });

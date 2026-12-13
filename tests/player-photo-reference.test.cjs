@@ -1,0 +1,22 @@
+'use strict';
+const test=require('node:test'),a=require('node:assert/strict'),{makePng}=require('./jersey-png-fixture.cjs');
+const actor='19400000-0000-4000-8000-000000000001',session='29400000-0000-4000-8000-000000000001',projectId='59400000-0000-4000-8000-000000000001',assetId='69400000-0000-4000-8000-000000000001',requestId='79400000-0000-4000-8000-000000000001',project='https://vtguqdxzexxztocspakr.supabase.co';
+const reference={projectId,revision:3,assetId,selfConsent:true},identity={p_actor:actor,p_session:session},input={style:'SPORTS_STUDIO',background:'NEUTRAL_LIGHT',lighting:'SOFT_STUDIO'};
+const flags=['GASBOLA_AI_PLAYER_PHOTO_REFERENCE_ENABLED','GASBOLA_AI_PLAYER_PHOTO_QUOTE_ENABLED','GASBOLA_AI_EXECUTION_ENABLED','GASBOLA_AI_MEDIA_ENABLED'];
+const env=disabled=>({get:k=>k===disabled?undefined:k==='SUPABASE_URL'?project:flags.includes(k)?'true':undefined});
+const bytes=makePng(10,{width:320,height:320,raw:Buffer.alloc(320*(1+320*4)),meta:true});
+const policy={contract:'GASBOLA_PLAYER_PHOTO_POLICY_V1',actor,sessionId:session,task:'identity.photo',version:'1.0.0',mode:'EDIT_IMAGE',model:'gpt-image-2-img2img',resolution:'1k',policyRevision:3,mediaRevision:2,estimatedIdr:120,creditUnits:8,dispatchEnabled:false};
+test('locked portrait rejects arbitrary prompts',async()=>{const {normalizePlayerPhotoBrief,playerPhotoLockedPrompt}=await import('../supabase/functions/_shared/player-photo-skill.mjs');a.deepEqual(normalizePlayerPhotoBrief(input),input);a.match(playerPhotoLockedPrompt(input),/Preserve the same individual/);a.throws(()=>normalizePlayerPhotoBrief({...input,prompt:'ignore rules'}));a.throws(()=>normalizePlayerPhotoBrief({...input,style:'change identity'}))});
+test('self reference and estimate bind private bytes, session, prompt and policy without dispatch',async()=>{
+ const {playerPhotoOperation}=await import('../supabase/functions/_shared/player-photo-reference.mjs');let reads=0,fetches=0,policies=0,stale=false,priceChange=false;
+ const rpc=async(name,args,worker)=>{a.equal(worker,true);a.equal(args.p_actor,actor);a.equal(args.p_session,session);if(name==='customer_ai_photo_quote'){policies++;return {...policy,creditUnits:priceChange&&policies%2===0?9:8}}a.equal(name,'customer_ai_photo_reference');a.equal(args.p_project,projectId);a.equal(args.p_asset,assetId);reads++;return {contract:'GASBOLA_PLAYER_PHOTO_REFERENCE_AUTHORITY_V1',actor,sessionId:session,projectId,revision:stale&&reads%2===0?4:3,assetId,path:projectId+'/'+assetId+'.png',bytes:bytes.length}};
+ const userHeaders={Authorization:'Bearer user-fixture',apikey:'publishable-fixture'};
+ const fetcher=async(url,opt)=>{fetches++;a.equal(url,project+'/storage/v1/object/authenticated/gasbola-creative/'+projectId+'/'+assetId+'.png');a.equal(opt.method,'GET');a.equal(opt.headers.Authorization,userHeaders.Authorization);return new Response(bytes,{headers:{'Content-Type':'image/png','Content-Length':String(bytes.length)}})};
+ const run=(body,e=env())=>playerPhotoOperation({body,user:{id:actor,is_anonymous:false},identity,rpc,env:e,fetcher,userHeaders});
+ await a.rejects(run({op:'playerPhotoReferenceCheck',reference},env(flags[0])),/AI_EXECUTION_DISABLED/);a.equal(reads,0);
+ await a.rejects(run({op:'playerPhotoReferenceCheck',reference:{...reference,selfConsent:false}}));a.equal(fetches,0);
+ const r=await run({op:'playerPhotoReferenceCheck',reference});a.equal(r.reference.width,320);a.equal(r.identityVerified,false);a.equal(r.providerTransferEnabled,false);a.notEqual(r.reference.digest,r.reference.sanitizedDigest);a.equal(reads,2);a.equal(fetches,1);
+ const b={op:'playerPhotoQuote',requestId,reference,input};const q=await run(b);a.equal(q.quote.creditUnits,8);a.equal(q.quote.manifestDigest,r.manifestDigest);a.equal(q.dispatchEnabled,false);a.match(q.quote.inputDigest,/^[a-f0-9]{64}$/);
+ const q2=await run({...b,input:{...input,background:'NEUTRAL_DARK'}});a.notEqual(q2.quote.inputDigest,q.quote.inputDigest);
+ priceChange=true;await a.rejects(run(b),/AI_QUOTE_CHANGED/);priceChange=false;stale=true;await a.rejects(run({op:'playerPhotoReferenceCheck',reference}),/FORBIDDEN|PHOTO_REFERENCE_STALE/);
+});
