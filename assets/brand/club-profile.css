@@ -121,3 +121,23 @@
 
 /* Recorded club milestone: existing palette and responsive spacing. */
 .gb-club-activity .gb-club-milestone{margin:0 12px 12px;padding:12px;border:1px solid var(--border-metallic);border-radius:var(--gb-control-radius);background:var(--bg-elevated);align-items:start;flex-direction:column;gap:4px}.gb-club-activity .gb-club-milestone span{overflow-wrap:anywhere}
+
+/* A club without a stored photo uses its own crest, name and jersey accent. */
+.gb-club-hub .gb-club-hero:has(.gb-club-cover img[hidden]){
+ --club-cover-h:44px;
+}
+.gb-club-cover img[hidden],
+#dialog .gb-club-cover:has(#gbCoverPreview[hidden]){
+ display:none;
+}
+.gb-club-hub .gb-club-cover:has(img[hidden]){
+ display:flex;
+ align-items:center;
+ padding-inline:var(--club-inset);
+ border-top:4px solid var(--club-cover-color);
+ border-radius:14px 14px 0 0;
+ background:#0b201b;
+ box-sizing:border-box;
+}
+.gb-club-hub .gb-club-cover:has(img[hidden])::after{content:none}
+.gb-cover-status{color:#dce9e3;font-size:.875rem}
