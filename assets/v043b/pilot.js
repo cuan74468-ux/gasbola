@@ -713,13 +713,22 @@ function dashboardIdentity(){
  const primary=owner&&routeAllowed('creator')?btn('Kelola klub saya','creatorRoute','creator',true):starter?starterClubAction(pendingOwned()?'Lanjutkan persiapan':'Bangun klub saya',true):'';
  return '<section class="gb-dashboard-identity gb-pride-hero"><div class="gb-dashboard-person">'+art+'<div><small>'+E(owner||starter?'CLUB MANAGEMENT':'PLAYER DASHBOARD')+'</small><h1>Halo, '+E(p.name)+'</h1></div></div><p class="gb-pride-copy">'+E(copy)+'</p><div class="gb-pride-actions">'+primary+'<button type="button" class="gb-dashboard-profile" data-a="gotoProfile" data-id=""><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/></svg><span>Lihat profil saya</span></button></div></section>';
 }
+function revenueMabarEligible(d){return !!d&&d.clubId===cid&&!d.archivedAt&&d.status==='OPEN'&&d.date>=today()&&!d.externalResult&&!scoped('comps').some(c=>c.dayId===d.id)}
+function revenueMabarActions(d){if(!feature('openMabar')||!revenueMabarEligible(d)||!can('OWNER','MATCH_ADMIN')||!dashboardWritable()||privateSetupActive())return '';const hidden=originalMode&&club()?.publicShowcase!==true;
+ if(hidden)return (can('OWNER')?btn('Atur publikasi klub','editClub','',true):'')+(d.openGuest?btn('Kelola pendaftar','guestManage',d.id):'');
+ return btn(d.openGuest?'Kelola pendaftar':'Buka slot tamu',d.openGuest?'guestManage':'guestConfig',d.id,true)+(d.openGuest?btn('Bagikan Open Mabar','businessShareMabar',d.id):'');
+}
+function canonicalCatalogDraftStatus(category,offer,writable){
+ if(!['MERCHANDISE','ACADEMY','VENUE'].includes(category))return null;
+ return {detail:offer?'Draf tersimpan · katalog transaksi belum tersedia':'Belum ada draf · katalog transaksi belum tersedia',next:writable?(offer?'Lengkapi detail program':'Siapkan penawaran'):'Lihat rencana'};
+}
 function businessWorkStatus(category,preview=false){
  if(preview||!cid)return {detail:'Buat klub terlebih dahulu',next:'Siapkan identitas'};
  if(privateSetupActive())return {detail:'Persiapan privat',next:'Siapkan rencana'};
- if(category==='MABAR'){const days=scoped('days').filter(d=>!d.archivedAt&&d.status==='OPEN'&&d.date>=today()).sort(chronological),open=days.filter(d=>d.openGuest);return {detail:open.length?open.length+' agenda menerima pendaftar':days.length?days.length+' agenda belum membuka tamu':'Belum ada jadwal main',next:open.length?'Kelola pendaftar':days.length?'Buka slot tamu':'Buat agenda'}}
+ if(category==='MABAR'){if(!feature('openMabar'))return {detail:'Pendaftaran tamu belum tersedia',next:'Lihat jadwal'};if(originalMode&&club()?.publicShowcase!==true)return {detail:'Profil klub privat · tidak ditampilkan di direktori',next:can('OWNER')?'Atur publikasi':'Lihat jadwal'};const days=scoped('days').filter(revenueMabarEligible).sort(chronological),open=days.filter(d=>d.openGuest);return {detail:open.length?open.length+' agenda menerima pendaftar':days.length?days.length+' agenda belum membuka tamu':'Belum ada jadwal main',next:open.length?'Kelola pendaftar':days.length?'Buka slot tamu':'Buat agenda'}}
  if(category==='MEMBERSHIP'){const dues=scoped('dues').filter(x=>!x.paid&&x.amount>0);return {detail:dues.length?dues.length+' tagihan belum lunas · '+money(dues.reduce((n,x)=>n+x.amount,0)):scoped('cycles').length?scoped('cycles').length+' periode iuran tercatat':'Belum ada periode iuran',next:dues.length?'Periksa tagihan':'Kelola iuran'}}
  if(category==='SPONSOR'){const draft=club().businessDraft?.offers?.find(o=>o.category==='SPONSOR');return {detail:draft?'Rencana paket: '+draft.title:'Belum ada paket sponsor',next:'Susun proposal'}}
- if(category==='CREATIVE')return {detail:'Poster dan buletin manual tersedia',next:'Buat materi klub'};
+ if(category==='CREATIVE')return {detail:'Desain dan materi promosi klub; produksi AI sesuai ketersediaan',next:'Pilih kebutuhan produksi'};
  const records=revenueCatalog()?.records,offers=records?.offers.filter(o=>o.category===category)||[],active=offers.filter(o=>o.status==='ACTIVE').length,draft=offers.filter(o=>o.status==='DRAFT').length;
  return {detail:records?active+' terbit · '+draft+' draf':'Katalog internal belum dibuka',next:active?'Kelola produk':draft?'Tinjau dan terbitkan':'Buat produk / layanan'}
 }
@@ -871,7 +880,7 @@ function dashboardGrowthActions(){
   ['SPONSOR','Sponsor & kemitraan','team','businessOffer','SPONSOR'],
   ...(owner&&clubCreativeAllowed()?[['CREATIVE','Produksi materi klub','pitch','creatorRoute','creative']]:[])
  ];
- const task=([key,label,icon,action,id])=>{const v=key==='MABAR'?{detail:'Kelola agenda dan pendaftaran yang tersedia',next:'Buka program'}:businessWorkStatus(key);return '<button type="button" class="gb-dash-task" data-a="'+E(action)+'" data-id="'+E(id)+'">'+dashboardIcon(icon)+'<span><strong>'+E(label)+'</strong><small>'+E(v.detail)+'</small><small>'+E(v.next)+' →</small></span><span aria-hidden="true">›</span></button>'};
+ const task=([key,label,icon,action,id])=>{const v=businessWorkStatus(key);return '<button type="button" class="gb-dash-task" data-a="'+E(action)+'" data-id="'+E(id)+'">'+dashboardIcon(icon)+'<span><strong>'+E(label)+'</strong><small>'+E(v.detail)+'</small><small>'+E(v.next)+' →</small></span><span aria-hidden="true">›</span></button>'};
  return '<section class="gb-dash-growth" data-product-stage="GROW" aria-label="Revenue dan pengembangan"><div class="gb-dash-section-head"><div><small>GROW</small><h2>Revenue &amp; pengembangan</h2></div>'+dashboardAction('Semua program','creatorRoute','business')+'</div><p>Pilih pekerjaan sesuai kebutuhan klub. Rencana dan tagihan bukan penerimaan kas.</p><div class="gb-dash-task-list">'+items.map(task).join('')+'</div><p>Pembayaran online belum aktif. Layanan produksi AI tunduk pada ketersediaan dan konfirmasi biaya.</p></section>';
 }
 function dashboardCompactHome(){
@@ -1916,9 +1925,14 @@ function currentBusinessDraft(){return club().businessDraft||{payment:'UNDECIDED
 function businessContext(){if(!routeAllowed('business')||!cid)throw Error('FORBIDDEN');return currentBusinessDraft()}
 function businessDraftWritable(){return can('OWNER')&&(!originalMode||feature('canonicalBusinessDraftWrite')&&club()?.status==='APPROVED'&&Number.isSafeInteger(club()?.businessDraftRevision))}
 function businessWriteGuard(scope,before){if(!businessDraftWritable())throw Error('MIGRATION_READ_ONLY');if(cid!==scope||!routeAllowed('business')||!can('OWNER')||JSON.stringify(currentBusinessDraft())!==before)throw Error('STALE')}
+function membershipDueSummary(dues){
+ const paid=dues.filter(d=>d.paid===true&&d.amount>0),unpaid=dues.filter(d=>d.paid===false&&d.amount>0),free=dues.filter(d=>d.amount===0);
+ const sum=rows=>rows.reduce((n,d)=>n+d.amount,0);
+ return {paid:paid.length,paidAmount:sum(paid),unpaid:unpaid.length,unpaidAmount:sum(unpaid),free:free.length};
+}
 function businessOperations(category){
  const priv=privateSetupActive(),owner=can('OWNER'),finance=can('OWNER','TREASURER');
- if(category==='MEMBERSHIP')return finance?(priv?btn('Atur iuran klub','creatorRoute','finance'):btn('Buat periode iuran','cycle','',true)+btn('Lihat kas & iuran','businessFinance')):'';
+ if(category==='MEMBERSHIP')return finance?(priv?btn('Atur iuran klub','creatorRoute','finance'):(financeWritable()?btn('Buat periode iuran','cycle','',true):empty('Pembukuan dalam mode lihat. Penyimpanan belum diaktifkan.'))+btn('Lihat kas & iuran','businessFinance')):'';
  if(category==='MABAR'||category==='ACADEMY')return owner?btn('Buat jadwal','chooseScheduleMode','',true)+btn('Lihat jadwal','gotoSchedule'):'';
  if(category==='SEASON'||category==='TOURNAMENT')return owner?btn('Buka kompetisi','creatorRoute','league',true):'';
  if(owner&&routeAllowed('creative'))return btn('Siapkan materi promosi','creatorRoute','creative');
@@ -1945,29 +1959,44 @@ function businessOutputText(category){
 function businessExport(category){
  const content=businessOutputText(category),blob=new Blob([content],{type:'text/plain;charset=utf-8'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='gasbola-'+category.toLowerCase()+'-draft.txt';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+function businessCompetitionMatches(c,category,scope){
+ if(!c||!scope||c.clubId!==scope||!Array.isArray(c.fixtures))return false;
+ if(category==='SEASON')return !!c.seasonId||c.format==='LEAGUE_TABLE';
+ if(category==='TOURNAMENT')return ['TROFEO','FOURFEO','TOURNAMENT'].includes(c.format);
+ return false;
+}
+function businessCompetitionProgress(c){
+ const done=c.fixtures.filter(f=>f.status==='FINISHED').length,total=c.fixtures.length;
+ return {done,total,label:!total?'Belum ada laga':done===total?'Seluruh laga selesai':done?'Kompetisi berlangsung':'Belum ada hasil resmi'};
+}
+function businessCompetitionOutput(category){
+ const comps=scoped('comps').filter(c=>businessCompetitionMatches(c,category,cid));
+ const periods=category==='SEASON'?scoped('seasons'):[];
+ const seasonRows=category==='SEASON'?card('Periode season',periods.length?pageList(periods.map(q=>row(q.name,q.start+' — '+q.end+' · '+seasonLifecycleStatus(q),''))):empty('Belum ada periode season.')):'';
+ const navigation=businessOperations(category)+(!can('OWNER')&&routeAllowed('schedule')?btn('Lihat jadwal','gotoSchedule'):'');
+ return navigation+seasonRows+card('Kompetisi tercatat',comps.length?pageList(comps.map(c=>{const p=businessCompetitionProgress(c);return row(c.name,(formatLabels[c.format]||'Format fleksibel')+' · '+p.done+'/'+p.total+' laga selesai · '+p.label,p.done?btn(p.done===p.total?'Bagikan hasil':'Bagikan rekap sementara','businessShareResult',c.id):'')})):empty('Belum ada kompetisi sesuai kategori.'))+empty('Kompetisi dalam season dapat juga termasuk turnamen. Ini referensi kegiatan yang sama, bukan transaksi terpisah. Biaya dan penerimaan kas hanya dicatat melalui pembukuan.');
+}
 function businessLiveOutput(category){
  if(privateSetupActive())return empty('Operasional tersedia setelah verifikasi klub. Draf tetap dapat diperiksa dan diunduh.');
  if(category==='MEMBERSHIP'){
-  const cycles=scoped('cycles'),dues=scoped('dues'),outstanding=dues.filter(x=>!x.paid&&x.amount>0);
-  return '<p>'+E(cycles.length+' periode iuran · '+dues.length+' tagihan · '+outstanding.length+' belum lunas')+'</p>'+businessOperations(category)+(can('OWNER')&&club().inviteCode&&club().settings?.admission!=='CLOSED'&&state.demo!==true?btn('Bagikan undangan anggota','shareInvite'):'');
+  const cycles=scoped('cycles'),dues=scoped('dues'),summary=membershipDueSummary(dues);
+  return '<p>'+E(cycles.length+' periode iuran · '+dues.length+' tagihan · '+summary.unpaid+' belum lunas')+'</p>'+empty('Seluruh periode yang tersedia: '+summary.paid+' lunas ('+money(summary.paidAmount)+') · '+summary.unpaid+' belum lunas ('+money(summary.unpaidAmount)+') · '+summary.free+' gratis.')+empty('Nilai tagihan bukan saldo kas. Penerimaan dan koreksi mengacu pada jurnal kas.')+businessOperations(category)+(can('OWNER')&&club().inviteCode&&club().settings?.admission!=='CLOSED'&&state.demo!==true?btn('Bagikan undangan anggota','shareInvite'):'');
  }
  if(category==='MABAR'){
   if(!feature('openMabar'))return empty('Pendaftaran tamu belum tersedia pada backend ini.');
-  const days=scoped('days').filter(d=>!d.archivedAt&&d.status==='OPEN'&&d.date>=today()).sort(chronological);
-  return (can('OWNER')?btn('Buat jadwal','chooseScheduleMode','',true):'')+(days.length?pageList(days.map(d=>row(d.date+' · '+d.time+' WIB',d.venue+' · '+(d.openGuest?'Pendaftaran terbuka':'Belum membuka pendaftaran'),can('OWNER','MATCH_ADMIN')?btn(d.openGuest?'Kelola pendaftar':'Buka slot tamu',d.openGuest?'guestAdmin':'guestConfig',d.id,true)+(d.openGuest?btn('Bagikan Open Mabar','businessShareMabar',d.id):'') :''))):empty('Belum ada jadwal mendatang. Buat jadwal terlebih dahulu.'));
+  const days=scoped('days').filter(revenueMabarEligible).sort(chronological),hidden=originalMode&&club()?.publicShowcase!==true;
+  return (can('OWNER')&&dashboardWritable()?btn('Buat jadwal','chooseScheduleMode','',true):'')+(hidden?empty('Profil klub privat. Publikasi memerlukan izin Owner; penawaran tidak ditampilkan di direktori.'): '')+(days.length?pageList(days.map(d=>row(d.date+' · '+d.time+' WIB',d.venue+' · '+(hidden?'Tidak ditampilkan di direktori':d.openGuest?'Pendaftaran terbuka':'Belum membuka pendaftaran'),revenueMabarActions(d)))):empty('Belum ada agenda yang dapat dibuka untuk tamu.'));
  }
- if(category==='SEASON'||category==='TOURNAMENT'){
-  const comps=scoped('comps').filter(c=>c.fixtures.some(f=>f.status==='FINISHED'));
-  return businessOperations(category)+(comps.length?pageList(comps.map(c=>row(c.name,c.fixtures.filter(f=>f.status==='FINISHED').length+' laga selesai',btn('Bagikan hasil','businessShareResult',c.id)))):empty('Belum ada hasil resmi yang dapat dibagikan.'));
- }
+ if(category==='SEASON'||category==='TOURNAMENT')return businessCompetitionOutput(category);
  if(category==='ACADEMY')return businessOperations(category);
  return '';
 }
 function businessShareMabar(id){
- const d=find('days',id);if(!d||d.clubId!==cid||!can('OWNER','MATCH_ADMIN')||privateSetupActive()||!d.openGuest||d.archivedAt||d.status!=='OPEN'||d.date<today())throw Error('FORBIDDEN');
+ const d=find('days',id);if(!feature('openMabar')||!revenueMabarEligible(d)||!can('OWNER','MATCH_ADMIN')||!dashboardWritable()||privateSetupActive()||!d.openGuest||originalMode&&club()?.publicShowcase!==true)throw Error('FORBIDDEN');
  const publication=GBShare.mabarPublication({name:club().name,day:d,demo:state.demo===true,destination:new URL('app.html',location.href).href.split(/[?#]/)[0]});
  shareText('Bagikan Open Mabar',publication.text,false,[],publication.facts);
 }
+function sponsorImportAllowed(target,current){return !current.busy&&!current.pending&&target.id===current.id&&target.rev===current.rev&&target.epoch===current.epoch}
 function sponsorProposal(){
  if(!routeAllowed('business')||!can('OWNER')||!cid)throw Error('FORBIDDEN');
  const scope=cid,uid=state.profile.uid,context={clubId:scope,clubName:club().name,city:club().city||'',sport:sport[club().sport]||'',demo:state.demo===true};
