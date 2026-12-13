@@ -122,7 +122,7 @@ async function jerseyServiceOpen(){
  const current=()=>root.isConnected&&$('dialog').open&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&jerseyServiceAllowed();
  const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
  try{const catalog=await invoke({op:'catalog'});if(!current())return;const library=creativeProjectLibrary(aiDesignContext(),current,scope);
- window.GBJerseyService.mount({root,clubId:scope,clubName:c.name,sport:c.sport,colors:c.jerseyPrimary||'',catalog,library,current,invoke,validate:GBCreativeStudio.validate,imageAsset:f=>GBCreativeStudio.imageAsset(f,{cloud:true})});
+ window.GBJerseyService.mount({root,actor:uid,clubId:scope,clubName:c.name,sport:c.sport,colors:c.jerseyPrimary||'',catalog,library,current,invoke,validate:GBCreativeStudio.validate,imageAsset:f=>GBCreativeStudio.imageAsset(f,{cloud:true})});
  }catch{if(current())root.textContent='Persiapan jersey belum tersedia untuk akun ini.'}
 }
 // Fixed outputs using the existing workspace projection. No AI or mutations.

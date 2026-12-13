@@ -1,5 +1,5 @@
-/* Dedicated outcome-first jersey preparation. Existing authenticated gateway only.
- * No provider calls, reservation, deletion, publication or editor UI. */
+/* Dedicated reference-based jersey service. Existing gateway only.
+ * Dispatch requires all independent server gates and explicit transfer consent. */
 (function(root){'use strict';
 const roles=Object.freeze(['CLUB_CREST','SPONSOR_LOGO','DESIGN_REFERENCE']);
 const roleNames=['Logo klub (wajib)','Logo sponsor (opsional)','Referensi desain (opsional)'];
@@ -30,7 +30,29 @@ function recoveryLayers(project){
  need(project?.ratio==='16:9'&&project.demo===false&&Array.isArray(project.layers)&&project.layers.length>=1&&project.layers.length<=3&&new Set(project.layers.map(l=>l.id)).size===project.layers.length&&project.layers.every(l=>l.type==='image'&&roles.some(k=>l.id==='jersey-'+k&&l.name==='JERSEY_REF:'+k))&&project.layers.some(l=>l.id==='jersey-CLUB_CREST'));
  return Object.fromEntries(project.layers.map(l=>[l.id.slice(7),l.src]));
 }
-function mount({root:host,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset}){
+// Persist only job identity and estimate; reference image bytes and prompt never enter browser storage.
+const terminal=['IMPORTED','PROVIDER_FAILED','CANCELLED'];
+const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING',...terminal];
+function runValid(x,clubId,requestId){return !!(x&&Object.keys(x).sort().join(',')==='actualBillingVerified,clubId,contract,replayed,requestId,reviewRequired,state'&&x.contract==='GASBOLA_JERSEY_RUN_PILOT_V1'&&x.clubId===clubId&&x.requestId===requestId&&states.includes(x.state)&&typeof x.replayed==='boolean'&&x.reviewRequired===true&&x.actualBillingVerified===false)}
+function createJournal({actor,clubId,storage,withLock,invoke,current,recovery}){
+ need(uuid(actor)&&uuid(clubId)&&storage&&typeof withLock==='function'&&typeof invoke==='function'&&typeof current==='function'&&typeof recovery?.validStatus==='function'&&typeof recovery?.validHistory==='function');
+ const key='gasbola:jersey:v1:'+actor+':'+clubId;
+ const read=()=>{const raw=storage.getItem(key);if(raw===null)return null;const j=JSON.parse(raw);need(j&&Object.keys(j).sort().join(',')==='estimatedIdr,requestId'&&uuid(j.requestId)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0);return j};
+ const settle=(j,x)=>{need(current()&&recovery.validStatus(x,'identity.jersey',clubId,'IMAGE',j.requestId));if(x.state==='NOT_FOUND')return x.state;need(x.estimatedIdr===j.estimatedIdr);if(terminal.includes(x.state)){need(JSON.stringify(read())===JSON.stringify(j));storage.removeItem(key);need(read()===null)}return x.state};
+ const recover=()=>withLock(key,async()=>{need(current());const j=read();return j?settle(j,await invoke({op:'mediaStatus',requestId:j.requestId})):'EMPTY'});
+ const start=({input,references,receipt,estimate,confirm,checkFresh})=>withLock(key,async()=>{
+  need(current()&&confirm()===true&&read()===null&&typeof checkFresh==='function');
+  const q=estimate.quote;need(quoteValid(estimate,clubId,q.requestId,receipt.manifestDigest)&&inspectValid(receipt,clubId,references)&&JSON.stringify(normalize(input))===JSON.stringify(input));
+  const h=await invoke({op:'mediaHistory',task:'identity.jersey',clubId});need(current()&&confirm()===true&&recovery.validHistory(h,'identity.jersey',clubId,'IMAGE')&&h.jobs.every(j=>terminal.includes(j.state))&&!h.jobs.some(j=>j.requestId===q.requestId));
+  const fresh=await checkFresh();need(current()&&confirm()===true&&JSON.stringify(fresh)===JSON.stringify(references)&&read()===null);
+  const j={requestId:q.requestId,estimatedIdr:q.estimatedIdr};storage.setItem(key,JSON.stringify(j));need(JSON.stringify(read())===JSON.stringify(j));
+  const x=await invoke({op:'jerseyRunPilot',clubId,requestId:q.requestId,input,references,quote:q,confirmed:true,transferConsent:true});
+  need(current()&&runValid(x,clubId,q.requestId));
+  return settle(j,await invoke({op:'mediaStatus',requestId:q.requestId}));
+ });
+ return Object.freeze({read,recover,start});
+}
+function mount({root:host,actor,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset}){
  need(uuid(clubId)&&host&&typeof current==='function');host.replaceChildren();host.classList.add('gb-jersey-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  el('h3','Desain jersey · '+clubName);el('p','Satu desain dengan tampilan depan dan belakang. Hasil akhirnya ditujukan untuk kartu katalog 4:5 tanpa editor manual.');
@@ -39,9 +61,13 @@ function mount({root:host,clubId,clubName,sport,colors,catalog,library,current,i
  if(root.GBMediaResultRecovery&&root.GBAIProduction)root.GBMediaResultRecovery.mount({root:history,task:'identity.jersey',clubId,capability:'IMAGE',current:activeHistory,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,canWork:()=>!preparationBusy(),setWorking:v=>{recoveryBusy=v}});
  if(catalog.jerseyReferenceCheckReady!==true||!library){el('p','Persiapan referensi belum tersedia untuk akun ini. Tidak ada produksi atau biaya.');return}
  const form=el('form');form.onsubmit=e=>e.preventDefault();const local={},controls={},notes={},brief={};let busy=false,dirty=true,bound=false,blocked=false,receipt=null;
- const active=()=>current()&&host.isConnected;preparationBusy=()=>busy;
+ const active=()=>current()&&host.isConnected;preparationBusy=()=>busy;let journal=null;
+ try{if(uuid(actor)&&navigator.locks?.request)journal=createJournal({actor,clubId,storage:localStorage,withLock:(key,fn)=>navigator.locks.request(key,{mode:'exclusive',ifAvailable:true},lock=>{need(lock);return fn()}),invoke,current:active,recovery:root.GBMediaResultRecovery})}catch{/* fail closed */}
+ const available=()=>{try{return catalog.jerseyRunReady===true&&!!journal&&!journal.read()}catch{return false}};
+ const stateLabel=s=>({EMPTY:'Tidak ada permintaan tertunda di perangkat ini.',NOT_FOUND:'Belum ditemukan. Jangan ulangi produksi; hubungi pengurus untuk rekonsiliasi.',RESERVED:'Reservasi tercatat. Periksa riwayat untuk membatalkan sebelum diklaim.',SUBMITTING:'Menunggu bukti pengiriman.',UNKNOWN:'Hasil atau biaya belum pasti. Jangan ulangi produksi.',PENDING:'Menunggu hasil. Buka riwayat hasil AI privat.',PROCESSING:'Provider memproses.',IMPORTING:'Impor hasil berjalan.',IMPORTED:'Aset privat tersedia. Buka riwayat untuk meninjau.',PROVIDER_FAILED:'Provider melaporkan kegagalan; tagihan aktual belum terverifikasi.',CANCELLED:'Reservasi dibatalkan.'})[s]||'Status belum pasti.';
  const status=el('p','Belum ada produksi AI. Penyimpanan referensi privat tidak mengurangi kredit.');status.setAttribute('role','status');
  const result=el('section');const invalidate=()=>{receipt=null;result.replaceChildren()};
+ if(journal){const recover=el('button','Periksa permintaan jersey tertunda',history.parentNode);recover.type='button';recover.onclick=async()=>{if(!active()||busy||recoveryBusy)return;busy=true;recover.disabled=true;try{const s=await journal.recover();if(active())status.textContent=stateLabel(s)}catch{if(active())status.textContent='Status belum dapat dipastikan. Jangan ulangi produksi.'}finally{busy=false;if(active())recover.disabled=false}}}
  const button=(text,parent,fn)=>{const b=el('button',text,parent);b.type='button';b.onclick=fn;return b};
  el('h4','1 · Gambar referensi',form);
  for(const [i,role] of roles.entries()){
@@ -73,12 +99,19 @@ function mount({root:host,clubId,clubName,sport,colors,catalog,library,current,i
   result.replaceChildren();need(catalog.jerseyQuoteReady===true&&!blocked&&!dirty&&bound&&consent.checked&&receipt);
   const input=normalize(Object.fromEntries(Object.entries(brief).map(([k,n])=>[k,n.value]))),references=await library.jerseyReferences();if(!active())return;
   need(references.length===receipt.references.length&&references.every((x,i)=>Object.entries(x).every(([k,v])=>k==='consent'||receipt.references[i][k]===v)));
-  const requestId=crypto.randomUUID(),d=await invoke({op:'jerseyQuote',clubId,requestId,input,references});if(!active())return;need(quoteValid(d,clubId,requestId,receipt.manifestDigest));el('strong',d.quote.creditUnits+' kredit (estimasi)',result);el('p','Estimasi biaya provider: Rp'+d.quote.estimatedIdr.toLocaleString('id-ID')+'. Bukan tagihan akhir.',result);el('p','Belum ada produksi, transfer gambar ke AIport, reservasi, atau pemotongan kredit.',result);status.textContent='Estimasi terverifikasi untuk peninjauan pilot.';
+  const requestId=crypto.randomUUID(),d=await invoke({op:'jerseyQuote',clubId,requestId,input,references});if(!active())return;need(quoteValid(d,clubId,requestId,receipt.manifestDigest));el('strong',d.quote.creditUnits+' kredit (estimasi)',result);el('p','Estimasi biaya provider: Rp'+d.quote.estimatedIdr.toLocaleString('id-ID')+'. Bukan tagihan akhir.',result);el('p','Estimasi belum mengirim gambar ke AIport atau mencadangkan kredit.',result);status.textContent='Estimasi terverifikasi untuk peninjauan pilot.';
+  if(available()){const inspected=receipt,initial=JSON.stringify(input),refKey=JSON.stringify(references),l=el('label','Saya menyetujui transfer gambar referensi dan brief ke AIport serta reservasi kredit sesuai estimasi.',result),transfer=el('input',undefined,l);transfer.type='checkbox';const submit=button('Konfirmasi & hasilkan desain',result,()=>run(async()=>{
+   const currentBrief=()=>JSON.stringify(normalize(Object.fromEntries(Object.entries(brief).map(([k,n])=>[k,n.value]))));
+   const confirm=()=>active()&&submit.isConnected&&available()&&transfer.checked&&consent.checked&&!dirty&&!blocked&&receipt===inspected&&currentBrief()===initial;
+   need(confirm());
+   try{const s=await journal.start({input,references,receipt:inspected,estimate:d,confirm,checkFresh:async()=>{const fresh=await library.jerseyReferences();need(JSON.stringify(fresh)===refKey);return fresh}});if(active()){result.replaceChildren();status.textContent=stateLabel(s)}}catch{if(active()){result.replaceChildren();status.textContent='Permintaan belum dapat dipastikan. Periksa pekerjaan tertunda dan riwayat; jangan kirim ulang.'}}
+  }));submit.disabled=true;transfer.onchange=()=>{submit.disabled=!transfer.checked};
+  }else el('p','Produksi belum dibuka atau masih ada permintaan tertunda. Tidak ada pengiriman otomatis.',result);
  }));
  estimate.disabled=catalog.jerseyQuoteReady!==true;
  if(estimate.disabled)el('p','Estimasi belum dibuka oleh kebijakan server.',form);
- el('p','Produksi desain, validasi visual dan penerapan ke profil klub belum tersedia. Arahan desain tidak disimpan otomatis.',form);
+ el('p','Hasil desain perlu ditinjau di riwayat privat. Penerapan ke profil klub belum otomatis. Arahan desain tidak disimpan otomatis.',form);
 }
-const api=Object.freeze({compatible,normalize,inspectValid,quoteValid,recoveryLayers,mount});
+const api=Object.freeze({compatible,normalize,inspectValid,quoteValid,recoveryLayers,runValid,createJournal,mount});
 if(typeof module==='object'&&module.exports)module.exports=api;else root.GBJerseyService=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
