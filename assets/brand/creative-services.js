@@ -15,7 +15,7 @@ function availability(s,scope={}){
  const has=(key,ids)=>ids.includes(s.id)&&Array.isArray(scope[key])&&scope[key].includes(s.id);
  if(has('readyOutputs',localIds))return {kind:'local',status:'Output lokal tersedia · tanpa kredit AI',action:'sportingServiceOpen',label:'Buat '+s.title.toLowerCase(),id:s.id};
  if(has('documentOutputs',documentIds))return {kind:'document',status:'Materi berbasis data · tanpa kredit AI',action:'creativeDocumentOpen',label:s.id==='club-cover'?'Buat banner':'Tinjau materi',id:s.id};
- if(s.id==='player-photo'&&scope.personal===true&&scope.photoPreparation===true)return {kind:'photo',status:'Persiapan foto pribadi · editing AI belum tersedia',action:'playerPhotoPrepare',label:'Siapkan foto referensi',id:''};
+ if(s.id==='player-photo'&&scope.personal===true&&scope.photoPreparation===true)return {kind:'photo',status:scope.photoAI===true?'Foto profesional · akses dan kredit diperiksa':'Persiapan foto pribadi · editing AI belum tersedia',action:'playerPhotoPrepare',label:scope.photoAI===true?'Buka layanan foto':'Siapkan foto referensi',id:''};
  if(s.id==='jersey'&&scope.owner===true&&scope.personal!==true&&scope.jerseyPilot===true)return {kind:'pilot',status:'Pilot referensi · produksi mengikuti kebijakan server',action:'jerseyServiceOpen',label:'Siapkan desain jersey',id:''};
  if(has('guidedOutputs',guidedIds))return {kind:'pilot',status:'Pilot AI · produksi mengikuti kebijakan server',action:'guidedServiceOpen',label:'Siapkan '+s.title.toLowerCase(),id:s.id};
  return {kind:'unavailable',status:'Kontrak layanan · produksi belum tersedia'};

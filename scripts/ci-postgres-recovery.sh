@@ -173,6 +173,16 @@ test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
   printf 'SAVEPOINT player_photo_admission_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$player_photo_admission/test.sql"
   printf 'ROLLBACK TO SAVEPOINT player_photo_admission_fixture;\nRELEASE SAVEPOINT player_photo_admission_fixture;\n'
+  player_photo_access=supabase/candidates/canonical-ai-player-photo-access
+  for sql_file in "$entitlement_admin/apply.sql" "$customer_media_access/apply.sql" "$player_photo_access/apply.sql"; do
+    sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
+  done
+  printf 'SAVEPOINT player_photo_access_fixture;\n'
+  sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$player_photo_access/test.sql"
+  printf 'ROLLBACK TO SAVEPOINT player_photo_access_fixture;\nRELEASE SAVEPOINT player_photo_access_fixture;\n'
+  for sql_file in "$player_photo_access/rollback.sql" "$customer_media_access/rollback.sql" "$entitlement_admin/rollback.sql"; do
+    sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
+  done
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo_admission/rollback.sql"
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo/rollback.sql"
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$customer_media_recovery/rollback.sql"

@@ -77,7 +77,15 @@ function create({invoke,clubId=null,current=()=>true,validate,randomUUID=()=>cry
   for(const l of row.document.layers){const role=roles.find(k=>l.id==='jersey-'+k&&l.name==='JERSEY_REF:'+k);if(l.type!=='image'||!role||seen.has(role))throw Error('INVALID_ASSET_REFERENCE');const assetId=l.src.slice(6);if(assets.has(assetId)||!row.assets.some(a=>a.id===assetId&&!a.retired))throw Error('INVALID_ASSET_REFERENCE');seen.add(role);assets.add(assetId);references.push({role,projectId:row.id,revision:row.revision,assetId,consent:true})}
   if(!seen.has('CLUB_CREST'))throw Error('INVALID_ASSET_REFERENCE');return references.sort((a,b)=>roles.indexOf(a.role)-roles.indexOf(b.role));
  })}
- return Object.freeze({list,open,verifySaved,save,cleanup,remove,jerseyReferences,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,blocked,busy})});
+ async function playerPhotoReference(){return exclusive(async()=>{
+  if(clubId!==null||uncertain||blocked||!known||!known.title.startsWith('Foto pemain · Referensi '))throw Error('PROJECT_REFRESH_REQUIRED');
+  const row=await get(known.id);if(!same(row,known)){blocked=true;throw Error('STALE')}
+  const layers=row.document.layers;
+  if(layers.length!==1||layers[0].id!=='player-photo-reference'||layers[0].name!=='PHOTO_REF:SELF'||layers[0].type!=='image')throw Error('INVALID_ASSET_REFERENCE');
+  const assetId=layers[0].src.slice(6);if(!row.assets.some(a=>a.id===assetId&&!a.retired))throw Error('INVALID_ASSET_REFERENCE');
+  return {projectId:row.id,revision:row.revision,assetId,selfConsent:true};
+ })}
+ return Object.freeze({list,open,verifySaved,save,cleanup,remove,jerseyReferences,playerPhotoReference,status:()=>({id:known?.id??null,title:known?.title??null,revision:known?.revision??null,uncertain,blocked,busy})});
 }
 return Object.freeze({create,pngBytes,pngSource});
 });

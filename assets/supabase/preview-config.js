@@ -49,6 +49,7 @@ const cfg={
   "originalSuspendedHistoryCandidate": false,
   "originalPlatformPublicContentCandidate": false,
   "originalAICustomerMediaCandidate": false,
+  "originalAIPlayerPhotoCandidate": false,
   "originalAIDefaultSetupCandidate": true
 };
 // Explicit per-tab trial only; never grants identity, membership or mutation rights.

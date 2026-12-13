@@ -1,13 +1,13 @@
 /* Scoped recovery of existing media jobs. No quote, generation, reserve, or automatic retry.
  * Existing gateway controls and verifiedAsset are authoritative. */
 (function(root){'use strict';
-const tasks=Object.freeze({'identity.logo':'IMAGE','identity.jersey':'IMAGE','media.video':'VIDEO'});
+const tasks=Object.freeze({'identity.logo':'IMAGE','identity.jersey':'IMAGE','identity.photo':'IMAGE','media.video':'VIDEO'});
 const states=['RESERVED','SUBMITTING','UNKNOWN','PENDING','PROCESSING','IMPORTING','PROVIDER_FAILED','IMPORTED','CANCELLED'];
 const labels={RESERVED:'Tercatat',SUBMITTING:'Menunggu bukti pengiriman',UNKNOWN:'Status atau biaya belum pasti',PENDING:'Menunggu hasil',PROCESSING:'Diproses',IMPORTING:'Impor hasil',PROVIDER_FAILED:'Provider gagal',IMPORTED:'Aset privat tersedia',CANCELLED:'Dibatalkan'};
 const need=v=>{if(!v)throw Error('MEDIA_RECOVERY_INVALID')};
 const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
 const exact=(x,keys)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===keys.slice().sort().join(',');
-const scope=(task,clubId,capability)=>Object.hasOwn(tasks,task)&&tasks[task]===capability&&uuid(clubId);
+const scope=(task,clubId,capability)=>Object.hasOwn(tasks,task)&&tasks[task]===capability&&(task==='identity.photo'?clubId===null:uuid(clubId));
 const price=x=>Number.isSafeInteger(x)&&x>0;
 function validHistory(h,task,clubId,capability){
  return !!(scope(task,clubId,capability)&&exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>exact(j,['requestId','task','clubId','state','estimatedIdr','createdAt'])&&uuid(j.requestId)&&j.task===task&&j.clubId===clubId&&states.includes(j.state)&&price(j.estimatedIdr)&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))));
@@ -67,14 +67,14 @@ function mount({root:host,task,clubId,capability,current,invoke,verify,split,ass
    if(task==='identity.jersey'){need(typeof split==='function');const pair=await split(file);if(!active()||seq!==revision)return;need(pair?.front instanceof Blob&&pair?.back instanceof Blob&&pair.front.size>0&&pair.back.size>0);assets.push(['Kartu tampak depan',pair.front],['Kartu tampak belakang',pair.back])}
    if(!active()||seq!==revision)return;
    const entries=[];for(const [label,asset] of assets){const u=URL.createObjectURL(asset);urls.push(u);el('strong',label,panel);const preview=el(asset.type==='video/mp4'?'video':'img',undefined,panel);preview.src=u;if(asset.type==='video/mp4'){preview.controls=true;preview.preload='metadata';preview.playsInline=true}else preview.alt=label+' · hasil AI untuk peninjauan';entries.push([label,asset,u])}
-   el('p',task==='identity.jersey'?'Periksa kedua tampilan, logo, bentuk, konsistensi warna, dan bagian yang terpotong.':task==='identity.logo'?'Periksa nama, orisinalitas dan hak penggunaan logo; bukan jaminan transparansi atau logo final.':'Periksa adegan, identitas, hak penggunaan dan informasi; ini klip konsep, bukan video final.',panel);
+   el('p',task==='identity.jersey'?'Periksa kedua tampilan, logo, bentuk, konsistensi warna, dan bagian yang terpotong.':task==='identity.logo'?'Periksa nama, orisinalitas dan hak penggunaan logo; bukan jaminan transparansi atau logo final.':task==='identity.photo'?'Periksa bahwa wajah, ciri fisik dan pakaian benar-benar sesuai foto diri. Jangan terapkan hasil jika identitas berubah.':'Periksa adegan, identitas, hak penggunaan dan informasi; ini klip konsep, bukan video final.',panel);
    const label=el('label','Saya sudah meninjau kualitas, fakta dan hak penggunaan hasil ini.',panel),check=el('input',undefined,label);check.type='checkbox';
    for(const [name,asset,url] of entries){const save=button('Unduh '+name.toLowerCase(),panel,async()=>{
     if(!check.checked||!panel.isConnected||seq!==revision)return;
     const fresh=await status(requestId);if(!active()||seq!==revision||!check.checked||!panel.isConnected)return;need(nextActions(fresh).includes('mediaDownload'));
     const a=document.createElement('a');a.href=url;a.download=asset.name||'gasbola-result';document.body.append(a);try{a.click()}finally{a.remove()}
    });save.disabled=true;check.addEventListener('change',()=>{save.disabled=!check.checked})}
-   if(assetTarget&&root.GBCreativeAssetApply&&['identity.logo','identity.jersey'].includes(task)){const dest=el('section',undefined,panel);root.GBCreativeAssetApply.mount({root:dest,target:assetTarget,file:task==='identity.jersey'?assets[1][1]:file,current:()=>active()&&seq===revision&&panel.isConnected&&check.checked,canWork:guard,run,verifySource:async()=>{const fresh=await status(requestId);need(nextActions(fresh).includes('mediaDownload'));}})}
+   if(assetTarget&&root.GBCreativeAssetApply&&['identity.logo','identity.jersey','identity.photo'].includes(task)){const dest=el('section',undefined,panel);root.GBCreativeAssetApply.mount({root:dest,target:assetTarget,file:task==='identity.jersey'?assets[1][1]:file,current:()=>active()&&seq===revision&&panel.isConnected&&check.checked,canWork:guard,run,verifySource:async()=>{const fresh=await status(requestId);need(nextActions(fresh).includes('mediaDownload'));}})}
    msg.textContent='Berkas diperiksa melalui gateway dan pemeriksa aset existing. Hasil belum diterapkan atau dipublikasikan.';
   });
  };
