@@ -41,7 +41,7 @@ export function handler(env,fetcher=fetch){
    const rpc=async(name,args,worker=false)=>{
     const h=worker?{apikey:svc,Authorization:'Bearer '+svc}:userHeaders;
     const res=await call(PROJECT+'/rest/v1/rpc/'+name,{method:'POST',headers:{...h,'Content-Type':'application/json'},body:JSON.stringify(args)},40000);
-    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','JERSEY_REFERENCE_STALE','JERSEY_ADMISSION_INVALID','JERSEY_DISPATCH_DISABLED','AI_CONFIRMATION_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
+    if(res.status!==200){let e;try{e=JSON.parse(res.body)}catch{};throw Error(['AI_CREDIT_STALE','AI_CREDIT_GRANT_LIMIT','AI_QUOTE_CHANGED','AI_EXECUTION_DISABLED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','JERSEY_REFERENCE_STALE','JERSEY_ADMISSION_INVALID','JERSEY_DISPATCH_DISABLED','AI_CONFIRMATION_REQUIRED','FORBIDDEN'].includes(e?.message)?e.message:'RPC_DENIED')}
     return JSON.parse(res.body);
    };
    // AIport catalog is a read-only, fixed-host operation; no prompt, user data, or paid generation.
@@ -67,9 +67,47 @@ export function handler(env,fetcher=fetch){
    const body=JSON.parse(await bounded(req.body,16000));
    const customer=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'].includes(body?.op);
    const customerIdentity=customer?verifiedSession(auth,user):null;
-   if(['entitlementAdminRead','entitlementAdminSave'].includes(body?.op)){
+   if(['entitlementAdminRead','entitlementAdminSave','customerCreditAdminRead','customerCreditAdminGrant'].includes(body?.op)){
     need(env.get('GASBOLA_AI_ENTITLEMENT_ADMIN_ENABLED')==='true','AI_EXECUTION_DISABLED');
     const control=await rpc('get_ai_gateway_control',{});need(control?.contract==='GASBOLA_AI_CONTROL_V1'&&control.actor===user.id,'FORBIDDEN');
+    if(body.op==='customerCreditAdminRead'||body.op==='customerCreditAdminGrant'){
+     const identity=verifiedSession(auth,user);
+     const canGrant=env.get('GASBOLA_AI_CUSTOMER_CREDIT_ADMIN_ENABLED')==='true';
+     const amount=x=>Number.isSafeInteger(x)&&x>=0&&x<=1000000000;
+     const balance=x=>exact(x,['available','held','spent'])&&Object.values(x).every(amount);
+     const units=x=>Number.isSafeInteger(x)&&x>=1&&x<=1000;
+     const reason=x=>typeof x==='string'&&x.trim()===x&&x.length>=3&&x.length<=240&&!/[\u0000-\u001f\u007f]/.test(x);
+     const scoped=x=>x?.actor===user.id&&x.target===body.target&&x.cashValue===false&&x.paymentsEnabled===false;
+     const receipt=x=>exact(x,['contract','actor','target','requestId','units','available','held','spent','cashValue','paymentsEnabled'])&&
+       x.contract==='GASBOLA_CUSTOMER_CREDIT_GRANT_V1'&&scoped(x)&&id(body.requestId)&&x.requestId===body.requestId&&
+       units(x.units)&&amount(x.available)&&amount(x.held)&&amount(x.spent);
+     need(id(body.target)&&body.target!==user.id);
+     if(body.op==='customerCreditAdminRead'){
+      need(exact(body,['op','target','requestId'])&&(body.requestId===null||id(body.requestId)));
+      const d=await rpc('get_ai_customer_credit_admin',{p_target:body.target,p_request:body.requestId});
+      need(exact(d,['contract','actor','target','enabled','balance','history','receipt','cashValue','paymentsEnabled'])&&
+        d.contract==='GASBOLA_CUSTOMER_CREDIT_ADMIN_V1'&&scoped(d)&&typeof d.enabled==='boolean'&&balance(d.balance)&&
+        (d.receipt===null||receipt(d.receipt))&&Array.isArray(d.history)&&d.history.length<=5&&d.history.every(h=>
+         exact(h,['requestId','units','createdAt','reason'])&&id(h.requestId)&&units(h.units)&&reason(h.reason)&&
+         typeof h.createdAt==='string'&&Number.isFinite(Date.parse(h.createdAt))),'AI_STATUS_UNCERTAIN');
+      return json({...d,enabled:d.enabled&&canGrant});
+     }
+     need(canGrant,'AI_EXECUTION_DISABLED');
+     need(exact(body,['op','target','requestId','units','reason','balance','confirmed'])&&body.confirmed===true&&
+       id(body.requestId)&&units(body.units)&&reason(body.reason)&&balance(body.balance));
+     let d;
+     try{
+      d=await rpc('grant_ai_customer_credit_admin',{...identity,p_target:body.target,p_request:body.requestId,
+       p_units:body.units,p_reason:body.reason,p_balance:body.balance},true);
+     }catch(e){
+      if(!['AI_CREDIT_STALE','AI_CREDIT_GRANT_LIMIT','AI_EXECUTION_DISABLED'].includes(e.message))throw e;
+      return json({contract:'GASBOLA_CUSTOMER_CREDIT_DECLINED_V1',actor:user.id,target:body.target,
+        requestId:body.requestId,code:e.message,automaticRetry:false});
+     }
+     need(receipt(d)&&d.units===body.units&&d.available===body.balance.available+body.units&&
+       d.held===body.balance.held&&d.spent===body.balance.spent,'AI_STATUS_UNCERTAIN');
+     return json(d);
+    }
     if(body.op==='entitlementAdminRead'){
      need(exact(body,['op','search','target'])&&(body.target===null?typeof body.search==='string'&&body.search.trim().length>=2&&body.search.trim().length<=80:id(body.target)&&body.search===null));
      const d=await rpc('get_ai_customer_entitlement_admin',{p_search:body.search,p_target:body.target});need(d?.actor===user.id&&d.contract===(body.target===null?'GASBOLA_AI_ENTITLEMENT_SEARCH_V1':'GASBOLA_AI_ENTITLEMENT_ADMIN_V1'),'FORBIDDEN');return json(d);

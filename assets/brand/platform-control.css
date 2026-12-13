@@ -38,3 +38,28 @@
 #screen[data-page=platform] .gb-platform-row p{margin:4px 0 0;line-height:1.45}
 .gb-admin-guide{display:grid;gap:12px;margin:16px 0}.gb-admin-guide-step{display:grid;grid-template-columns:36px minmax(0,1fr);gap:12px;padding:16px;border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius);background:var(--bg-surface)}.gb-admin-step-no{display:grid;place-items:center;width:32px;height:32px;border-radius:50%;background:var(--gb-action);color:var(--gb-action-text);font-weight:700}.gb-admin-guide-step h3{margin:0 0 5px;font-size:1rem}.gb-admin-guide-step p{margin:0 0 10px;line-height:1.5;color:var(--text-muted)}.gb-admin-guide-step button{max-width:100%;white-space:normal;margin:4px 6px 0 0;min-height:44px}.gb-admin-advanced summary{cursor:pointer;line-height:1.5}.gb-admin-manual>summary{font-weight:650}
 @media(max-width:480px){.gb-admin-guide-step{padding:12px;grid-template-columns:30px minmax(0,1fr);gap:8px}.gb-admin-step-no{width:28px;height:28px}}
+
+#gbEntitlementAdmin,#gbEntitlementAdmin section,#gbEntitlementAdmin details[open]{
+ display:grid;grid-template-columns:minmax(0,1fr);gap:12px;min-width:0;overflow-wrap:anywhere;
+}
+#gbEntitlementAdmin :is(p,h3,h4){margin:0}
+#gbEntitlementAdmin button{min-height:44px;max-width:100%;white-space:normal}
+#gbEntitlementAdmin :is(input:not([type=checkbox]),select,textarea){display:block;width:100%;min-width:0;max-width:100%;margin-top:6px;box-sizing:border-box}
+#dialog #gbEntitlementAdmin label:has(input[type=checkbox]){display:flex;align-items:flex-start;gap:10px;cursor:pointer}
+#dialog #gbEntitlementAdmin input[type=checkbox]{flex:none;width:20px;min-height:20px;height:20px;margin:0}
+#gbEntitlementAdmin .gb-customer-credit{border-block:1px solid var(--border-metallic);padding:12px 0}
+#gbEntitlementAdmin summary{cursor:pointer;padding:10px 0;font-weight:700}
+#gbEntitlementAdmin small{display:block;color:var(--text-muted);margin-top:4px}
+#gbEntitlementAdmin [role=status]:empty,#gbEntitlementAdmin section:empty{display:none}
+
+#dialog #gbEntitlementAdmin .gb-entitlement-lookup{display:grid;gap:10px;min-width:0;align-items:end;grid-template-columns:minmax(0,1fr) auto}
+#dialog #gbEntitlementAdmin .gb-entitlement-lookup p{grid-column:1/-1}
+#dialog #gbEntitlementAdmin .gb-entitlement-lookup button{min-height:48px}
+#dialog #gbEntitlementAdmin .gb-entitlement-results{max-height:38vh;overflow:auto;overscroll-behavior:contain}
+#dialog #gbEntitlementAdmin .gb-entitlement-detail{border:1px solid var(--border-metallic);border-radius:var(--gb-panel-radius);padding:clamp(12px,2vw,24px);background:var(--bg-surface)}
+#dialog #gbEntitlementAdmin .gb-customer-credit :is(button,summary){scroll-margin-block:88px}
+#dialog #gbEntitlementAdmin .gb-customer-credit details[open] button:enabled{background:var(--brand-emerald,#087a52);color:#fff;border-color:transparent}
+#dialog #gbEntitlementAdmin .gb-customer-credit details[open] button{margin-top:12px}
+#dialog #gbEntitlementAdmin .gb-customer-credit details[open] label{margin-block:8px}
+#dialog #gbEntitlementAdmin .gb-customer-credit [role=status]{font-weight:700}
+@media(max-width:480px){#dialog #gbEntitlementAdmin .gb-entitlement-lookup{grid-template-columns:minmax(0,1fr)}}

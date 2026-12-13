@@ -85,6 +85,13 @@ run_sql < "$customer_text/test.sql"
 entitlement_admin=supabase/candidates/canonical-ai-entitlement-admin
 run_sql < "$entitlement_admin/apply.sql"
 run_sql < "$entitlement_admin/test.sql"
+credit_admin=supabase/candidates/canonical-ai-customer-credit
+run_sql < "$credit_admin/apply.sql"
+sed "/^-- INSERT_CREDIT_FIXTURE$/r $credit_admin/fixture.sql" "$credit_admin/test.sql" | run_sql
+bash "$credit_admin/concurrency-ci.sh" "$container" "$db"
+run_sql < "$credit_admin/rollback.sql"
+run_sql < "$credit_admin/apply.sql"
+run_sql < "$credit_admin/rollback.sql"
 run_sql < "$entitlement_admin/rollback.sql"
 run_sql < "$customer_text/rollback.sql"
 run_sql < "$admission/rollback.sql"

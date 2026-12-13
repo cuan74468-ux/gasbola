@@ -1666,30 +1666,43 @@ async function aiCreditPanel(){
 
 function aiEntitlementAdminPanel(){
  if(!aiControlAllowed()||window.GASBOLA_SUPABASE_PREVIEW?.originalAIEntitlementAdminCandidate!==true)throw Error('FORBIDDEN');
- const scope=state,actor=state.profile.uid;
+ const scope=state,actor=state.profile.uid,showCredit=window.GASBOLA_SUPABASE_PREVIEW.originalAICustomerCreditAdminCandidate===true;
  adminPanel('aiCreditOpen','Hak akses AI pelanggan','<section id="gbEntitlementAdmin"></section>');
  const host=$('gbEntitlementAdmin'),current=()=>host.isConnected&&$('dialog').open&&state===scope&&state.profile.uid===actor&&aiControlAllowed()&&!leaving;
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
  const need=v=>{if(!v)throw Error('INVALID_WORKSPACE_RESPONSE')},uid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x),num=x=>Number.isSafeInteger(x)&&x>=0;
  const tasks=['identity.bio','identity.playerBio','identity.brandGuide','recruitment.onboarding','agenda.training','sponsor.proposal','sponsor.outreach','media.caption','development.plan'];
- el('p','Kelola hak per akun dan layanan. Tidak mengaktifkan kebijakan global, menambah saldo, atau menjalankan AI.');
- const l=el('label','Cari nama profil (minimal 2 karakter)'),query=el('input',undefined,l);query.maxLength=80;
+ el('p','Kelola hak per akun dan layanan. Perubahan hak tidak menambah kredit atau menjalankan AI.');
+ const l=el('label','Cari nama profil (minimal 2 karakter)'),query=el('input',undefined,l);query.maxLength=80;query.type='search';
  const search=el('button','Cari akun');search.type='button';const msg=el('p');msg.setAttribute('role','status');const results=el('section'),detail=el('section');let busy=false;
+ const lookup=el('div','');lookup.className='gb-entitlement-lookup';host.prepend(lookup);lookup.append(host.querySelector('p'),l,search);
+ results.className='gb-entitlement-results';detail.className='gb-entitlement-detail';
+ query.oninput=()=>{if(!busy){results.replaceChildren();detail.replaceChildren();msg.textContent=''}};
+ query.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();search.click()}};
  const run=async fn=>{if(!current()||busy)return;busy=true;const controls=[...host.querySelectorAll('button,input,select,textarea')].map(n=>[n,n.disabled]);for(const [n] of controls)n.disabled=true;try{await fn()}catch{if(current())msg.textContent='Permintaan belum terverifikasi. Muat ulang data sebelum perubahan berikutnya.'}finally{busy=false;if(current())for(const [n,old] of controls)if(n.isConnected)n.disabled=old}};
  const open=async account=>{detail.replaceChildren();const d=await invoke({op:'entitlementAdminRead',search:null,target:account.id});if(!current())return;
   need(d?.contract==='GASBOLA_AI_ENTITLEMENT_ADMIN_V1'&&d.actor===actor&&d.account?.id===account.id&&typeof d.account.name==='string'&&typeof d.policyEnabled==='boolean'&&d.paymentsEnabled===false&&['available','held','spent'].every(k=>num(d[k]))&&Array.isArray(d.skills)&&d.skills.length===tasks.length&&new Set(d.skills.map(s=>s.task)).size===tasks.length&&d.skills.every(s=>tasks.includes(s.task)&&typeof s.enabled==='boolean'&&num(s.revision)&&(s.creditUnits===null||num(s.creditUnits)&&s.creditUnits>0)));
-  el('h3',d.account.name,detail);el('p','Kredit tersedia '+d.available+' · tertahan '+d.held+' · terpakai '+d.spent,detail);el('p',d.policyEnabled?'Kebijakan akses global aktif; gate produksi terpisah.':'Kebijakan akses global nonaktif.',detail);
+  results.replaceChildren();msg.textContent='';
+  el('h3',d.account.name+' · '+account.id.slice(-8),detail);
+  const balance=el('p','',detail),updateBalance=b=>{balance.textContent='Kredit tersedia '+b.available+' · tertahan '+b.held+' · terpakai '+b.spent};
+  updateBalance(d);
+  if(showCredit){
+   const root=el('section','',detail);root.className='gb-customer-credit';
+   window.GBCustomerCredit.mount({root,actor,account:d.account,current,invoke,run,updateBalance});
+  }
+  el('h4','Hak akses layanan',detail);
+  el('p',d.policyEnabled?'Kebijakan akses global aktif. Produksi diatur terpisah.':'Kebijakan akses global nonaktif.',detail);
   const label=el('label','Pilih layanan',detail),select=el('select',undefined,label);for(const s of d.skills){const o=el('option',(window.GBGuidedServices?.definitions.find(x=>x.task===s.task)?.title||s.task)+' · '+(s.enabled?'Diizinkan':'Ditutup'),select);o.value=s.task}
   const info=el('p',undefined,detail),whyLabel=el('label','Alasan perubahan (3–240 karakter)',detail),why=el('textarea',undefined,whyLabel);why.maxLength=240;
-  const consentLabel=el('label','Saya menyetujui perubahan hak akun ini, bukan aktivasi produksi global.',detail),consent=el('input',undefined,consentLabel);consent.type='checkbox';
+  const consentLabel=el('label','',detail),consent=el('input',undefined,consentLabel);consent.type='checkbox';consentLabel.append('Saya menyetujui perubahan hak akun ini.');
   const save=el('button','Simpan perubahan hak',detail);save.type='button';save.disabled=true;
   const refresh=()=>{const s=d.skills.find(x=>x.task===select.value);info.textContent=(s.enabled?'Cabut hak akses':'Berikan hak akses')+' · '+(s.creditUnits===null?'Harga belum ditetapkan':s.creditUnits+' kredit');consent.checked=false;save.disabled=true};select.onchange=refresh;why.oninput=()=>{consent.checked=false;save.disabled=true};consent.onchange=()=>{save.disabled=!consent.checked||why.value.trim().length<3};refresh();
   save.onclick=()=>{if(!current()||busy||!consent.checked||save.disabled||!save.isConnected)return;const s=d.skills.find(x=>x.task===select.value),reason=why.value.trim(),requestId=crypto.randomUUID();run(async()=>{
    const x=await invoke({op:'entitlementAdminSave',requestId,target:account.id,task:s.task,revision:s.revision,enabled:!s.enabled,reason});if(!current())return;need(x?.contract==='GASBOLA_AI_ENTITLEMENT_CHANGE_V1'&&x.target===account.id&&x.task===s.task&&x.requestId===requestId&&x.revision===s.revision+1&&x.enabled===!s.enabled&&x.paymentsEnabled===false);await open(account);if(current())msg.textContent='Hak akses diperbarui dan dicatat. Tidak ada perubahan kredit.';
   })};
  };
- search.onclick=()=>run(async()=>{detail.replaceChildren();results.replaceChildren();const q=query.value.trim();need(q.length>=2&&q.length<=80);const d=await invoke({op:'entitlementAdminRead',search:q,target:null});if(!current())return;need(d?.contract==='GASBOLA_AI_ENTITLEMENT_SEARCH_V1'&&d.actor===actor&&typeof d.policyEnabled==='boolean'&&Array.isArray(d.accounts)&&d.accounts.length<=20&&d.accounts.every(x=>uid(x.id)&&x.id!==actor&&typeof x.name==='string'&&x.name.length<=160));for(const account of d.accounts){const b=el('button',account.name+' · '+account.id.slice(-8),results);b.type='button';b.onclick=()=>run(()=>open(account))}msg.textContent=d.accounts.length+' akun ditemukan. Pilih akun yang benar.'});
+ search.onclick=()=>run(async()=>{detail.replaceChildren();results.replaceChildren();const q=query.value.trim();need(q.length>=2&&q.length<=80);const d=await invoke({op:'entitlementAdminRead',search:q,target:null});if(!current())return;need(d?.contract==='GASBOLA_AI_ENTITLEMENT_SEARCH_V1'&&d.actor===actor&&typeof d.policyEnabled==='boolean'&&Array.isArray(d.accounts)&&d.accounts.length<=20&&d.accounts.every(x=>uid(x.id)&&x.id!==actor&&typeof x.name==='string'&&x.name.length<=160));for(const account of d.accounts){const b=el('button',account.name+' · '+account.id.slice(-8),results);b.type='button';b.onclick=()=>run(()=>open(account))}msg.textContent=d.accounts.length?d.accounts.length+' akun ditemukan. Pilih akun yang benar.':'Akun tidak ditemukan.'});
 }
 function aiCreditEdit(kind,id=''){
  const snap=aiCreditSnapshot;if(!snap||snap.scope!==state||!aiControlAllowed()||snap.d.enabled||snap.d.globalEnabled)throw Error('FORBIDDEN');
