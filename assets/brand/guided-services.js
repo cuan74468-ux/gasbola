@@ -32,10 +32,25 @@ function compatible(catalog,id){
 }
 function validCustomerCatalog(c,id,clubId,actor){
  const d=get(id),e=c?.entitlement;
- return !!(d?.capability==='TEXT'&&uuid(actor)&&compatible(c,id)&&c.skills.length===1&&c.executionEnabled===false&&typeof c.customerTextRunReady==='boolean'&&e?.contract==='GASBOLA_AI_USER_ENTITLEMENT_V1'&&e.actor===actor&&e.task===d.task&&e.clubId===clubId&&e.scopeEligible===true&&e.executionEnabled===false&&e.paymentsEnabled===false&&e.cashValue===false&&['policyEnabled','entitled','creditEnabled','sufficientCredit'].every(k=>typeof e[k]==='boolean')&&['available','held','spent'].every(k=>safeNum(e[k]))&&(e.creditUnits===null||safeNum(e.creditUnits,1,100000))&&(!c.customerTextRunReady||e.policyEnabled&&e.entitled&&e.creditEnabled&&e.sufficientCredit&&e.creditUnits>0&&e.available>=e.creditUnits));
+ return !!(d&&(d.capability==='TEXT'||['club-logo','promo-video'].includes(id))&&uuid(actor)&&compatible(c,id)&&c.skills.length===1&&c.executionEnabled===false&&typeof c[d.capability==='TEXT'?'customerTextRunReady':'customerMediaRunReady']==='boolean'&&e?.contract==='GASBOLA_AI_USER_ENTITLEMENT_V1'&&e.actor===actor&&e.task===d.task&&e.clubId===clubId&&e.scopeEligible===true&&e.executionEnabled===false&&e.paymentsEnabled===false&&e.cashValue===false&&['policyEnabled','entitled','creditEnabled','sufficientCredit'].every(k=>typeof e[k]==='boolean')&&['available','held','spent'].every(k=>safeNum(e[k]))&&(e.creditUnits===null||safeNum(e.creditUnits,1,100000))&&(!c[d.capability==='TEXT'?'customerTextRunReady':'customerMediaRunReady']||e.policyEnabled&&e.entitled&&e.creditEnabled&&e.sufficientCredit&&e.creditUnits>0&&e.available>=e.creditUnits));
 }
 function customerOperation(id,clubId,body){
- const d=get(id);need(d?.capability==='TEXT'&&plain(body));
+ const d=get(id);need(d&&plain(body));
+ if(d.capability!=='TEXT'){
+  need(['club-logo','promo-video'].includes(id)&&uuid(clubId));
+  const map={mediaQuote:'customerMediaQuote',guidedMediaRun:'customerMediaRun',mediaHistory:'customerMediaHistory',mediaStatus:'customerMediaStatus',mediaImport:'customerMediaImport',mediaDownload:'customerMediaDownload',cancelUnclaimed:'customerMediaCancel'};
+  need(Object.hasOwn(map,body.op));
+  if(['mediaQuote','guidedMediaRun','mediaHistory'].includes(body.op)){
+   need(body.task===d.task&&body.clubId===clubId);
+   const fields=body.op==='mediaQuote'?'clubId,input,op,options,task':body.op==='guidedMediaRun'?'clubId,confirmed,input,op,options,quote,requestId,task':'clubId,op,task';
+   need(Object.keys(body).sort().join(',')===fields);
+   if(body.op!=='mediaHistory')need(JSON.stringify(brief(id,clubId,body.input).options)===JSON.stringify(body.options));
+   if(body.op==='guidedMediaRun')need(uuid(body.requestId)&&body.confirmed===true&&safeNum(body.quote?.creditUnits,1,100000));
+   return {...body,op:map[body.op]};
+  }
+  need(uuid(body.requestId)&&Object.keys(body).sort().join(',')===(body.op==='cancelUnclaimed'?'modality,op,requestId':'op,requestId')&&(body.op!=='cancelUnclaimed'||body.modality==='MEDIA'));
+  return {op:map[body.op],requestId:body.requestId};
+ }
  const mapping={quote:'customerQuote',guidedRun:'customerRun',history:'customerHistory',status:'customerStatus',cancelUnclaimed:'customerCancel'};
  need(Object.hasOwn(mapping,body.op));
  if(['quote','guidedRun','history'].includes(body.op)){
@@ -88,18 +103,18 @@ function createTextJournal({id,clubId,actor,storage,withLock,invoke,current,rand
  return Object.freeze({read,recover,start});
 }
 // Media job identity survives reload; no brief, signed URL or provider credential is stored.
-function createMediaJournal({id,clubId,actor,storage,withLock,invoke,current,randomUUID,recovery}){
+function createMediaJournal({id,clubId,actor,storage,withLock,invoke,current,randomUUID,recovery,customer=false}){
  const d=get(id);need(d&&['club-logo','promo-video'].includes(id)&&uuid(actor)&&uuid(clubId)&&storage&&typeof withLock==='function'&&typeof invoke==='function'&&typeof current==='function'&&typeof randomUUID==='function'&&typeof recovery?.validStatus==='function'&&typeof recovery?.validHistory==='function');
- const key='gasbola:guided-media:v1:'+actor+':'+clubId+':'+d.task;
+ const key=(customer?'gasbola:customer-media:v1:':'gasbola:guided-media:v1:')+actor+':'+clubId+':'+d.task;
  const terminal=['IMPORTED','PROVIDER_FAILED','CANCELLED'];
  const read=()=>{const raw=storage.getItem(key);if(raw===null)return null;const j=JSON.parse(raw);need(plain(j)&&Object.keys(j).sort().join(',')==='estimatedIdr,requestId'&&uuid(j.requestId)&&safeNum(j.estimatedIdr,1));return j};
- const settle=(j,x)=>{need(current()&&recovery.validStatus(x,d.task,clubId,d.capability,j.requestId));if(x.state==='NOT_FOUND')return {state:'NOT_FOUND',sections:null};need(x.estimatedIdr===j.estimatedIdr);
+ const settle=(j,x)=>{need(current()&&recovery.validStatus(x,d.task,clubId,d.capability,j.requestId,customer));if(x.state==='NOT_FOUND')return {state:'NOT_FOUND',sections:null};need(x.estimatedIdr===j.estimatedIdr);
   if(terminal.includes(x.state)){need(JSON.stringify(read())===JSON.stringify(j));storage.removeItem(key);need(read()===null)}
   return {state:x.state,sections:null};
  };
  const recover=()=>withLock(key,async()=>{need(current());const j=read();return j?settle(j,await invoke({op:'mediaStatus',requestId:j.requestId})):{state:'EMPTY',sections:null}});
  const start=(b,q,consented)=>withLock(key,async()=>{
-  need(current()&&consented()===true&&read()===null&&validQuote(id,q)&&JSON.stringify(b)===JSON.stringify(brief(id,clubId,b.input)));
+  need(current()&&consented()===true&&read()===null&&validQuote(id,q)&&(!customer||q.quote.creditUnits>0)&&JSON.stringify(b)===JSON.stringify(brief(id,clubId,b.input)));
   const h=await invoke({op:'mediaHistory',task:d.task,clubId});need(current()&&consented()===true&&recovery.validHistory(h,d.task,clubId,d.capability)&&h.jobs.every(j=>terminal.includes(j.state))&&read()===null);
   const j={requestId:randomUUID(),estimatedIdr:q.quote.estimatedIdr};need(uuid(j.requestId));storage.setItem(key,JSON.stringify(j));need(JSON.stringify(read())===JSON.stringify(j));
   return settle(j,await invoke({op:'guidedMediaRun',...b,quote:q.quote,requestId:j.requestId,confirmed:true}));
@@ -109,8 +124,8 @@ function createMediaJournal({id,clubId,actor,storage,withLock,invoke,current,ran
 function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor,assetTarget=null,customer=false}){
  const d=get(id);need(d&&host&&typeof current==='function'&&(d.scope==='SELF'?clubId===null:uuid(clubId)));host.replaceChildren();host.classList.add('gb-guided-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
- el('h3',d.title);el('p',d.outcome);if(customer){if(!validCustomerCatalog(catalog,id,clubId,actor)){el('p','Akses layanan belum dapat diverifikasi.');return}const direct=invoke;invoke=body=>direct(customerOperation(id,clubId,body));const e=catalog.entitlement;el('p','Kredit tersedia: '+e.available+' · Tertahan: '+e.held+' · Terpakai: '+e.spent);el('p',catalog.customerTextRunReady?'Layanan berizin · estimasi tetap diperiksa server.':'Produksi belum tersedia. Riwayat dan pemulihan tetap dapat diperiksa.');}
- const textRunReady=d.capability==='TEXT'&&(customer?catalog.customerTextRunReady===true:catalog.guidedTextRunReady===true),mediaRunReady=d.capability!=='TEXT'&&catalog.guidedMediaRunReady===true&&catalog.mediaPilotTasks?.includes(d.task);el('p',textRunReady||mediaRunReady?'Produksi memerlukan estimasi dan konfirmasi kredit terpisah. Hasil tetap privat untuk ditinjau.':'Persiapan pilot. Produksi baru belum dibuka melalui layanan ini. Tidak ada publikasi otomatis.');
+ el('h3',d.title);el('p',d.outcome);if(customer){if(!validCustomerCatalog(catalog,id,clubId,actor)){el('p','Akses layanan belum dapat diverifikasi.');return}const direct=invoke;invoke=body=>direct(customerOperation(id,clubId,body));const e=catalog.entitlement;el('p','Kredit tersedia: '+e.available+' · Tertahan: '+e.held+' · Terpakai: '+e.spent);el('p',(catalog.customerTextRunReady||catalog.customerMediaRunReady)?'Layanan berizin · estimasi tetap diperiksa server.':'Produksi belum tersedia. Riwayat dan pemulihan tetap dapat diperiksa.');}
+ const textRunReady=d.capability==='TEXT'&&(customer?catalog.customerTextRunReady===true:catalog.guidedTextRunReady===true),mediaRunReady=d.capability!=='TEXT'&&(customer?catalog.customerMediaRunReady===true:catalog.guidedMediaRunReady===true&&catalog.mediaPilotTasks?.includes(d.task));el('p',textRunReady||mediaRunReady?'Produksi memerlukan estimasi dan konfirmasi kredit terpisah. Hasil tetap privat untuk ditinjau.':'Persiapan pilot. Produksi baru belum dibuka melalui layanan ini. Tidak ada publikasi otomatis.');
  if(!compatible(catalog,id)){el('p','Versi kontrak server belum cocok. Layanan tidak dibuka.');return}
  const form=el('form'),inputs={};let busy=false,revision=0;const active=()=>current()&&host.isConnected;
  const status=el('p');status.setAttribute('role','status');const result=el('section'),history=el('section');let journal=null;
@@ -123,7 +138,7 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor,asse
   if(typeof initial[f.key]==='string')n.value=initial[f.key].slice(0,f.max);if(['name','displayName','clubProfile'].includes(f.key)&&n.value)n.readOnly=true;n.oninput=reset;inputs[f.key]=n}
  if(d.aspect)el('p','Format pilot tetap: '+d.aspect+(d.capability==='VIDEO'?' · 6 detik · tanpa audio':' · 1k'),form);
  const l=el('label','Saya sudah memeriksa fakta dan hak penggunaan informasi; tidak memasukkan data pribadi rahasia atau kredensial.',form),check=el('input',undefined,l);check.type='checkbox';check.required=true;check.onchange=reset;
- const quote=el('button','Periksa estimasi',form);quote.type='submit';quote.disabled=customer&&!textRunReady||d.capability!=='TEXT'&&(!Array.isArray(catalog.mediaPilotTasks)||!catalog.mediaPilotTasks.includes(d.task));if(quote.disabled)el('p','Estimasi belum dibuka oleh kebijakan server atau saldo belum mencukupi.',form);
+ const quote=el('button','Periksa estimasi',form);quote.type='submit';quote.disabled=customer?!(textRunReady||mediaRunReady):d.capability!=='TEXT'&&(!Array.isArray(catalog.mediaPilotTasks)||!catalog.mediaPilotTasks.includes(d.task));if(quote.disabled)el('p','Estimasi belum dibuka oleh kebijakan server atau saldo belum mencukupi.',form);
  form.onsubmit=async e=>{e.preventDefault();if(!active()||busy||quote.disabled||!check.checked||!form.reportValidity())return;reset();const seq=revision;busy=true;const controls=[...form.querySelectorAll('input,textarea,button')].map(n=>[n,n.disabled]);for(const [n] of controls)n.disabled=true;
   try{const b=brief(id,clubId,Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value])));const q=await invoke({op:d.capability==='TEXT'?'quote':'mediaQuote',...b});if(!active()||seq!==revision)return;need(validQuote(id,q)&&(!customer||q.quote.creditUnits>0));el('strong',q.quote.creditUnits+' kredit (estimasi)',result);if(!customer)el('p','Estimasi biaya provider Rp'+q.quote.estimatedIdr.toLocaleString('id-ID')+'; bukan tagihan akhir.',result);el('p','Estimasi belum mencadangkan atau memotong kredit.',result);status.textContent='Estimasi terverifikasi dari gateway.';
    if(productionAvailable()){const permission=el('label','Saya mengizinkan transfer brief ke penyedia AI dan reservasi kredit sesuai estimasi ini.',result),consent=el('input',undefined,permission);consent.type='checkbox';const submit=el('button',d.capability==='TEXT'?'Konfirmasi & hasilkan draf':'Konfirmasi & hasilkan konsep',result);submit.type='button';submit.disabled=true;consent.onchange=()=>{submit.disabled=!consent.checked};submit.onclick=async()=>{if(!active()||busy||!productionAvailable()||!consent.checked||!check.checked||seq!==revision)return;busy=true;const nodes=[...form.querySelectorAll('input,textarea,button'),consent,submit].map(n=>[n,n.disabled]);for(const [n] of nodes)n.disabled=true;
@@ -143,7 +158,7 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor,asse
     }}
    }catch{if(active())el('p','Riwayat belum tersedia.',list)}finally{busy=false;if(active())load.disabled=false}
   };
- }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:el('section',undefined,history),task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,assetTarget,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
+ }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:el('section',undefined,history),task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,assetTarget,customer,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
 }
 const api=Object.freeze({definitions,get,allowed,compatible,validCustomerCatalog,customerOperation,normalize,brief,validQuote,validHistory,recovered,createTextJournal,createMediaJournal,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

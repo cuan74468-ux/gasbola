@@ -48,6 +48,7 @@ const cfg={
   "originalPlatformClubLifecycleCandidate": false,
   "originalSuspendedHistoryCandidate": false,
   "originalPlatformPublicContentCandidate": false,
+  "originalAICustomerMediaCandidate": false,
   "originalAIDefaultSetupCandidate": true
 };
 // Explicit per-tab trial only; never grants identity, membership or mutation rights.

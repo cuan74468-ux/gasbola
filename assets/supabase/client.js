@@ -272,9 +272,11 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  }
  async function aiProduction(body){
   const scope=originalScope;
-  const customerOps=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'];
+  const mediaOps=['customerMediaQuote','customerMediaRun','customerMediaStatus','customerMediaHistory','customerMediaCancel','customerMediaImport','customerMediaDownload'];
+  const mediaCustomer=mediaOps.includes(body?.op)||['customerCatalog','customerEntitlement'].includes(body?.op)&&['identity.logo','media.video'].includes(body.task);
+  const customerOps=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel',...mediaOps];
   const customer=customerOps.includes(body?.op);
-  if(!identityOnly||config.originalWriteCandidate!==true||!scope||scope.demo||(customer?config.originalAICustomerTextCandidate!==true:config.originalAIGatewayControlCandidate!==true||scope.rows.platform!==true))throw Error('FORBIDDEN');
+  if(!identityOnly||config.originalWriteCandidate!==true||!scope||scope.demo||(customer?(mediaCustomer?config.originalAICustomerMediaCandidate!==true:config.originalAICustomerTextCandidate!==true):config.originalAIGatewayControlCandidate!==true||scope.rows.platform!==true))throw Error('FORBIDDEN');
   const allowedOps=['catalog','quote','run','guidedRun','status','history','mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote','jerseyRunPilot','entitlementAdminRead','entitlementAdminSave','customerCreditAdminRead','customerCreditAdminGrant',...customerOps];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   const contextTasks={
@@ -299,7 +301,16 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
     /[\u0000-\u001f\u007f]/.test(body.reason))throw Error('INVALID_INPUT');
   }
   const ctx=body.op==='contextPreview'&&Object.hasOwn(contextTasks,body.task)?contextTasks[body.task]:null;
-  if(customer){
+  if(mediaCustomer){
+   if(['customerMediaStatus','customerMediaCancel','customerMediaImport','customerMediaDownload'].includes(body.op)){if(!keys(body,'op,requestId')||!uuid(body.requestId))throw Error('INVALID_INPUT')}
+   else{
+    const fields=body.op==='customerMediaQuote'?'op,task,clubId,input,options':body.op==='customerMediaRun'?'op,task,clubId,input,options,requestId,quote,confirmed':'op,task,clubId';
+    if(!keys(body,fields)||!['identity.logo','media.video'].includes(body.task)||!uuid(body.clubId))throw Error('INVALID_INPUT');
+    if(body.op==='customerMediaRun'&&(!uuid(body.requestId)||body.confirmed!==true||!keys(body.quote,'creditUnits,estimatedIdr,inputDigest,mediaRevision,mode,model,policyRevision,resolution')||!Number.isSafeInteger(body.quote.creditUnits)||body.quote.creditUnits<=0))throw Error('INVALID_INPUT');
+    if(['customerMediaQuote','customerMediaRun'].includes(body.op)&&(!body.input||typeof body.input!=='object'||Array.isArray(body.input)||(body.task==='identity.logo'?(!keys(body.options,'aspect')||body.options.aspect!=='1:1'):(!keys(body.options,'aspect,duration')||body.options.aspect!=='9:16'||body.options.duration!==6))))throw Error('INVALID_INPUT');
+    if(body.op!=='customerMediaHistory'&&!scope.rows.clubs.some(c=>c.id===body.clubId&&c.demo===false&&c.status==='APPROVED'&&c.member_status==='APPROVED'&&(c.role==='OWNER'||body.task==='media.video'&&c.role==='MATCH_ADMIN')))throw Error('FORBIDDEN');
+   }
+  }else if(customer){
    const roles={'identity.brandGuide':'OWNER','identity.bio':'OWNER','identity.playerBio':'SELF','recruitment.onboarding':'OWNER','agenda.training':'CLUB','sponsor.proposal':'OWNER','sponsor.outreach':'OWNER','media.caption':'CLUB','development.plan':'OWNER'};
    if(['customerStatus','customerCancel'].includes(body.op)){if(!keys(body,'op,requestId')||!uuid(body.requestId))throw Error('INVALID_INPUT')}
    else{

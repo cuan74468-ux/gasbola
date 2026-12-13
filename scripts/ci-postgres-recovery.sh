@@ -101,6 +101,12 @@ run_sql < "$customer_media_admission/test.sql"
 customer_media_recovery=supabase/candidates/canonical-ai-customer-media-recovery
 run_sql < "$customer_media_recovery/apply.sql"
 run_sql < "$customer_media_recovery/test.sql"
+customer_media_access=supabase/candidates/canonical-ai-customer-media-access
+run_sql < "$customer_media_access/apply.sql"
+run_sql < "$customer_media_access/test.sql"
+run_sql < "$customer_media_access/rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_ready(uuid,uuid,text,uuid)') IS NULL" | grep -qx t
+run_sql < "$entitlement_admin/test.sql"
 run_sql < "$customer_media_recovery/rollback.sql"
 run_sql < "$customer_media_admission/rollback.sql"
 run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_claim(uuid,uuid,uuid,text)') IS NULL AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='gasbola_private' AND table_name='ai_media_jobs' AND column_name='access_origin')" | grep -qx t

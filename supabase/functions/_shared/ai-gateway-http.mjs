@@ -112,7 +112,7 @@ export function handler(env,fetcher=fetch){
      need(exact(body,['op','search','target'])&&(body.target===null?typeof body.search==='string'&&body.search.trim().length>=2&&body.search.trim().length<=80:id(body.target)&&body.search===null));
      const d=await rpc('get_ai_customer_entitlement_admin',{p_search:body.search,p_target:body.target});need(d?.actor===user.id&&d.contract===(body.target===null?'GASBOLA_AI_ENTITLEMENT_SEARCH_V1':'GASBOLA_AI_ENTITLEMENT_ADMIN_V1'),'FORBIDDEN');return json(d);
     }
-    need(exact(body,['op','requestId','target','task','revision','enabled','reason'])&&id(body.requestId)&&id(body.target)&&customerTextTasks.includes(body.task)&&Number.isSafeInteger(body.revision)&&body.revision>=0&&typeof body.enabled==='boolean'&&typeof body.reason==='string'&&body.reason.trim().length>=3&&body.reason.trim().length<=240);
+    need(exact(body,['op','requestId','target','task','revision','enabled','reason'])&&id(body.requestId)&&id(body.target)&&[...customerTextTasks,'identity.logo','media.video'].includes(body.task)&&Number.isSafeInteger(body.revision)&&body.revision>=0&&typeof body.enabled==='boolean'&&typeof body.reason==='string'&&body.reason.trim().length>=3&&body.reason.trim().length<=240);
     const d=await rpc('save_ai_customer_entitlement_admin',{p_request:body.requestId,p_target:body.target,p_task:body.task,p_revision:body.revision,p_enabled:body.enabled,p_reason:body.reason});
     need(d?.contract==='GASBOLA_AI_ENTITLEMENT_CHANGE_V1'&&d.target===body.target&&d.task===body.task&&d.requestId===body.requestId&&d.enabled===body.enabled&&d.revision===body.revision+1&&d.paymentsEnabled===false,'AI_STATUS_UNCERTAIN');return json(d);
    }
@@ -127,13 +127,17 @@ export function handler(env,fetcher=fetch){
     return x;
    };
    if(customer&&['customerCatalog','customerEntitlement'].includes(body.op)){
-    need(exact(body,['op','task','clubId'])&&customerTextTasks.includes(body.task)&&(body.clubId===null||id(body.clubId)));
+    const media=['identity.logo','media.video'].includes(body.task);
+    need(exact(body,['op','task','clubId'])&&(media?id(body.clubId):customerTextTasks.includes(body.task)&&(body.clubId===null||id(body.clubId))));
     const x=await rpc('get_my_ai_service_entitlement',{p_task:body.task,p_club:body.clubId});
     need(x?.contract==='GASBOLA_AI_USER_ENTITLEMENT_V1'&&x.actor===user.id&&x.task===body.task&&x.clubId===body.clubId&&x.scopeEligible===true&&x.executionEnabled===false&&x.paymentsEnabled===false&&x.cashValue===false,'FORBIDDEN');
     // Do not expose internal model policy, keys, or other balances.
     need(['policyEnabled','entitled','creditEnabled','sufficientCredit'].every(k=>typeof x[k]==='boolean')&&['available','held','spent'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&(x.creditUnits===null||Number.isSafeInteger(x.creditUnits)&&x.creditUnits>0),'AI_POLICY_INVALID');
     const entitlement={contract:x.contract,actor:x.actor,task:x.task,clubId:x.clubId,scopeEligible:true,policyEnabled:x.policyEnabled,entitled:x.entitled,creditEnabled:x.creditEnabled,creditUnits:x.creditUnits,available:x.available,held:x.held,spent:x.spent,sufficientCredit:x.sufficientCredit,executionEnabled:false,paymentsEnabled:false,cashValue:false};
     if(body.op==='customerEntitlement')return json(entitlement);
+    if(media){const readyFlags=['GASBOLA_AI_CUSTOMER_MEDIA_QUOTE_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_RUN_ENABLED','GASBOLA_AI_EXECUTION_ENABLED','GASBOLA_AI_MEDIA_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_IMPORT_ENABLED','GASBOLA_AI_MEDIA_IMPORT_ENABLED','GASBOLA_AI_CUSTOMER_MEDIA_DOWNLOAD_ENABLED','GASBOLA_AI_MEDIA_DOWNLOAD_ENABLED'];
+     const ready=readyFlags.every(k=>env.get(k)==='true')&&x.policyEnabled&&x.entitled&&x.creditEnabled&&x.sufficientCredit&&x.creditUnits>0&&await rpc('customer_ai_media_ready',{...verifiedSession(auth,user),p_task:body.task,p_club:body.clubId},true)===true;
+     return json({pilotOnly:true,executionEnabled:false,skills:publicCatalog().filter(s=>s.id===body.task),entitlement,customerMediaRunReady:!!ready});}
     return json({pilotOnly:true,executionEnabled:false,skills:publicCatalog().filter(s=>s.id===body.task),entitlement,customerTextRunReady:env.get('GASBOLA_AI_CUSTOMER_TEXT_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&x.policyEnabled&&x.entitled&&x.creditEnabled&&x.sufficientCredit&&x.creditUnits>0});
    }
    if(customer&&body.op==='customerStatus'){need(exact(body,['op','requestId'])&&id(body.requestId));return json(await customerStatus(body.requestId))}
