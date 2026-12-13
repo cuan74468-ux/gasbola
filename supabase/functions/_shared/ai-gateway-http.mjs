@@ -1,5 +1,5 @@
 /* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
-import {prepare,digest,executeText,publicCatalog,buildRequest,previewCanonicalFixture,previewCanonicalFinance,previewCanonicalMabar} from './ai-gateway-core.mjs';
+import {prepare,digest,executeText,publicCatalog,buildRequest,customerTextTasks,previewCanonicalFixture,previewCanonicalFinance,previewCanonicalMabar} from './ai-gateway-core.mjs';
 import {mediaOperation} from './ai-media-http.mjs';
 import {inspectJerseyReferences} from './jersey-reference-check.mjs';
 import {jerseyOperation} from './jersey-gateway.mjs';
@@ -13,6 +13,11 @@ const json=(v,status=200)=>new Response(JSON.stringify(v),{status,headers});
 async function bounded(stream,max){
  if(!stream)return '';const reader=stream.getReader(),decoder=new TextDecoder('utf-8',{fatal:true});let n=0,s='';
  try{while(true){const {done,value}=await reader.read();if(done)break;n+=value.byteLength;need(n<=max,'PAYLOAD_LIMIT');s+=decoder.decode(value,{stream:true})}return s+decoder.decode()}finally{await reader.cancel().catch(()=>{});reader.releaseLock()}
+}
+// Only call after the fixed Supabase Auth endpoint accepts this exact bearer token.
+// The DB independently verifies session ownership, expiry, profile and nonanonymous identity.
+function verifiedSession(auth,user){
+ try{const part=auth.slice(7).split('.')[1];need(part.length<=8192&&part.length%4!==1,'AUTH_REQUIRED');const bytes=Uint8Array.from(atob(part.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(part.length/4)*4,'=')),c=>c.charCodeAt(0));const claims=JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));need(claims.sub===user.id&&claims.role==='authenticated'&&id(claims.session_id)&&Number.isSafeInteger(claims.exp)&&claims.exp>Math.floor(Date.now()/1000),'AUTH_REQUIRED');return {p_actor:user.id,p_session:claims.session_id}}catch{throw Error('AUTH_REQUIRED')}
 }
 export function handler(env,fetcher=fetch){
  const call=async(url,options,max=200000)=>{
@@ -60,6 +65,37 @@ export function handler(env,fetcher=fetch){
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
+   const customer=['customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'].includes(body?.op);
+   const customerIdentity=customer?verifiedSession(auth,user):null;
+   const customerRpc=(name,args)=>rpc('customer_ai_text_'+name,{...customerIdentity,...args},true);
+   const customerStatus=async requestId=>{
+    const x=await customerRpc('status',{p_request:requestId});
+    if(exact(x,['status'])&&x.status==='NOT_FOUND')return x;
+    need(exact(x,['status','requestId','task','clubId','estimatedIdr','output','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&customerTextTasks.includes(x.task)&&(x.clubId===null||id(x.clubId))&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(x.status)&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
+    // A revoked club member may see own job metadata, never generated club content.
+    if(x.status==='SUCCEEDED'&&x.output===null)return {...x,outputRestricted:true};
+    need(x.status==='SUCCEEDED'?x.output&&typeof x.output==='object'&&!Array.isArray(x.output)&&x.output.task===x.task&&x.output.reviewRequired===true:x.output===null,'AI_STATUS_UNCERTAIN');
+    return x;
+   };
+   if(customer&&body.op==='customerEntitlement'){
+    need(exact(body,['op','task','clubId'])&&customerTextTasks.includes(body.task)&&(body.clubId===null||id(body.clubId)));
+    const x=await rpc('get_my_ai_service_entitlement',{p_task:body.task,p_club:body.clubId});
+    need(x?.contract==='GASBOLA_AI_USER_ENTITLEMENT_V1'&&x.actor===user.id&&x.task===body.task&&x.clubId===body.clubId&&x.scopeEligible===true&&x.executionEnabled===false&&x.paymentsEnabled===false&&x.cashValue===false,'FORBIDDEN');
+    // Do not expose internal model policy, keys, or other balances.
+    need(['policyEnabled','entitled','creditEnabled','sufficientCredit'].every(k=>typeof x[k]==='boolean')&&['available','held','spent'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&(x.creditUnits===null||Number.isSafeInteger(x.creditUnits)&&x.creditUnits>0),'AI_POLICY_INVALID');
+    return json({contract:x.contract,actor:x.actor,task:x.task,clubId:x.clubId,scopeEligible:true,policyEnabled:x.policyEnabled,entitled:x.entitled,creditEnabled:x.creditEnabled,creditUnits:x.creditUnits,available:x.available,held:x.held,spent:x.spent,sufficientCredit:x.sufficientCredit,executionEnabled:false,paymentsEnabled:false,cashValue:false});
+   }
+   if(customer&&body.op==='customerStatus'){need(exact(body,['op','requestId'])&&id(body.requestId));return json(await customerStatus(body.requestId))}
+   if(customer&&body.op==='customerHistory'){
+    need(exact(body,['op','task','clubId'])&&customerTextTasks.includes(body.task)&&(body.clubId===null||id(body.clubId)));
+    const h=await customerRpc('history',{p_task:body.task,p_club:body.clubId,p_limit:20});
+    need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j.requestId)).size===h.jobs.length&&h.jobs.every(j=>exact(j,['requestId','task','clubId','status','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(j.status)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
+    return json(h);
+   }
+   if(customer&&body.op==='customerCancel'){
+    need(exact(body,['op','requestId'])&&id(body.requestId));const d=await customerRpc('cancel',{p_request:body.requestId});
+    need(exact(d,['requestId','modality','state','cancelled','actualBillingVerified'])&&d.requestId===body.requestId&&d.modality==='TEXT'&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(d.state)&&d.cancelled===(d.state==='CANCELLED')&&d.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');return json(d);
+   }
    if(['jerseyQuote','jerseyReservePilot','jerseyRunPilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
    if(['mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
@@ -175,31 +211,34 @@ export function handler(env,fetcher=fetch){
    }
    const guidedRun=body?.op==='guidedRun';
    if(guidedRun){need(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true','AI_EXECUTION_DISABLED');need(['identity.brandGuide','identity.bio','identity.playerBio','recruitment.onboarding','agenda.training','sponsor.proposal','sponsor.outreach','media.caption','development.plan'].includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');}
-   const isQuote=body?.op==='quote',isRun=body?.op==='run'||guidedRun;
+   if(customer){need(env.get('GASBOLA_AI_CUSTOMER_TEXT_ENABLED')==='true','AI_EXECUTION_DISABLED');need(customerTextTasks.includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');}
+   const isQuote=body?.op==='quote'||body?.op==='customerQuote',isRun=body?.op==='run'||guidedRun||body?.op==='customerRun';
    need(isQuote?exact(body,['op','task','clubId','input']):isRun&&exact(body,['op','task','clubId','input','requestId','quote','confirmed']));
    need(typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
    need(env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true','AI_EXECUTION_DISABLED');
-   const q=await rpc('quote_ai_gateway_job',{p_task:body.task,p_club:body.clubId});
+   const quoteArgs={p_task:body.task,p_club:body.clubId};
+   const q=customer?await customerRpc('quote',quoteArgs):await rpc('quote_ai_gateway_job',quoteArgs);
    need(q?.contract==='GASBOLA_AI_QUOTE_V1'&&q.actor===user.id&&q.task===body.task&&q.clubId===body.clubId,'FORBIDDEN');
-   const prepared=prepare({task:body.task,clubId:body.clubId,input:body.input},{trusted:true,actor:user.id,admin:true,demo:false,profileExists:body.clubId===null,clubId:body.clubId,clubStatus:'APPROVED',memberStatus:'APPROVED',role:q.role});
+   const prepared=prepare({task:body.task,clubId:body.clubId,input:body.input},{trusted:true,actor:user.id,admin:!customer,customer,demo:false,profileExists:body.clubId===null,clubId:body.clubId,clubStatus:'APPROVED',memberStatus:'APPROVED',role:q.role});
    const hash=await digest(prepared);
    need(Number.isSafeInteger(q.policyRevision)&&Number.isSafeInteger(q.providerRevision)&&Number.isSafeInteger(q.estimatedIdr)&&q.estimatedIdr>0,'AI_POLICY_INVALID');
    // Ensure key, provider and model are compatible before offering a quote; no network.
    buildRequest(prepared,{admitted:true,actor:user.id,task:prepared.task,version:prepared.version,clubId:prepared.clubId,requestId:'00000000-0000-4000-8000-000000000000',provider:q.provider,model:q.model,maxTokens:q.maxTokens},env);
    if(q.provider==='AIPORT_TEXT')need((await aiportModels()).includes(q.model),'AI_MODEL_UNAVAILABLE');
-   need(Number.isSafeInteger(q.creditUnits)&&q.creditUnits>=0&&q.creditUnits<=100000,'AI_POLICY_INVALID');
+   need(Number.isSafeInteger(q.creditUnits)&&q.creditUnits>=(customer?1:0)&&q.creditUnits<=100000,'AI_POLICY_INVALID');
    const quote={inputDigest:hash,policyRevision:q.policyRevision,providerRevision:q.providerRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits,provider:q.provider,model:q.model};
    if(isQuote)return json({quote,reviewRequired:true,estimatedOnly:true,actualBillingVerified:false});
    need(body.confirmed===true&&id(body.requestId),'AI_CONFIRMATION_REQUIRED');
    need(exact(body.quote,Object.keys(quote))&&Object.keys(quote).every(k=>body.quote[k]===quote[k]),'AI_QUOTE_CHANGED');
-   const reserved=await rpc('reserve_ai_gateway_job',{p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr,p_credit_units:q.creditUnits});
+   const reserveArgs={p_request:body.requestId,p_task:prepared.task,p_club:prepared.clubId,p_digest:hash,p_policy_revision:q.policyRevision,p_provider_revision:q.providerRevision,p_estimate:q.estimatedIdr,p_credit_units:q.creditUnits};
+   const reserved=customer?await customerRpc('reserve',reserveArgs):await rpc('reserve_ai_gateway_job',reserveArgs);
    need(reserved?.requestId===body.requestId&&reserved.estimatedIdr===q.estimatedIdr,'AI_ADMISSION_MISMATCH');
-   if(reserved.status!=='RESERVED')return json(await ownStatus(body.requestId));
+   if(reserved.status!=='RESERVED')return json(await (customer?customerStatus(body.requestId):ownStatus(body.requestId)));
    await executeText({prepared,requestId:body.requestId,confirmed:true,env,transport:(url,init)=>call(url,init),ledger:{
     claim:args=>rpc('claim_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_digest:args.inputDigest},true),
     settle:args=>rpc('settle_ai_gateway_job',{p_actor:args.actor,p_request:args.requestId,p_status:args.status,p_output:args.output},true)
    }});
-   return json(await ownStatus(body.requestId));
+   return json(await (customer?customerStatus(body.requestId):ownStatus(body.requestId)));
   }catch(e){
    const safe=['JERSEY_DISPATCH_DISABLED','JERSEY_ADMISSION_INVALID','JERSEY_INPUT_INVALID','JERSEY_REFERENCE_DENIED','JERSEY_REFERENCE_STALE','AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
