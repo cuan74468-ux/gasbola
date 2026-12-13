@@ -65,7 +65,7 @@ export function handler(env,fetcher=fetch){
     return {...state,actualBillingVerified:false};
    };
    const body=JSON.parse(await bounded(req.body,16000));
-   const customer=['customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'].includes(body?.op);
+   const customer=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'].includes(body?.op);
    const customerIdentity=customer?verifiedSession(auth,user):null;
    const customerRpc=(name,args)=>rpc('customer_ai_text_'+name,{...customerIdentity,...args},true);
    const customerStatus=async requestId=>{
@@ -77,13 +77,15 @@ export function handler(env,fetcher=fetch){
     need(x.status==='SUCCEEDED'?x.output&&typeof x.output==='object'&&!Array.isArray(x.output)&&x.output.task===x.task&&x.output.reviewRequired===true:x.output===null,'AI_STATUS_UNCERTAIN');
     return x;
    };
-   if(customer&&body.op==='customerEntitlement'){
+   if(customer&&['customerCatalog','customerEntitlement'].includes(body.op)){
     need(exact(body,['op','task','clubId'])&&customerTextTasks.includes(body.task)&&(body.clubId===null||id(body.clubId)));
     const x=await rpc('get_my_ai_service_entitlement',{p_task:body.task,p_club:body.clubId});
     need(x?.contract==='GASBOLA_AI_USER_ENTITLEMENT_V1'&&x.actor===user.id&&x.task===body.task&&x.clubId===body.clubId&&x.scopeEligible===true&&x.executionEnabled===false&&x.paymentsEnabled===false&&x.cashValue===false,'FORBIDDEN');
     // Do not expose internal model policy, keys, or other balances.
     need(['policyEnabled','entitled','creditEnabled','sufficientCredit'].every(k=>typeof x[k]==='boolean')&&['available','held','spent'].every(k=>Number.isSafeInteger(x[k])&&x[k]>=0)&&(x.creditUnits===null||Number.isSafeInteger(x.creditUnits)&&x.creditUnits>0),'AI_POLICY_INVALID');
-    return json({contract:x.contract,actor:x.actor,task:x.task,clubId:x.clubId,scopeEligible:true,policyEnabled:x.policyEnabled,entitled:x.entitled,creditEnabled:x.creditEnabled,creditUnits:x.creditUnits,available:x.available,held:x.held,spent:x.spent,sufficientCredit:x.sufficientCredit,executionEnabled:false,paymentsEnabled:false,cashValue:false});
+    const entitlement={contract:x.contract,actor:x.actor,task:x.task,clubId:x.clubId,scopeEligible:true,policyEnabled:x.policyEnabled,entitled:x.entitled,creditEnabled:x.creditEnabled,creditUnits:x.creditUnits,available:x.available,held:x.held,spent:x.spent,sufficientCredit:x.sufficientCredit,executionEnabled:false,paymentsEnabled:false,cashValue:false};
+    if(body.op==='customerEntitlement')return json(entitlement);
+    return json({pilotOnly:true,executionEnabled:false,skills:publicCatalog().filter(s=>s.id===body.task),entitlement,customerTextRunReady:env.get('GASBOLA_AI_CUSTOMER_TEXT_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&x.policyEnabled&&x.entitled&&x.creditEnabled&&x.sufficientCredit&&x.creditUnits>0});
    }
    if(customer&&body.op==='customerStatus'){need(exact(body,['op','requestId'])&&id(body.requestId));return json(await customerStatus(body.requestId))}
    if(customer&&body.op==='customerHistory'){

@@ -180,10 +180,11 @@ function sportingServiceOpen(kind){
  window.GBSportingServices.mount({root,rows,current,fresh,photo:feature('media')?()=>readMedia(personal?'PROFILE':'CLUB',personal?'':scope):null,share:window.GBShare?.mount});
 }
 function guidedServiceIds(personal){
- if(!originalMode||!state?.profile?.uid||state.demo||leaving||!dashboardWritable()||!aiControlAllowed()||!window.GBGuidedServices||!window.GasbolaOriginalEntry?.aiProduction)return [];
- if(personal)return personalCreativeAllowed()&&feature('profileExists')?window.GBGuidedServices.allowed(['SELF']):[];
+ if(!originalMode||!state?.profile?.uid||state.demo||leaving||!dashboardWritable()||(!aiControlAllowed()&&!feature('aiCustomerText'))||!window.GBGuidedServices||!window.GasbolaOriginalEntry?.aiProduction)return [];
+ const S=window.GBGuidedServices,customer=!aiControlAllowed(),filter=ids=>ids.filter(id=>!customer||S.get(id)?.capability==='TEXT');
+ if(personal)return personalCreativeAllowed()&&feature('profileExists')?filter(S.allowed(['SELF'])):[];
  if(!dashboardActiveClub()||!clubCreativeAllowed())return [];
- return window.GBGuidedServices.allowed(can('OWNER')?['OWNER','CLUB']:['CLUB']);
+ return filter(S.allowed(can('OWNER')?['OWNER','CLUB']:['CLUB']));
 }
 async function guidedServiceOpen(id){
  const S=window.GBGuidedServices,definition=S?.get(id),personal=definition?.scope==='SELF';
@@ -192,8 +193,9 @@ async function guidedServiceOpen(id){
  const initial=personal?{displayName:p.name||'',position:p.position||''}:{name:c.name||'',city:c.city||'',sport:sport[c.sport]||'',colors:[c.jerseyPrimary,c.jerseySecondary].filter(Boolean).join(' / '),clubProfile:[c.name,sport[c.sport],c.city].filter(Boolean).join(' · ')};
  configPanel(definition.title,'<section id="gbGuidedService"><p role="status">Memeriksa kontrak layanan…</p></section>');
  const root=$('gbGuidedService'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&guidedServiceIds(personal).includes(id);
- const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
- try{const catalog=await invoke({op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke,actor:uid,assetTarget:id==='club-logo'?creativeAssetTarget('identity.logo',scope,current):null});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
+ const customer=!aiControlAllowed();
+ const invoke=body=>{if(!current()||customer&&(!feature('aiCustomerText')||aiControlAllowed())||!customer&&!aiControlAllowed())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
+ try{const catalog=await invoke(customer?{op:'customerCatalog',task:definition.task,clubId}:{op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke,actor:uid,customer,assetTarget:!customer&&id==='club-logo'?creativeAssetTarget('identity.logo',scope,current):null});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
 }
 // Read-only document/cover outputs, no paid gateway call or commercial mutation.
 function playerPhotoPreparationAllowed(){
