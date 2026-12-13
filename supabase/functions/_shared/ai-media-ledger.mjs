@@ -8,18 +8,20 @@ export function mediaLedger(rpc,{actor,requestId,sessionId,clubId,task,version,c
  need(typeof rpc==='function'&&uuid(actor)&&uuid(requestId)&&uuid(sessionId)&&(clubId===null||uuid(clubId))&&typeof task==='string'&&typeof version==='string'&&sha(inputDigest)&&['IMAGE','VIDEO'].includes(capability));
  need(['ADMIN_PILOT','CUSTOMER'].includes(origin));
  const customer=origin==='CUSTOMER';
- if(customer)need(['identity.logo','media.video'].includes(task)&&uuid(clubId),'FORBIDDEN');
+ if(customer)need(task==='identity.photo'?clubId===null&&capability==='IMAGE'&&mode==='EDIT_IMAGE':['identity.logo','media.video'].includes(task)&&uuid(clubId),'FORBIDDEN');
  let importLease=null;
  const scope=x=>need(x?.actor===actor&&x.requestId===requestId,'FORBIDDEN');
  const transition=async(action,data)=>rpc(customer?'customer_ai_media_transition':'transition_ai_media_job',{p_actor:actor,p_request:requestId,p_action:action,p_data:data},true);
  const state=async(action,data,expected)=>{const r=await transition(action,data);need(plain(r)&&r.state===expected&&r.actualBillingVerified===false);return r};
  return Object.freeze({
   async reserve({policyRevision,mediaRevision,estimatedIdr,creditUnits}){
+   need(!customer||task!=='identity.photo','FORBIDDEN');
    need(Number.isSafeInteger(policyRevision)&&policyRevision>=0&&Number.isSafeInteger(mediaRevision)&&mediaRevision>=0&&Number.isSafeInteger(estimatedIdr)&&estimatedIdr>0&&estimatedIdr<=1000000&&Number.isSafeInteger(creditUnits)&&creditUnits>=0&&creditUnits<=100000);
    const r=await rpc(customer?'customer_ai_media_reserve':'reserve_ai_media_job',{p_actor:actor,p_session:sessionId,p_request:requestId,p_task:task,p_club:clubId,p_digest:inputDigest,p_policy_revision:policyRevision,p_media_revision:mediaRevision,p_estimate:estimatedIdr,p_credit_units:creditUnits},true);
    need(plain(r)&&r.requestId===requestId&&states.includes(r.state)&&typeof r.replayed==='boolean');return r;
   },
   async claim(x){
+   need(!customer||task!=='identity.photo','FORBIDDEN');
    scope(x);need(x.task===task&&x.clubId===clubId&&x.inputDigest===inputDigest);
    const r=await rpc(customer?'customer_ai_media_claim':'claim_ai_media_job',{p_actor:actor,p_request:requestId,p_digest:inputDigest,...(customer?{p_session:sessionId}:{})},true);
    need(plain(r));if(r.admitted===false){need(states.includes(r.state));return r}

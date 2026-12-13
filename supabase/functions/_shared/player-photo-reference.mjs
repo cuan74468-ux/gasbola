@@ -8,7 +8,7 @@ const need=(v,c='PHOTO_REFERENCE_DENIED')=>{if(!v)throw Error(c)};
 const sha=async bytes=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),b=>b.toString(16).padStart(2,'0')).join('');
 const digest=x=>sha(new TextEncoder().encode(JSON.stringify(x)));
 const pos=(x,max)=>Number.isSafeInteger(x)&&x>0&&x<=max;
-async function readPng(res,size){
+async function readPng(res,size,privateResult=null){
  need(res.status===200&&res.body&&(res.headers.get('content-type')||'').split(';')[0].trim().toLowerCase()==='image/png');
  const length=res.headers.get('content-length');need(length===null||/^\d{1,7}$/.test(length)&&Number(length)===size);
  const reader=res.body.getReader(),parts=[];let n=0;
@@ -16,9 +16,10 @@ async function readPng(res,size){
  need(n===size);const bytes=new Uint8Array(n);let off=0;for(const c of parts){bytes.set(c,off);off+=c.byteLength}
  let clean;try{clean=await sanitizeJerseyPng(bytes)}catch{throw Error('PHOTO_REFERENCE_DENIED')}
  need(clean.width>=320&&clean.height>=320&&clean.width<=1200&&clean.height<=1200);
+ if(privateResult)privateResult.bytes=clean.bytes.slice();
  return {mime:'image/png',bytes:n,digest:await sha(bytes),width:clean.width,height:clean.height,sanitizedDigest:await sha(clean.bytes),sanitizedBytes:clean.bytes.length};
 }
-export async function playerPhotoOperation({body,user,identity,rpc,env,fetcher,userHeaders}){
+export async function playerPhotoOperation({body,user,identity,rpc,env,fetcher,userHeaders,privateResult=null}){
  const quote=body?.op==='playerPhotoQuote';
  need(env.get('GASBOLA_AI_PLAYER_PHOTO_REFERENCE_ENABLED')==='true','AI_EXECUTION_DISABLED');
  if(quote)need(['GASBOLA_AI_PLAYER_PHOTO_QUOTE_ENABLED','GASBOLA_AI_EXECUTION_ENABLED','GASBOLA_AI_MEDIA_ENABLED'].every(k=>env.get(k)==='true'),'AI_EXECUTION_DISABLED');
@@ -31,12 +32,14 @@ export async function playerPhotoOperation({body,user,identity,rpc,env,fetcher,u
  const policy=async()=>{const q=await rpc('customer_ai_photo_quote',identity,true);need(exact(q,['contract','actor','sessionId','task','version','mode','model','resolution','policyRevision','mediaRevision','estimatedIdr','creditUnits','dispatchEnabled'])&&q.contract==='GASBOLA_PLAYER_PHOTO_POLICY_V1'&&q.actor===user.id&&q.sessionId===identity.p_session&&q.task===M.task&&q.version===M.version&&q.mode==='EDIT_IMAGE'&&q.model==='gpt-image-2-img2img'&&q.resolution==='1k'&&q.dispatchEnabled===false&&['policyRevision','mediaRevision'].every(k=>Number.isSafeInteger(q[k])&&q[k]>=0)&&pos(q.estimatedIdr,1000000)&&pos(q.creditUnits,100000),'AI_POLICY_INVALID');return q};
  const a=await authority(),q=quote?await policy():null;
  const res=await fetcher(PROJECT+'/storage/v1/object/authenticated/gasbola-creative/'+a.path,{method:'GET',headers:{...userHeaders,'Cache-Control':'no-cache, no-store'},redirect:'error',signal:AbortSignal.timeout(15000)});
- const info=await readPng(res,a.bytes),fresh=await authority();need(Object.keys(a).every(k=>a[k]===fresh[k]),'PHOTO_REFERENCE_STALE');
+ const info=await readPng(res,a.bytes,privateResult),fresh=await authority();need(Object.keys(a).every(k=>a[k]===fresh[k]),'PHOTO_REFERENCE_STALE');
  const reference={role:'SELF_PORTRAIT',projectId:r.projectId,revision:r.revision,assetId:r.assetId,...info},manifestDigest=await digest({actor:user.id,task:M.task,version:M.version,reference});
  const base={task:M.task,version:M.version,promptVersion:M.promptVersion,reference,manifestDigest,identityVerified:false,consentRecorded:false,providerTransferEnabled:false,executionEnabled:false,reviewRequired:true};
  if(!quote)return {contract:'GASBOLA_PLAYER_PHOTO_REFERENCE_V1',...base};
  const q2=await policy();need(Object.keys(q).every(k=>q[k]===q2[k]),'AI_QUOTE_CHANGED');
  const promptDigest=await sha(new TextEncoder().encode(playerPhotoLockedPrompt(brief)));
  const canonical={actor:user.id,sessionId:identity.p_session,requestId:body.requestId,task:M.task,version:M.version,promptVersion:M.promptVersion,aspect:'1:1',brief,promptDigest,manifestDigest,reference,mode:q.mode,model:q.model,resolution:q.resolution,policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits};
- return {contract:'GASBOLA_PLAYER_PHOTO_QUOTE_V1',...base,quote:{requestId:body.requestId,inputDigest:await digest(canonical),manifestDigest,promptDigest,mode:q.mode,model:q.model,resolution:q.resolution,policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits},estimatedOnly:true,actualBillingVerified:false,dispatchEnabled:false};
+ const inputDigest=await digest(canonical);
+ if(privateResult){need(quote&&privateResult.bytes instanceof Uint8Array);privateResult.canonical=canonical;privateResult.inputDigest=inputDigest;}
+ return {contract:'GASBOLA_PLAYER_PHOTO_QUOTE_V1',...base,quote:{requestId:body.requestId,inputDigest,manifestDigest,promptDigest,mode:q.mode,model:q.model,resolution:q.resolution,policyRevision:q.policyRevision,mediaRevision:q.mediaRevision,estimatedIdr:q.estimatedIdr,creditUnits:q.creditUnits},estimatedOnly:true,actualBillingVerified:false,dispatchEnabled:false};
 }

@@ -4,6 +4,7 @@ import {mediaOperation,customerMediaQuote,customerMediaOperation} from './ai-med
 import {inspectJerseyReferences} from './jersey-reference-check.mjs';
 import {jerseyOperation} from './jersey-gateway.mjs';
 import {playerPhotoOperation} from './player-photo-reference.mjs';
+import {playerPhotoRun} from './player-photo-gateway.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -153,6 +154,7 @@ export function handler(env,fetcher=fetch){
     need(exact(d,['requestId','modality','state','cancelled','actualBillingVerified'])&&d.requestId===body.requestId&&d.modality==='TEXT'&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(d.state)&&d.cancelled===(d.state==='CANCELLED')&&d.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');return json(d);
    }
    if(['jerseyQuote','jerseyReservePilot','jerseyRunPilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
+   if(body?.op==='playerPhotoRun')return json(await playerPhotoRun({body,user,identity:verifiedSession(auth,user),rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
    if(['playerPhotoReferenceCheck','playerPhotoQuote'].includes(body?.op))return json(await playerPhotoOperation({body,user,identity:verifiedSession(auth,user),rpc,env,fetcher,userHeaders}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
    if(body?.op==='customerMediaQuote')return json(await customerMediaQuote({body,user,identity:verifiedSession(auth,user),rpc,env}));

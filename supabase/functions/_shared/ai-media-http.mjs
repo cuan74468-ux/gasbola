@@ -29,10 +29,11 @@ export async function customerMediaQuote(args){
  const {estimate}=await customerMediaEstimate(args);
  return {quote:estimate,estimatedOnly:true,reviewRequired:true,actualBillingVerified:false,dispatchEnabled:false};
 }
-const customerTasks=['identity.logo','media.video'];
+const customerTasks=['identity.logo','media.video','identity.photo'];
+const customerScope=(task,clubId)=>task==='identity.photo'?clubId===null:id(clubId);
 const customerStatus=(x,requestId)=>{
  if(exact(x,['state'])&&x.state==='NOT_FOUND')return x;
- need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&customerTasks.includes(x.task)&&id(x.clubId)&&x.capability===(x.task==='media.video'?'VIDEO':'IMAGE')&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&typeof x.assetReady==='boolean'&&(!x.assetReady||x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
+ need(exact(x,['state','requestId','task','clubId','capability','estimatedIdr','canImport','assetReady','reviewRequired','actualBillingVerified'])&&x.requestId===requestId&&states.includes(x.state)&&customerTasks.includes(x.task)&&customerScope(x.task,x.clubId)&&x.capability===(x.task==='media.video'?'VIDEO':'IMAGE')&&Number.isSafeInteger(x.estimatedIdr)&&x.estimatedIdr>0&&typeof x.canImport==='boolean'&&typeof x.assetReady==='boolean'&&(!x.assetReady||x.state==='IMPORTED')&&(!x.canImport||['PENDING','PROCESSING','IMPORTING'].includes(x.state))&&x.reviewRequired===true&&x.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');
  return x;
 };
 export async function customerMediaOperation({body,user,identity,rpc,env,fetcher,transport}){
@@ -40,7 +41,7 @@ export async function customerMediaOperation({body,user,identity,rpc,env,fetcher
  const call=(name,args)=>rpc('customer_ai_media_'+name,{...identity,...args},true);
  const own=async requestId=>customerStatus(await call('status',{p_request:requestId}),requestId);
  if(body.op==='customerMediaHistory'){
-  need(exact(body,['op','task','clubId'])&&customerTasks.includes(body.task)&&id(body.clubId));
+  need(exact(body,['op','task','clubId'])&&customerTasks.includes(body.task)&&customerScope(body.task,body.clubId));
   const h=await call('history',{p_task:body.task,p_club:body.clubId,p_limit:20});
   need(exact(h,['jobs','actualBillingVerified'])&&h.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>exact(j,['requestId','task','clubId','state','estimatedIdr','createdAt'])&&id(j.requestId)&&j.task===body.task&&j.clubId===body.clubId&&states.includes(j.state)&&Number.isSafeInteger(j.estimatedIdr)&&j.estimatedIdr>0&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))),'AI_STATUS_UNCERTAIN');
   return h;
