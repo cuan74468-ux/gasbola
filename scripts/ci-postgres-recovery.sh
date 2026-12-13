@@ -95,6 +95,13 @@ run_sql < "$credit_admin/rollback.sql"
 customer_media=supabase/candidates/canonical-ai-customer-media
 run_sql < "$customer_media/apply.sql"
 run_sql < "$customer_media/test.sql"
+customer_media_admission=supabase/candidates/canonical-ai-customer-media-admission
+run_sql < "$customer_media_admission/apply.sql"
+run_sql < "$customer_media_admission/test.sql"
+run_sql < "$customer_media_admission/rollback.sql"
+run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_claim(uuid,uuid,uuid,text)') IS NULL AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='gasbola_private' AND table_name='ai_media_jobs' AND column_name='access_origin')" | grep -qx t
+run_sql < "$customer_media_admission/apply.sql"
+run_sql < "$customer_media_admission/rollback.sql"
 run_sql < "$customer_media/rollback.sql"
 run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_quote(uuid,uuid,text,uuid)') IS NULL AND to_regprocedure('gasbola_private.ai_customer_media_scope(uuid,uuid,text,uuid)') IS NULL" | grep -qx t
 run_sql < "$customer_media/apply.sql"
@@ -135,6 +142,16 @@ test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
   printf 'SAVEPOINT jersey_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$jersey/test.sql"
   printf 'ROLLBACK TO SAVEPOINT jersey_fixture;\nRELEASE SAVEPOINT jersey_fixture;\n'
+  # Verify origin guards on the installed Jersey v2 variant and roll back before its baseline check.
+  for sql_file in "$entitlement/apply.sql" "$admission/apply.sql" "$customer_text/apply.sql" "$customer_media/apply.sql" "$customer_media_admission/apply.sql"; do
+    sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
+  done
+  printf 'SAVEPOINT customer_media_fixture;\n'
+  sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$customer_media_admission/test.sql"
+  printf 'ROLLBACK TO SAVEPOINT customer_media_fixture;\nRELEASE SAVEPOINT customer_media_fixture;\n'
+  for sql_file in "$customer_media_admission/rollback.sql" "$customer_media/rollback.sql" "$customer_text/rollback.sql" "$admission/rollback.sql" "$entitlement/rollback.sql"; do
+    sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
+  done
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$jersey_rollback"
   cat <<'SQL'
 DO $jersey_rollback_verify$ BEGIN
