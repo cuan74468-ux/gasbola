@@ -1,0 +1,85 @@
+/* One fixed product per route, existing gateway only. Prepare and recover; never run paid jobs.
+ * Field/section contracts are pinned to existing locked skill v1, checked against live catalog. */
+(function(root){'use strict';
+const specs=[
+ ['club-logo','identity.logo','OWNER','IMAGE','Konsep logo klub','Konsep gambar logo, bukan PNG transparan final','name,colors,concept,?shape','image','1:1'],
+ ['branding-kit','identity.brandGuide','OWNER','TEXT','Panduan identitas klub','Pedoman identitas; logo dan banner final merupakan tahap berbeda','name,colors,values,?crestConcept','concept,palette,typography,usage'],
+ ['club-profile','identity.bio','OWNER','TEXT','Profil & filosofi klub','Narasi profil profesional untuk ditinjau','name,city,sport,vision,?history,?values','summary,vision,about'],
+ ['player-bio','identity.playerBio','SELF','TEXT','Biodata pemain','Headline dan biodata berdasarkan identitas yang disetujui','displayName,position,?style,?experience','headline,bio'],
+ ['member-guide','recruitment.onboarding','OWNER','TEXT','Panduan anggota baru','Draf prosedur, kegiatan dan aturan','rules,activities,contact,?equipment','welcome,steps,rules'],
+ ['training','agenda.training','CLUB','TEXT','Rencana latihan','Draf program latihan; tidak mengubah jadwal atau taktik resmi','objective,duration,format,equipment,?constraints','warmup,drills,game,cooldown'],
+ ['sponsorship','sponsor.proposal','OWNER','TEXT','Draf proposal sponsor','Draf penawaran B2B; bukan media kit final atau kontrak','clubProfile,partner,purpose,benefits,deliverables,duration,value,?terms','summary,objectives,benefits,deliverables,terms,nextSteps'],
+ ['sponsor-relations','sponsor.outreach','OWNER','TEXT','Pesan pendekatan sponsor','Pesan penawaran; bukan laporan pemenuhan atau pesan terkirim','partner,clubProfile,offer,contactMethod','subject,message,nextStep'],
+ ['social-content','media.caption','CLUB','TEXT','Caption pemasaran klub','Headline, caption dan ajakan; bukan publikasi otomatis','subject,facts,channel,?tone,?cta','headline,caption,cta'],
+ ['growth-plan','development.plan','OWNER','TEXT','Rencana pengembangan klub','Prioritas, tindakan dan indikator usulan; bukan jaminan pendapatan','objectives,currentState,resources,period,?constraints','priorities,actions,measures'],
+ ['promo-video','media.video','CLUB','VIDEO','Konsep video promosi','Klip konsep enam detik tanpa audio; bukan video bermerek final','concept,style,scene,?audioNote','video','9:16']
+];
+const fieldLabels={name:'Nama klub',colors:'Warna utama dan sekunder',concept:'Konsep desain',shape:'Bentuk lambang',values:'Nilai dan karakter klub',crestConcept:'Karakter simbol klub',city:'Kota',sport:'Cabang olahraga',vision:'Visi yang disepakati',history:'Sejarah yang dapat dibuktikan',displayName:'Nama tampilan',position:'Posisi bermain',style:'Gaya atau karakter',experience:'Pengalaman yang dapat dibuktikan',rules:'Aturan anggota yang berlaku',activities:'Kegiatan klub',contact:'Cara menghubungi pengurus (publik)',equipment:'Peralatan',objective:'Tujuan latihan',duration:'Durasi atau periode',format:'Format latihan dan jumlah peserta',constraints:'Batasan dan kondisi peserta',clubProfile:'Profil klub',partner:'Nama calon mitra',purpose:'Tujuan kerja sama',benefits:'Manfaat yang ditawarkan',deliverables:'Rencana kegiatan dan bukti yang dijanjikan',value:'Nilai penawaran',terms:'Ketentuan penawaran',offer:'Penawaran kerja sama',contactMethod:'Saluran komunikasi',subject:'Topik publikasi',facts:'Fakta yang sudah diperiksa',channel:'Kanal publikasi',tone:'Nuansa bahasa',cta:'Ajakan yang benar',objectives:'Target pengembangan',currentState:'Kondisi aktual klub',resources:'Sumber daya tersedia',period:'Periode rencana',scene:'Adegan atau konsep visual',audioNote:'Arahan suasana (video pilot tanpa audio)'};
+const sectionLabels={concept:'Konsep',palette:'Palet warna',typography:'Tipografi',usage:'Panduan penggunaan',summary:'Ringkasan',vision:'Visi',about:'Tentang klub',headline:'Headline',bio:'Biodata',welcome:'Sambutan',steps:'Langkah bergabung',rules:'Aturan',warmup:'Pemanasan',drills:'Latihan inti',game:'Simulasi permainan',cooldown:'Pendinginan',objectives:'Tujuan',benefits:'Manfaat',deliverables:'Rencana pemenuhan',terms:'Ketentuan',nextSteps:'Tindak lanjut',subject:'Subjek',message:'Pesan',nextStep:'Langkah berikutnya',caption:'Caption',cta:'Ajakan',priorities:'Prioritas',actions:'Tindakan',measures:'Indikator'};
+const definitions=Object.freeze(specs.map(([id,task,scope,capability,title,outcome,fields,sections,aspect])=>Object.freeze({id,task,scope,capability,title,outcome,fields:Object.freeze(fields.split(',').map(raw=>{const key=raw.replace(/^\?/,'');return Object.freeze({key,required:!raw.startsWith('?'),max:/^(date|time|fee|value|price|capacity|duration|period|score|name|displayName|colors|channel)$/.test(key)?160:800})})),sections:Object.freeze(sections.split(',')),aspect:aspect||null})));
+const get=id=>definitions.find(d=>d.id===id)||null;
+const allowed=scopes=>definitions.filter(d=>scopes.includes(d.scope)).map(d=>d.id);
+const need=v=>{if(!v)throw Error('GUIDED_SERVICE_INVALID')};
+const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+const uuid=x=>typeof x==='string'&&/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(x);
+const digest=x=>typeof x==='string'&&/^[a-f0-9]{64}$/.test(x);
+const safeNum=(x,min=0,max=Number.MAX_SAFE_INTEGER)=>Number.isSafeInteger(x)&&x>=min&&x<=max;
+function compatible(catalog,id){
+ const d=get(id),matches=Array.isArray(catalog?.skills)?catalog.skills.filter(s=>s.id===d?.task):[];
+ if(!d||catalog.pilotOnly!==true||matches.length!==1)return false;
+ const s=matches[0];
+ return s.version==='1.0.0'&&s.scope===d.scope&&s.capability===d.capability&&s.reviewRequired===true&&s.context===(d.capability==='TEXT'?'USER_BRIEF':d.task==='identity.logo'?"ASSET_REQUIRED":"ASSET_REQUIRED")&&s.execution===(d.capability==='TEXT'?'TEXT_PILOT_CANDIDATE':'BLOCKED_PENDING_ADAPTER')&&Array.isArray(s.fields)&&s.fields.length===d.fields.length&&d.fields.every((f,i)=>s.fields[i]?.key===f.key&&s.fields[i].max===f.max&&s.fields[i].required===f.required);
+}
+function normalize(id,input){
+ const d=get(id);need(d&&plain(input)&&Object.keys(input).every(k=>d.fields.some(f=>f.key===k)));
+ const out={};for(const f of d.fields){const raw=input[f.key]??'';need(typeof raw==='string'&&raw.length<=f.max&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(raw));const v=raw.trim();need(!f.required||v.length>0);if(v)out[f.key]=v}
+ need(JSON.stringify(out).length<=6000);return out;
+}
+function brief(id,clubId,input){const d=get(id);need(d&&(d.scope==='SELF'?clubId===null:uuid(clubId)));return {task:d.task,clubId,input:normalize(id,input),...(d.capability==='TEXT'?{}:{options:d.capability==='VIDEO'?{aspect:d.aspect,duration:6}:{aspect:d.aspect}})}}
+function validQuote(id,x){
+ const d=get(id),q=x?.quote;if(!d||x?.estimatedOnly!==true||x.actualBillingVerified!==false||x.reviewRequired!==true||!plain(q)||!digest(q.inputDigest)||!safeNum(q.estimatedIdr,1)||!safeNum(q.creditUnits,0,100000)||!safeNum(q.policyRevision))return false;
+ if(d.capability==='TEXT')return Object.keys(q).sort().join(',')==='creditUnits,estimatedIdr,inputDigest,model,policyRevision,provider,providerRevision'&&safeNum(q.providerRevision)&&['AIPORT_TEXT','GEMINI_TEXT','DEEPSEEK_TEXT','CLAUDE_TEXT'].includes(q.provider)&&typeof q.model==='string'&&/^[A-Za-z0-9][A-Za-z0-9._:-]{0,99}$/.test(q.model);
+ return Object.keys(q).sort().join(',')==='creditUnits,estimatedIdr,inputDigest,mediaRevision,mode,model,policyRevision,resolution'&&safeNum(q.mediaRevision)&&(d.capability==='IMAGE'?q.mode==='TEXT_IMAGE'&&q.model==='gpt-image-2'&&q.resolution==='1k':q.mode==='TEXT_VIDEO'&&q.model==='seedance-2.0-fast'&&q.resolution==='720p');
+}
+const textStates=['RESERVED','RUNNING','UNKNOWN','SUCCEEDED','CANCELLED'];
+function validHistory(id,clubId,h){
+ const d=get(id);return !!(d?.capability==='TEXT'&&h?.actualBillingVerified===false&&Array.isArray(h.jobs)&&h.jobs.length<=20&&new Set(h.jobs.map(j=>j?.requestId)).size===h.jobs.length&&h.jobs.every(j=>plain(j)&&uuid(j.requestId)&&j.task===d.task&&j.clubId===clubId&&textStates.includes(j.status)&&safeNum(j.estimatedIdr,1)&&typeof j.createdAt==='string'&&Number.isFinite(Date.parse(j.createdAt))));
+}
+function recovered(id,clubId,requestId,x){
+ const d=get(id);need(d?.capability==='TEXT'&&uuid(requestId)&&x?.requestId===requestId&&x.task===d.task&&x.clubId===clubId&&x.actualBillingVerified===false&&x.reviewRequired===true&&textStates.includes(x.status));
+ if(x.status!=='SUCCEEDED'){need(x.output===null);return null}
+ const o=x.output;need(o?.task===d.task&&o.version==='1.0.0'&&o.kind==='DRAFT_JSON'&&o.reviewRequired===true&&plain(o.sections)&&Object.keys(o.sections).length===d.sections.length&&d.sections.every(k=>typeof o.sections[k]==='string'&&o.sections[k].trim().length>0&&o.sections[k].length<=3000&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(o.sections[k])));
+ return d.sections.map(k=>[sectionLabels[k]||k,o.sections[k]]);
+}
+function mount({root:host,id,clubId,catalog,initial={},current,invoke}){
+ const d=get(id);need(d&&host&&typeof current==='function'&&(d.scope==='SELF'?clubId===null:uuid(clubId)));host.replaceChildren();host.classList.add('gb-guided-service');
+ const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
+ el('h3',d.title);el('p',d.outcome);el('p','Persiapan pilot. Tidak ada tombol produksi baru, pengiriman brief ke model AI, pemotongan kredit, atau publikasi otomatis.');
+ if(!compatible(catalog,id)){el('p','Versi kontrak server belum cocok. Layanan tidak dibuka.');return}
+ const form=el('form'),inputs={};let busy=false,revision=0;const active=()=>current()&&host.isConnected;
+ const status=el('p');status.setAttribute('role','status');const result=el('section'),history=el('section');
+ const reset=()=>{revision++;result.replaceChildren();status.textContent='Periksa kembali estimasi jika brief diubah.'};
+ for(const f of d.fields){const l=el('label',(fieldLabels[f.key]||f.key)+(f.required?' *':''),form),n=el(f.max>160?'textarea':'input',undefined,l);n.maxLength=f.max;n.required=f.required;
+  if(typeof initial[f.key]==='string')n.value=initial[f.key].slice(0,f.max);if(['name','displayName','clubProfile'].includes(f.key)&&n.value)n.readOnly=true;n.oninput=reset;inputs[f.key]=n}
+ if(d.aspect)el('p','Format pilot tetap: '+d.aspect+(d.capability==='VIDEO'?' · 6 detik · tanpa audio':' · 1k'),form);
+ const l=el('label','Saya sudah memeriksa fakta dan hak penggunaan informasi; tidak memasukkan data pribadi rahasia atau kredensial.',form),check=el('input',undefined,l);check.type='checkbox';check.required=true;check.onchange=reset;
+ const quote=el('button','Periksa estimasi',form);quote.type='submit';quote.disabled=d.capability!=='TEXT'&&(!Array.isArray(catalog.mediaPilotTasks)||!catalog.mediaPilotTasks.includes(d.task));if(quote.disabled)el('p','Estimasi media belum dibuka oleh kebijakan server.',form);
+ form.onsubmit=async e=>{e.preventDefault();if(!active()||busy||quote.disabled||!check.checked||!form.reportValidity())return;reset();const seq=revision;busy=true;const controls=[...form.querySelectorAll('input,textarea,button')].map(n=>[n,n.disabled]);for(const [n] of controls)n.disabled=true;
+  try{const b=brief(id,clubId,Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value])));const q=await invoke({op:d.capability==='TEXT'?'quote':'mediaQuote',...b});if(!active()||seq!==revision)return;need(validQuote(id,q));el('strong',q.quote.creditUnits+' kredit (estimasi)',result);el('p','Estimasi biaya provider Rp'+q.quote.estimatedIdr.toLocaleString('id-ID')+'; bukan tagihan akhir.',result);el('p','Tidak ada reservasi, pemotongan atau generasi. Estimasi harus diperiksa ulang sebelum produksi kelak.',result);status.textContent='Estimasi terverifikasi dari gateway.'}
+  catch{if(active()&&seq===revision)status.textContent='Estimasi belum tersedia. Periksa brief, kebijakan pilot dan konfigurasi server.'}finally{busy=false;if(active())for(const [n,old] of controls)n.disabled=old}
+ };
+ if(d.capability==='TEXT'){
+  const load=el('button','Buka riwayat draf layanan ini',history);load.type='button';const list=el('div',undefined,history),out=el('section',undefined,history);
+  load.onclick=async()=>{if(!active()||busy)return;busy=true;load.disabled=true;list.replaceChildren();out.replaceChildren();
+   try{const h=await invoke({op:'history',task:d.task,clubId});if(!active())return;need(validHistory(id,clubId,h));if(!h.jobs.length)el('p','Belum ada draf tercatat.',list);
+    for(const j of h.jobs){const b=el('button',new Date(j.createdAt).toLocaleString('id-ID')+' · '+({SUCCEEDED:'Selesai',RESERVED:'Tercatat',RUNNING:'Diproses',UNKNOWN:'Belum pasti',CANCELLED:'Dibatalkan'})[j.status],list);b.type='button';b.onclick=async()=>{if(!active()||busy)return;busy=true;b.disabled=true;out.replaceChildren();
+      try{const x=await invoke({op:'status',requestId:j.requestId});if(!active())return;const sections=recovered(id,clubId,j.requestId,x);if(!sections){el('p','Draf belum tersedia. Jangan ulangi produksi tanpa status yang pasti.',out);return}el('h4','Draf tersimpan · tinjau sebelum digunakan',out);for(const [k,v] of sections){el('strong',k,out);el('p',v,out)}
+       const review=el('label','Saya sudah meninjau draf dan berhak menggunakannya.',out),approved=el('input',undefined,review);approved.type='checkbox';const copy=el('button','Salin draf',out);copy.type='button';copy.disabled=true;approved.onchange=()=>{copy.disabled=!approved.checked};copy.onclick=async()=>{if(!active()||!out.contains(copy)||!approved.checked)return;const text=sections.map(([k,v])=>k+'\n'+v).join('\n\n');try{await navigator.clipboard.writeText(text);if(active()&&out.contains(copy))status.textContent='Draf disalin.'}catch{if(active()&&out.contains(copy)){const t=el('textarea',undefined,out);t.value=text;t.readOnly=true;t.select()}}};
+      }catch{if(active())el('p','Draf belum dapat diverifikasi.',out)}finally{busy=false;if(active())b.disabled=false}
+    }}
+   }catch{if(active())el('p','Riwayat belum tersedia.',list)}finally{busy=false;if(active())load.disabled=false}
+  };
+ }else el('p','Pemulihan dan peninjauan hasil media spesifik belum tersedia.',history);
+}
+const api=Object.freeze({definitions,get,allowed,compatible,normalize,brief,validQuote,validHistory,recovered,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
+})(typeof globalThis!=='undefined'?globalThis:this);
