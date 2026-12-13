@@ -171,9 +171,11 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
-    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{jerseyQuoteReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
+    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'?{guidedTextRunReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{jerseyQuoteReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
    }
-   const isQuote=body?.op==='quote',isRun=body?.op==='run';
+   const guidedRun=body?.op==='guidedRun';
+   if(guidedRun){need(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true','AI_EXECUTION_DISABLED');need(['identity.brandGuide','identity.bio','identity.playerBio','recruitment.onboarding','agenda.training','sponsor.proposal','sponsor.outreach','media.caption','development.plan'].includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');}
+   const isQuote=body?.op==='quote',isRun=body?.op==='run'||guidedRun;
    need(isQuote?exact(body,['op','task','clubId','input']):isRun&&exact(body,['op','task','clubId','input','requestId','quote','confirmed']));
    need(typeof body.task==='string'&&body.task.length<=100&&(body.clubId===null||id(body.clubId)));
    need(env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true','AI_EXECUTION_DISABLED');

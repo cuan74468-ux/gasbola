@@ -163,7 +163,7 @@ async function guidedServiceOpen(id){
  configPanel(definition.title,'<section id="gbGuidedService"><p role="status">Memeriksa kontrak layanan…</p></section>');
  const root=$('gbGuidedService'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&guidedServiceIds(personal).includes(id);
  const invoke=body=>{if(!current())throw Error('WORKSPACE_CHANGED');return window.GasbolaOriginalEntry.aiProduction(body)};
- try{const catalog=await invoke({op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
+ try{const catalog=await invoke({op:'catalog'});if(!current())return;S.mount({root,id,clubId,catalog,initial,current,invoke,actor:uid});}catch{if(current())root.textContent='Kontrak atau gateway layanan belum tersedia untuk akun ini.'}
 }
 // Read-only document/cover outputs, no paid gateway call or commercial mutation.
 function playerPhotoPreparationAllowed(){

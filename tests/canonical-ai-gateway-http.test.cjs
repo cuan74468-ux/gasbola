@@ -27,9 +27,12 @@ test('HTTP gateway exact quote confirmation, authenticated worker boundary and n
  const h=handler(env,mock),quote=(await (await h(req({op:'quote',...raw}))).json()).quote;
  a.equal(quote.estimatedIdr,50);a.equal(paid,0);
  const run={op:'run',...raw,quote,requestId,confirmed:true};
+ a.equal((await (await h(req({...run,op:'guidedRun'}))).json()).error,'AI_EXECUTION_DISABLED');a.equal(paid,0);
+ const guarded=handler({get:k=>k==='GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED'?'true':env.get(k)},mock);
+ a.equal((await (await guarded(req({...run,op:'guidedRun',task:'finance.summary'}))).json()).error,'CONTEXT_OR_CONNECTOR_NOT_READY');a.equal(paid,0);
  a.equal((await (await h(req({...run,confirmed:false}))).json()).error,'AI_CONFIRMATION_REQUIRED');
  rev=2;a.equal((await (await h(req(run))).json()).error,'AI_QUOTE_CHANGED');a.equal(paid,0);rev=1;
- const result=await (await h(req(run))).json();a.equal(result.status,'SUCCEEDED');a.equal(result.output.sections.bio,'Draf profil pemain');a.equal(paid,1);
+ const result=await (await guarded(req({...run,op:'guidedRun'}))).json();a.equal(result.status,'SUCCEEDED');a.equal(result.output.sections.bio,'Draf profil pemain');a.equal(paid,1);
  a.equal((await (await h(req(run))).json()).status,'SUCCEEDED');a.equal(paid,1);
  a.equal((await (await h(req({op:'status',requestId}))).json()).status,'SUCCEEDED');a.equal(paid,1);
  a.equal((await h(req({op:'catalog'},'Bearer FAKE_SERVER_ROLE'))).status,401);a.equal((await h(req({op:'catalog'},undefined,'https://evil.example'))).status,403);

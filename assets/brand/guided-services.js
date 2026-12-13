@@ -1,4 +1,4 @@
-/* One fixed product per route, existing gateway only. Prepare and recover; never run paid jobs.
+/* One fixed product per route, existing gateway only. Guided text execution independently default-off.
  * Field/section contracts are pinned to existing locked skill v1, checked against live catalog. */
 (function(root){'use strict';
 const specs=[
@@ -51,13 +51,34 @@ function recovered(id,clubId,requestId,x){
  const o=x.output;need(o?.task===d.task&&o.version==='1.0.0'&&o.kind==='DRAFT_JSON'&&o.reviewRequired===true&&plain(o.sections)&&Object.keys(o.sections).length===d.sections.length&&d.sections.every(k=>typeof o.sections[k]==='string'&&o.sections[k].trim().length>0&&o.sections[k].length<=3000&&!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/.test(o.sections[k])));
  return d.sections.map(k=>[sectionLabels[k]||k,o.sections[k]]);
 }
-function mount({root:host,id,clubId,catalog,initial={},current,invoke}){
+// Same-browser cross-tab fence. Store only request identity and estimate, never input or credentials.
+function createTextJournal({id,clubId,actor,storage,withLock,invoke,current,randomUUID}){
+ const d=get(id);need(d?.capability==='TEXT'&&uuid(actor)&&(d.scope==='SELF'?clubId===null:uuid(clubId))&&storage&&typeof withLock==='function'&&typeof invoke==='function'&&typeof current==='function'&&typeof randomUUID==='function');
+ const key='gasbola:guided-text:v1:'+actor+':'+(clubId||'self')+':'+d.task;
+ const read=()=>{const raw=storage.getItem(key);if(raw===null)return null;const j=JSON.parse(raw);need(plain(j)&&Object.keys(j).sort().join(',')==='estimatedIdr,requestId'&&uuid(j.requestId)&&safeNum(j.estimatedIdr,1));return j};
+ const assertActive=()=>need(current());
+ const settle=(j,x)=>{assertActive();if(x?.status==='NOT_FOUND'){need(Object.keys(x).length===1);return {state:'NOT_FOUND',sections:null}}need(x?.estimatedIdr===j.estimatedIdr);const sections=recovered(id,clubId,j.requestId,x);if(['SUCCEEDED','CANCELLED'].includes(x.status)){need(JSON.stringify(read())===JSON.stringify(j));storage.removeItem(key);need(read()===null)}return {state:x.status,sections}};
+ const recover=()=>withLock(key,async()=>{assertActive();const j=read();if(!j)return {state:'EMPTY',sections:null};return settle(j,await invoke({op:'status',requestId:j.requestId}))});
+ const start=(b,q,consented)=>withLock(key,async()=>{
+  assertActive();need(consented()===true&&read()===null&&validQuote(id,q)&&JSON.stringify(b)===JSON.stringify(brief(id,clubId,b.input)));
+  const h=await invoke({op:'history',task:d.task,clubId});assertActive();need(consented()===true&&validHistory(id,clubId,h)&&h.jobs.every(j=>['SUCCEEDED','CANCELLED'].includes(j.status))&&read()===null);
+  const j={requestId:randomUUID(),estimatedIdr:q.quote.estimatedIdr};need(uuid(j.requestId));storage.setItem(key,JSON.stringify(j));need(JSON.stringify(read())===JSON.stringify(j));
+  // No retry, even if server never received this request. Recovery is status-only.
+  return settle(j,await invoke({op:'guidedRun',...b,quote:q.quote,requestId:j.requestId,confirmed:true}));
+ });
+ return Object.freeze({read,recover,start});
+}
+function mount({root:host,id,clubId,catalog,initial={},current,invoke,actor}){
  const d=get(id);need(d&&host&&typeof current==='function'&&(d.scope==='SELF'?clubId===null:uuid(clubId)));host.replaceChildren();host.classList.add('gb-guided-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
- el('h3',d.title);el('p',d.outcome);el('p','Persiapan pilot. Tidak ada tombol produksi baru, pengiriman brief ke model AI, pemotongan kredit, atau publikasi otomatis.');
+ el('h3',d.title);el('p',d.outcome);const textRunReady=d.capability==='TEXT'&&catalog.guidedTextRunReady===true;el('p',textRunReady?'Produksi teks memerlukan estimasi dan konfirmasi biaya terpisah. Hasil tetap draf.':'Persiapan pilot. Produksi baru belum dibuka melalui layanan ini. Tidak ada publikasi otomatis.');
  if(!compatible(catalog,id)){el('p','Versi kontrak server belum cocok. Layanan tidak dibuka.');return}
  const form=el('form'),inputs={};let busy=false,revision=0;const active=()=>current()&&host.isConnected;
- const status=el('p');status.setAttribute('role','status');const result=el('section'),history=el('section');
+ const status=el('p');status.setAttribute('role','status');const result=el('section'),history=el('section');let journal=null;
+ if(d.capability==='TEXT'&&uuid(actor)){try{if(navigator.locks?.request&&typeof crypto.randomUUID==='function')journal=createTextJournal({id,clubId,actor,storage:localStorage,current:active,invoke,randomUUID:()=>crypto.randomUUID(),withLock:(key,fn)=>navigator.locks.request(key,{mode:'exclusive',ifAvailable:true},lock=>{need(lock);return fn()})})}catch{/* storage unavailable: no paid dispatch */}}
+ const productionAvailable=()=>{try{return textRunReady&&!!journal&&!journal.read()}catch{return false}};
+ const showText=(out,x)=>{out.replaceChildren();el('p',({EMPTY:'Tidak ada permintaan tertunda di perangkat ini.',NOT_FOUND:'Belum ditemukan. Jangan kirim ulang; hubungi pengurus untuk rekonsiliasi.',RESERVED:'Reservasi tercatat.',RUNNING:'Sedang diproses.',UNKNOWN:'Hasil atau biaya belum pasti.',CANCELLED:'Reservasi dibatalkan.',SUCCEEDED:'Draf selesai; tinjau sebelum digunakan.'})[x.state]||'Status belum terverifikasi.',out);if(!x.sections)return;for(const [k,v] of x.sections){el('h4',k,out);el('p',v,out)}const l=el('label','Saya sudah meninjau draf dan berhak menggunakannya.',out),ok=el('input',undefined,l);ok.type='checkbox';const copy=el('button','Salin draf',out);copy.type='button';copy.disabled=true;ok.onchange=()=>{copy.disabled=!ok.checked};copy.onclick=async()=>{if(!active()||!ok.checked||!copy.isConnected)return;const value=x.sections.map(([k,v])=>k+'\n'+v).join('\n\n');try{await navigator.clipboard.writeText(value)}catch{if(active()&&copy.isConnected){const t=el('textarea',undefined,out);t.value=value;t.readOnly=true;t.select()}}}};
+ if(journal){const recover=el('button','Periksa permintaan tertunda',history);recover.type='button';const output=el('section',undefined,history);recover.onclick=async()=>{if(!active()||busy)return;busy=true;recover.disabled=true;try{const x=await journal.recover();if(active())showText(output,x)}catch{if(active())status.textContent='Permintaan belum pasti. Jangan ulangi produksi.'}finally{busy=false;if(active())recover.disabled=false}}}
  const reset=()=>{revision++;result.replaceChildren();status.textContent='Periksa kembali estimasi jika brief diubah.'};
  for(const f of d.fields){const l=el('label',(fieldLabels[f.key]||f.key)+(f.required?' *':''),form),n=el(f.max>160?'textarea':'input',undefined,l);n.maxLength=f.max;n.required=f.required;
   if(typeof initial[f.key]==='string')n.value=initial[f.key].slice(0,f.max);if(['name','displayName','clubProfile'].includes(f.key)&&n.value)n.readOnly=true;n.oninput=reset;inputs[f.key]=n}
@@ -65,7 +86,11 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke}){
  const l=el('label','Saya sudah memeriksa fakta dan hak penggunaan informasi; tidak memasukkan data pribadi rahasia atau kredensial.',form),check=el('input',undefined,l);check.type='checkbox';check.required=true;check.onchange=reset;
  const quote=el('button','Periksa estimasi',form);quote.type='submit';quote.disabled=d.capability!=='TEXT'&&(!Array.isArray(catalog.mediaPilotTasks)||!catalog.mediaPilotTasks.includes(d.task));if(quote.disabled)el('p','Estimasi media belum dibuka oleh kebijakan server.',form);
  form.onsubmit=async e=>{e.preventDefault();if(!active()||busy||quote.disabled||!check.checked||!form.reportValidity())return;reset();const seq=revision;busy=true;const controls=[...form.querySelectorAll('input,textarea,button')].map(n=>[n,n.disabled]);for(const [n] of controls)n.disabled=true;
-  try{const b=brief(id,clubId,Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value])));const q=await invoke({op:d.capability==='TEXT'?'quote':'mediaQuote',...b});if(!active()||seq!==revision)return;need(validQuote(id,q));el('strong',q.quote.creditUnits+' kredit (estimasi)',result);el('p','Estimasi biaya provider Rp'+q.quote.estimatedIdr.toLocaleString('id-ID')+'; bukan tagihan akhir.',result);el('p','Tidak ada reservasi, pemotongan atau generasi. Estimasi harus diperiksa ulang sebelum produksi kelak.',result);status.textContent='Estimasi terverifikasi dari gateway.'}
+  try{const b=brief(id,clubId,Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value])));const q=await invoke({op:d.capability==='TEXT'?'quote':'mediaQuote',...b});if(!active()||seq!==revision)return;need(validQuote(id,q));el('strong',q.quote.creditUnits+' kredit (estimasi)',result);el('p','Estimasi biaya provider Rp'+q.quote.estimatedIdr.toLocaleString('id-ID')+'; bukan tagihan akhir.',result);el('p','Estimasi belum mencadangkan atau memotong kredit.',result);status.textContent='Estimasi terverifikasi dari gateway.';
+   if(productionAvailable()){const permission=el('label','Saya mengizinkan transfer brief ke penyedia AI dan reservasi kredit sesuai estimasi ini.',result),consent=el('input',undefined,permission);consent.type='checkbox';const submit=el('button','Konfirmasi & hasilkan draf',result);submit.type='button';submit.disabled=true;consent.onchange=()=>{submit.disabled=!consent.checked};submit.onclick=async()=>{if(!active()||busy||!productionAvailable()||!consent.checked||!check.checked||seq!==revision)return;busy=true;const nodes=[...form.querySelectorAll('input,textarea,button'),consent,submit].map(n=>[n,n.disabled]);for(const [n] of nodes)n.disabled=true;
+    const unchanged=()=>{try{return active()&&seq===revision&&consent.checked&&check.checked&&JSON.stringify(brief(id,clubId,Object.fromEntries(Object.entries(inputs).map(([k,n])=>[k,n.value]))))===JSON.stringify(b)}catch{return false}};
+    try{const x=await journal.start(b,q,unchanged);if(active()){showText(result,x);status.textContent='Status pekerjaan diterima.'}}catch{if(active()){result.replaceChildren();el('p','Permintaan belum dapat dipastikan atau ada pekerjaan sebelumnya. Gunakan Periksa permintaan tertunda dan riwayat; jangan ulangi produksi.',result)}}finally{busy=false;if(active())for(const [n,old] of nodes)if(n.isConnected)n.disabled=old}};
+   }else el('p','Produksi belum dibuka atau ada permintaan tertunda. Tidak ada generasi otomatis.',result)}
   catch{if(active()&&seq===revision)status.textContent='Estimasi belum tersedia. Periksa brief, kebijakan pilot dan konfigurasi server.'}finally{busy=false;if(active())for(const [n,old] of controls)n.disabled=old}
  };
  if(d.capability==='TEXT'){
@@ -81,5 +106,5 @@ function mount({root:host,id,clubId,catalog,initial={},current,invoke}){
   };
  }else if(root.GBMediaResultRecovery&&root.GBAIProduction){root.GBMediaResultRecovery.mount({root:history,task:d.task,clubId,capability:d.capability,current:active,invoke,verify:root.GBAIProduction.verifiedAsset,split:root.GBAIProduction.jerseyPortraits,canWork:()=>!busy,setWorking:v=>{busy=v}})}else el('p','Pemulihan hasil media belum tersedia.',history);
 }
-const api=Object.freeze({definitions,get,allowed,compatible,normalize,brief,validQuote,validHistory,recovered,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
+const api=Object.freeze({definitions,get,allowed,compatible,normalize,brief,validQuote,validHistory,recovered,createTextJournal,mount});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBGuidedServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
