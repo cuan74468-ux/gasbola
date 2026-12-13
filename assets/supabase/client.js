@@ -275,7 +275,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
   const customerOps=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'];
   const customer=customerOps.includes(body?.op);
   if(!identityOnly||config.originalWriteCandidate!==true||!scope||scope.demo||(customer?config.originalAICustomerTextCandidate!==true:config.originalAIGatewayControlCandidate!==true||scope.rows.platform!==true))throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','guidedRun','status','history','mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote','jerseyRunPilot',...customerOps];
+  const allowedOps=['catalog','quote','run','guidedRun','status','history','mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote','jerseyRunPilot','entitlementAdminRead','entitlementAdminSave',...customerOps];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   const contextTasks={
    'competition.preview':{record:'fixtureId',fields:'home,away,date,time,venue,context',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},
@@ -286,6 +286,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
    'agenda.mabar':{record:'agendaId',fields:'date,time,venue,capacity,fee,registration',contract:'GASBOLA_CANONICAL_MABAR_CONTEXT_V1',source:'CANONICAL_AGENDA'}
   };
   const keys=(x,k)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===k.split(',').sort().join(',');
+  if(['entitlementAdminRead','entitlementAdminSave'].includes(body.op)&&config.originalAIEntitlementAdminCandidate!==true)throw Error('FORBIDDEN');
   const ctx=body.op==='contextPreview'&&Object.hasOwn(contextTasks,body.task)?contextTasks[body.task]:null;
   if(customer){
    const roles={'identity.brandGuide':'OWNER','identity.bio':'OWNER','identity.playerBio':'SELF','recruitment.onboarding':'OWNER','agenda.training':'CLUB','sponsor.proposal':'OWNER','sponsor.outreach':'OWNER','media.caption':'CLUB','development.plan':'OWNER'};

@@ -67,6 +67,17 @@ export function handler(env,fetcher=fetch){
    const body=JSON.parse(await bounded(req.body,16000));
    const customer=['customerCatalog','customerEntitlement','customerQuote','customerRun','customerStatus','customerHistory','customerCancel'].includes(body?.op);
    const customerIdentity=customer?verifiedSession(auth,user):null;
+   if(['entitlementAdminRead','entitlementAdminSave'].includes(body?.op)){
+    need(env.get('GASBOLA_AI_ENTITLEMENT_ADMIN_ENABLED')==='true','AI_EXECUTION_DISABLED');
+    const control=await rpc('get_ai_gateway_control',{});need(control?.contract==='GASBOLA_AI_CONTROL_V1'&&control.actor===user.id,'FORBIDDEN');
+    if(body.op==='entitlementAdminRead'){
+     need(exact(body,['op','search','target'])&&(body.target===null?typeof body.search==='string'&&body.search.trim().length>=2&&body.search.trim().length<=80:id(body.target)&&body.search===null));
+     const d=await rpc('get_ai_customer_entitlement_admin',{p_search:body.search,p_target:body.target});need(d?.actor===user.id&&d.contract===(body.target===null?'GASBOLA_AI_ENTITLEMENT_SEARCH_V1':'GASBOLA_AI_ENTITLEMENT_ADMIN_V1'),'FORBIDDEN');return json(d);
+    }
+    need(exact(body,['op','requestId','target','task','revision','enabled','reason'])&&id(body.requestId)&&id(body.target)&&customerTextTasks.includes(body.task)&&Number.isSafeInteger(body.revision)&&body.revision>=0&&typeof body.enabled==='boolean'&&typeof body.reason==='string'&&body.reason.trim().length>=3&&body.reason.trim().length<=240);
+    const d=await rpc('save_ai_customer_entitlement_admin',{p_request:body.requestId,p_target:body.target,p_task:body.task,p_revision:body.revision,p_enabled:body.enabled,p_reason:body.reason});
+    need(d?.contract==='GASBOLA_AI_ENTITLEMENT_CHANGE_V1'&&d.target===body.target&&d.task===body.task&&d.requestId===body.requestId&&d.enabled===body.enabled&&d.revision===body.revision+1&&d.paymentsEnabled===false,'AI_STATUS_UNCERTAIN');return json(d);
+   }
    const customerRpc=(name,args)=>rpc('customer_ai_text_'+name,{...customerIdentity,...args},true);
    const customerStatus=async requestId=>{
     const x=await customerRpc('status',{p_request:requestId});

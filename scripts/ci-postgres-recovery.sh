@@ -82,6 +82,10 @@ customer_text=supabase/candidates/canonical-ai-customer-text
 run_sql < "$admission/apply.sql"
 run_sql < "$customer_text/apply.sql"
 run_sql < "$customer_text/test.sql"
+entitlement_admin=supabase/candidates/canonical-ai-entitlement-admin
+run_sql < "$entitlement_admin/apply.sql"
+run_sql < "$entitlement_admin/test.sql"
+run_sql < "$entitlement_admin/rollback.sql"
 run_sql < "$customer_text/rollback.sql"
 run_sql < "$admission/rollback.sql"
 run_sql < "$entitlement/rollback.sql"
