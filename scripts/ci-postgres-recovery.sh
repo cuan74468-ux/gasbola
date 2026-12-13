@@ -98,6 +98,10 @@ run_sql < "$customer_media/test.sql"
 customer_media_admission=supabase/candidates/canonical-ai-customer-media-admission
 run_sql < "$customer_media_admission/apply.sql"
 run_sql < "$customer_media_admission/test.sql"
+customer_media_recovery=supabase/candidates/canonical-ai-customer-media-recovery
+run_sql < "$customer_media_recovery/apply.sql"
+run_sql < "$customer_media_recovery/test.sql"
+run_sql < "$customer_media_recovery/rollback.sql"
 run_sql < "$customer_media_admission/rollback.sql"
 run_sql -At -c "SELECT to_regprocedure('public.customer_ai_media_claim(uuid,uuid,uuid,text)') IS NULL AND NOT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='gasbola_private' AND table_name='ai_media_jobs' AND column_name='access_origin')" | grep -qx t
 run_sql < "$customer_media_admission/apply.sql"
@@ -149,6 +153,11 @@ test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
   printf 'SAVEPOINT customer_media_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$customer_media_admission/test.sql"
   printf 'ROLLBACK TO SAVEPOINT customer_media_fixture;\nRELEASE SAVEPOINT customer_media_fixture;\n'
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$customer_media_recovery/apply.sql"
+  printf 'SAVEPOINT customer_media_recovery_fixture;\n'
+  sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$customer_media_recovery/test.sql"
+  printf 'ROLLBACK TO SAVEPOINT customer_media_recovery_fixture;\nRELEASE SAVEPOINT customer_media_recovery_fixture;\n'
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$customer_media_recovery/rollback.sql"
   for sql_file in "$customer_media_admission/rollback.sql" "$customer_media/rollback.sql" "$customer_text/rollback.sql" "$admission/rollback.sql" "$entitlement/rollback.sql"; do
     sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
   done

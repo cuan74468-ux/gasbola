@@ -1,6 +1,6 @@
 /* Candidate HTTP boundary. No automatic retries, no client-configurable URL or provider. */
 import {prepare,digest,executeText,publicCatalog,buildRequest,customerTextTasks,previewCanonicalFixture,previewCanonicalFinance,previewCanonicalMabar} from './ai-gateway-core.mjs';
-import {mediaOperation,customerMediaQuote} from './ai-media-http.mjs';
+import {mediaOperation,customerMediaQuote,customerMediaOperation} from './ai-media-http.mjs';
 import {inspectJerseyReferences} from './jersey-reference-check.mjs';
 import {jerseyOperation} from './jersey-gateway.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
@@ -150,6 +150,7 @@ export function handler(env,fetcher=fetch){
    if(['jerseyQuote','jerseyReservePilot','jerseyRunPilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
    if(body?.op==='customerMediaQuote')return json(await customerMediaQuote({body,user,identity:verifiedSession(auth,user),rpc,env}));
+   if(['customerMediaRun','customerMediaStatus','customerMediaHistory','customerMediaCancel','customerMediaImport','customerMediaDownload'].includes(body?.op))return json(await customerMediaOperation({body,user,identity:verifiedSession(auth,user),rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(['mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(exact(body,['op','modality','requestId'])&&body.op==='cancelUnclaimed'){
     need(['TEXT','MEDIA'].includes(body.modality)&&id(body.requestId));
