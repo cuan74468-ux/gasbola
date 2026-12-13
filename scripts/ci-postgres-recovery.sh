@@ -78,7 +78,14 @@ echo 'Canonical AI open-job fence apply/test/rollback/reapply passed'
 entitlement=supabase/candidates/canonical-ai-user-entitlement
 run_sql < "$entitlement/apply.sql"
 run_sql < "$entitlement/test.sql"
+customer_text=supabase/candidates/canonical-ai-customer-text
+run_sql < "$admission/apply.sql"
+run_sql < "$customer_text/apply.sql"
+run_sql < "$customer_text/test.sql"
+run_sql < "$customer_text/rollback.sql"
+run_sql < "$admission/rollback.sql"
 run_sql < "$entitlement/rollback.sql"
+echo 'Canonical customer AI text ledger candidate apply/test/rollback passed'
 run_sql -At -c "SELECT to_regclass('gasbola_private.ai_user_entitlement') IS NULL AND to_regprocedure('public.get_my_ai_service_entitlement(text,uuid)') IS NULL" | grep -qx t
 echo 'Canonical AI user entitlement read-only apply/test/rollback passed'
 preset=supabase/candidates/canonical-ai-default-setup
