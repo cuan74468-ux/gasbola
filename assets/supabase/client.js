@@ -273,7 +273,7 @@ function create({sdk,config,url,storage,recoveryStorage=storage,recoveryLock=asy
  async function aiProduction(body){
   const scope=originalScope;
   if(!identityOnly||config.originalWriteCandidate!==true||config.originalAIGatewayControlCandidate!==true||!scope||scope.demo||scope.rows.platform!==true)throw Error('FORBIDDEN');
-  const allowedOps=['catalog','quote','run','guidedRun','status','history','mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote'];
+  const allowedOps=['catalog','quote','run','guidedRun','status','history','mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory','mediaControl','billingRead','billingRecord','creditRead','cancelUnclaimed','contextPreview','contextReadiness','jerseyReferenceCheck','jerseyQuote'];
   if(!body||!allowedOps.includes(body.op)||JSON.stringify(body).length>12000)throw Error('INVALID_INPUT');
   const contextTasks={
    'competition.preview':{record:'fixtureId',fields:'home,away,date,time,venue,context',contract:'GASBOLA_CANONICAL_FIXTURE_CONTEXT_V1',source:'CANONICAL_FIXTURE'},

@@ -48,7 +48,9 @@ export async function mediaOperation({body,user,rpc,env,fetcher,transport}){
   await importMediaResult({actor:user.id,requestId:body.requestId,ledger,env,fetcher,store});
   return own(body.requestId);
  }
- const quote=body.op==='mediaQuote',run=body.op==='mediaRun';
+ const guided=body.op==='guidedMediaRun';
+ if(guided){need(env.get('GASBOLA_AI_GUIDED_MEDIA_RUN_ENABLED')==='true','AI_EXECUTION_DISABLED');need(['identity.logo','media.video'].includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');need(body.task==='identity.logo'?exact(body.options,['aspect'])&&body.options.aspect==='1:1':exact(body.options,['aspect','duration'])&&body.options.aspect==='9:16'&&body.options.duration===6);}
+ const quote=body.op==='mediaQuote',run=body.op==='mediaRun'||guided;
  need(quote?exact(body,['op','task','clubId','input','options']):run&&exact(body,['op','task','clubId','input','options','requestId','quote','confirmed']));
  need(allowed.includes(body.task)&&id(body.clubId),'CONTEXT_OR_CONNECTOR_NOT_READY');
  need(env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true','AI_EXECUTION_DISABLED');

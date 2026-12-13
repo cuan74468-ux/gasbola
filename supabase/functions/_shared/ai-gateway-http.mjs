@@ -62,7 +62,7 @@ export function handler(env,fetcher=fetch){
    const body=JSON.parse(await bounded(req.body,16000));
    if(['jerseyQuote','jerseyReservePilot','jerseyRunPilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
-   if(['mediaQuote','mediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
+   if(['mediaQuote','mediaRun','guidedMediaRun','mediaStatus','mediaImport','mediaDownload','mediaHistory'].includes(body?.op))return json(await mediaOperation({body,user,rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
    if(exact(body,['op','modality','requestId'])&&body.op==='cancelUnclaimed'){
     need(['TEXT','MEDIA'].includes(body.modality)&&id(body.requestId));
     const d=await rpc('cancel_my_unclaimed_ai_job',{p_modality:body.modality,p_request:body.requestId});
@@ -171,7 +171,7 @@ export function handler(env,fetcher=fetch){
    }
    if(exact(body,['op'])&&body.op==='catalog'){
     // Metadata only, never prompts or secret status. Admin authorization remains on quote and reserve.
-    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'?{guidedTextRunReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{jerseyQuoteReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
+    return json({skills:publicCatalog(),executionEnabled:false,pilotOnly:true,...(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'?{guidedTextRunReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'?{jerseyReferenceCheckReady:true}:{}),...(env.get('GASBOLA_AI_JERSEY_QUOTE_ENABLED')==='true'&&env.get('GASBOLA_AI_JERSEY_REFERENCE_CHECK_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{jerseyQuoteReady:true}:{}),...(env.get('GASBOLA_AI_GUIDED_MEDIA_RUN_ENABLED')==='true'&&env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?{guidedMediaRunReady:true}:{}),mediaPilotTasks:env.get('GASBOLA_AI_EXECUTION_ENABLED')==='true'&&env.get('GASBOLA_AI_MEDIA_ENABLED')==='true'?['identity.logo','recruitment.poster','media.poster','media.video']:[]});
    }
    const guidedRun=body?.op==='guidedRun';
    if(guidedRun){need(env.get('GASBOLA_AI_GUIDED_TEXT_RUN_ENABLED')==='true','AI_EXECUTION_DISABLED');need(['identity.brandGuide','identity.bio','identity.playerBio','recruitment.onboarding','agenda.training','sponsor.proposal','sponsor.outreach','media.caption','development.plan'].includes(body.task),'CONTEXT_OR_CONNECTOR_NOT_READY');}
