@@ -7,10 +7,25 @@ const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&g
 function list({personal=false,owner=false}={}){
  return services.filter(s=>personal?s.scope==='SELF':s.scope==='CLUB'||owner&&s.scope==='OWNER');
 }
+const localIds=['player-card','matchday','match-result','mabar','lineup','motm','standings','recruitment','player-announcement'];
+const guidedIds=['club-logo','branding-kit','club-profile','player-bio','member-guide','training','sponsorship','sponsor-relations','social-content','growth-plan','promo-video'];
+const documentIds=['match-report','club-bulletin','finance-report','career-highlight','player-promotion','merchandise','membership','venue','club-cover'];
+function availability(s,scope={}){
+ if(!s||!list(scope).includes(s))return null;
+ const has=(key,ids)=>ids.includes(s.id)&&Array.isArray(scope[key])&&scope[key].includes(s.id);
+ if(has('readyOutputs',localIds))return {kind:'local',status:'Output lokal tersedia · tanpa kredit AI',action:'sportingServiceOpen',label:'Buat '+s.title.toLowerCase(),id:s.id};
+ if(has('documentOutputs',documentIds))return {kind:'document',status:'Materi berbasis data · tanpa kredit AI',action:'creativeDocumentOpen',label:s.id==='club-cover'?'Buat banner':'Tinjau materi',id:s.id};
+ if(s.id==='player-photo'&&scope.personal===true&&scope.photoPreparation===true)return {kind:'photo',status:'Persiapan foto pribadi · editing AI belum tersedia',action:'playerPhotoPrepare',label:'Siapkan foto referensi',id:''};
+ if(s.id==='jersey'&&scope.owner===true&&scope.personal!==true&&scope.jerseyPilot===true)return {kind:'pilot',status:'Pilot referensi · produksi mengikuti kebijakan server',action:'jerseyServiceOpen',label:'Siapkan desain jersey',id:''};
+ if(has('guidedOutputs',guidedIds))return {kind:'pilot',status:'Pilot AI · produksi mengikuti kebijakan server',action:'guidedServiceOpen',label:'Siapkan '+s.title.toLowerCase(),id:s.id};
+ return {kind:'unavailable',status:'Kontrak layanan · produksi belum tersedia'};
+}
 function renderPhase(phase,scope){
  if(!phases.includes(phase))throw Error('INVALID_PHASE');
- return '<div class="gb-creative-contracts">'+list(scope).filter(s=>s.phase===phase).map(s=>'<details class="gb-creative-contract" data-service-contract="'+escape(s.id)+'"><summary>'+escape(s.title)+'</summary><div><p><strong>Hasil:</strong> '+escape(s.output)+'</p><p><strong>Data &amp; aset:</strong> '+escape(s.inputs)+'</p><p><strong>Tujuan:</strong> '+escape(s.destination)+'</p><small>'+((Array.isArray(scope?.readyOutputs)&&scope.readyOutputs.includes(s.id)&&['player-card','matchday','match-result','mabar','lineup','motm','standings','recruitment','player-announcement'].includes(s.id))?'Output lokal tersedia · produksi AI belum tersedia':'Kontrak layanan · produksi belum tersedia')+'</small>'+(s.id==='jersey'&&scope?.owner===true&&scope?.personal!==true&&scope?.jerseyPilot===true?'<button type="button" data-a="jerseyServiceOpen" data-id="">Siapkan desain jersey</button>':'')+(Array.isArray(scope?.readyOutputs)&&scope.readyOutputs.includes(s.id)&&['player-card','matchday','match-result','mabar','lineup','motm','standings','recruitment','player-announcement'].includes(s.id)?'<button type="button" data-a="sportingServiceOpen" data-id="'+escape(s.id)+'">Buat '+escape(s.title.toLowerCase())+'</button>':'')+(Array.isArray(scope?.guidedOutputs)&&scope.guidedOutputs.includes(s.id)&&['club-logo','branding-kit','club-profile','player-bio','member-guide','training','sponsorship','sponsor-relations','social-content','growth-plan','promo-video'].includes(s.id)?'<p>Persiapan AI spesifik · belum menghasilkan karya baru</p><button type="button" data-a="guidedServiceOpen" data-id="'+escape(s.id)+'">Siapkan '+escape(s.title.toLowerCase())+'</button>':'')+(Array.isArray(scope?.documentOutputs)&&scope.documentOutputs.includes(s.id)&&['match-report','club-bulletin','finance-report','career-highlight','player-promotion','merchandise','membership','venue','club-cover'].includes(s.id)?'<p>Output berbasis sumber tercatat · tanpa biaya AI</p><button type="button" data-a="creativeDocumentOpen" data-id="'+escape(s.id)+'">'+(s.id==='club-cover'?'Buat banner':'Tinjau materi')+'</button>':'')+(s.id==='player-photo'&&scope?.personal===true&&scope?.photoPreparation===true?'<p>Persiapan foto sendiri · editing AI belum tersedia</p><button type="button" data-a="playerPhotoPrepare" data-id="">Siapkan foto referensi</button>':'')+'</div></details>').join('')+'</div>';
+ const rows=list(scope).filter(s=>s.phase===phase).map(s=>({s,route:availability(s,scope)}));
+ rows.sort((a,b)=>Number(!!b.route.action)-Number(!!a.route.action));
+ return '<div class="gb-creative-contracts">'+rows.map(({s,route})=>'<details class="gb-creative-contract" data-service-contract="'+escape(s.id)+'"><summary>'+escape(s.title)+'</summary><div><small>'+escape(route.status)+'</small><p><strong>Hasil yang dituju:</strong> '+escape(s.output)+'</p><p><strong>Data &amp; aset:</strong> '+escape(s.inputs)+'</p><p><strong>Tujuan:</strong> '+escape(s.destination)+'</p>'+(route.action?'<button type="button" data-a="'+escape(route.action)+'" data-id="'+escape(route.id)+'">'+escape(route.label)+'</button>':'')+'</div></details>').join('')+'</div>';
 }
-const api=Object.freeze({phases,services,list,renderPhase});
+const api=Object.freeze({phases,services,list,availability,renderPhase});
 if(typeof module==='object'&&module.exports)module.exports=api;else root.GBCreativeServices=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

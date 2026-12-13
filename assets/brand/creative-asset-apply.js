@@ -20,20 +20,21 @@ async function applyJersey({target,slot,file,current,verifySource,confirmed}){
  const saved=await target.create(slot,file);need(current()&&target.current()&&await sameBlob(saved,file)&&current()&&target.current());return saved;
 }
 function mount({root:host,target,file,current,canWork,run,verifySource}){
- need(host&&target&&['logo','jersey'].includes(target.kind));host.replaceChildren();host.classList.add('gb-creative-asset-apply');
+ need(host&&target&&['logo','profile','jersey'].includes(target.kind));host.replaceChildren();host.classList.add('gb-creative-asset-apply');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  const active=()=>host.isConnected&&current()&&target.current();
- el('h4',target.kind==='logo'?'Terapkan ke logo klub':'Simpan tampak depan jersey ke slot kosong');
- el('p',target.kind==='logo'?'Logo resmi menggunakan JPEG 256 × 256. Tinjau versi akhir yang benar-benar akan disimpan.':'Hanya slot kosong. Tampak belakang tetap tersedia untuk diunduh; penggantian aset existing dilakukan melalui Profil klub.');
+ const isIdentity=target.kind==='logo'||target.kind==='profile',personal=target.kind==='profile',label=personal?'foto profil':'logo klub';
+ el('h4',isIdentity?'Terapkan ke '+label:'Simpan tampak depan jersey ke slot kosong');
+ el('p',isIdentity?'Aset resmi menggunakan JPEG 256 × 256. Tinjau versi akhir yang benar-benar akan disimpan.':'Hanya slot kosong. Tampak belakang tetap tersedia untuk diunduh; penggantian aset existing dilakukan melalui Profil klub.');
  const prepare=el('button','Siapkan penerapan');prepare.type='button';const msg=el('p');msg.setAttribute('role','status');const out=el('section');
- prepare.onclick=()=>{if(!active()||!canWork()){msg.textContent='Tinjau dan setujui hasil AI terlebih dahulu.';return}run(async()=>{
+ prepare.onclick=()=>{if(!active()||!canWork()){msg.textContent='Tinjau dan setujui gambar terlebih dahulu.';return}run(async()=>{
   out.replaceChildren();msg.textContent='Memeriksa aset tujuan…';try{
-   if(target.kind==='logo'){
+   if(isIdentity){
     const previous=await target.read();need(active()&&identity(previous));const prepared=await target.prepare(file);need(active()&&jpeg(prepared));
-    el('p',previous.jpeg?'Logo existing akan diganti setelah persetujuan.':'Belum ada logo tersimpan.',out);
-    if(previous.jpeg){const old=el('img',undefined,out);old.alt='Logo tersimpan';old.src='data:image/jpeg;base64,'+previous.jpeg}
-    const img=el('img',undefined,out);img.alt='Pratinjau logo yang akan disimpan';img.src='data:image/jpeg;base64,'+prepared;
-    const l=el('label','Saya menyetujui logo persis seperti pratinjau ini sebagai logo resmi klub.',out),check=el('input',undefined,l);check.type='checkbox';const save=el('button','Simpan logo resmi',out);save.type='button';save.disabled=true;check.onchange=()=>{save.disabled=!check.checked};save.onclick=()=>{if(!active()||!check.checked||!canWork()||!save.isConnected)return;run(async()=>{try{const saved=await applyLogo({target,previous,prepared,current:()=>active()&&save.isConnected,verifySource,confirmed:()=>check.checked});if(active()){out.replaceChildren();msg.textContent='Logo tersimpan dan terverifikasi.';target.refresh?.(saved.jpeg)}}catch{if(active()){out.replaceChildren();msg.textContent='Penyimpanan belum terkonfirmasi atau logo berubah. Periksa profil sebelum mencoba lagi.'}}})};
+    el('p',previous.jpeg?'Aset existing akan diganti setelah persetujuan.':'Belum ada aset tersimpan.',out);
+    if(previous.jpeg){const old=el('img',undefined,out);old.alt='Aset tersimpan';old.src='data:image/jpeg;base64,'+previous.jpeg}
+    const img=el('img',undefined,out);img.alt='Pratinjau '+label+' yang akan disimpan';img.src='data:image/jpeg;base64,'+prepared;
+    const l=el('label','Saya menyetujui gambar persis seperti pratinjau ini sebagai '+label+'.',out),check=el('input',undefined,l);check.type='checkbox';const save=el('button','Simpan '+label,out);save.type='button';save.disabled=true;check.onchange=()=>{save.disabled=!check.checked};save.onclick=()=>{if(!active()||!check.checked||!canWork()||!save.isConnected)return;run(async()=>{try{const saved=await applyLogo({target,previous,prepared,current:()=>active()&&save.isConnected,verifySource,confirmed:()=>check.checked});if(active()){out.replaceChildren();msg.textContent='Aset tersimpan dan terverifikasi.';target.refresh?.(saved.jpeg)}}catch{if(active()){out.replaceChildren();msg.textContent='Penyimpanan belum terkonfirmasi atau aset berubah. Periksa profil sebelum mencoba lagi.'}}})};
    }else{
     need(webp(file));const choices=[];for(const slot of ['primary','secondary']){const existing=await target.read(slot);need(active()&&(existing===null||webp(existing)));if(existing===null)choices.push(slot)}
     if(!choices.length){el('p','Kedua slot sudah berisi aset. Unduh hasil dan kelola penggantian di Profil klub.',out);msg.textContent='Tidak ada aset yang diubah.';return}
