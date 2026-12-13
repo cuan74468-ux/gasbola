@@ -163,13 +163,19 @@ test "$(grep -cx 'COMMIT;' "$jersey/rollback.sql")" = 1
   printf 'SAVEPOINT customer_media_recovery_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$customer_media_recovery/test.sql"
   printf 'ROLLBACK TO SAVEPOINT customer_media_recovery_fixture;\nRELEASE SAVEPOINT customer_media_recovery_fixture;\n'
-  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$customer_media_recovery/rollback.sql"
   player_photo=supabase/candidates/canonical-ai-player-photo-reference
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo/apply.sql"
   printf 'SAVEPOINT player_photo_fixture;\n'
   sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$player_photo/test.sql"
   printf 'ROLLBACK TO SAVEPOINT player_photo_fixture;\nRELEASE SAVEPOINT player_photo_fixture;\n'
+  player_photo_admission=supabase/candidates/canonical-ai-player-photo-admission
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo_admission/apply.sql"
+  printf 'SAVEPOINT player_photo_admission_fixture;\n'
+  sed '/^BEGIN;$/d; /^ROLLBACK;$/d' "$player_photo_admission/test.sql"
+  printf 'ROLLBACK TO SAVEPOINT player_photo_admission_fixture;\nRELEASE SAVEPOINT player_photo_admission_fixture;\n'
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo_admission/rollback.sql"
   sed '/^BEGIN;$/d; /^COMMIT;$/d' "$player_photo/rollback.sql"
+  sed '/^BEGIN;$/d; /^COMMIT;$/d' "$customer_media_recovery/rollback.sql"
   for sql_file in "$customer_media_admission/rollback.sql" "$customer_media/rollback.sql" "$customer_text/rollback.sql" "$admission/rollback.sql" "$entitlement/rollback.sql"; do
     sed '/^BEGIN;$/d; /^COMMIT;$/d' "$sql_file"
   done
