@@ -122,12 +122,12 @@ function creativeDesignStudio(kind='player',personalRequested=false){
 }
 
 function creativeDocumentIds(personal){
- if(!originalMode||!state?.profile?.uid||state.demo||leaving||!dashboardWritable()||!window.GBCreativeDocuments)return [];
+ if(!originalMode||!state?.profile?.uid||state.demo||leaving||!window.GBCreativeDocuments)return [];
  if(personal)return personalCreativeAllowed()&&feature('profileExists')?['career-highlight','player-promotion']:[];
  if(!dashboardActiveClub()||!clubCreativeAllowed())return [];
  const ids=['club-cover'];
  // Gateway context is not part of this local release; no AI gateway request.
- if(can('OWNER')&&routeAllowed('business')&&businessDraftWritable()&&club()?.businessDraftRevision>0&&window.GasbolaOriginalEntry?.commercialDetails){const offers=currentBusinessDraft().offers;for(const id of ['merchandise','membership','venue'])if(offers.some(o=>o.category===window.GBCreativeDocuments.category(id)))ids.push(id)}
+ if(dashboardWritable()&&can('OWNER')&&routeAllowed('business')&&businessDraftWritable()&&club()?.businessDraftRevision>0&&window.GasbolaOriginalEntry?.commercialDetails){const offers=currentBusinessDraft().offers;for(const id of ['merchandise','membership','venue'])if(offers.some(o=>o.category===window.GBCreativeDocuments.category(id)))ids.push(id)}
  return ids;
 }
 function creativeDocumentOpen(id){

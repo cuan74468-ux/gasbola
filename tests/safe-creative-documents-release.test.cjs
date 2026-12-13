@@ -6,6 +6,13 @@ test('document release is scoped to personal and current club records, no gatewa
  const run=(e,expr)=>vm.runInNewContext(s+'\n'+expr,e);
  a.deepEqual(JSON.parse(run(env,'JSON.stringify(creativeDocumentIds(false))')),['club-cover','merchandise']);
  a.deepEqual(JSON.parse(run(env,'JSON.stringify(creativeDocumentIds(true))')),['career-highlight','player-promotion']);
+ const readOnly={...env,dashboardWritable:()=>false};
+ a.deepEqual(JSON.parse(run(readOnly,'JSON.stringify(creativeDocumentIds(false))')),['club-cover']);
+ a.deepEqual(JSON.parse(run(readOnly,'JSON.stringify(creativeDocumentIds(true))')),['career-highlight','player-promotion']);
+ a.match(run(readOnly,'creativeDocumentOutputs(false)'),/data-id="club-cover"/);
+ a.doesNotMatch(run(readOnly,'creativeDocumentOutputs(false)'),/data-id="merchandise"/);
+ a.deepEqual(JSON.parse(run({...env,dashboardActiveClub:()=>false},'JSON.stringify(creativeDocumentIds(false))')),[]);
+ a.deepEqual(JSON.parse(run({...env,clubCreativeAllowed:()=>false},'JSON.stringify(creativeDocumentIds(false))')),[]);
  a.doesNotMatch(s,/\.aiProduction\(|mediaWrite\(|customerMediaRun|playerPhotoRun|op:'SAVE'/);
  const demo=run({...env,state:{...env.state,demo:true}},'creativeDocumentOutputs(false)');
  a.equal((demo.match(/ disabled/g)||[]).length,6);a.doesNotMatch(demo,/data-a=/);
