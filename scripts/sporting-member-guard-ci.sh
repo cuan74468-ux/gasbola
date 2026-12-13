@@ -11,12 +11,16 @@ run_sql < scripts/sporting-member-guard-ci-bootstrap.sql
 for f in supabase/migrations/*.sql; do
   if [[ "$f" == "supabase/migrations/20261208110201_canonical_creative_projects.sql" ]]; then continue; fi
   # Later platform and AI migrations have dedicated chronological replay tests.
+  if [[ "$f" == "supabase/migrations/20261212230612_gasbola_canonical_jersey_admission_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261208121932_gasbola_canonical_platform_console_and_service_entitlement.sql" || "$f" == "supabase/migrations/20261208123936_gasbola_canonical_ai_default_setup.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261208133757_gasbola_canonical_admin_closure.sql" ]]; then continue; fi
   # Admin edit depends on platform_control_read; replayed and rolled back in ci-postgres-recovery.sh.
   if [[ "$f" == "supabase/migrations/20261210084529_gasbola_canonical_platform_club_edit_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261210121122_gasbola_canonical_club_suspension_preflight_default_off.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261210123846_gasbola_canonical_suspension_owner_guard.sql" ]]; then continue; fi
+  if [[ "$f" == "supabase/migrations/20261210134645_gasbola_canonical_suspension_recovery_scope.sql" ]]; then continue; fi
+  # The fenced recovery step replays the STEP-18 bundle after its prerequisites.
+  if [[ "$f" == "supabase/migrations/20261211061826_gasbola_step18_canonical_club_lifecycle_default_off.sql" || "$f" == "supabase/migrations/20261211105235_gasbola_step18_storage_operation_restrictive_policies.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209000353_gasbola_canonical_build_first.sql" ]]; then continue; fi
   if [[ "$f" == "supabase/migrations/20261209015751_gasbola_canonical_club_cover.sql" ]]; then continue; fi
   # Direct-RPC regressions run before the journal revokes their execute grants.
