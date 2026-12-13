@@ -3,6 +3,7 @@ import {prepare,digest,executeText,publicCatalog,buildRequest,customerTextTasks,
 import {mediaOperation,customerMediaQuote,customerMediaOperation} from './ai-media-http.mjs';
 import {inspectJerseyReferences} from './jersey-reference-check.mjs';
 import {jerseyOperation} from './jersey-gateway.mjs';
+import {playerPhotoOperation} from './player-photo-reference.mjs';
 const ORIGIN='https://cuan74468-ux.github.io';
 const PROJECT='https://vtguqdxzexxztocspakr.supabase.co';
 const id=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
@@ -152,6 +153,7 @@ export function handler(env,fetcher=fetch){
     need(exact(d,['requestId','modality','state','cancelled','actualBillingVerified'])&&d.requestId===body.requestId&&d.modality==='TEXT'&&['RESERVED','RUNNING','SUCCEEDED','UNKNOWN','CANCELLED'].includes(d.state)&&d.cancelled===(d.state==='CANCELLED')&&d.actualBillingVerified===false,'AI_STATUS_UNCERTAIN');return json(d);
    }
    if(['jerseyQuote','jerseyReservePilot','jerseyRunPilot'].includes(body?.op))return json(await jerseyOperation({body,user,rpc,env,fetcher,userHeaders,transport:(url,init)=>call(url,init,32000)}));
+   if(['playerPhotoReferenceCheck','playerPhotoQuote'].includes(body?.op))return json(await playerPhotoOperation({body,user,identity:verifiedSession(auth,user),rpc,env,fetcher,userHeaders}));
    if(body?.op==='jerseyReferenceCheck')return json(await inspectJerseyReferences({body,user,rpc,env,fetcher,userHeaders}));
    if(body?.op==='customerMediaQuote')return json(await customerMediaQuote({body,user,identity:verifiedSession(auth,user),rpc,env}));
    if(['customerMediaRun','customerMediaStatus','customerMediaHistory','customerMediaCancel','customerMediaImport','customerMediaDownload'].includes(body?.op))return json(await customerMediaOperation({body,user,identity:verifiedSession(auth,user),rpc,env,fetcher,transport:(url,init)=>call(url,init,32000)}));
@@ -297,7 +299,7 @@ export function handler(env,fetcher=fetch){
    }});
    return json(await (customer?customerStatus(body.requestId):ownStatus(body.requestId)));
   }catch(e){
-   const safe=['JERSEY_DISPATCH_DISABLED','JERSEY_ADMISSION_INVALID','JERSEY_INPUT_INVALID','JERSEY_REFERENCE_DENIED','JERSEY_REFERENCE_STALE','AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
+   const safe=['PHOTO_INPUT_INVALID','PHOTO_REFERENCE_DENIED','PHOTO_REFERENCE_STALE','JERSEY_DISPATCH_DISABLED','JERSEY_ADMISSION_INVALID','JERSEY_INPUT_INVALID','JERSEY_REFERENCE_DENIED','JERSEY_REFERENCE_STALE','AUTH_REQUIRED','INVALID_INPUT','PAYLOAD_LIMIT','UNKNOWN_TASK','SKILL_INPUT_INVALID','FORBIDDEN','AI_GATEWAY_INVALID','CONTEXT_OR_CONNECTOR_NOT_READY','AI_EXECUTION_DISABLED','AI_CREDENTIAL_NOT_READY','AI_POLICY_INVALID','AI_QUOTE_CHANGED','AI_BUDGET_LIMIT','REQUEST_CONFLICT','AI_CONFIRMATION_REQUIRED','AI_POLICY_CHANGED','AI_TASK_POLICY_REQUIRED','AI_CATALOG_UNAVAILABLE','AI_MODEL_UNAVAILABLE','AI_CREDIT_INSUFFICIENT','AI_CREDIT_PRICE_REQUIRED','RPC_DENIED'];
    const code=safe.includes(e?.message)?e.message:'AI_REQUEST_UNCERTAIN';
    return json({error:code,automaticRetry:false},code==='AUTH_REQUIRED'?401:code==='FORBIDDEN'||code==='RPC_DENIED'?403:code==='AI_REQUEST_UNCERTAIN'?503:400);
   }
