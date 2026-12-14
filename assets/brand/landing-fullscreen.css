@@ -78,9 +78,53 @@ body.brand-public.landing-reference #publicScreen .landing-support .landing-phon
   body.brand-public.landing-reference #publicScreen > :not(.landing-hero):not(dialog) {
     width:calc(100% - 28px);
   }
-  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {padding-inline:18px}
-  body.brand-public.landing-reference #publicScreen .landing-hero h1 {font-size:clamp(27px,7.7vw,36px)}
+  /* One portrait hero. Enlarge the laptop by removing only excess white space
+     on the left of the original landscape artwork; never stretch the image. */
+  body.brand-public.landing-reference #publicScreen .landing-hero {
+    min-height:min(100svh,610px);justify-content:flex-start;
+    background:#f3f4f5;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
+    flex:1 0 auto;justify-content:center;gap:10px;
+    padding:22px clamp(16px,5.1vw,28px) 12px;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero .gb-sports-landing-kicker {
+    padding:5px 9px;font-size:11px;line-height:1.35;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero h1 {
+    font-size:clamp(24px,6.35vw,35px);line-height:1.16;letter-spacing:-.035em;
+    text-wrap:pretty;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p {
+    font-size:clamp(13px,3.55vw,16px);line-height:1.55;max-width:100%;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions {
+    display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
+    width:100%;max-width:380px;gap:9px;margin-top:3px;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a {
+    display:flex;justify-content:center;align-items:center;
+    width:100%;min-width:0;min-height:44px;padding:9px 6px;
+    font-size:clamp(12px,3.5vw,14px);line-height:1.25;
+    box-sizing:border-box;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-art {
+    flex:0 0 auto;overflow:hidden;width:100%;max-width:none;
+    margin:0;aspect-ratio:64/45;height:auto;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-image {
+    display:block;position:relative;inset:auto;width:125%;height:auto;
+    max-width:none;max-height:none;margin:0 0 0 -25%;
+    aspect-ratio:16/9;object-fit:contain;
+    -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 17%);
+    mask-image:linear-gradient(to bottom,transparent 0%,#000 17%);
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {
+    right:9px;bottom:9px;padding:3px 6px;font-size:9px;line-height:1.35;
+    border-radius:3px;max-width:calc(100% - 18px);box-sizing:border-box;
+  }
   body.brand-public.landing-reference #publicScreen .landing-support {
-    grid-template-columns:minmax(0,1fr);grid-template-areas:"match" "phone";gap:24px;
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"match" "phone";
+    gap:24px;margin-block:24px;
   }
 }
