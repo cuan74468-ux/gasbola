@@ -44,7 +44,7 @@ function applyCapabilities(view,rows,cfg={},writeCandidate=false){
  const writable=view.originalWriteCandidate;
  view.features.canonicalDiscipline=rows.demo===false&&cfg.originalDisciplineCandidate===true&&cfg.originalServerRecoveryCandidate===true;
  view.features.canonicalSquadLogos=rows.demo===false&&cfg.originalSquadLogoCandidate===true;view.features.squadLogos=view.features.squadLogos===true||writable&&view.features.canonicalSquadLogos;
- Object.assign(view.features,{localCreative:true,canonicalMediaWrite:writable&&cfg.originalIdentityMediaCandidate===true,canonicalBusinessDraftWrite:writable&&cfg.originalBusinessDraftCandidate===true,integrationControl:writable&&rows.platform===true&&cfg.originalIntegrationControlCandidate===true,aiCustomerText:writable&&cfg.originalAICustomerTextCandidate===true,aiCustomerMedia:writable&&cfg.originalAICustomerMediaCandidate===true,aiGatewayControl:writable&&rows.platform===true&&cfg.originalAIGatewayControlCandidate===true});
+ Object.assign(view.features,{localCreative:true,canonicalMediaWrite:writable&&cfg.originalIdentityMediaCandidate===true,canonicalBusinessDraftWrite:writable&&cfg.originalBusinessDraftCandidate===true,integrationControl:writable&&rows.platform===true&&cfg.originalIntegrationControlCandidate===true,aiCustomerText:writable&&cfg.originalAICustomerTextCandidate===true,aiCustomerMedia:writable&&cfg.originalAICustomerMediaCandidate===true,aiPlayerPhoto:writable&&cfg.originalAIPlayerPhotoCandidate===true,aiGatewayControl:writable&&rows.platform===true&&cfg.originalAIGatewayControlCandidate===true});
  return view;
 }
 return Object.freeze({project,applyCapabilities});
