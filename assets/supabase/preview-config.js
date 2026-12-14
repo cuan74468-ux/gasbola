@@ -43,6 +43,7 @@ const cfg={
   "originalAICustomerTextCandidate": false,
   "originalAICustomerMediaCandidate": false,
   "originalAIPlayerPhotoCandidate": false,
+  "originalAIJerseyPilotCandidate": false,
   "originalBusinessDraftCandidate": true,
   "originalCreativeProjectsCandidate": true,
   "originalPlatformConsoleCandidate": true,

@@ -7,8 +7,8 @@ test('05B.3 keeps customer gates off and preserves prior administration and edit
  for(const k of ['originalAIEntitlementAdminCandidate','originalAICustomerCreditAdminCandidate','originalAICustomerTextCandidate','originalAICustomerMediaCandidate','originalAIPlayerPhotoCandidate'])a.equal(c[k],false,k);
  const p=read('assets/v043b/pilot.js'),g=p.slice(p.indexOf('function guidedServiceIds('),p.indexOf('// End safe 05B.3 wrapper boundary.'));
  a.match(g,/originalAICustomerTextCandidate===true&&feature\('aiCustomerText'\)/);a.match(g,/originalAICustomerMediaCandidate===true&&feature\('aiCustomerMedia'\)/);
- a.match(g,/if\(!current\(\)\)throw Error\('WORKSPACE_CHANGED'\)/);a.match(g,/customer:true/);a.doesNotMatch(g,/assetTarget|jerseyRunPilot|playerPhotoRun/);
- a.match(p,/function aiEntitlementAdminPanel\(/);a.match(p,/function creativeDesignStudio\(/);a.match(p,/case 'playerPhotoPrepare':case 'localPlayerPhotoOpen':localPlayerPhotoOpen\(\);break;/);
+ a.match(g,/if\(!current\(\)\)throw Error\('WORKSPACE_CHANGED'\)/);a.match(g,/customer:true/);a.doesNotMatch(g,/jerseyRunPilot|playerPhotoRun/);a.match(g,/assetTarget:id==='club-logo'\?creativeAssetTarget\('identity.logo',scope,current\):null/);
+ a.match(p,/function aiEntitlementAdminPanel\(/);a.match(p,/function creativeDesignStudio\(/);a.match(p,/case 'playerPhotoPrepare':professionalPhotoOpen\(\);break;case 'localPlayerPhotoOpen':localPlayerPhotoOpen\(\);break;/);
  const html=read('app.html');for(const f of ['creative-services','guided-services','media-result-recovery','customer-credit'])a.ok(html.indexOf('assets/brand/'+f+'.js')>=0&&html.indexOf('assets/brand/'+f+'.js')<html.indexOf('assets/v043b/pilot.js'));
  const s=require('../assets/brand/creative-services.js');for(const phase of s.phases){const page=s.renderPhase(phase,{owner:true});a.doesNotMatch(page,/data-a="guidedServiceOpen"|data-a="jerseyServiceOpen"/)}
 });

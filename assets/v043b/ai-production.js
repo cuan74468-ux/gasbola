@@ -41,6 +41,24 @@ async function verifiedAsset(d,id,capability,fetcher=fetch){
  }finally{clearTimeout(timer)}
 }
 // Guided editor task routing is UX only. The gateway alone resolves locked skills and authorization.
+async function jerseyPortraits(file){
+ need(file instanceof Blob&&['image/png','image/jpeg','image/webp'].includes(file.type)&&file.size>0&&file.size<=8*1024*1024);
+ const url=URL.createObjectURL(file);
+ try{
+  const image=new Image();image.src=url;await image.decode();
+  const w=image.naturalWidth,h=image.naturalHeight;need(w>=640&&h>=360&&w*h<=20000000&&Math.abs(w/h-16/9)<=0.06);
+  const mid=Math.floor(w/2),out={};
+  for(const [name,x,sw] of [['front',0,mid],['back',mid,w-mid]]){
+   const canvas=document.createElement('canvas');canvas.width=800;canvas.height=1000;
+   const ctx=canvas.getContext('2d');need(ctx);ctx.fillStyle='#f6f6f4';ctx.fillRect(0,0,800,1000);
+   const scale=Math.min(760/sw,950/h,1),dw=Math.max(1,Math.round(sw*scale)),dh=Math.max(1,Math.round(h*scale));
+   ctx.drawImage(image,x,0,sw,h,Math.round((800-dw)/2),Math.round((1000-dh)/2),dw,dh);
+   let blob=null;for(const q of [.94,.86,.76,.64]){const b=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',q));if(b?.type==='image/webp'&&b.size>=20&&b.size<=1572864){blob=b;break}}
+   need(blob);out[name]=new File([blob],'gasbola-jersey-'+name+'.webp',{type:'image/webp'});
+  }
+  return Object.freeze(out);
+ }finally{URL.revokeObjectURL(url)}
+}
 function guidedCreativePlan(kind,context={},ratio='4:5',personal=false){
  const colors=typeof context.accent==='string'&&/^#[0-9a-f]{6}$/i.test(context.accent)?context.accent:'';
  const club=typeof context.club==='string'?context.club.slice(0,160):'',player=typeof context.player==='string'?context.player.slice(0,160):'';
@@ -140,5 +158,5 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName,clubNam
  }
  pick.onchange=render;render();
 }
-const api=Object.freeze({mount,guidedCreativePlan,validCatalog,validQuote,validStatus,validHistory,validMediaQuote,validMediaStatus,validMediaHistory,validDownload,verifiedAsset,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
+const api=Object.freeze({mount,guidedCreativePlan,validCatalog,validQuote,validStatus,validHistory,validMediaQuote,validMediaStatus,validMediaHistory,validDownload,verifiedAsset,jerseyPortraits,transferable});if(typeof module==='object'&&module.exports)module.exports=api;else root.GBAIProduction=api;
 })(globalThis);
