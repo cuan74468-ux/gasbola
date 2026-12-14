@@ -1,4 +1,4 @@
-# GASBOLA — Diki matchday acceptance
+# GASBOLA — reference tester matchday acceptance
 
 Status: production release #190 installed; real-account acceptance NOT RUN. This document is an evidence checklist for an actual club event, not a simulation or a directive to create fictional production data.
 

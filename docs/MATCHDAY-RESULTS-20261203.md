@@ -18,7 +18,7 @@
 3. Gunakan project GASBOLA — Auth STAGING yang sama. Jangan membuat spreadsheet, project, atau endpoint baru. Ganti paket kode kumulatif dengan gas/pilot/Pilot.gs dari commit yang lulus; pertahankan Script Properties dan izin deployment.
 4. Jalankan auditPilotRelease dan auditDemoCuanHoki dalam editor Apps Script. Kedua hasil harus PASS, issues kosong, versi kandidat tepat, data utama dan demo terisolasi.
 5. Setelah persetujuan Owner, edit deployment aktif dengan versi baru, bukan membuat deployment baru. Verifikasi respons health endpoint: service GASBOLA_AUTH_STAGING, versi kandidat, flags sesuai mandat.
-6. UAT nyata: Owner dan Match Admin mengatur agenda/season, kehadiran dan susunan tim, logo, event dan hasil; pemain hanya membaca hasil, stats dan hak sesuai peran. Uji Diki tanpa mengubah akun demo atau data lain.
+6. UAT nyata: Owner dan Match Admin mengatur agenda/season, kehadiran dan susunan tim, logo, event dan hasil; pemain hanya membaca hasil, stats dan hak sesuai peran. Uji reference tester tanpa mengubah akun demo atau data lain.
 7. Jika terjadi kegagalan, hentikan mutasi fitur baru. Rollback frontend ke revisi terakhir baik. Jangan downgrade backend setelah mutasi dengan field baru tanpa audit kompatibilitas dan backup/restore terkendali.
 
 Bukti: PR #39, run 47001015702 dan 47001375196. Kandidat berikutnya mengikuti bukti CI exact head PR terkait.
