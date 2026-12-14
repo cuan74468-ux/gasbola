@@ -1,0 +1,86 @@
+/* Public landing only. Keep the original 16:9 artwork intact and readable. */
+body.brand-public.landing-reference #publicScreen {
+  width:100%;max-width:none;margin:0 auto;padding:0 0 32px;box-sizing:border-box;
+}
+body.brand-public.landing-reference #publicScreen > :not(.landing-hero):not(dialog) {
+  width:min(calc(100% - 40px),1180px);margin-inline:auto;box-sizing:border-box;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero {
+  position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
+  width:100%;min-width:0;min-height:max(100svh,440px);margin:0;padding:clamp(30px,5vw,94px);
+  background:#f3f4f5;color:#16231c;border:0;border-radius:0;box-sizing:border-box;
+  overflow:hidden;isolation:isolate;gap:0;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero::before,
+body.brand-public.landing-reference #publicScreen .landing-hero::after {display:none}
+body.brand-public.landing-reference #publicScreen .landing-banner-art {
+  position:absolute;inset:0;margin:0;width:100%;height:100%;z-index:0;pointer-events:none;
+}
+body.brand-public.landing-reference #publicScreen .landing-banner-image {
+  position:absolute;inset:0;display:block;width:100%;height:100%;
+  max-width:none;max-height:none;object-fit:contain;object-position:right bottom;
+}
+body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {
+  position:absolute;right:20px;bottom:16px;margin:0;padding:5px 9px;
+  background:#fff;color:#334239;border-radius:4px;font-size:11px;line-height:1.4;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
+  position:relative;z-index:1;grid-area:auto;display:flex;flex-direction:column;
+  align-items:flex-start;text-align:left;gap:clamp(12px,1.2vw,18px);padding:0;margin:0;
+  width:min(42vw,620px);max-width:100%;min-width:0;box-sizing:border-box;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero .gb-sports-landing-kicker {
+  margin:0;background:#e4ece6;color:#294735;padding:7px 12px;border-radius:4px;font-size:12px;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero h1 {
+  margin:0;max-width:100%;color:#16231c;text-shadow:none;letter-spacing:-.045em;
+  font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:clamp(30px,3.15vw,58px);
+  font-weight:800;line-height:1.12;overflow-wrap:anywhere;text-wrap:pretty;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p {
+  margin:0;color:#39473e;max-width:49ch;line-height:1.6;font-size:clamp(14px,1.2vw,18px);text-wrap:pretty;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions {
+  width:100%;margin:5px 0 0;gap:10px;justify-content:flex-start;flex-wrap:wrap;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a {
+  min-height:46px;padding:10px 17px;font-size:14px;white-space:normal;text-align:center;
+}
+body.brand-public.landing-reference #publicScreen .landing-hero .landing-demo-cta {
+  color:#173126;background:#fff;border:1px solid #cad5ce;
+}
+body.brand-public.landing-reference #publicScreen .landing-support {
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);
+  grid-template-areas:"match phone";align-items:center;gap:clamp(22px,4vw,52px);
+  margin-block:clamp(28px,5vw,64px);
+}
+body.brand-public.landing-reference #publicScreen .landing-support .landing-match {align-self:center;width:100%}
+body.brand-public.landing-reference #publicScreen .landing-support .landing-phone {align-self:center;justify-self:center}
+@media (max-width:1023px) {
+  body.brand-public.landing-reference #publicScreen .landing-hero {
+    min-height:0;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
+    width:100%;max-width:660px;margin:0 auto;padding:clamp(24px,5vw,44px) 22px 18px;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero h1 {
+    font-size:clamp(29px,5vw,44px);line-height:1.14;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-art {
+    position:relative;inset:auto;width:100%;height:auto;max-width:900px;align-self:center;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-image {
+    position:static;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;
+  }
+  body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {right:8px;bottom:8px;font-size:10px}
+}
+@media (max-width:650px) {
+  body.brand-public.landing-reference #publicScreen > :not(.landing-hero):not(dialog) {
+    width:calc(100% - 28px);
+  }
+  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {padding-inline:18px}
+  body.brand-public.landing-reference #publicScreen .landing-hero h1 {font-size:clamp(27px,7.7vw,36px)}
+  body.brand-public.landing-reference #publicScreen .landing-support {
+    grid-template-columns:minmax(0,1fr);grid-template-areas:"match" "phone";gap:24px;
+  }
+}
