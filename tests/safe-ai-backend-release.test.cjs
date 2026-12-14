@@ -7,5 +7,5 @@ test('staged backend has explicit customer/admin defaults off and canonical cach
  for(const p of ['app.html','auth.html','index.html','supabase-preview.html'])a.match(read(p),/preview-config\.js\?v=ai-backend-release5b/);
  const cl=read('assets/supabase/client.js');a.match(cl,/originalAIEntitlementAdminCandidate!==true/);a.match(cl,/originalAICustomerCreditAdminCandidate!==true/);
  const block=cl.slice(cl.indexOf(' async function aiProduction(body)'),cl.indexOf(' async function aiProviderCheck()'));
- a.doesNotMatch(block,/'customerRun'|'customerMediaRun'|'playerPhotoRun'/);
+ a.match(block,/originalAICustomerTextCandidate!==true/);a.match(block,/originalAICustomerMediaCandidate!==true/);a.doesNotMatch(block,/'playerPhotoRun'|'jerseyRunPilot'/);
 });
