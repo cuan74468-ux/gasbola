@@ -1,0 +1,3 @@
+# Release 06 — Club gallery and public profile candidate
+
+Selective reconciliation from PR #214 on main ae5793b. Existing canonical gallery SQL and upload Edge source retained; adds independently default-off authenticated gallery and anonymous public read route, strict response fields, owner-only mutations, revision checks, private upload, explicit per-photo publication, revocation, no-cache anonymous display and isolated browser/adapter tests. No hosted SQL, Edge, public publication, change to profile consent or real user data. Public profile and gallery must remain off until exact hosted RPC, grants, private/public revocation and authentic role UAT pass. Rollback by revert. Lifecycle and commerce acceptance remain separate existing gaps.
