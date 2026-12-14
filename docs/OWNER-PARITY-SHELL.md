@@ -1,2 +1,0 @@
-# Owner parity and unified shell — 2026-12-02
-Historical read-only staging comparison archived privately. Same role/capability contract; operational prerequisites differ. Demo isolation retained. Owner hub displays stable readiness links for members, season, agenda, matchday, history and finance even when empty. Registration blocking reasons, disabled pending draw and existing competition routing are preserved. Shared shell; authenticated controls remain role/context specific. No backend or database mutation. Actual account UAT remains a separate gate.

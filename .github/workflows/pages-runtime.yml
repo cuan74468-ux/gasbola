@@ -1,11 +1,20 @@
 name: Publish runtime
 on:
+  push:
+    branches:
+      - main
+      - release/runtime-only-candidate
   workflow_dispatch:
     inputs:
       publish:
-        description: Publish to GitHub Pages (requires Pages source set to GitHub Actions)
+        description: Publish a verified runtime to GitHub Pages
         type: boolean
         default: false
+      release_sha:
+        description: Verified runtime-only commit (blank uses current main; previous verified ancestor for rollback)
+        type: string
+        required: false
+        default: ''
 permissions:
   contents: read
   actions: read
@@ -14,57 +23,85 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      release: ${{ steps.select.outputs.release }}
     steps:
+      - name: Select and validate release revision
+        id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REQUESTED: ${{ inputs.release_sha }}
+          PUBLISH: ${{ inputs.publish }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = 'cuan74468-ux/gasbola'
+          test "$(gh api "repos/$GITHUB_REPOSITORY" --jq .private)" = false
+          release="${REQUESTED:-$GITHUB_SHA}"
+          [[ "$release" =~ ^[a-f0-9]{40}$ ]]
+          if [[ "$PUBLISH" == true ]]; then
+            test "$GITHUB_REF" = refs/heads/main
+            test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+            gh api "repos/$GITHUB_REPOSITORY/actions/workflows/pages-runtime.yml/runs?head_sha=$release&event=push&status=success" | jq -e --arg sha "$release" '[.workflow_runs[] | select(.head_sha == $sha and .conclusion == "success" and .status == "completed")] | length > 0' >/dev/null
+          else
+            test "$release" = "$GITHUB_SHA"
+          fi
+          printf 'release=%s\n' "$release" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v4
         with:
+          ref: ${{ steps.select.outputs.release }}
+          fetch-depth: 0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Require successful CI for exact main
+      - name: Verify release ancestry
         env:
-          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ steps.select.outputs.release }}
         run: |
           set -euo pipefail
-          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?head_sha=$GITHUB_SHA&branch=main&event=push&status=success" --jq '.workflow_runs | length' | grep -E '^[1-9][0-9]*$'
-      - run: node scripts/build-pages.cjs "$RUNNER_TEMP/gasbola-pages"
+          test "$(git rev-parse HEAD)" = "$RELEASE"
+          git merge-base --is-ancestor "$RELEASE" "$GITHUB_SHA"
+      - name: Build exact runtime-only package
+        run: node .release/check-runtime.cjs package "$RUNNER_TEMP/gasbola-pages"
       - uses: actions/upload-pages-artifact@v3
+        if: github.event_name == 'workflow_dispatch' && inputs.publish == true
         with:
           path: ${{ runner.temp }}/gasbola-pages
   deploy:
-    if: inputs.publish == true
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
+      contents: read
       pages: write
       id-token: write
-      contents: read
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Require unchanged main before deployment
+      - name: Require unchanged main
         env:
           GH_TOKEN: ${{ github.token }}
         run: test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
       - uses: actions/deploy-pages@v4
         id: deployment
-
   verify-live:
-    if: inputs.publish == true
-    needs: deploy
+    if: github.event_name == 'workflow_dispatch' && inputs.publish == true && github.ref == 'refs/heads/main'
+    needs: [build, deploy]
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ needs.build.outputs.release }}
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - name: Verify deployed public bytes and excluded paths
-        run: node scripts/verify-pages-live.cjs
+      - run: node .release/check-runtime.cjs live
