@@ -1,5 +1,5 @@
 # GASBOLA — club operations gap register (4 December 2026)
-Scope: community football, mini soccer and futsal; client Diki / Tentang Malam. Review actual main action inventory and existing tests, not a claim of live acceptance. Use internal club rules, not a claim of federation compliance. Existing feature flags and production safety gates remain. No second database or duplicated module.
+Scope: community football, mini soccer and futsal; client reference tester / reference club. Review actual main action inventory and existing tests, not a claim of live acceptance. Use internal club rules, not a claim of federation compliance. Existing feature flags and production safety gates remain. No second database or duplicated module.
 
 | Flow | Existing contract | Gap / acceptance |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Scope: community football, mini soccer and futsal; client Diki / Tentang Malam. 
 | Growth | manual proposal, creative prep, assets, connector/credit infrastructure | One actual end-to-end provider after verified output/storage/consent/cost control; DANA merchant referral terms independently verified; member/public separation |
 | Governance | authenticated roles and club scoping, revision/receipts, synthetic atomic failures | Real UAT two users/two devices, backups/restores, active GAS/Pages parity, incident handling; no release based solely on CI |
 
-Sources for distinction between configurable community rules and formal competition rules: IFAB Law 7 https://www.theifab.com/laws/latest/the-duration-of-the-match/ ; The FA grassroots portal role guidance https://grassrootsdiscipline.thefa.com/support/solutions/articles/48001225990-which-roles-allow-access-to-the-england-football-portals . UK examples are reference only, not Indonesian obligations. Club-specific practices need validation with Diki; don't hardcode 11-a-side assumptions for futsal or mini soccer.
+Sources for distinction between configurable community rules and formal competition rules: IFAB Law 7 https://www.theifab.com/laws/latest/the-duration-of-the-match/ ; The FA grassroots portal role guidance https://grassrootsdiscipline.thefa.com/support/solutions/articles/48001225990-which-roles-allow-access-to-the-england-football-portals . UK examples are reference only, not Indonesian obligations. Club-specific practices need validation with reference tester; don't hardcode 11-a-side assumptions for futsal or mini soccer.
 
 Immediate patch: shared retirement function protects official results, locked attendance, archived/cancelled agendas and competition-bound season entries; only future open RSVP and unbound season entries released. Closed unbound RSVP requires reopen before retirement. Existing member status action remains compatible with old clients; reason recorded when supplied. UI asks reason and explains scope. Tests exact GAS auth, atomic failure, replay and history retention. Remaining items not implemented by this patch. Prioritize P0 identity linking, completed season archival, exceptional fixture outcomes, real UAT and recovery; then P1 training/venue workflows, verified finance and creative vertical slice. No paid activation or live change.
 
@@ -37,7 +37,7 @@ Source: Founder-provided MASTER PRODUCT REQUIREMENTS & USER ACCEPTANCE CONTRACT 
 | K/L / Q7–8 | Legacy admin/CMS, existing STATUS/HANDOFF | Growth and admin parity; no blanket private access |
 | M/N/O / UAT-14–16,Q9–10 | 54 migrations, 14 private objects, SQL rollback rehearsals, three authenticated identities | 2 identities, independent restore, freeze, strict permanent import, actual UAT, approval and rollback window; no GAS shutdown yet |
 
-No UAT-01–18 or Q1–10 is declared accepted based solely on synthetic tests. No unresolved rules in R are decided on behalf of Founder or Diki.
+No UAT-01–18 or Q1–10 is declared accepted based solely on synthetic tests. No unresolved rules in R are decided on behalf of Founder or reference tester.
 
 Follow-up C5/C6/D1: agenda-scoped plan, eligible participant count, automatic competition generation and linked team/match/results panel implemented on candidate. Actual community minimum, visual formations, guest approval, network recovery and real UAT remain open.
 

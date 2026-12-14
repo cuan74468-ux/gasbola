@@ -10,7 +10,7 @@ Remaining packages (not implemented here): active member exit with outstanding d
 | Ruang | Alur yang tersedia pada baseline dashboard PR 81 | Gerbang yang masih terbuka |
 | --- | --- | --- |
 | Dashboard, Tim, anggota dan profil | Identitas, langkah persiapan, foto pemain, anggota, peran, akses pengurus sesuai klub | UAT pemilik dan pemain pada perangkat nyata |
-| Jadwal, season dan pertandingan | Kehadiran, peserta liga, skuad, pencatatan aktivitas resmi, koreksi dan klasemen | Uji Diki dari daftar pemain hingga klasemen pada klub yang diberi izin; simpan bukti peran dan pemulihan |
+| Jadwal, season dan pertandingan | Kehadiran, peserta liga, skuad, pencatatan aktivitas resmi, koreksi dan klasemen | Uji reference tester dari daftar pemain hingga klasemen pada klub yang diberi izin; simpan bukti peran dan pemulihan |
 | Studio kreatif | Poster dan buletin manual, taktik, materi rekrutmen | Pengumuman AI multi-penyedia pada kandidat 1.9.33; satu percobaan nyata dan bukti pemakaian penyedia diperlukan untuk tiap penyedia yang hendak diaktifkan |
 | CMS klub | Draf, pratinjau, aset, publikasi untuk anggota dan riwayat sesuai peran | Kandidat menambahkan teks Studio ke editor; simpan dan terbit tetap tindakan pengurus pemilik |
 | CMS platform dan pengelola | Konten landing, FAQ, aset, antrean pengajuan, akun, klub, audit | Kandidat menampilkan konfigurasi integrasi kepada Super Admin; penjadwalan publikasi dan katalog artikel bebas belum dibuktikan |
