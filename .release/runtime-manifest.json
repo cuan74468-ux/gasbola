@@ -1,0 +1,760 @@
+{
+  "schema": 1,
+  "files": [
+    {
+      "path": ".nojekyll",
+      "blob": "e69de29bb2d1d6434b8b29ae775ad8c2e48c5391",
+      "bytes": 0
+    },
+    {
+      "path": "app.html",
+      "blob": "7f11f1ba9bcc72ad697a234097d4156b170116af",
+      "bytes": 9887
+    },
+    {
+      "path": "assets/brand/account-loading.css",
+      "blob": "670e9aa2fe64021708125d503df7a6c2765f369d",
+      "bytes": 2824
+    },
+    {
+      "path": "assets/brand/account-loading.js",
+      "blob": "74437810b7a5606f83164374529785f8abb0db38",
+      "bytes": 962
+    },
+    {
+      "path": "assets/brand/ai-workspace.css",
+      "blob": "33c1e5731d0ffa46ebd75fada3165c23a2ed35f9",
+      "bytes": 7149
+    },
+    {
+      "path": "assets/brand/canonical-creative-documents.js",
+      "blob": "95f78c9013ab3ede846391911031fc2b12d3a8f2",
+      "bytes": 12586
+    },
+    {
+      "path": "assets/brand/club-gameplan.css",
+      "blob": "eb760639c05474d2c248297f1071c2e3935c2d41",
+      "bytes": 31151
+    },
+    {
+      "path": "assets/brand/club-placeholder.svg",
+      "blob": "30193fdffa2e9703dd0d0b372615d558e68c99aa",
+      "bytes": 375
+    },
+    {
+      "path": "assets/brand/club-profile.css",
+      "blob": "205a17a3c5789020b2ebaaaa61778601512985f9",
+      "bytes": 17563
+    },
+    {
+      "path": "assets/brand/club-setup.css",
+      "blob": "f145ecf719ad78afc89072d3fa261e79088fba14",
+      "bytes": 7534
+    },
+    {
+      "path": "assets/brand/creative-asset-apply.js",
+      "blob": "b565e8c5812418567906ac98fd4e558abf6a9488",
+      "bytes": 6420
+    },
+    {
+      "path": "assets/brand/creative-project-library.js",
+      "blob": "3f6df55cf86ccdae1006e0dc50413c7ced38be24",
+      "bytes": 11096
+    },
+    {
+      "path": "assets/brand/creative-services.js",
+      "blob": "118aa56347b6c9b003aa31a68cd0888dcbb6835c",
+      "bytes": 9170
+    },
+    {
+      "path": "assets/brand/creative-studio.css",
+      "blob": "f2eebfbf50ee727ec82be99c404517d78a2477c2",
+      "bytes": 12643
+    },
+    {
+      "path": "assets/brand/creative-studio.js",
+      "blob": "27df79fd393a99db3bdf47bae0aae2c3086c2bf8",
+      "bytes": 50129
+    },
+    {
+      "path": "assets/brand/creator-studio.css",
+      "blob": "447eb3f275fec9bead54ba674bca249f71484f30",
+      "bytes": 21266
+    },
+    {
+      "path": "assets/brand/customer-credit.js",
+      "blob": "37aa1d63b233b2dbec1ccb32a16b7ecaf7a9b5cf",
+      "bytes": 6509
+    },
+    {
+      "path": "assets/brand/dashboard-mobile.css",
+      "blob": "cd368e42046feba8beb276a77d3f62d3b2b2c3d3",
+      "bytes": 30680
+    },
+    {
+      "path": "assets/brand/design-system.css",
+      "blob": "a07afbc3996fd6634a6a6737382d74e62594e76b",
+      "bytes": 8956
+    },
+    {
+      "path": "assets/brand/example-0.svg",
+      "blob": "aac0d37cc25c84adaab0584e4a967541c6d90df0",
+      "bytes": 479
+    },
+    {
+      "path": "assets/brand/example-1.svg",
+      "blob": "c25fc7a2e50ba49c1cf72e8a7b695c89f0500cde",
+      "bytes": 479
+    },
+    {
+      "path": "assets/brand/example-2.svg",
+      "blob": "c6311925a1b584b5b46451a6cbfbba2e526a0120",
+      "bytes": 479
+    },
+    {
+      "path": "assets/brand/example-3.svg",
+      "blob": "3236de00cac81a53886d9aaf0400e27279e2dd43",
+      "bytes": 479
+    },
+    {
+      "path": "assets/brand/example-4.svg",
+      "blob": "b033160e35574766dbca9e81720c4d6a16a4fae2",
+      "bytes": 479
+    },
+    {
+      "path": "assets/brand/faq.js",
+      "blob": "0424a612377035911eb164ed387b065acb407232",
+      "bytes": 1191
+    },
+    {
+      "path": "assets/brand/fonts/BarlowCondensed-Bold.ttf",
+      "blob": "9e480f467d703009e3abfce290b2ec2b7d24e188",
+      "bytes": 109912
+    },
+    {
+      "path": "assets/brand/fonts/BarlowCondensed-ExtraBold.ttf",
+      "blob": "d5a6c7505459f142b20d65d3579e1b840462b75f",
+      "bytes": 110296
+    },
+    {
+      "path": "assets/brand/fonts/OFL-BarlowCondensed.txt",
+      "blob": "2f22ba6ca4dbc12145ae40b14c3368f387cba0e2",
+      "bytes": 4377
+    },
+    {
+      "path": "assets/brand/fonts/OFL-PlusJakartaSans.txt",
+      "blob": "ea69b0ca12a02556c436680ea0a159efb7a748fa",
+      "bytes": 4402
+    },
+    {
+      "path": "assets/brand/fonts/PlusJakartaSans-Variable.ttf",
+      "blob": "0cb13a998ed525ba226d911b10d6c4c4f923a961",
+      "bytes": 176288
+    },
+    {
+      "path": "assets/brand/game-plan-config.css",
+      "blob": "46a0f3f87aacb670fab515e58614badd72770a96",
+      "bytes": 6592
+    },
+    {
+      "path": "assets/brand/guided-services.js",
+      "blob": "74495fa669e7ba11e268bc1bb248cc79795e0cad",
+      "bytes": 29163
+    },
+    {
+      "path": "assets/brand/jersey-service.js",
+      "blob": "b67cc1998b5b219206338f068fbb1a1f869d6307",
+      "bytes": 18955
+    },
+    {
+      "path": "assets/brand/landing-fullscreen.css",
+      "blob": "76970d921304d5572ec619f9e269391a7eb5fec7",
+      "bytes": 7126
+    },
+    {
+      "path": "assets/brand/landing-preview.js",
+      "blob": "1ac684af3d7e6eb2b0e6347db9ec5637144129b4",
+      "bytes": 1334
+    },
+    {
+      "path": "assets/brand/landing-reference.css",
+      "blob": "d70641b8c348f22db8b49a9e34552a974edb0cde",
+      "bytes": 20787
+    },
+    {
+      "path": "assets/brand/landing.css",
+      "blob": "ae2add66822f848cb2d6926d15958555a1194d79",
+      "bytes": 18081
+    },
+    {
+      "path": "assets/brand/location-admin.js",
+      "blob": "c71c90202942fe1ec79b529a8c7bfd13eb545b5b",
+      "bytes": 35
+    },
+    {
+      "path": "assets/brand/location-directory.css",
+      "blob": "2c0fa2f53d06c79a73d12b4ad9178b8521f1695f",
+      "bytes": 380
+    },
+    {
+      "path": "assets/brand/location-directory.js",
+      "blob": "b26c7003f69f5520325d55ad1820d4ea1f4d06bb",
+      "bytes": 24414
+    },
+    {
+      "path": "assets/brand/media-result-recovery.js",
+      "blob": "af0d540ea015daf07b2cfc74b76d309ecdb65d91",
+      "bytes": 11290
+    },
+    {
+      "path": "assets/brand/mode.js",
+      "blob": "ddd7dd05c80abe837a7353e7ffbf1e2be6ee8bd7",
+      "bytes": 1524
+    },
+    {
+      "path": "assets/brand/motion.css",
+      "blob": "01a2afe486f0165bcb847eada0a1eef3e6c6e036",
+      "bytes": 7915
+    },
+    {
+      "path": "assets/brand/motion.js",
+      "blob": "4478c9a1e3e4551a2545fa30f3a036903df16c43",
+      "bytes": 3659
+    },
+    {
+      "path": "assets/brand/parallax.js",
+      "blob": "359e8d23ea3bcdf1d4e68a811fb193d7f5e95ebb",
+      "bytes": 935
+    },
+    {
+      "path": "assets/brand/platform-control.css",
+      "blob": "5ccb677d4ebdeb4198d64fcbd9f12641e38f9169",
+      "bytes": 15753
+    },
+    {
+      "path": "assets/brand/platform-control.js",
+      "blob": "35936af62381d1c3ae3334ebd136264c80085801",
+      "bytes": 23250
+    },
+    {
+      "path": "assets/brand/platform-public-content.js",
+      "blob": "1bc68e5ea0e9616983b694f5e3229516d7fd3711",
+      "bytes": 1887
+    },
+    {
+      "path": "assets/brand/player-photo-preparation.js",
+      "blob": "2606d85704de8bd638d28b21cb972d2d7c8d62b1",
+      "bytes": 17473
+    },
+    {
+      "path": "assets/brand/precision-controls.css",
+      "blob": "5e23efe40e97a4701abee9edc50840258202d826",
+      "bytes": 7237
+    },
+    {
+      "path": "assets/brand/precision-controls.js",
+      "blob": "fea6734553515c40965037d524348e566b24547c",
+      "bytes": 3825
+    },
+    {
+      "path": "assets/brand/pro-performance.js",
+      "blob": "35c8b7bb8506c2065335d1806aa54f5b82318b1e",
+      "bytes": 4876
+    },
+    {
+      "path": "assets/brand/pro-workspace.css",
+      "blob": "b8ff1e0c933c3d0a1bf4b143ece1a55e69c711d7",
+      "bytes": 11695
+    },
+    {
+      "path": "assets/brand/public-club.css",
+      "blob": "d1e8613dcaa116bf7cc9f3c5d28bd9a02b5d84cc",
+      "bytes": 1552
+    },
+    {
+      "path": "assets/brand/public-club.js",
+      "blob": "ee8d800dfc6068b1f023da4defd2a7d7f653bc6c",
+      "bytes": 3437
+    },
+    {
+      "path": "assets/brand/recruitment.js",
+      "blob": "e969f83120d36f2f251a66a0d13d12904d57800f",
+      "bytes": 4722
+    },
+    {
+      "path": "assets/brand/ring.js",
+      "blob": "9b7c8faed256532043fa4e61441daa01808ef136",
+      "bytes": 11944
+    },
+    {
+      "path": "assets/brand/shell.css",
+      "blob": "faf1af5c0d6c7f15a8451d64215498d4a85d1703",
+      "bytes": 18887
+    },
+    {
+      "path": "assets/brand/sidebar.js",
+      "blob": "609306e692703a8c1778a2fb2ea455ef32a40d0c",
+      "bytes": 1175
+    },
+    {
+      "path": "assets/brand/sporting-services.js",
+      "blob": "e100fd6e14ec1804cae048ae0fda562746bd25da",
+      "bytes": 17605
+    },
+    {
+      "path": "assets/brand/sports-tech-layout.css",
+      "blob": "6ab1d499376a4b1a038e1e594a0407f3b3cf111f",
+      "bytes": 22591
+    },
+    {
+      "path": "assets/brand/sports-tech-pitch.svg",
+      "blob": "94ac865c53f0a199871c7e57ea906218e23fb3f8",
+      "bytes": 832
+    },
+    {
+      "path": "assets/brand/sports-tech/landing-concept.webp",
+      "blob": "2371ee9f0787cecbf094a45f74b8da82a9a180fc",
+      "bytes": 65272
+    },
+    {
+      "path": "assets/brand/sports-tech/login-concept.webp",
+      "blob": "36efac9ea0750f2974d399934584157333964204",
+      "bytes": 83674
+    },
+    {
+      "path": "assets/brand/sports-tech/stadium-panorama.webp",
+      "blob": "ea93554af02cb86c466d7374b94bb36c6baa2a02",
+      "bytes": 148108
+    },
+    {
+      "path": "assets/brand/theme.css",
+      "blob": "44b6b961437de0cbbf149a768320aa04c0531b15",
+      "bytes": 12770
+    },
+    {
+      "path": "assets/brand/ui-kit.css",
+      "blob": "b8281087965b88f5b289fb187d1414a826f976b2",
+      "bytes": 61331
+    },
+    {
+      "path": "assets/brand/ui-kit.js",
+      "blob": "64304788632ef970701ec7a8059ce7e374a00e27",
+      "bytes": 8907
+    },
+    {
+      "path": "assets/brand/workspace.css",
+      "blob": "1875e2b3263878eac13aaa671f78859c4fd452d9",
+      "bytes": 47838
+    },
+    {
+      "path": "assets/demo/cuan-hoki/crest.svg",
+      "blob": "6284b84491f5e08661483ed9e500a0e11b5aa1bb",
+      "bytes": 807
+    },
+    {
+      "path": "assets/demo/cuan-hoki/full-pose.png",
+      "blob": "a4b17e703ec7e7079c85b9b636fa20b51f913c76",
+      "bytes": 2192516
+    },
+    {
+      "path": "assets/demo/jersey-primary.webp",
+      "blob": "b74d988d79b837fc522f1fe3292fa63954420ba4",
+      "bytes": 3412
+    },
+    {
+      "path": "assets/demo/jersey-secondary.webp",
+      "blob": "06aa53de3ccf68ad72073d0329eee3580ddbae75",
+      "bytes": 2426
+    },
+    {
+      "path": "assets/gasbola-community-banner.webp",
+      "blob": "31692a584306db6ca591eec2eb6ad1ccb60fb770",
+      "bytes": 110044
+    },
+    {
+      "path": "assets/gasbola-hero-banner.webp",
+      "blob": "6bbc0be31a2dcdd58721a8210c14b143f0d27eff",
+      "bytes": 100336
+    },
+    {
+      "path": "assets/gasbola-icon-192.png",
+      "blob": "502f0ab28f8ef6c5c602883c6b641db6b6628c7a",
+      "bytes": 24056
+    },
+    {
+      "path": "assets/gasbola-icon-512.png",
+      "blob": "4f2fe5bc529616d9daa26f490788967aa88e1fb4",
+      "bytes": 144247
+    },
+    {
+      "path": "assets/gasbola-icon-maskable-512.png",
+      "blob": "4f2fe5bc529616d9daa26f490788967aa88e1fb4",
+      "bytes": 144247
+    },
+    {
+      "path": "assets/gasbola-logo-header.png",
+      "blob": "83e8fd5eeb2f29229fbe0eade9bd14585d7e434d",
+      "bytes": 65067
+    },
+    {
+      "path": "assets/gasbola-logo-utama.webp",
+      "blob": "d1c9e317d8c082c92d6fe8777b1091a0c5847478",
+      "bytes": 30930
+    },
+    {
+      "path": "assets/gasbola-og-banner.jpg",
+      "blob": "75d6e57b8cafb56f4589b74859780c964437d89c",
+      "bytes": 91142
+    },
+    {
+      "path": "assets/icon.svg",
+      "blob": "6350e7494052b6cfcdf7c1f6cf3c604a39370640",
+      "bytes": 328
+    },
+    {
+      "path": "assets/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/supabase/app-config.js",
+      "blob": "3bd5f92279b1c2133b3b9459191cdc79abc90bde",
+      "bytes": 1954
+    },
+    {
+      "path": "assets/supabase/auth-entry.js",
+      "blob": "145614c58cef5be0e9256a92df5b603d2feccbf2",
+      "bytes": 4310
+    },
+    {
+      "path": "assets/supabase/build-first.js",
+      "blob": "40610d10d4599239da0ef064f80eccfa3b0702d3",
+      "bytes": 1673
+    },
+    {
+      "path": "assets/supabase/client.js",
+      "blob": "fd53f75c136d4178f3c9f907e6943c8e8bc3b238",
+      "bytes": 165112
+    },
+    {
+      "path": "assets/supabase/legacy-rpc-bridge.js",
+      "blob": "0dba266fd7effb14dba8e17d24249002810726cf",
+      "bytes": 63437
+    },
+    {
+      "path": "assets/supabase/main-workspace.css",
+      "blob": "cedaa7df30f10a7dc386766f58d64d57ecbd53e6",
+      "bytes": 9957
+    },
+    {
+      "path": "assets/supabase/main-workspace.js",
+      "blob": "ae1e265813fcbc493c39e4ac9ede51d6aa4e5971",
+      "bytes": 80548
+    },
+    {
+      "path": "assets/supabase/original-entry.js",
+      "blob": "2c6d60682570fa009098da9dcad05c1083e2950e",
+      "bytes": 12186
+    },
+    {
+      "path": "assets/supabase/original-view.js",
+      "blob": "37f454e0c2623e82af8718eab3c4b603183ac6f9",
+      "bytes": 18972
+    },
+    {
+      "path": "assets/supabase/platform-contract.js",
+      "blob": "04242727d581c6b7cdd34f99c9a379e29b9bc0b7",
+      "bytes": 12568
+    },
+    {
+      "path": "assets/supabase/preview-config.js",
+      "blob": "5feebd451a48bb9a6b48b39555dfb8bd06c61b4f",
+      "bytes": 3001
+    },
+    {
+      "path": "assets/supabase/release-policy.js",
+      "blob": "f08d812ab8255631f1ab640ea25a3a2663bfb75b",
+      "bytes": 1108
+    },
+    {
+      "path": "assets/v003/icon.svg",
+      "blob": "6350e7494052b6cfcdf7c1f6cf3c604a39370640",
+      "bytes": 328
+    },
+    {
+      "path": "assets/v003/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v004/icon.svg",
+      "blob": "6350e7494052b6cfcdf7c1f6cf3c604a39370640",
+      "bytes": 328
+    },
+    {
+      "path": "assets/v005/icon.svg",
+      "blob": "6350e7494052b6cfcdf7c1f6cf3c604a39370640",
+      "bytes": 328
+    },
+    {
+      "path": "assets/v005/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v006/icon.svg",
+      "blob": "6350e7494052b6cfcdf7c1f6cf3c604a39370640",
+      "bytes": 328
+    },
+    {
+      "path": "assets/v006/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v007/gasbola-icon-192.png",
+      "blob": "ae501f9e04fb4624259a1dcf66a861109d8cdc19",
+      "bytes": 42598
+    },
+    {
+      "path": "assets/v007/gasbola-icon-512.png",
+      "blob": "81db5850af132404e0c98544f5f15ae5684154ba",
+      "bytes": 240518
+    },
+    {
+      "path": "assets/v007/gasbola-icon-maskable-512.png",
+      "blob": "6092470dc7cc2696a92ac8e56486717ac6afe76b",
+      "bytes": 92561
+    },
+    {
+      "path": "assets/v007/hero.webp",
+      "blob": "6174785636e0d0baea41cdebe9e68cd3c3745733",
+      "bytes": 104704
+    },
+    {
+      "path": "assets/v007/pwa.js",
+      "blob": "33143e092c8f2b565916214beebb8bf21daaa85e",
+      "bytes": 223
+    },
+    {
+      "path": "assets/v008/hero-original.webp",
+      "blob": "a26a4dbf21b94f2411296c902eceed3dd8ad2c39",
+      "bytes": 38798
+    },
+    {
+      "path": "assets/v008/icon-192.png",
+      "blob": "011c6e44df64b6dc6808ac2393f0a0e0fc4a20de",
+      "bytes": 31123
+    },
+    {
+      "path": "assets/v008/icon-512.png",
+      "blob": "cdf0be5c7bddf55db52cfc9820cb2478f6457178",
+      "bytes": 139081
+    },
+    {
+      "path": "assets/v008/icon-maskable-512.png",
+      "blob": "f0a4f75c8914f7118efb34d8b7807b9ea75dbc89",
+      "bytes": 85172
+    },
+    {
+      "path": "assets/v008/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v009/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v010/auth-config.js",
+      "blob": "2aab6a8b468208fe3957344c44c9fd39b6fa13db",
+      "bytes": 427
+    },
+    {
+      "path": "assets/v010/auth.css",
+      "blob": "6c780e8f44fed22605a0440423d9636b16e1e431",
+      "bytes": 1036
+    },
+    {
+      "path": "assets/v011/pitch.svg",
+      "blob": "defeb0b8f404174fd64b97c49cf53396201d7635",
+      "bytes": 773
+    },
+    {
+      "path": "assets/v016/entry.js",
+      "blob": "428d8c28b8cafd56c160de140eb0e46fa2826aa1",
+      "bytes": 938
+    },
+    {
+      "path": "assets/v016/public.css",
+      "blob": "5f42318651e26bcff2de16617bb02fd5ef3ad1c9",
+      "bytes": 9339
+    },
+    {
+      "path": "assets/v020/invite.js",
+      "blob": "9489737797c5cd549f5489d6e27d84c5297224a9",
+      "bytes": 510
+    },
+    {
+      "path": "assets/v025/admin-intent.js",
+      "blob": "013b3d894d4622468700ea38d4d924231802cd25",
+      "bytes": 680
+    },
+    {
+      "path": "assets/v033/pilot.css",
+      "blob": "36f1da831b4d8b27c49b36220cbdafa82a38879f",
+      "bytes": 12680
+    },
+    {
+      "path": "assets/v034/pilot-additions.css",
+      "blob": "d367e5f5cadeea67854af419120e4506fd93174c",
+      "bytes": 1934
+    },
+    {
+      "path": "assets/v038/admin.css",
+      "blob": "278f86449b9da91345e3f621e395d4eda6c6eddd",
+      "bytes": 3527
+    },
+    {
+      "path": "assets/v038/football.css",
+      "blob": "dbdfc09915c81dea2f69169cee4a0211280213ed",
+      "bytes": 11970
+    },
+    {
+      "path": "assets/v040/admin.js",
+      "blob": "36fe3a104f1cd9a800d4ae5335a25b819be5e2d5",
+      "bytes": 23043
+    },
+    {
+      "path": "assets/v040/cms.css",
+      "blob": "e0bd8aa0cb2a2e73998fc27b49b9d70f74df9fe5",
+      "bytes": 4183
+    },
+    {
+      "path": "assets/v040/cms.js",
+      "blob": "3de240c88dcbabe09be98e237f5b2d3637714776",
+      "bytes": 11784
+    },
+    {
+      "path": "assets/v040/public-cms.js",
+      "blob": "7aa84bc589b794cf10e73be0bfde1e67a58df26b",
+      "bytes": 2147
+    },
+    {
+      "path": "assets/v042b/bulletin.js",
+      "blob": "6ac6ebba670f5e50a56ebd45e6e9e50ee85019d1",
+      "bytes": 4513
+    },
+    {
+      "path": "assets/v042b/career.js",
+      "blob": "147c5d517ed1f712158c47594d8f5c7e161879d8",
+      "bytes": 5482
+    },
+    {
+      "path": "assets/v042b/competition.js",
+      "blob": "4d347ac4334170a86aa8be7b6e4da06d4eace305",
+      "bytes": 12800
+    },
+    {
+      "path": "assets/v042c/workflow.css",
+      "blob": "a1024da2458a64d446f320e6266043dd8e80a554",
+      "bytes": 3243
+    },
+    {
+      "path": "assets/v043b/ai-production.js",
+      "blob": "f4eda86fb5c5e97161907459151956ea0a7ca2b8",
+      "bytes": 28034
+    },
+    {
+      "path": "assets/v043b/pilot.js",
+      "blob": "1017fda8eb73e6ecad11cbef1daeea327bdc0b18",
+      "bytes": 629096
+    },
+    {
+      "path": "assets/v043b/player-poster.js",
+      "blob": "6bdd35c02be6ed79f70dad389e0852a05d568ab0",
+      "bytes": 25874
+    },
+    {
+      "path": "assets/v043b/share.css",
+      "blob": "6ea66e4d203546a53e18a7759ac9ac218b777dcf",
+      "bytes": 2827
+    },
+    {
+      "path": "assets/v043b/share.js",
+      "blob": "52cf21420197301857498f4a78d73c750443c3de",
+      "bytes": 13378
+    },
+    {
+      "path": "assets/v043b/tactics.js",
+      "blob": "b51cd701ed34dc9dd7019c8759cffc5d58131d4b",
+      "bytes": 16830
+    },
+    {
+      "path": "auth.html",
+      "blob": "14f44649d2bdee69902ffb7f96d5cb091c51a12d",
+      "bytes": 4347
+    },
+    {
+      "path": "club.html",
+      "blob": "cbff41f283c4e4e930f8d76d7149625f6ce4492c",
+      "bytes": 1440
+    },
+    {
+      "path": "demo.html",
+      "blob": "e4fc397bc536b3c9dbbdb0d2d787f51879b894ad",
+      "bytes": 440
+    },
+    {
+      "path": "index.html",
+      "blob": "18a6bf3ef8e8ccba229ac635997a072ba589bf4b",
+      "bytes": 24177
+    },
+    {
+      "path": "legacy.html",
+      "blob": "e4fc397bc536b3c9dbbdb0d2d787f51879b894ad",
+      "bytes": 440
+    },
+    {
+      "path": "manifest.json",
+      "blob": "cd798b9c8408f7cbe380d85d16d840a5dc7b3584",
+      "bytes": 737
+    },
+    {
+      "path": "manifest.webmanifest",
+      "blob": "cd798b9c8408f7cbe380d85d16d840a5dc7b3584",
+      "bytes": 737
+    },
+    {
+      "path": "offline.html",
+      "blob": "5158e5cd209509b4f6172e28b6e759b94355c843",
+      "bytes": 585
+    },
+    {
+      "path": "pilot/sponsor-proposal.js",
+      "blob": "bfc794754a21bf7dccfb8720f49d40a4369dd3e7",
+      "bytes": 3020
+    },
+    {
+      "path": "privacy.html",
+      "blob": "f42e96c3f2dc2944431e6ae49ae1e19b344fe868",
+      "bytes": 3080
+    },
+    {
+      "path": "ruang-pengelola-8e51c9a6d0f34b72.html",
+      "blob": "3e4e7f0c1c90a2f2c83b328f3be1d96d299f796e",
+      "bytes": 3091
+    },
+    {
+      "path": "supabase-preview.html",
+      "blob": "b7012342f077f0652bba580b879f358db14a9a53",
+      "bytes": 1154
+    },
+    {
+      "path": "sw.js",
+      "blob": "d1dd4cffe862ff706cf1d61fbc246379ad0d4758",
+      "bytes": 800
+    }
+  ]
+}
