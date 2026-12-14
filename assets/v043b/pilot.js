@@ -635,7 +635,40 @@ function hydrateNavPhoto(){
   img.src='data:image/jpeg;base64,'+jpeg;
  }).catch(()=>{});
 }
-function applyAvatar(el,jpeg){if(!el.isConnected||!jpeg||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)||jpeg.length>53336)return;const img=document.createElement('img');img.alt='';img.src='data:image/jpeg;base64,'+jpeg;el.replaceChildren(img)}
+// Presentation only: remove a white, edge-connected JPEG matte from the agenda crest.
+ // Do not infer a backdrop from complex or colored art; never write the derivative to storage.
+ function cleanAgendaCrest(img){
+  const src=img.getAttribute('src'),w=img.naturalWidth,h=img.naturalHeight;
+  if(!src?.startsWith('data:image/jpeg;base64,')||w<24||h<24||w>512||h>512)return null;
+  try{
+   const c=document.createElement('canvas');c.width=w;c.height=h;
+   const g=c.getContext('2d',{willReadFrequently:true});if(!g)return null;
+   g.drawImage(img,0,0);const d=g.getImageData(0,0,w,h),p=d.data,at=(x,y)=>(y*w+x)*4;
+   const corners=[at(1,1),at(w-2,1),at(1,h-2),at(w-2,h-2)];
+   const ref=[0,1,2].map(k=>Math.round(corners.reduce((sum,i)=>sum+p[i+k],0)/4));
+   const distance=i=>Math.max(...ref.map((v,k)=>Math.abs(p[i+k]-v)));
+   if(Math.min(...ref)<225||Math.max(...ref)-Math.min(...ref)>16||corners.some(i=>distance(i)>14))return null;
+   const seen=new Uint8Array(w*h),queue=new Int32Array(w*h);let head=0,tail=0;
+   const add=n=>{if(seen[n])return;seen[n]=1;if(distance(n*4)<=24)queue[tail++]=n};
+   for(let x=0;x<w;x++){add(x);add((h-1)*w+x)}
+   for(let y=0;y<h;y++){add(y*w);add(y*w+w-1)}
+   while(head<tail){const n=queue[head++],x=n%w,y=Math.floor(n/w);if(x>0)add(n-1);if(x<w-1)add(n+1);if(y>0)add(n-w);if(y<h-1)add(n+w)}
+   if(tail<w*h*.05||tail>w*h*.85)return null;
+   for(let n=0;n<tail;n++)p[queue[n]*4+3]=0;
+   g.putImageData(d,0,0);return c.toDataURL('image/png');
+  }catch{return null}
+ }
+ function applyAvatar(el,jpeg){
+  if(!el.isConnected||!jpeg||!/^[A-Za-z0-9+/]+={0,2}$/.test(jpeg)||jpeg.length>53336)return;
+  const img=document.createElement('img');img.alt='';
+  const src='data:image/jpeg;base64,'+jpeg;
+  const heroCrest=el.dataset.mediaKind==='CLUB'&&!!el.closest('.gb-dash-hero .gb-dash-watermark,.gb-dash-hero .gb-dash-hero-club');
+  if(heroCrest)img.addEventListener('load',()=>{
+   if(!img.isConnected||el.firstElementChild!==img||img.getAttribute('src')!==src)return;
+   const transparent=cleanAgendaCrest(img);if(transparent)img.src=transparent;
+  },{once:true});
+  img.src=src;el.replaceChildren(img);
+ }
 function readMedia(kind, id) {
   const key = mediaKey(kind, id), epoch = mediaEpoch;
   if (mediaCache.has(key)) return Promise.resolve(mediaCache.get(key));
