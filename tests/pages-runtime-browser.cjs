@@ -14,6 +14,9 @@ a.ok(await page.locator('h1').count());
 for(const target of ['docs/STATUS.md','supabase/functions/_shared/locked-skills.mjs','pilot/ai-skills.js','scripts/build-pages.cjs','tests/canonical-finance-ui.test.cjs','gas/pilot/Pilot.gs','README.md']){
  const r=await context.request.get(base+target);a.equal(r.status(),404);
 }
+const verifier=require('../scripts/verify-pages-live.cjs');const evidence=await verifier.verify(base);a.deepEqual(evidence,{runtime:8,excluded:48,passed:56});
+await a.rejects(()=>verifier.verify(base,async(u,options)=>{const r=await fetch(u,options);return new URL(u).pathname.endsWith('/index.html')?new Response('wrong release',{status:200}):r}),/PUBLIC_HTTP_CHECK_FAILED/);
+await a.rejects(()=>verifier.verify(base,async(u,options)=>{const r=await fetch(u,options);return new URL(u).pathname.endsWith('/docs/STATUS.md')?new Response('unexpected publication',{status:200}):r}),/PUBLIC_HTTP_CHECK_FAILED/);
 await page.goto(base+'offline.html');a.match(await page.locator('h2').innerText(),/Koneksi sedang terputus/);
 await context.setOffline(true);await page.goto(base+'auth.html');a.match(await page.locator('h2').innerText(),/Koneksi sedang terputus/);await context.setOffline(false);
 a.deepEqual(missing,[]);a.deepEqual(errors,[]);
