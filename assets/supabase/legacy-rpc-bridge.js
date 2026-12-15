@@ -129,7 +129,7 @@ function compile(p,c,options={}){
  }
  // Self-enrollment must resolve the actor's approved player by membership, never accept a caller-supplied player ID.
  if(p.action==='day.rsvp'){
-  fields(p,['dayId','status']);const a=get(c.agendas,p.dayId,club);need(cl.membership_id,'FORBIDDEN');const own=(c.players||[]).filter(x=>x.club_id===club&&x.membership_id===cl.membership_id&&x.status==='APPROVED');need(own.length===1,'FORBIDDEN');need(['PRESENT','ABSENT'].includes(p.status));const rows=(c.attendance||[]).filter(x=>x.club_id===club&&x.agenda_id===a.id&&x.player_id===own[0].id);need(rows.length<=1,'INTEGRITY');return out('set_agenda_attendance',{p_club:club,p_agenda:id(a.id),p_player:id(own[0].id),p_status:p.status,p_expected_revision:rev(rows[0]?.revision??-1),p_reason:''});
+  fields(p,['dayId','status']);const a=get(c.agendas,p.dayId,club);need(cl.membership_id,'FORBIDDEN');const own=(c.players||[]).filter(x=>x.club_id===club&&x.membership_id===cl.membership_id&&x.status==='APPROVED');need(own.length===1,'FORBIDDEN');need(['PRESENT','ABSENT','MAYBE'].includes(p.status));const rows=(c.attendance||[]).filter(x=>x.club_id===club&&x.agenda_id===a.id&&x.player_id===own[0].id);need(rows.length<=1,'INTEGRITY');return out('set_agenda_attendance',{p_club:club,p_agenda:id(a.id),p_player:id(own[0].id),p_status:p.status,p_expected_revision:rev(rows[0]?.revision??-1),p_reason:''});
  }
  if(p.action==='season.join'||p.action==='season.leave'){
   fields(p,['seasonId']);const s=get(c.seasons,p.seasonId,club);need(cl.membership_id,'FORBIDDEN');
@@ -141,10 +141,13 @@ function compile(p,c,options={}){
   const finance=(action,payload)=>out('manage_club_finance',{p_club:club,p_action:action,p_payload:payload});
   if(p.action==='cycle.create'){fields(p,['start','end','fee','gkFree']);const start=date(p.start),end=date(p.end);need(start<=end&&!(c.cycles||[]).some(z=>z.club_id===club&&z.starts_on<=end&&z.ends_on>=start),'CYCLE_INVALID_OR_OVERLAP');return finance('CREATE_CYCLE',{start,end,fee:num(p.fee,0,10000000),goalkeeperFree:bool(p.gkFree)})}
   if(p.action==='due.add'){fields(p,['cycleId','memberId']);const cycle=get(c.cycles,p.cycleId,club),pl=get(c.players,p.memberId,club);need(pl.status==='APPROVED'&&pl.membership_id!==null,'FORBIDDEN');need(!(c.dues||[]).some(z=>z.club_id===club&&z.cycle_id===cycle.id&&z.player_id===pl.id),'DUE_EXISTS');return finance('ADD_DUE',{cycle:id(cycle.id),player:id(pl.id)})}
-  if(p.action==='due.pay'){fields(p,['dueId','paid']);const d=get(c.dues,p.dueId,club);need(p.paid===true&&d.paid===false&&d.amount_idr>0,'DUE_ALREADY_PAID_OR_FREE');return finance('PAY_DUE',{due:id(d.id)})}
+  if(p.action==='due.pay'){fields(p,p.amount===undefined?['dueId','paid']:['dueId','paid','amount','expectedPaid']);const d=get(c.dues,p.dueId,club);need(p.paid===true&&d.paid===false&&d.amount_idr>0,'DUE_ALREADY_PAID_OR_FREE');const received=d.paid_amount_idr??0;
+  if(p.amount===undefined){need(received===0,'STALE');return finance('PAY_DUE',{due:id(d.id)})}
+  need(p.expectedPaid===received,'STALE');
+  return finance('PAY_DUE',{due:id(d.id),amount:num(p.amount,1,d.amount_idr-received),expectedPaid:num(received,0,d.amount_idr)})}
   if(['cash.expense','cash.income'].includes(p.action)){fields(p,['cycleId','title','amount']);const cycle=get(c.cycles,p.cycleId,club);return finance(p.action==='cash.income'?'INCOME':'EXPENSE',{cycle:id(cycle.id),amount:num(p.amount,1,10000000),title:str(p.title,1,180)})}
   const cash=(c.cash||[]).filter(z=>z.club_id===club),reversed=new Set(cash.filter(z=>z.reversal_of).map(z=>z.reversal_of));let entry;
-  if(p.action==='due.reverse'){fields(p,['dueId','reason']);const due=get(c.dues,p.dueId,club);need(due.paid===true&&due.amount_idr>0,'INVALID_STATE');const matches=cash.filter(z=>z.due_id===due.id&&z.entry_kind==='DUES_PAYMENT'&&z.direction==='IN'&&!reversed.has(z.id));need(matches.length===1,'LEDGER_REVIEW');entry=matches[0]}
+  if(p.action==='due.reverse'){fields(p,p.entryId===undefined?['dueId','reason']:['dueId','entryId','reason']);const due=get(c.dues,p.dueId,club);need((p.entryId!==undefined||due.paid===true)&&due.amount_idr>0,'INVALID_STATE');const matches=cash.filter(z=>(p.entryId===undefined||z.id===p.entryId)&&z.due_id===due.id&&z.entry_kind==='DUES_PAYMENT'&&z.direction==='IN'&&!reversed.has(z.id));need(matches.length===1,'LEDGER_REVIEW');entry=matches[0]}
   else{fields(p,['cashId','reason']);entry=get(c.cash,p.cashId,club);need((p.action==='cash.reverseIncome'?entry.entry_kind==='MANUAL_INCOME'&&entry.direction==='IN':entry.entry_kind==='EXPENSE'&&entry.direction==='OUT')&&entry.due_id===null&&!reversed.has(entry.id)&&!entry.reversal_of,'INVALID_STATE')}
   return finance('REVERSE',{entry:id(entry.id),reason:str(p.reason,3,160)});
  }
@@ -395,7 +398,7 @@ function compile(p,c,options={}){
  }
  const agenda=get(c.agendas,p.dayId,club);
  if(p.action==='day.adminRsvp'){
-  fields(p,['dayId','memberId','status','reason']);const player=get(c.players,p.memberId,club);need(player.status==='APPROVED'&&['PRESENT','ABSENT'].includes(p.status));
+  fields(p,['dayId','memberId','status','reason']);const player=get(c.players,p.memberId,club);need(player.status==='APPROVED'&&['PRESENT','ABSENT','MAYBE'].includes(p.status));
   const rows=(c.attendance||[]).filter(x=>x.club_id===club&&x.agenda_id===agenda.id&&x.player_id===player.id);need(rows.length<=1,'INTEGRITY');
   return out('set_agenda_attendance',{p_club:club,p_agenda:id(agenda.id),p_player:id(player.id),p_status:p.status,p_expected_revision:rev(rows[0]?.revision??-1),p_reason:str(p.reason,3,180)});
  }

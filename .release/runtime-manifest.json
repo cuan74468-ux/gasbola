@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "b0d9902bc044afa920695bb040f7927ec63d09c1",
-      "bytes": 9897
+      "blob": "bb657b22d635c1b6be38cc61c9d1d0817db1a7fc",
+      "bytes": 9896
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -73,8 +73,8 @@
     },
     {
       "path": "assets/brand/creative-studio.js",
-      "blob": "62fcd93b1321f74df5e1c5adfe637e10b334a1bf",
-      "bytes": 53965
+      "blob": "076b00bcf9745a74c49f96ed707549c4d15b0d84",
+      "bytes": 54683
     },
     {
       "path": "assets/brand/creator-studio.css",
@@ -433,13 +433,13 @@
     },
     {
       "path": "assets/supabase/client.js",
-      "blob": "fd53f75c136d4178f3c9f907e6943c8e8bc3b238",
-      "bytes": 165112
+      "blob": "9b7067c046e4f19f01564f7227672e743e646b1d",
+      "bytes": 165539
     },
     {
       "path": "assets/supabase/legacy-rpc-bridge.js",
-      "blob": "0dba266fd7effb14dba8e17d24249002810726cf",
-      "bytes": 63437
+      "blob": "a7f875685b003ad238148aae9c84cedb4d4e4aed",
+      "bytes": 63899
     },
     {
       "path": "assets/supabase/main-workspace.css",
@@ -448,8 +448,8 @@
     },
     {
       "path": "assets/supabase/main-workspace.js",
-      "blob": "ae1e265813fcbc493c39e4ac9ede51d6aa4e5971",
-      "bytes": 80548
+      "blob": "82a0052f3c5deae06b07bdc19916baf560527631",
+      "bytes": 81264
     },
     {
       "path": "assets/supabase/original-entry.js",
@@ -458,8 +458,8 @@
     },
     {
       "path": "assets/supabase/original-view.js",
-      "blob": "37f454e0c2623e82af8718eab3c4b603183ac6f9",
-      "bytes": 18972
+      "blob": "15bde797ffb276759c3bb26c0e3946b2741778eb",
+      "bytes": 19026
     },
     {
       "path": "assets/supabase/platform-contract.js",
@@ -663,13 +663,13 @@
     },
     {
       "path": "assets/v043b/ai-production.js",
-      "blob": "b6fa68aac8327ea6b3afb99e3ce805cffaedd158",
-      "bytes": 32657
+      "blob": "993998d6dfe49b667125ad0632f1872df6430e22",
+      "bytes": 33818
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "b382cc5ea40d7080552b64f45d8712137095568b",
-      "bytes": 629496
+      "blob": "caafad119f322a54011b2f97f62348bb224861db",
+      "bytes": 634658
     },
     {
       "path": "assets/v043b/player-poster.js",

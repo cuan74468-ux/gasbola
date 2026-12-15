@@ -819,10 +819,15 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    const cycles=unwrap(a),dues=unwrap(b),entries=unwrap(d),merchant=unwrap(m);
    const valid=(rows,cap)=>Array.isArray(rows)&&rows.length<=cap&&new Set(rows.map(x=>x?.id)).size===rows.length&&rows.every(x=>uuid(x?.id));
    if(!valid(cycles,500)||!valid(dues,2000)||!valid(entries,5000)||cycles.some(x=>!amount(x.fee_idr)||typeof x.goalkeeper_free!=='boolean')||dues.some(x=>!amount(x.amount_idr)||!cycles.some(y=>y.id===x.cycle_id)||!uuid(x.player_id))||entries.some(x=>!amount(x.amount_idr)||!['IN','OUT'].includes(x.direction)||!['DUES_PAYMENT','MANUAL_INCOME','EXPENSE','REVERSAL'].includes(x.entry_kind)||!cycles.some(y=>y.id===x.cycle_id)||x.due_id!==null&&!dues.some(y=>y.id===x.due_id))||!merchant||merchant.provider!=='DANA_BISNIS'||merchant.paymentEnabled!==false||merchant.commissionConfirmed!==false||merchant.providerVerified!==false)throw Error('INVALID_WORKSPACE_RESPONSE');
-   const reversed=new Set(entries.filter(x=>x.reversal_of).map(x=>x.reversal_of)),paid=new Set(entries.filter(x=>x.entry_kind==='DUES_PAYMENT'&&!reversed.has(x.id)).map(x=>x.due_id));
-   const normalizedDues=dues.map(x=>({...x,status:x.amount_idr===0?'FREE':paid.has(x.id)?'PAID':'UNPAID'}));
+   const reversed=new Set(entries.filter(x=>x.reversal_of).map(x=>x.reversal_of)),paid=new Map();
+   for(const entry of entries)if(entry.entry_kind==='DUES_PAYMENT'&&!reversed.has(entry.id))paid.set(entry.due_id,(paid.get(entry.due_id)||0)+entry.amount_idr);
+   const normalizedDues=dues.map(x=>{
+    const received=paid.get(x.id)||0;
+    if(received>x.amount_idr)throw Error('FINANCE_CHANGED');
+    return {...x,paid_amount_idr:received,status:x.amount_idr===0?'FREE':received===x.amount_idr?'PAID':received?'PARTIAL':'UNPAID'};
+   });
    const inIdr=entries.filter(x=>x.direction==='IN').reduce((s,x)=>s+x.amount_idr,0),outIdr=entries.filter(x=>x.direction==='OUT').reduce((s,x)=>s+x.amount_idr,0);
-   if(inIdr!==summary.cash.inIdr||outIdr!==summary.cash.outIdr||dues.length!==summary.dueCount||dues.reduce((s,x)=>s+x.amount_idr,0)!==summary.invoiceIdr||normalizedDues.filter(x=>x.status==='PAID').reduce((s,x)=>s+x.amount_idr,0)!==summary.paidIdr)throw Error('FINANCE_CHANGED');
+   if(inIdr!==summary.cash.inIdr||outIdr!==summary.cash.outIdr||dues.length!==summary.dueCount||dues.reduce((s,x)=>s+x.amount_idr,0)!==summary.invoiceIdr||normalizedDues.reduce((s,x)=>s+x.paid_amount_idr,0)!==summary.paidIdr)throw Error('FINANCE_CHANGED');
    return {data:{summary,cycles,dues:normalizedDues,entries:entries.map(x=>({...x,reversed:reversed.has(x.id)})),merchant}};
   });
   if(workspace!==w||ticket!==financeTicket)throw Error('WORKSPACE_CHANGED');
@@ -831,13 +836,13 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
  async function saveFinance(action,payload){
   if(workspaceBusy)throw Error('BUSY');if(config.workspaceWriteCandidate!==true)throw Error('FORBIDDEN');
   const w=financeScope(true),club=w.club;if(finance?.workspace!==w)throw Error('FINANCE_NOT_LOADED');
-  const fields={CREATE_CYCLE:['start','end','fee','goalkeeperFree'],PAY_DUE:['due'],INCOME:['cycle','amount','title'],EXPENSE:['cycle','amount','title'],REVERSE:['entry','reason']};
+  const fields={CREATE_CYCLE:['start','end','fee','goalkeeperFree'],PAY_DUE:payload?.amount===undefined?['due']:['due','amount','expectedPaid'],INCOME:['cycle','amount','title'],EXPENSE:['cycle','amount','title'],REVERSE:['entry','reason']};
   const keys=Object.hasOwn(fields,action)?fields[action]:null;
   if(!keys||!payload||Object.keys(payload).length!==keys.length||!keys.every(k=>Object.hasOwn(payload,k)))throw Error('INVALID_INPUT');
   const body=Object.fromEntries(keys.map(k=>[k,payload[k]])),money=(v,min=0)=>Number.isSafeInteger(v)&&v>=min&&v<=10000000;
   const day=v=>typeof v==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v+'T00:00:00Z'))&&new Date(Date.parse(v+'T00:00:00Z')).toISOString().slice(0,10)===v;
   if(action==='CREATE_CYCLE'&&(!day(body.start)||!day(body.end)||body.start>body.end||!money(body.fee)||typeof body.goalkeeperFree!=='boolean'||finance.cycles.some(x=>x.starts_on<=body.end&&body.start<=x.ends_on)))throw Error('INVALID_INPUT');
-  if(action==='PAY_DUE'&&!finance.dues.some(x=>x.id===body.due&&x.status==='UNPAID'))throw Error('INVALID_INPUT');
+  if(action==='PAY_DUE'&&!finance.dues.some(x=>x.id===body.due&&(body.amount===undefined?x.status==='UNPAID':money(body.amount,1)&&body.expectedPaid===x.paid_amount_idr&&body.amount<=x.amount_idr-x.paid_amount_idr)))throw Error('INVALID_INPUT');
   if(['INCOME','EXPENSE'].includes(action)&&(!finance.cycles.some(x=>x.id===body.cycle)||!money(body.amount,1)||typeof body.title!=='string'||body.title!==body.title.trim()||body.title.length<1||body.title.length>180||action==='EXPENSE'&&body.amount>finance.balance))throw Error('INVALID_INPUT');
   if(action==='REVERSE'&&(!finance.entries.some(x=>x.id===body.entry&&!x.reversed&&x.entry_kind!=='REVERSAL'&&(x.direction==='OUT'||x.amount_idr<=finance.balance))||typeof body.reason!=='string'||body.reason!==body.reason.trim()||body.reason.length<3||body.reason.length>160))throw Error('INVALID_INPUT');
   workspaceBusy=true;
@@ -945,7 +950,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    return client.from('agenda_attendance').select('agenda_id,player_id,status,revision').eq('club_id',w.club.id).eq('agenda_id',id).order('player_id',{ascending:true}).limit(1001);
   });
   if(workspace!==w||ticket!==attendanceTicket)throw Error('WORKSPACE_CHANGED');
-  if(!Array.isArray(rows)||rows.length>1000||new Set(rows.map(x=>x.player_id)).size!==rows.length||rows.some(x=>x.agenda_id!==id||!uuid(x.player_id)||!revision(x.revision)||!['PRESENT','ABSENT','WAITING','REMOVED','CANCELLED'].includes(x.status)))throw Error('INVALID_WORKSPACE_RESPONSE');
+  if(!Array.isArray(rows)||rows.length>1000||new Set(rows.map(x=>x.player_id)).size!==rows.length||rows.some(x=>x.agenda_id!==id||!uuid(x.player_id)||!revision(x.revision)||!['PRESENT','ABSENT','MAYBE','WAITING','REMOVED','CANCELLED'].includes(x.status)))throw Error('INVALID_WORKSPACE_RESPONSE');
   attendance={workspace:w,agenda:id,rows:new Map(rows.map(x=>[x.player_id,{status:x.status,revision:x.revision}]))};
   return rows;
  }
@@ -1294,7 +1299,7 @@ function socialValid(v){return Array.isArray(v)&&v.length<=9&&new Set(v.map(x=>x
    name='set_agenda_state';args={p_club:club.id,p_agenda:a.id,p_action:action,p_expected_revision:a.revision};if(reasonRequired)args.p_reason=input.reason;
   }else if(kind==='attendance'){
    const a=w.agendas.find(a=>a.id===input.agenda),p=w.players.find(p=>p.id===input.player);
-   if(!strict(['agenda','player','status'])||!uuid(input.agenda)||!uuid(input.player)||!a||a.archived_at||a.status!=='OPEN'||!p||p.status!=='APPROVED'||!['PRESENT','ABSENT'].includes(input.status)||attendance?.workspace!==w||attendance.agenda!==a.id)throw Error('INVALID_INPUT');
+   if(!strict(['agenda','player','status'])||!uuid(input.agenda)||!uuid(input.player)||!a||a.archived_at||a.status!=='OPEN'||!p||p.status!=='APPROVED'||!['PRESENT','ABSENT','MAYBE'].includes(input.status)||attendance?.workspace!==w||attendance.agenda!==a.id)throw Error('INVALID_INPUT');
    name='set_agenda_attendance';args={p_club:club.id,p_agenda:a.id,p_player:p.id,p_status:input.status,p_expected_revision:attendance.rows.get(p.id)?.revision??-1,p_reason:'MANAGER_RSVP'};
   }else throw Error('RPC_NOT_ALLOWED');
   workspaceBusy=true;
