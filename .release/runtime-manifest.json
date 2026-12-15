@@ -168,8 +168,8 @@
     },
     {
       "path": "assets/brand/landing-fullscreen.css",
-      "blob": "cf8b79714217a8226381461d0b7b58b002a64f17",
-      "bytes": 10516
+      "blob": "dcec800e5d1c475b28a18ebc396a77b8fc640d62",
+      "bytes": 8027
     },
     {
       "path": "assets/brand/landing-reference.css",
@@ -708,8 +708,8 @@
     },
     {
       "path": "index.html",
-      "blob": "4344cb3e158e3130dd1fecc266d915208838c7ad",
-      "bytes": 11630
+      "blob": "2e45379ffb9aebf69c6df0437dd2aa57dc215b88",
+      "bytes": 10998
     },
     {
       "path": "legacy.html",
