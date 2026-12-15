@@ -154,3 +154,9 @@
 .gb-task-details{border:1px solid var(--border-metallic);border-radius:10px;padding:10px 12px;min-width:0}.gb-task-details>summary{cursor:pointer;min-height:44px;align-content:center;font-weight:750;font-size:14px}.gb-task-details[open]>summary{margin-bottom:10px}.gb-task-details .owner-setup{margin:0}.gb-task-details>summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 
 .gb-ai-required-fields{display:grid;gap:10px;min-width:0}.gb-ai-optional-fields{border:1px solid var(--border-metallic);padding:10px;border-radius:8px;min-width:0}.gb-ai-optional-fields[open]{display:grid;gap:10px}.gb-ai-optional-fields summary{min-height:44px;align-content:center;cursor:pointer;font-size:13px;font-weight:700}.gb-ai-optional-fields[open] summary{margin-bottom:10px}
+
+/* Consistent touch targets and readable editing controls across local media tools. */
+.brand-app #dialog :is(.gb-content-studio,.gb-media-studio) :is(button,select){min-height:44px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.brand-app #dialog :is(.gb-content-studio,.gb-media-studio) :is(input:not([type=checkbox]),textarea,select){min-width:0;max-width:100%;box-sizing:border-box;font-size:16px}
+.brand-app #dialog :is(.gb-content-studio,.gb-media-studio) :is(button,input,select,textarea):focus-visible{outline:2px solid var(--brand-emerald,#159b69);outline-offset:2px}
+@media(max-width:520px){.gb-studio-tools,.gb-studio-stage{min-width:0;padding:10px}.gb-studio-tools .actions{flex-wrap:wrap}.gb-studio-tools :is(p,label){overflow-wrap:anywhere}}
