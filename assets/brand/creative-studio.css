@@ -67,3 +67,15 @@
 .gb-layer-studio[data-editor-mode=simple] .gb-layer-quick [data-quick-fields]{grid-template-columns:minmax(0,1fr)}
 .brand-app #dialog .gb-layer-studio[data-editor-mode=simple] .gb-layer-canvas{touch-action:auto;cursor:default}
 @media(max-width:720px){.gb-layer-studio[data-editor-mode=simple] .gb-layer-layout{grid-template-columns:minmax(0,1fr);grid-template-areas:"content" "stage"}.gb-layer-studio[data-editor-mode=simple][data-quick-content=false] .gb-layer-layout{grid-template-areas:"stage"}}
+
+/* Narrow workspace: keep form and preview usable without page overflow. */
+.brand-app #dialog .gb-layer-studio :is(button,select,.gb-layer-file){min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.gb-layer-studio :is(.gb-layer-top,.gb-layer-export,.gb-layer-controls,.gb-layer-stagebar,.gb-layer-quick,.gb-layer-cloud){min-width:0;box-sizing:border-box}
+.gb-layer-studio :is(.gb-layer-top p,.gb-layer-help,.gb-layer-status){overflow-wrap:anywhere}
+@media(max-width:520px){.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls{grid-template-columns:repeat(2,minmax(0,1fr))}.gb-layer-studio[data-editor-mode=simple] .gb-layer-controls label{min-width:0}.gb-layer-studio .gb-layer-quick{padding:10px}.gb-layer-studio .gb-layer-scroll{padding:6px}.gb-layer-studio .gb-layer-export{gap:6px}.gb-layer-studio .gb-layer-stagebar label{margin-left:0}.gb-layer-studio :is(input:not([type=checkbox]),select,textarea){font-size:16px}}
+.gb-layer-quick .gb-layer-warning[hidden]{display:none}
+.gb-layer-quick .gb-layer-warning{font-size:13px;line-height:1.45;color:inherit;font-weight:600}
+.gb-layer-quick textarea[aria-invalid=true]{border:2px solid #cb7531}
+.gb-layer-quick [data-quick-fields] textarea{line-height:1.4}
+.brand-app #dialog .gb-layer-studio .gb-layer-mobile-download{display:none}
+@media(max-width:720px){.brand-app #dialog .gb-layer-studio .gb-layer-mobile-download{display:block;width:100%;margin-top:8px}}

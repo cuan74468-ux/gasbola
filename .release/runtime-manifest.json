@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "7f11f1ba9bcc72ad697a234097d4156b170116af",
-      "bytes": 9887
+      "blob": "b0d9902bc044afa920695bb040f7927ec63d09c1",
+      "bytes": 9897
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "assets/brand/ai-workspace.css",
-      "blob": "33c1e5731d0ffa46ebd75fada3165c23a2ed35f9",
-      "bytes": 7149
+      "blob": "264a5e08250644d1cdb4b54dcd4bf309f7f1e403",
+      "bytes": 9026
     },
     {
       "path": "assets/brand/canonical-creative-documents.js",
@@ -68,18 +68,18 @@
     },
     {
       "path": "assets/brand/creative-studio.css",
-      "blob": "f2eebfbf50ee727ec82be99c404517d78a2477c2",
-      "bytes": 12643
+      "blob": "d739bbc622778a514cf138edfe528335d58b4361",
+      "bytes": 14068
     },
     {
       "path": "assets/brand/creative-studio.js",
-      "blob": "27df79fd393a99db3bdf47bae0aae2c3086c2bf8",
-      "bytes": 50129
+      "blob": "62fcd93b1321f74df5e1c5adfe637e10b334a1bf",
+      "bytes": 53965
     },
     {
       "path": "assets/brand/creator-studio.css",
-      "blob": "447eb3f275fec9bead54ba674bca249f71484f30",
-      "bytes": 21266
+      "blob": "c975b1ccdcde5fb1761242832748fc54598a5534",
+      "bytes": 22034
     },
     {
       "path": "assets/brand/customer-credit.js",
@@ -663,8 +663,8 @@
     },
     {
       "path": "assets/v043b/ai-production.js",
-      "blob": "f4eda86fb5c5e97161907459151956ea0a7ca2b8",
-      "bytes": 28034
+      "blob": "b6fa68aac8327ea6b3afb99e3ce805cffaedd158",
+      "bytes": 32657
     },
     {
       "path": "assets/v043b/pilot.js",
