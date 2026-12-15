@@ -20,17 +20,16 @@ body.brand-public.landing-reference #publicScreen>.landing-hero{
 }
 body.brand-public.landing-reference #publicScreen>.landing-hero::before{
  content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
- background:linear-gradient(90deg,rgba(3,25,17,.96) 0%,rgba(3,30,20,.86) 32%,rgba(3,30,20,.38) 52%,rgba(3,30,20,.04) 82%),
- linear-gradient(0deg,rgba(3,24,17,.22),transparent 28%)
+ display:block;border-radius:0;background:linear-gradient(90deg,#031c15eb 0%,#031c1599 33%,transparent 52%)
 }
 body.brand-public.landing-reference #publicScreen .landing-banner-art{
  position:absolute;inset:0;z-index:-1;width:100%;height:100%;margin:0;overflow:hidden;pointer-events:none
 }
 body.brand-public.landing-reference #publicScreen .landing-banner-image{
  position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;
- object-fit:cover;object-position:52% 85%
+ object-fit:cover;object-position:55% 88%
 }
-body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption{display:none}
+body.brand-public.landing-reference #publicScreen .landing-banner-art picture{display:block;width:100%;height:100%}
 body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy{
  position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;
  flex:0 1 min(40vw,560px);width:min(40vw,560px);max-width:100%;min-width:0;margin:0;padding:0;gap:clamp(14px,1.5vw,22px);
@@ -86,11 +85,11 @@ body.brand-public.landing-reference #publicScreen .landing-steps{scroll-margin-t
 }
 @media(max-width:899px),(max-width:1023px) and (max-aspect-ratio: 7/5){
  body.brand-public.landing-reference #publicScreen>.landing-hero{
-  height:auto;min-height:0;max-height:none;padding:0;display:flex;flex-direction:column;align-items:stretch;
+  height:auto;min-height:0;max-height:none;padding:0;gap:0;display:flex;flex-direction:column;align-items:stretch;
   justify-content:flex-start
  }
  body.brand-public.landing-reference #publicScreen>.landing-hero::before{
-  background:linear-gradient(180deg,rgba(3,25,17,.98),rgba(3,30,20,.88) 44%,rgba(3,30,20,.04) 78%)
+  display:none
  }
  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy{
   flex:0 1 auto;width:100%;max-width:700px;margin:0 auto;padding:clamp(28px,5vw,52px) clamp(20px,5vw,48px) 24px;
@@ -98,11 +97,9 @@ body.brand-public.landing-reference #publicScreen .landing-steps{scroll-margin-t
  }
  body.brand-public.landing-reference #publicScreen .landing-hero h1{max-width:17ch;font-size:clamp(34px,5vw,54px)}
  body.brand-public.landing-reference #publicScreen .landing-banner-art{
-  position:relative;inset:auto;z-index:-1;align-self:stretch;width:100%;height:auto;aspect-ratio:16/9
+  position:relative;inset:auto;z-index:-1;align-self:stretch;width:100%;height:auto;aspect-ratio:962/702
  }
- body.brand-public.landing-reference #publicScreen .landing-banner-image{
-  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center
- }
+
 }
 @media(max-width:650px){
  body.brand-public.landing-reference #publicScreen>.landing-hero{overflow:hidden}
@@ -118,8 +115,8 @@ body.brand-public.landing-reference #publicScreen .landing-steps{scroll-margin-t
   width:100%;min-width:0;min-height:48px;padding:10px 6px;font-size:clamp(12px,3.6vw,14px);
   white-space:normal;text-align:center;box-sizing:border-box
  }
- body.brand-public.landing-reference #publicScreen .landing-banner-art{aspect-ratio:16/10}
- body.brand-public.landing-reference #publicScreen .landing-banner-image{object-position:70% center}
+
+
  body.brand-public.landing-reference #publicScreen>.landing-hero~:not(dialog){width:calc(100% - 28px)}
 }
 body.brand-public.landing-reference #publicScreen #fitur,body.brand-public.landing-reference #publicScreen #alur-kerja,body.brand-public.landing-reference #publicScreen #mulai-sekarang,body.brand-public.landing-reference #publicScreen #faq{scroll-margin-top:20px}
@@ -127,19 +124,6 @@ body.brand-public.landing-reference #publicScreen #fitur,body.brand-public.landi
  body.brand-public.landing-reference #publicScreen .landing-hero *,
  body.brand-public.landing-reference #publicScreen .landing-steps *{animation:none!important;scroll-behavior:auto!important}
 }
-/* The photograph and the real, anonymised screen share one coordinate space.
-   Keep the foreground football clear of the display. */
-#publicScreen .landing-banner-art{container-type:size}
-#publicScreen .landing-scene{display:block;position:absolute;width:max(100cqw,177.6834cqh);aspect-ratio:1672/941;left:55%;top:88%;transform:translate(-55%,-88%)}
-#publicScreen .landing-scene .landing-screen{display:block;position:absolute;left:47.668%;top:27.63%;width:41.926%;height:42.83%;max-width:none;max-height:none;border-radius:0;object-fit:cover;clip-path:polygon(0 0,100% 0,100.00% 67.53%,99.43% 67.39%,98.86% 67.27%,98.29% 67.17%,97.72% 67.09%,97.15% 67.04%,96.58% 67.01%,96.01% 67.00%,95.44% 67.01%,94.86% 67.04%,94.29% 67.09%,93.72% 67.17%,93.15% 67.27%,92.58% 67.39%,92.01% 67.53%,91.44% 67.69%,90.87% 67.88%,90.30% 68.08%,89.73% 68.31%,89.16% 68.57%,88.59% 68.85%,88.02% 69.15%,87.45% 69.48%,86.88% 69.83%,86.31% 70.21%,85.73% 70.62%,85.16% 71.05%,84.59% 71.51%,84.02% 72.00%,83.45% 72.52%,82.88% 73.08%,82.31% 73.66%,81.74% 74.28%,81.17% 74.94%,80.60% 75.63%,80.03% 76.37%,79.46% 77.14%,78.89% 77.96%,78.32% 78.84%,77.75% 79.76%,77.18% 80.74%,76.60% 81.78%,76.03% 82.89%,75.46% 84.08%,74.89% 85.36%,74.32% 86.74%,73.75% 88.23%,73.18% 89.86%,72.61% 91.66%,72.04% 93.68%,71.47% 96.00%,70.90% 98.76%,70.33% 102.30%,0 100%)}
-body.brand-public.landing-reference #publicScreen>.landing-hero::before{display:block;border-radius:0;background:linear-gradient(90deg,#031c15eb 0%,#031c1599 33%,transparent 52%)}
-@media(max-width:899px),(max-width:1023px) and (max-aspect-ratio: 7/5){
- body.brand-public.landing-reference #publicScreen>.landing-hero{gap:0}
- body.brand-public.landing-reference #publicScreen>.landing-hero::before{background:none}
- body.brand-public.landing-reference #publicScreen .landing-banner-art{aspect-ratio:1672/941}
- #publicScreen .landing-scene{width:100%;left:0;top:0;transform:none}
-}
-
 @media(min-width:900px) and (max-width:1023px) and (aspect-ratio > 7/5){
  body.brand-public.landing-reference #publicScreen>.landing-hero{height:calc(100svh - 72px);min-height:440px;padding:24px 4vw}
  body.brand-public.landing-reference #publicScreen .landing-hero h1{font-size:3.6vw}
