@@ -127,7 +127,13 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
   }
   need(validStatus(r,id,s,c));
   if(!active())return;
-  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';clearResult();const editors={};for(const [k,v] of Object.entries(r.output.sections)){const l=el('label',labels[k]||k,result);const t=el('textarea',undefined,l);t.rows=4;t.value=v;editors[k]=t}const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));if(onText)for(const [key,t] of Object.entries(editors)){button('Masukkan '+(labels[key]||key)+' ke canvas',t.parentElement,()=>{if(!active()||busy)return;try{onText(key,t.value);status.textContent='Teks ditambahkan sebagai layer. Tinjau tata letak.'}catch(e){status.textContent=e.message||'Teks belum dapat ditambahkan.'}})}button('Unduh draf TXT',result,()=>{if(!active())return;const url=URL.createObjectURL(new Blob([Object.entries(edited()).map(([k,v])=>(labels[k]||k)+'\n'+v).join('\n\n')],{type:'text/plain;charset=utf-8'}));const link=el('a',undefined,result);link.href=url;link.download='gasbola-draf-ai.txt';link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)});button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(values&&onApply(values)===false)status.textContent='Hasil melebihi batas isian editor. Ringkas dahulu sebelum menggunakan.'});pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}
+  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';clearResult();const editors={};for(const [k,v] of Object.entries(r.output.sections)){const l=el('label',labels[k]||k,result);const t=el('textarea',undefined,l);t.rows=4;t.value=v;editors[k]=t;
+   button('Salin '+(labels[k]||k),l.parentElement,async()=>{
+    if(!active()||busy)return;
+    try{await navigator.clipboard.writeText(t.value);if(active())status.textContent='Bagian disalin.'}
+    catch{if(active()){t.focus();t.select();status.textContent='Teks dipilih. Gunakan menu Salin.'}}
+   });
+  }const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));if(onText)for(const [key,t] of Object.entries(editors)){button('Masukkan '+(labels[key]||key)+' ke canvas',t.parentElement,()=>{if(!active()||busy)return;try{onText(key,t.value);status.textContent='Teks ditambahkan sebagai layer. Tinjau tata letak.'}catch(e){status.textContent=e.message||'Teks belum dapat ditambahkan.'}})}button('Unduh draf TXT',result,()=>{if(!active())return;const url=URL.createObjectURL(new Blob([Object.entries(edited()).map(([k,v])=>(labels[k]||k)+'\n'+v).join('\n\n')],{type:'text/plain;charset=utf-8'}));const link=el('a',undefined,result);link.href=url;link.download='gasbola-draf-ai.txt';link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)});button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(values&&onApply(values)===false)status.textContent='Hasil melebihi batas isian editor. Ringkas dahulu sebelum menggunakan.'});pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}
   else {
    clearResult();el('p','ID pekerjaan: '+id,result);
    status.textContent=r.status==='CANCELLED'?'Reservasi dibatalkan sebelum produksi.':r.status==='NOT_FOUND'?'Pekerjaan belum ditemukan. Jangan ulangi produksi sebelum status dipastikan.':r.status==='UNKNOWN'?'Status biaya/hasil belum pasti. Jangan ulangi produksi.':'Pekerjaan tercatat. Periksa kembali status tanpa membuat pekerjaan baru.';
@@ -171,11 +177,20 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
    drafts.set(s.id,{values:readValues(),ratio:aspect?.value});
   }
   updateBrief();
+  button('Salin isian tanpa AI',form,async()=>{
+   if(!active()||busy||pending)return;
+   const lines=s.fields.filter(f=>inputs[f.key].value.trim()).map(f=>labelFor(f.key)+'\n'+inputs[f.key].value.trim());
+   if(!lines.length){status.textContent='Isi setidaknya satu bagian untuk disalin.';Object.values(inputs)[0]?.focus();return}
+   const value=[s.label,...lines,...(aspect?['Rasio '+aspect.value]:[])].join('\n\n');
+   try{await navigator.clipboard.writeText(value);if(active())status.textContent='Isian disalin tanpa dikirim ke penyedia AI.'}
+   catch{if(active()&&form.isConnected){const box=el('textarea',undefined,form);box.value=value;box.readOnly=true;box.setAttribute('aria-label','Isian untuk disalin');box.onblur=()=>box.remove();box.focus();box.select();status.textContent='Teks dipilih. Gunakan menu Salin.'}}
+  });
   const consent=el('label',undefined,form);consent.className='gb-ai-consent';const check=el('input',undefined,consent);el('span','Saya mengizinkan pengiriman informasi ini ke penyedia AI. Saya sudah memeriksa izin penggunaan data.',consent);check.type='checkbox';check.required=true;
   const quoteBtn=el('button','Periksa estimasi',form);quoteBtn.type='submit';quoteBtn.className='primary';
   let quoted=false;
   form.oninput=e=>{
    if(e.target===check)return;
+   check.checked=false;
    updateBrief();
    if(quoted&&!pending&&result.querySelector('[data-confirm]')){quoted=false;epoch++;clearResult();check.checked=false;status.textContent='Isi berubah. Periksa estimasi lagi.'}
   };

@@ -2,7 +2,7 @@
 // Read-only candidate in app.html, not a new public page.
 (()=>{
 const $=id=>document.getElementById(id),routes=new Set(['home','team','schedule','profile']);
-const labels={OWNER:'Owner',MATCH_ADMIN:'Pengurus pertandingan',TREASURER:'Bendahara',MEMBER:'Anggota',APPROVED:'Aktif',PENDING:'Menunggu persetujuan',REJECTED:'Ditolak',INACTIVE:'Nonaktif',OPEN:'Terbuka',CLOSED:'Ditutup',CANCELLED:'Dibatalkan',PRESENT:'Hadir',ABSENT:'Tidak hadir',WAITING:'Antrean',SCHEDULED:'Terjadwal',FINISHED:'Selesai',TRAINING:'Latihan',INTERNAL_MATCH:'Pertandingan internal',EXTERNAL_MATCH:'Sparring'};
+const labels={OWNER:'Owner',MATCH_ADMIN:'Pengurus pertandingan',TREASURER:'Bendahara',MEMBER:'Anggota',APPROVED:'Aktif',PENDING:'Menunggu persetujuan',REJECTED:'Ditolak',INACTIVE:'Nonaktif',OPEN:'Terbuka',CLOSED:'Ditutup',CANCELLED:'Dibatalkan',PRESENT:'Hadir',MAYBE:'Ragu',ABSENT:'Tidak hadir',WAITING:'Antrean',SCHEDULED:'Terjadwal',FINISHED:'Selesai',TRAINING:'Latihan',INTERNAL_MATCH:'Pertandingan internal',EXTERNAL_MATCH:'Sparring'};
 const label=x=>labels[x]||String(x??'—');
 const date=x=>{const d=new Date(x);return x&&Number.isFinite(d.getTime())?new Intl.DateTimeFormat('id-ID',{dateStyle:'medium',timeStyle:'short',timeZone:'Asia/Jakarta'}).format(d)+' WIB':'—'};
 function node(tag,value,cls){const el=document.createElement(tag);if(value!==undefined)el.textContent=String(value);if(cls)el.className=cls;return el}
@@ -230,7 +230,7 @@ async function start(){
   let retryInput=null;const retry=button('Ulangi pencatatan yang sama',()=>{if(retryInput)command(retryInput.kind,retryInput.input)});retry.hidden=true;
   let loadTicket=0,loaded=false,rowsById=new Map(),rowNodes=new Map(),unresolved=null,localPlayers=players,localAgenda=a;
   const current=()=>area.isConnected&&!leaving;
-  const statusText={PRESENT:'Hadir',ABSENT:'Tidak hadir',WAITING:'Antrean'};
+  const statusText={PRESENT:'Hadir',MAYBE:'Ragu',ABSENT:'Tidak hadir',WAITING:'Antrean'};
   const panel=node('div',undefined,'gb-supa-attendance-panel'),search=node('input'),list=node('div'),summary=node('p'),add=node('form'),name=node('input'),position=node('select'),submit=node('button','Tambah dan catat hadir');
   search.type='search';search.placeholder='Cari nama / nomor pemain';search.setAttribute('aria-label','Cari pemain');name.placeholder='Nama pemain baru';name.maxLength=60;name.required=true;name.setAttribute('aria-label','Nama pemain baru');position.setAttribute('aria-label','Posisi pemain baru');
   for(const [v,label] of [['FW','Penyerang'],['MF','Gelandang'],['DF','Bek'],['GK','Kiper']]){const o=node('option',label);o.value=v;position.append(o)}submit.type='submit';add.append(name,position,submit);add.hidden=true;
@@ -242,7 +242,7 @@ async function start(){
    for(const [id,r] of rowNodes)if(!ids.has(id)){r.remove();rowNodes.delete(id)}
    for(const p of active){let r=rowNodes.get(p.id);const state=rowsById.get(p.id)?.status;
     if(!r){r=node('div',undefined,'row gb-supa-attendance-row');const title=node('strong'),status=node('p',undefined,'muted'),actions=node('div',undefined,'gb-supa-attendance-actions');r.append(title,status,actions);r._title=title;r._status=status;r._actions=actions;r._buttons=[];
-     for(const [value,text] of [['PRESENT','Hadir'],['ABSENT','Tidak hadir']]){const b=button(text,()=>command('attendance',{agenda:a.id,player:p.id,status:value}));b.dataset.attendance=value;actions.append(b);r._buttons.push(b)}rowNodes.set(p.id,r);list.append(r)}
+     for(const [value,text] of [['PRESENT','Hadir'],['MAYBE','Ragu'],['ABSENT','Tidak hadir']]){const b=button(text,()=>command('attendance',{agenda:a.id,player:p.id,status:value}));b.dataset.attendance=value;actions.append(b);r._buttons.push(b)}rowNodes.set(p.id,r);list.append(r)}
     r._title.textContent=p.display_name+(p.player_number!=null?' · #'+p.player_number:'')+' · '+(p.position||'—');r._status.textContent=statusText[state]||'Belum dicatat';r._actions.hidden=localAgenda.status!=='OPEN';for(const b of r._buttons){b.disabled=state===b.dataset.attendance;b.setAttribute('aria-pressed',String(state===b.dataset.attendance))}
    }
    add.hidden=localAgenda.status!=='OPEN';show();
@@ -447,7 +447,7 @@ async function start(){
    try{
     const d=await api.readFinance();if(!current())return;panel.replaceChildren();
     const s=d.summary;record(panel,'Total iuran',rp(s.invoiceIdr));record(panel,'Sudah diterima',rp(s.paidIdr));record(panel,'Belum diterima',rp(s.unpaidIdr));record(panel,'Iuran gratis',String(s.freeCount));
-    if(s.scope==='SELF'){for(const x of s.ownRecentDues)record(panel,x.starts_on+' – '+x.ends_on,rp(x.amount_idr)+' · '+({PAID:'Lunas',UNPAID:'Belum lunas',FREE:'Gratis'}[x.payment_status]||x.payment_status));return}
+    if(s.scope==='SELF'){for(const x of s.ownRecentDues)record(panel,x.starts_on+' – '+x.ends_on,rp(x.amount_idr)+' · '+({PAID:'Lunas',PARTIAL:'Sebagian · sisa '+rp(x.amount_idr-(x.paid_amount_idr||0)),UNPAID:'Belum lunas',FREE:'Gratis'}[x.payment_status]||x.payment_status));return}
     record(panel,'Saldo kas klub',rp(s.clubBalanceIdr));record(panel,'Kas masuk',rp(s.cash.inIdr));record(panel,'Kas keluar',rp(s.cash.outIdr));
     const canWrite=writable&&['OWNER','TREASURER'].includes(club.role);
     const command=async(action,payload,confirmation)=>{
@@ -459,7 +459,16 @@ async function start(){
     const names=new Map(snapshot.players.map(p=>[p.id,p.display_name])),cycleNames=new Map(d.cycles.map(c=>[c.id,c.starts_on+' – '+c.ends_on]));
     const page=(title,items,renderRow)=>{const details=node('details'),body=node('div');details.append(node('summary',title+' ('+items.length+')'));let i=0;const draw=()=>{body.replaceChildren();for(const item of items.slice(i,i+8))renderRow(body,item);if(!items.length)body.append(node('p','Belum ada data.'));if(items.length>8){const prev=button('Sebelumnya',()=>{i=Math.max(0,i-8);draw()}),next=button('Berikutnya',()=>{i+=8;draw()});prev.disabled=i===0;next.disabled=i+8>=items.length;body.append(prev,node('span',' '+(i/8+1)+' / '+Math.ceil(items.length/8)+' '),next)}};draw();details.append(body);panel.append(details)};
     page('Periode iuran',d.cycles,(p,x)=>record(p,cycleNames.get(x.id),rp(x.fee_idr)+(x.goalkeeper_free?' · Kiper gratis':'')));
-    page('Tagihan pemain',d.dues,(p,x)=>{record(p,names.get(x.player_id)||'Pemain historis',cycleNames.get(x.cycle_id)+' · '+rp(x.amount_idr)+' · '+({PAID:'Lunas',UNPAID:'Belum lunas',FREE:'Gratis'}[x.status]));if(canWrite&&x.status==='UNPAID')p.append(button('Catat iuran diterima',()=>command('PAY_DUE',{due:x.id},'Konfirmasi uang iuran '+rp(x.amount_idr)+' sudah benar-benar diterima? Ini pencatatan manual, bukan transfer.')))});
+    page('Tagihan pemain',d.dues,(p,x)=>{record(p,names.get(x.player_id)||'Pemain historis',cycleNames.get(x.cycle_id)+' · '+rp(x.amount_idr)+' · '+({PAID:'Lunas',PARTIAL:'Sebagian · sisa '+rp(x.amount_idr-(x.paid_amount_idr||0)),UNPAID:'Belum lunas',FREE:'Gratis'}[x.status]));if(canWrite&&['UNPAID','PARTIAL'].includes(x.status)){
+     const remaining=x.amount_idr-(x.paid_amount_idr||0),input=document.createElement('input');
+     input.type='number';input.inputMode='numeric';input.min='1';input.max=String(remaining);input.required=true;input.value=String(remaining);
+     input.setAttribute('aria-label','Uang diterima untuk '+(names.get(x.player_id)||'pemain')+' (Rp)');
+     p.append('Uang diterima (Rp)',input,button('Catat iuran diterima',()=>{
+      if(!input.reportValidity())return;
+      const amount=Number(input.value);
+      return command('PAY_DUE',{due:x.id,amount,expectedPaid:x.paid_amount_idr||0},'Sudah menerima '+rp(amount)+'? Sisa tagihan '+rp(remaining-amount)+'. Hanya catatan kas manual.');
+     }));
+    }});
     page('Histori kas',d.entries,(p,x)=>{record(p,x.title,(x.direction==='IN'?'+ ':'− ')+rp(x.amount_idr)+' · '+date(x.recorded_at)+(x.reversed?' · Dikoreksi':''));if(canWrite&&!x.reversed&&x.entry_kind!=='REVERSAL')p.append(reasonForm('Koreksi catatan',reason=>command('REVERSE',{entry:x.id,reason},'Buat jurnal pembalik untuk catatan '+rp(x.amount_idr)+'? Histori asli tetap tersimpan.')))});
     if(canWrite){
      const box=node('details');box.append(node('summary','Buat periode iuran'));
