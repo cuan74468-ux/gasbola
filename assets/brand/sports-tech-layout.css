@@ -135,7 +135,7 @@
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-art{margin:12px 0 0;width:100%;min-width:0;max-width:100%}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-art>div{width:100%;border-radius:14px;background-position:center;background-repeat:no-repeat;background-size:cover}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-art figcaption{font-size:11px;line-height:1.4;margin-top:6px;color:var(--text-muted)}
-:root[data-gb-visual="sports-tech-v1"] .gb-sports-landing-art>div{aspect-ratio:16/9;background-image:url('sports-tech/landing-concept.webp')}
+:root[data-gb-visual="sports-tech-v1"] .gb-sports-landing-art>div{aspect-ratio:16/9;background-image:url('sports-tech/landing-stadium-laptop.webp')}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art>div{aspect-ratio:16/9;background-image:url('sports-tech/login-concept.webp');background-position:center 88%}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-login-art figcaption{color:#eef8ef}
 :root[data-gb-visual="sports-tech-v1"] .gb-sports-auth-hero{background-image:linear-gradient(165deg,#09291df5 4%,#0b3428ed 48%,#0b3428b0 100%),url('sports-tech/stadium-panorama.webp')}

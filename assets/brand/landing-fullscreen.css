@@ -1,130 +1,101 @@
-/* Public landing only. Keep the original 16:9 artwork intact and readable. */
-body.brand-public.landing-reference #publicScreen {
-  width:100%;max-width:none;margin:0 auto;padding:0 0 32px;box-sizing:border-box;
+/* Full-bleed public landing hero. Scoped so app and club screens keep their existing layout. */
+body.brand-public.landing-reference #publicScreen{width:100%;max-width:none;margin:0;padding:0 0 32px;box-sizing:border-box}
+body.brand-public.landing-reference #publicScreen>.landing-hero{
+ position:relative;display:flex;align-items:center;justify-content:flex-start;
+ width:100%;min-width:0;height:100svh;min-height:620px;max-height:1080px;margin:0;padding:clamp(36px,5vw,92px);
+ color:#f4fff7;background:#061c13;border:0;border-radius:0;box-sizing:border-box;
+ overflow:hidden;isolation:isolate
 }
-body.brand-public.landing-reference #publicScreen > :not(.landing-hero):not(dialog) {
-  width:min(calc(100% - 40px),1180px);margin-inline:auto;box-sizing:border-box;
+body.brand-public.landing-reference #publicScreen>.landing-hero::before{
+ content:"";position:absolute;inset:0;z-index:0;pointer-events:none;
+ background:linear-gradient(90deg,rgba(3,25,17,.96) 0%,rgba(3,30,20,.86) 32%,rgba(3,30,20,.38) 52%,rgba(3,30,20,.04) 82%),
+ linear-gradient(0deg,rgba(3,24,17,.22),transparent 28%)
 }
-body.brand-public.landing-reference #publicScreen .landing-hero {
-  position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;
-  width:100%;min-width:0;min-height:max(100svh,440px);margin:0;padding:clamp(30px,5vw,94px);
-  background:#f3f4f5;color:#16231c;border:0;border-radius:0;box-sizing:border-box;
-  overflow:hidden;isolation:isolate;gap:0;
+body.brand-public.landing-reference #publicScreen .landing-banner-art{
+ position:absolute;inset:0;z-index:-1;width:100%;height:100%;margin:0;overflow:hidden;pointer-events:none
 }
-body.brand-public.landing-reference #publicScreen .landing-hero::before,
-body.brand-public.landing-reference #publicScreen .landing-hero::after {display:none}
-body.brand-public.landing-reference #publicScreen .landing-banner-art {
-  position:absolute;inset:0;margin:0;width:100%;height:100%;z-index:0;pointer-events:none;
+body.brand-public.landing-reference #publicScreen .landing-banner-image{
+ position:absolute;inset:0;display:block;width:100%;height:100%;max-width:none;max-height:none;
+ object-fit:cover;object-position:center center
 }
-body.brand-public.landing-reference #publicScreen .landing-banner-image {
-  position:absolute;inset:0;display:block;width:100%;height:100%;
-  max-width:none;max-height:none;object-fit:contain;object-position:right bottom;
+body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption{display:none}
+body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy{
+ position:relative;z-index:1;display:flex;flex-direction:column;align-items:flex-start;text-align:left;
+ width:min(46vw,650px);max-width:100%;min-width:0;margin:0;padding:0;gap:clamp(14px,1.5vw,22px);
+ box-sizing:border-box
 }
-body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {
-  position:absolute;right:20px;bottom:16px;margin:0;padding:5px 9px;
-  background:#fff;color:#334239;border-radius:4px;font-size:11px;line-height:1.4;
+body.brand-public.landing-reference #publicScreen .landing-hero .gb-sports-landing-kicker{
+ margin:0;padding:8px 14px;border-radius:999px;background:#0e7549;color:#d5ff7a;
+ font-size:clamp(12px,1vw,15px);line-height:1.4
 }
-body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
-  position:relative;z-index:1;grid-area:auto;display:flex;flex-direction:column;
-  align-items:flex-start;text-align:left;gap:clamp(12px,1.2vw,18px);padding:0;margin:0;
-  width:min(42vw,620px);max-width:100%;min-width:0;box-sizing:border-box;
+body.brand-public.landing-reference #publicScreen .landing-hero h1{
+ max-width:12.5ch;margin:0;color:#fff;font-family:"Plus Jakarta Sans",system-ui,sans-serif;
+ font-size:clamp(34px,4.2vw,64px);font-weight:800;line-height:1.07;letter-spacing:-.045em;
+ text-shadow:0 2px 18px #00180f70;overflow-wrap:anywhere;text-wrap:pretty
 }
-body.brand-public.landing-reference #publicScreen .landing-hero .gb-sports-landing-kicker {
-  margin:0;background:#e4ece6;color:#294735;padding:7px 12px;border-radius:4px;font-size:12px;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p{
+ max-width:47ch;margin:0;color:#effaf1;font-size:clamp(15px,1.3vw,19px);
+ line-height:1.62;text-wrap:pretty;text-shadow:0 1px 12px #00180f
 }
-body.brand-public.landing-reference #publicScreen .landing-hero h1 {
-  margin:0;max-width:100%;color:#16231c;text-shadow:none;letter-spacing:-.045em;
-  font-family:"Plus Jakarta Sans",system-ui,sans-serif;font-size:clamp(30px,3.15vw,58px);
-  font-weight:800;line-height:1.12;overflow-wrap:anywhere;text-wrap:pretty;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions{
+ display:flex;flex-wrap:wrap;justify-content:flex-start;gap:12px;width:auto;margin:4px 0 0
 }
-body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p {
-  margin:0;color:#39473e;max-width:49ch;line-height:1.6;font-size:clamp(14px,1.2vw,18px);text-wrap:pretty;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a{
+ display:inline-flex;align-items:center;justify-content:center;min-height:50px;padding:12px 22px;
+ border-radius:999px;font-size:16px;font-weight:750;line-height:1.2;text-decoration:none;white-space:nowrap
 }
-body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions {
-  width:100%;margin:5px 0 0;gap:10px;justify-content:flex-start;flex-wrap:wrap;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a.google-cta{
+ color:var(--gb-action-text);background:var(--gb-action);border:1px solid var(--gb-action);box-shadow:0 5px 18px #001c1038
 }
-body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a {
-  min-height:46px;padding:10px 17px;font-size:14px;white-space:normal;text-align:center;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a.landing-howto-cta{
+ color:#0c2b1b;background:#fff;border:1px solid #fff;box-shadow:0 5px 18px #001c1038
 }
-body.brand-public.landing-reference #publicScreen .landing-hero .landing-demo-cta {
-  color:#173126;background:#fff;border:1px solid #cad5ce;
+body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a:focus-visible{
+ outline:3px solid #d5ff7a;outline-offset:4px
 }
-body.brand-public.landing-reference #publicScreen .landing-support {
-  display:grid;grid-template-columns:minmax(0,1fr) minmax(0,280px);
-  grid-template-areas:"match phone";align-items:center;gap:clamp(22px,4vw,52px);
-  margin-block:clamp(28px,5vw,64px);
+body.brand-public.landing-reference #publicScreen>.landing-hero~:not(dialog){
+ width:min(calc(100% - 40px),1180px);margin-inline:auto;box-sizing:border-box
 }
-body.brand-public.landing-reference #publicScreen .landing-support .landing-match {align-self:center;width:100%}
-body.brand-public.landing-reference #publicScreen .landing-support .landing-phone {align-self:center;justify-self:center}
-@media (max-width:1023px) {
-  body.brand-public.landing-reference #publicScreen .landing-hero {
-    min-height:0;padding:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
-    width:100%;max-width:660px;margin:0 auto;padding:clamp(24px,5vw,44px) 22px 18px;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero h1 {
-    font-size:clamp(29px,5vw,44px);line-height:1.14;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-art {
-    position:relative;inset:auto;width:100%;height:auto;max-width:900px;align-self:center;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-image {
-    position:static;width:100%;height:auto;aspect-ratio:16/9;object-fit:contain;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {right:8px;bottom:8px;font-size:10px}
+body.brand-public.landing-reference #publicScreen .landing-steps{scroll-margin-top:24px}
+@media(max-width:1023px){
+ body.brand-public.landing-reference #publicScreen>.landing-hero{
+  height:auto;min-height:0;max-height:none;padding:0;display:flex;flex-direction:column;align-items:stretch;
+  justify-content:flex-start
+ }
+ body.brand-public.landing-reference #publicScreen>.landing-hero::before{
+  background:linear-gradient(180deg,rgba(3,25,17,.98),rgba(3,30,20,.88) 44%,rgba(3,30,20,.04) 78%)
+ }
+ body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy{
+  width:100%;max-width:700px;margin:0 auto;padding:clamp(28px,5vw,52px) clamp(20px,5vw,48px) 24px;
+  gap:16px
+ }
+ body.brand-public.landing-reference #publicScreen .landing-hero h1{max-width:17ch;font-size:clamp(34px,5vw,54px)}
+ body.brand-public.landing-reference #publicScreen .landing-banner-art{
+  position:relative;inset:auto;z-index:-1;align-self:stretch;width:100%;height:auto;aspect-ratio:16/9
+ }
+ body.brand-public.landing-reference #publicScreen .landing-banner-image{
+  position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:right center
+ }
 }
-@media (max-width:650px) {
-  body.brand-public.landing-reference #publicScreen > :not(.landing-hero):not(dialog) {
-    width:calc(100% - 28px);
-  }
-  /* One portrait hero. Enlarge the laptop by removing only excess white space
-     on the left of the original landscape artwork; never stretch the image. */
-  body.brand-public.landing-reference #publicScreen .landing-hero {
-    min-height:min(100svh,610px);justify-content:flex-start;
-    background:#f3f4f5;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy {
-    flex:1 0 auto;justify-content:center;gap:10px;
-    padding:22px clamp(16px,5.1vw,28px) 12px;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero .gb-sports-landing-kicker {
-    padding:5px 9px;font-size:11px;line-height:1.35;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero h1 {
-    font-size:clamp(24px,6.35vw,35px);line-height:1.16;letter-spacing:-.035em;
-    text-wrap:pretty;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p {
-    font-size:clamp(13px,3.55vw,16px);line-height:1.55;max-width:100%;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions {
-    display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);
-    width:100%;max-width:380px;gap:9px;margin-top:3px;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a {
-    display:flex;justify-content:center;align-items:center;
-    width:100%;min-width:0;min-height:44px;padding:9px 6px;
-    font-size:clamp(12px,3.5vw,14px);line-height:1.25;
-    box-sizing:border-box;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-art {
-    flex:0 0 auto;overflow:hidden;width:100%;max-width:none;
-    margin:0;aspect-ratio:64/45;height:auto;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-image {
-    display:block;position:relative;inset:auto;width:125%;height:auto;
-    max-width:none;max-height:none;margin:0 0 0 -25%;
-    aspect-ratio:16/9;object-fit:contain;
-    -webkit-mask-image:linear-gradient(to bottom,transparent 0%,#000 17%);
-    mask-image:linear-gradient(to bottom,transparent 0%,#000 17%);
-  }
-  body.brand-public.landing-reference #publicScreen .landing-banner-art figcaption {
-    right:9px;bottom:9px;padding:3px 6px;font-size:9px;line-height:1.35;
-    border-radius:3px;max-width:calc(100% - 18px);box-sizing:border-box;
-  }
-  body.brand-public.landing-reference #publicScreen .landing-support {
-    grid-template-columns:minmax(0,1fr);grid-template-areas:"match" "phone";
-    gap:24px;margin-block:24px;
-  }
+@media(max-width:650px){
+ body.brand-public.landing-reference #publicScreen>.landing-hero{overflow:hidden}
+ body.brand-public.landing-reference #publicScreen .landing-hero>.hero-copy{
+  padding:24px 18px 20px;gap:13px
+ }
+ body.brand-public.landing-reference #publicScreen .landing-hero h1{font-size:clamp(30px,8vw,39px);line-height:1.12;max-width:16ch}
+ body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p{font-size:15px;line-height:1.55}
+ body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions{
+  display:grid;grid-template-columns:minmax(0,1.12fr) minmax(0,1fr);gap:8px;width:100%
+ }
+ body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a{
+  width:100%;min-width:0;min-height:48px;padding:10px 6px;font-size:clamp(12px,3.6vw,14px);
+  white-space:normal;text-align:center;box-sizing:border-box
+ }
+ body.brand-public.landing-reference #publicScreen .landing-banner-art{aspect-ratio:16/10}
+ body.brand-public.landing-reference #publicScreen .landing-banner-image{object-position:70% center}
+ body.brand-public.landing-reference #publicScreen>.landing-hero~:not(dialog){width:calc(100% - 28px)}
+}
+@media(prefers-reduced-motion:reduce){
+ body.brand-public.landing-reference #publicScreen .landing-hero *,
+ body.brand-public.landing-reference #publicScreen .landing-steps *{animation:none!important;scroll-behavior:auto!important}
 }
