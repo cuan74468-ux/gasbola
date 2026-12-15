@@ -83,6 +83,8 @@ body.brand-public.landing-reference #publicScreen .landing-steps{scroll-margin-t
  body.brand-public.landing-reference .landing-menu-icon::after{top:5px}
  body.brand-public.landing-reference .landing-mobile-nav nav{position:absolute;top:calc(100% + 10px);right:0;z-index:20;display:flex;flex-direction:column;gap:2px;width:min(300px,calc(100vw - 28px));padding:10px;border:1px solid rgba(214,236,222,.24);border-radius:16px;background:#041e15;box-shadow:0 14px 34px #00140eb8}
  body.brand-public.landing-reference .landing-mobile-nav nav a{display:block;padding:12px 14px;border-radius:10px;font-size:15px}
+}
+@media(max-width:899px),(max-width:1023px) and (max-aspect-ratio: 7/5){
  body.brand-public.landing-reference #publicScreen>.landing-hero{
   height:auto;min-height:0;max-height:none;padding:0;display:flex;flex-direction:column;align-items:stretch;
   justify-content:flex-start
@@ -131,9 +133,16 @@ body.brand-public.landing-reference #publicScreen #fitur,body.brand-public.landi
 #publicScreen .landing-scene{display:block;position:absolute;width:max(100cqw,177.6834cqh);aspect-ratio:1672/941;left:55%;top:88%;transform:translate(-55%,-88%)}
 #publicScreen .landing-scene .landing-screen{display:block;position:absolute;left:47.668%;top:27.63%;width:41.926%;height:42.83%;max-width:none;max-height:none;border-radius:0;object-fit:cover;clip-path:polygon(0 0,100% 0,100.00% 67.53%,99.43% 67.39%,98.86% 67.27%,98.29% 67.17%,97.72% 67.09%,97.15% 67.04%,96.58% 67.01%,96.01% 67.00%,95.44% 67.01%,94.86% 67.04%,94.29% 67.09%,93.72% 67.17%,93.15% 67.27%,92.58% 67.39%,92.01% 67.53%,91.44% 67.69%,90.87% 67.88%,90.30% 68.08%,89.73% 68.31%,89.16% 68.57%,88.59% 68.85%,88.02% 69.15%,87.45% 69.48%,86.88% 69.83%,86.31% 70.21%,85.73% 70.62%,85.16% 71.05%,84.59% 71.51%,84.02% 72.00%,83.45% 72.52%,82.88% 73.08%,82.31% 73.66%,81.74% 74.28%,81.17% 74.94%,80.60% 75.63%,80.03% 76.37%,79.46% 77.14%,78.89% 77.96%,78.32% 78.84%,77.75% 79.76%,77.18% 80.74%,76.60% 81.78%,76.03% 82.89%,75.46% 84.08%,74.89% 85.36%,74.32% 86.74%,73.75% 88.23%,73.18% 89.86%,72.61% 91.66%,72.04% 93.68%,71.47% 96.00%,70.90% 98.76%,70.33% 102.30%,0 100%)}
 body.brand-public.landing-reference #publicScreen>.landing-hero::before{display:block;border-radius:0;background:linear-gradient(90deg,#031c15eb 0%,#031c1599 33%,transparent 52%)}
-@media(max-width:1023px){
+@media(max-width:899px),(max-width:1023px) and (max-aspect-ratio: 7/5){
  body.brand-public.landing-reference #publicScreen>.landing-hero{gap:0}
  body.brand-public.landing-reference #publicScreen>.landing-hero::before{background:none}
  body.brand-public.landing-reference #publicScreen .landing-banner-art{aspect-ratio:1672/941}
  #publicScreen .landing-scene{width:100%;left:0;top:0;transform:none}
+}
+
+@media(min-width:900px) and (max-width:1023px) and (aspect-ratio > 7/5){
+ body.brand-public.landing-reference #publicScreen>.landing-hero{height:calc(100svh - 72px);min-height:440px;padding:24px 4vw}
+ body.brand-public.landing-reference #publicScreen .landing-hero h1{font-size:3.6vw}
+ body.brand-public.landing-reference #publicScreen .landing-hero .hero-copy>p{font-size:14px;line-height:1.5}
+ body.brand-public.landing-reference #publicScreen .landing-hero .hero-actions a{padding:10px 15px;min-height:46px;font-size:14px}
 }
