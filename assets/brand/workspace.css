@@ -417,12 +417,12 @@
 .brand-app #screen #gbThemeToggle[aria-pressed=true] {background:#08794d;color:#fff;border-color:#08794d}
 @media(min-width:768px) {
  .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle {
-   grid-column:2;grid-row:2;align-self:start;justify-self:start;
-   position:sticky;top:78px;margin:14px 0 0;transform:translateX(-50%);z-index:7;
+   grid-column:1;grid-row:2;align-self:start;justify-self:end;
+   position:sticky;top:78px;margin:8px 10px 0 0;transform:none;z-index:7;
    display:grid;place-items:center;width:40px;height:40px;min-width:40px;min-height:40px;padding:0;
-   background:#282828;color:#e5e5e5;border:1px solid #4a4a4a;border-radius:8px;box-shadow:0 2px 6px #0002;
+   background:transparent;color:#e5e5e5;border:1px solid transparent;border-radius:8px;box-shadow:none;
  }
- .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle[aria-expanded=false] svg {transform:scaleX(-1)}
+ .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle[aria-expanded=false] svg {transform:none}
  .brand-app .app:has(> #nav:not([hidden])) > #gbSidebarToggle:focus-visible {outline:2px solid #a8f4c7;outline-offset:2px}
  .brand-app .app:has(> #nav:not([hidden])) > #screen {padding-inline:clamp(28px,2.5vw,40px)}
 }
@@ -595,3 +595,9 @@
 
 /* Canonical catalog remains recognizable before club onboarding; permissions stay unchanged. */
 .brand-app #nav button[data-requires-club]:disabled{opacity:.55;cursor:not-allowed;background:transparent!important;box-shadow:none!important}
+
+@media(min-width:768px){
+.brand-app .app:has(> #nav:not([hidden])) > #nav{padding-top:58px}
+.brand-app .app[data-sidebar=compact]:has(> #nav:not([hidden])) > #nav{padding-top:58px}
+.brand-app .app[data-sidebar=compact]:has(> #nav:not([hidden])) > #gbSidebarToggle{justify-self:center;margin-inline:0}
+}
