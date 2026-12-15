@@ -168,8 +168,8 @@
     },
     {
       "path": "assets/brand/landing-fullscreen.css",
-      "blob": "916115374862fb63735595426c69842b244b1e20",
-      "bytes": 12913
+      "blob": "cf8b79714217a8226381461d0b7b58b002a64f17",
+      "bytes": 10516
     },
     {
       "path": "assets/brand/landing-reference.css",
@@ -307,14 +307,14 @@
       "bytes": 832
     },
     {
-      "path": "assets/brand/sports-tech/landing-dashboard.webp",
-      "blob": "d5cf16c925b198290b097774ae888a69192eca45",
-      "bytes": 65438
+      "path": "assets/brand/sports-tech/landing-mobile.webp",
+      "blob": "61f50291a16693155a2826f794fba9d8d71ee907",
+      "bytes": 86376
     },
     {
       "path": "assets/brand/sports-tech/landing-stadium-laptop.webp",
-      "blob": "d0849e51209ae6fe399124b728ca1f6fa044e883",
-      "bytes": 116796
+      "blob": "a145cde75a57b867306e4148dc82f7fd282528ec",
+      "bytes": 153924
     },
     {
       "path": "assets/brand/sports-tech/login-concept.webp",
@@ -708,8 +708,8 @@
     },
     {
       "path": "index.html",
-      "blob": "216fdd9d7c277392929b163c117d015f5cf736b9",
-      "bytes": 11627
+      "blob": "4344cb3e158e3130dd1fecc266d915208838c7ad",
+      "bytes": 11630
     },
     {
       "path": "legacy.html",
