@@ -182,6 +182,11 @@
       "bytes": 18081
     },
     {
+      "path": "assets/brand/local-auth.css",
+      "blob": "5817a6453136751b3d1976e1287b88bb1136b48f",
+      "bytes": 2168
+    },
+    {
       "path": "assets/brand/location-admin.js",
       "blob": "c71c90202942fe1ec79b529a8c7bfd13eb545b5b",
       "bytes": 35
@@ -423,8 +428,8 @@
     },
     {
       "path": "assets/supabase/auth-entry.js",
-      "blob": "145614c58cef5be0e9256a92df5b603d2feccbf2",
-      "bytes": 4310
+      "blob": "79c32ab2f9c8ba65b9555bb46150ac948b8a3712",
+      "bytes": 14055
     },
     {
       "path": "assets/supabase/build-first.js",
@@ -468,8 +473,8 @@
     },
     {
       "path": "assets/supabase/preview-config.js",
-      "blob": "5feebd451a48bb9a6b48b39555dfb8bd06c61b4f",
-      "bytes": 3001
+      "blob": "18af9bdf0582a1617871c8d9e088c035822179cb",
+      "bytes": 3139
     },
     {
       "path": "assets/supabase/release-policy.js",
@@ -693,8 +698,8 @@
     },
     {
       "path": "auth.html",
-      "blob": "14f44649d2bdee69902ffb7f96d5cb091c51a12d",
-      "bytes": 4347
+      "blob": "110902e506815d36cc029ee83e7667698465b1be",
+      "bytes": 5873
     },
     {
       "path": "club.html",
