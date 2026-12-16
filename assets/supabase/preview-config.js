@@ -5,6 +5,8 @@ const cfg={
   "projectUrl": "https://vtguqdxzexxztocspakr.supabase.co",
   "publishableKey": "sb_publishable_X4kPhMV8Qy6iwRLt6_JQqg_W0dHWvNN",
   "redirectTo": "https://cuan74468-ux.github.io/gasbola/supabase-preview.html",
+  // Cloudflare Turnstile site key (public). Kept empty until the key is filled in; empty keeps the widget off.
+  "turnstileSiteKey": "",
   "migrationReadOnly": true,
   "workspaceEntry": true,
   "authEntry": true,
