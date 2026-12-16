@@ -32,3 +32,13 @@
 .dynamic-cms .cms-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .dynamic-cms .cms-actions>button{min-width:0;margin:0;white-space:normal;overflow-wrap:anywhere}
 @media(max-width:767px){.dynamic-cms .cms-actions:has(>button:nth-child(odd):last-child){grid-template-columns:minmax(0,1fr)}}
+
+/* CMS panels use the same inset and form rhythm in both shells. */
+:is(.brand-app,.brand-admin) .dynamic-cms{padding:clamp(14px,2vw,22px);border-radius:var(--gb-panel-radius,12px);min-width:0}
+.dynamic-cms :is(.cms-editor,.cms-library){min-width:0}
+.dynamic-cms form{gap:14px}
+.dynamic-cms label{gap:6px;min-width:0}
+.dynamic-cms .cms-asset-row{padding:12px 8px;gap:10px}
+.dynamic-cms .cms-asset-row .cms-remove{right:8px;top:12px}
+.dynamic-cms .cms-preview{padding:14px;overflow-wrap:anywhere}
+.dynamic-cms .cms-actions{gap:10px}

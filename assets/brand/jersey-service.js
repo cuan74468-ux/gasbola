@@ -52,7 +52,7 @@ function createJournal({actor,clubId,storage,withLock,invoke,current,recovery}){
  });
  return Object.freeze({read,recover,start});
 }
-function mount({root:host,actor,assetTarget=null,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset}){
+function mount({root:host,actor,assetTarget=null,clubId,clubName,sport,colors,catalog,library,current,invoke,validate,imageAsset,initial={},picked={}}){
  need(uuid(clubId)&&host&&typeof current==='function');host.replaceChildren();host.classList.add('gb-jersey-service');
  const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
  el('h3','Desain jersey · '+clubName);el('p','Satu desain dengan tampilan depan dan belakang. Hasil akhirnya ditujukan untuk kartu katalog 4:5 tanpa editor manual.');
@@ -73,10 +73,14 @@ function mount({root:host,actor,assetTarget=null,clubId,clubName,sport,colors,ca
  for(const [i,role] of roles.entries()){
   const label=el('label',roleNames[i],form),input=el('input',undefined,label),note=el('small','Belum dipilih',label);input.type='file';input.accept='image/png,image/jpeg,image/webp';controls[role]=input;notes[role]=note;
   input.onchange=()=>{if(busy)return;const f=input.files[0];if(!f)return;invalidate();dirty=true;delete local[role];if(!['image/png','image/jpeg','image/webp'].includes(f.type)||f.size<1||f.size>5*1024*1024){input.value='';note.textContent='Gunakan PNG, JPG atau WebP maksimal 5 MiB.';return}local[role]=f;note.textContent=f.name;};
+  const selected=[picked.crest,picked.sponsor,picked.reference][i];
+  if(selected instanceof File&&selected.size<=5*1024*1024&&['image/png','image/jpeg','image/webp'].includes(selected.type)){
+   local[role]=selected;note.textContent='Dipilih di ruang desain · '+selected.name;
+  }
   if(i>0)button('Hapus pilihan lokal',label,()=>{if(busy)return;delete local[role];input.value='';note.textContent='Belum dipilih';dirty=true;invalidate()});
  }
  el('h4','2 · Arahan desain',form);
- for(const [k,label,max,required,choices] of fields){const l=el('label',label+(required?' *':''),form),n=el(choices?'select':max>160?'textarea':'input',undefined,l);brief[k]=n;n.required=required;if(choices){for(const v of choices){const o=el('option',labels[v]||v,n);o.value=v}if(k==='sport'&&choices.includes(sport))n.value=sport}else{n.maxLength=max;if(k==='colors')n.value=typeof colors==='string'?colors.slice(0,max):''}n.oninput=()=>{result.replaceChildren()};}
+ for(const [k,label,max,required,choices] of fields){const l=el('label',label+(required?' *':''),form),n=el(choices?'select':max>160?'textarea':'input',undefined,l);brief[k]=n;n.required=required;if(choices){for(const v of choices){const o=el('option',labels[v]||v,n);o.value=v}if(k==='sport'&&choices.includes(sport))n.value=sport}else{n.maxLength=max;if(k==='colors')n.value=typeof colors==='string'?colors.slice(0,max):''}if(typeof initial[k]==='string'&&(!choices||choices.includes(initial[k])))n.value=initial[k].slice(0,max);n.oninput=()=>{result.replaceChildren()};}
  const permission=el('label','Saya memiliki izin menggunakan gambar dan menyimpannya secara privat di GASBOLA. Belum mengizinkan transfer ke AIport.',form),consent=el('input',undefined,permission);consent.type='checkbox';consent.onchange=invalidate;
  const recovery=el('details',undefined,form);el('summary','Buka referensi yang pernah disimpan',recovery);
  const list=el('select',undefined,recovery);list.setAttribute('aria-label','Proyek referensi jersey tersimpan');const placeholder=el('option','Pilih referensi',list);placeholder.value='';
@@ -112,6 +116,6 @@ function mount({root:host,actor,assetTarget=null,clubId,clubName,sport,colors,ca
  if(estimate.disabled)el('p','Estimasi belum dibuka oleh kebijakan server.',form);
  el('p','Hasil desain perlu ditinjau di riwayat privat. Penerapan ke profil klub belum otomatis. Arahan desain tidak disimpan otomatis.',form);
 }
-const api=Object.freeze({compatible,normalize,inspectValid,quoteValid,recoveryLayers,runValid,createJournal,mount});
+const api=Object.freeze({fields,labels:Object.freeze(labels),compatible,normalize,inspectValid,quoteValid,recoveryLayers,runValid,createJournal,mount});
 if(typeof module==='object'&&module.exports)module.exports=api;else root.GBJerseyService=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

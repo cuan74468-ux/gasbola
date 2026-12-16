@@ -601,3 +601,17 @@
 .brand-app .app[data-sidebar=compact]:has(> #nav:not([hidden])) > #nav{padding-top:58px}
 .brand-app .app[data-sidebar=compact]:has(> #nav:not([hidden])) > #gbSidebarToggle{justify-self:center;margin-inline:0}
 }
+
+/* Shared workspace spacing: nested panels, roster and keyboard focus. */
+.brand-app #screen .card:has(> #memberRows){padding:var(--gb-panel-pad,16px);min-width:0}
+.brand-app #screen #memberRows{margin-block-start:12px;min-width:0}
+.brand-app #screen #memberRows .row{padding:12px 8px;gap:12px;min-width:0;align-items:center}
+.brand-app #screen #memberRows .row>div:first-child{min-width:0;overflow-wrap:anywhere}
+.brand-app #screen .gb-member-action-menu>summary{width:44px;height:44px;border-radius:8px;outline-offset:-3px}
+.brand-app #screen .gb-member-action-menu>summary:focus-visible{outline:2px solid var(--brand-emerald,#16805b)}
+.brand-app #screen .gb-member-action-menu>summary:hover{background:var(--bg-elevated)}
+.brand-app #screen .gb-member-action-menu>.card{max-width:min(240px,calc(100vw - 48px))!important}
+.brand-app #screen .gb-member-action-menu>.card button{text-align:start}
+.brand-app #screen .gb-club-page>.card{padding:var(--gb-panel-pad,16px);min-width:0}
+.brand-app #screen .gb-club-page>.card>h2{margin-block:0 12px}
+@media(min-width:768px){.brand-app .app:has(> #nav:not([hidden])) > #nav{scrollbar-width:thin;scrollbar-color:#426355 transparent}}
