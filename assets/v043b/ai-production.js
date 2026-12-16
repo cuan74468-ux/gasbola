@@ -250,7 +250,7 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
  need(validCatalog(catalog));if(fixedTask)need(catalog.skills.some(s=>s.id===task));const taskLocked=fixedTask||!!onApply;host.replaceChildren();host.classList.add('gb-ai-workspace');
  const el=(tag,text,parent=host)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;parent.append(n);return n};
  const button=(label,parent,fn)=>{const b=el('button',label,parent);b.type='button';b.onclick=fn;return b};
- const top=el('div');top.className='gb-ai-workspace-top';el('small',captionTrial?'STUDIO KREATIF  /  BANTUAN AI':'STUDIO KREATIF',top);el('h3',captionTrial?'Uji caption BangunWeb':'Ruang kreasi AI',top);el('p',captionTrial?'Centang izin untuk contoh ini, lalu periksa estimasi. Biaya baru mungkin timbul saat Anda menekan Konfirmasi & hasilkan.':'Isi bagian bertanda *. Anda bisa beralih kebutuhan tanpa kehilangan isian selama ruang ini terbuka.',top);
+ const top=el('div');top.className='gb-ai-workspace-top';el('small',captionTrial?'STUDIO KREATIF  /  BANTUAN AI':'STUDIO KREATIF',top);el('h3',captionTrial?'Uji caption BangunWeb':'Ruang kreasi AI',top);el('p',captionTrial?'Satu kali uji untuk pemilik klub yang ditunjuk. Cek estimasi gratis. Hanya tombol Konfirmasi & hasilkan yang dapat menimbulkan biaya.':'Isi bagian bertanda *. Anda bisa beralih kebutuhan tanpa kehilangan isian selama ruang ini terbuka.',top);
  const work=el('div');work.className='gb-ai-workspace-grid';const briefPane=el('section',undefined,work);briefPane.className='gb-ai-brief';el('h4',captionTrial?'1. Contoh yang akan dikirim':'1 · Apa yang ingin Anda buat?',briefPane);const outputPane=el('section',undefined,work);outputPane.className='gb-ai-output';el('h4','2 · Estimasi & hasil',outputPane);
  const label=el('label','Kebutuhan',briefPane);const pick=el('select',undefined,label);if(captionTrial)label.hidden=true;
  const groups={};for(const [cap,label] of [['TEXT','Teks & dokumen'],['IMAGE','Gambar & desain'],['VIDEO','Video']]){const g=el('optgroup',undefined,pick);g.label=label;groups[cap]=g}for(const s of catalog.skills.filter(s=>!fixedTask||s.id===task)){const o=el('option',s.label+(mediaAllowed(catalog,s)?'':s.execution==='BLOCKED_PENDING_ADAPTER'?' · belum tersedia':''),groups[s.capability]);o.value=s.id}
@@ -277,6 +277,20 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
  const active=()=>host.isConnected&&current();
  const money=x=>'Rp'+x.toLocaleString('id-ID');
  const drafts=new Map(); // Only retained for this mounted workspace.
+ function lockTrial(id){
+  if(!captionTrial)return;
+  recoveryId.value=id;
+  const form=fields.querySelector('form');
+  if(form){
+   form.hidden=true;
+   const consent=form.querySelector('input[type=checkbox]');
+   if(consent){consent.checked=false;consent.disabled=true}
+   form.querySelector('button[type=submit]').disabled=true;
+  }
+  let note=fields.querySelector('.gm-receipt');
+  if(!note){note=el('p',undefined,fields);note.className='gm-receipt'}
+  note.textContent='Simpan ID ini untuk memeriksa status tanpa mengirim ulang. '+id;
+ }
  const labels={date:'Tanggal',time:'Jam dan zona waktu',venue:'Lokasi',action:'Tindakan yang diharapkan',note:'Catatan',colors:'Warna utama',crestConcept:'Konsep lambang',positions:'Posisi yang dicari',criteria:'Persyaratan',registration:'Cara mendaftar',deadline:'Batas pendaftaran',rules:'Aturan',activities:'Kegiatan',contact:'Kontak publik',equipment:'Perlengkapan',capacity:'Jumlah peserta',fee:'Biaya',objective:'Tujuan',format:'Format kegiatan',constraints:'Batasan',home:'Tuan rumah',away:'Tim tamu',context:'Latar belakang',score:'Skor akhir',matchFacts:'Kejadian penting pertandingan',quotes:'Kutipan berizin',formation:'Formasi',observations:'Catatan pengamatan',period:'Periode',verifiedTotals:'Total yang sudah diperiksa',notes:'Catatan',events:'Kegiatan',results:'Hasil',upcoming:'Agenda berikutnya',objectives:'Sasaran',channels:'Kanal publikasi',parties:'Pihak yang terlibat',scope:'Ruang lingkup',obligations:'Kewajiban',offer:'Penawaran',contactMethod:'Cara menghubungi',agreedDeliverables:'Kesepakatan kerja sama',verifiedEvidence:'Bukti yang sudah diperiksa',gaps:'Yang belum terpenuhi',eligibility:'Syarat peserta',specs:'Spesifikasi produk',price:'Harga',availability:'Ketersediaan',orderMethod:'Cara memesan',audience:'Sasaran peserta',schedule:'Jadwal',coach:'Pelatih',facilities:'Fasilitas',slots:'Waktu yang tersedia',rate:'Tarif',bookingMethod:'Cara memesan',currentState:'Kondisi saat ini',resources:'Sumber daya',verifiedFacts:'Fakta yang sudah diperiksa',background:'Latar',lighting:'Pencahayaan',concept:'Konsep',shape:'Bentuk',kitType:'Jenis jersey',collar:'Kerah',sleeve:'Lengan',placement:'Letak logo dan elemen',formatNote:'Catatan tata letak',scene:'Adegan',audioNote:'Catatan audio',headline:'Judul',caption:'Teks publikasi',summary:'Ringkasan',displayName:'Nama tampilan',name:'Nama klub',city:'Kota',sport:'Cabang olahraga',vision:'Visi',history:'Sejarah',values:'Nilai klub',position:'Posisi',style:'Gaya bermain',experience:'Pengalaman',subject:'Topik',facts:'Fakta yang boleh dibagikan',channel:'Kanal publikasi',tone:'Gaya bahasa',cta:'Ajakan',clubProfile:'Profil klub',partner:'Calon sponsor',purpose:'Tujuan',benefits:'Manfaat',deliverables:'Paket kerja sama',duration:'Durasi',value:'Nilai penawaran',terms:'Ketentuan'};
  const cancelUnclaimed=async(id,s,c,modality)=>{
   if(!active()||busy||!confirm('Batalkan reservasi yang belum dikirim ke provider? Kredit cadangan akan dikembalikan jika masih belum dikirim.'))return;
@@ -300,14 +314,20 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
     }catch{if(active())status.textContent='Pratinjau privat belum tersedia. Periksa status tanpa membuat produksi baru.'}finally{busy=false}});
     button('Siapkan unduhan privat (60 detik)',result,async()=>{if(!active()||busy)return;busy=true;try{const d=await invoke({op:'mediaDownload',requestId:id});if(!active())return;need(validDownload(d,id));const previous=result.querySelector('a');if(previous)previous.remove();const a=el('a','Unduh hasil',result);a.href=d.url;a.target='_blank';a.rel='noopener noreferrer';status.textContent='Tautan berlaku 60 detik. Tinjau karya sebelum publikasi.'}catch{if(active())status.textContent='Unduhan belum tersedia.'}finally{busy=false}});
     pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false;
-   }else if(['CANCELLED','PROVIDER_FAILED'].includes(r.state)){pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}else {pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
+   }else if(['CANCELLED','PROVIDER_FAILED'].includes(r.state)){pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit&&!captionTrial)submit.disabled=false}else {pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
    return;
   }
   need(validStatus(r,id,s,c));
   if(!active())return;
-  if(r.status==='SUCCEEDED'){status.textContent='Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';clearResult();if(s==='media.caption'&&r.output.usageEvidence?.provider==='BANGUNWEB_TEXT'){
-    const note=el('p','Tagihan BangunWeb belum dicocokkan.',result);
-    const compare=button('Cocokkan pemakaian token',result,async()=>{
+  if(captionTrial&&r.status!=='NOT_FOUND')lockTrial(id);
+  if(r.status==='SUCCEEDED'){
+   status.textContent=captionTrial?'Caption siap ditinjau. Sunting teks lalu gunakan di editor atau salin hasilnya.':'Draf tersimpan di jurnal produksi. Tinjau sebelum digunakan.';
+   clearResult();
+   if(captionTrial){recovery.open=false;outputPane.scrollIntoView({block:'start',behavior:'instant'})}
+   if(s==='media.caption'&&r.output.usageEvidence?.provider==='BANGUNWEB_TEXT'){
+    const usage=el('details',undefined,result);el('summary','Rincian pemakaian',usage);
+    const note=el('p','Tagihan BangunWeb belum dicocokkan.',usage);
+    const compare=button('Cocokkan pemakaian token',usage,async()=>{
      if(!active()||compare.disabled)return;
      compare.disabled=true;
      try{
@@ -325,13 +345,16 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
     try{await navigator.clipboard.writeText(t.value);if(active())status.textContent='Bagian disalin.'}
     catch{if(active()){t.focus();t.select();status.textContent='Teks dipilih. Gunakan menu Salin.'}}
    });
-  }const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));if(onText)for(const [key,t] of Object.entries(editors)){button('Masukkan '+(labels[key]||key)+' ke canvas',t.parentElement,()=>{if(!active()||busy)return;try{onText(key,t.value);status.textContent='Teks ditambahkan sebagai layer. Tinjau tata letak.'}catch(e){status.textContent=e.message||'Teks belum dapat ditambahkan.'}})}button('Unduh draf TXT',result,()=>{if(!active())return;const url=URL.createObjectURL(new Blob([Object.entries(edited()).map(([k,v])=>(labels[k]||k)+'\n'+v).join('\n\n')],{type:'text/plain;charset=utf-8'}));const link=el('a',undefined,result);link.href=url;link.download='gasbola-draf-ai.txt';link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)});button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(values&&onApply(values)===false)status.textContent='Hasil melebihi batas isian editor. Ringkas dahulu sebelum menggunakan.'});pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}
+  }const edited=()=>Object.fromEntries(Object.entries(editors).map(([k,t])=>[k,t.value]));if(onText)for(const [key,t] of Object.entries(editors)){button('Masukkan '+(labels[key]||key)+' ke canvas',t.parentElement,()=>{if(!active()||busy)return;try{onText(key,t.value);status.textContent='Teks ditambahkan sebagai layer. Tinjau tata letak.'}catch(e){status.textContent=e.message||'Teks belum dapat ditambahkan.'}})}button('Unduh draf TXT',result,()=>{if(!active())return;const url=URL.createObjectURL(new Blob([Object.entries(edited()).map(([k,v])=>(labels[k]||k)+'\n'+v).join('\n\n')],{type:'text/plain;charset=utf-8'}));const link=el('a',undefined,result);link.href=url;link.download='gasbola-draf-ai.txt';link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),30000)});button('Salin hasil',result,async()=>{if(!active())return;try{await navigator.clipboard.writeText(Object.values(edited()).join('\n\n'));status.textContent='Hasil disalin.'}catch{status.textContent='Salin teks dari editor secara manual.'}});if(onApply&&s===task&&transferable(s,r.output.sections))button('Gunakan di editor asal',result,()=>{if(!active()||busy)return;const values=transferable(s,edited());if(!values){status.textContent='Periksa kembali isi teks sebelum digunakan.';return}
+    const outcome=onApply(values);
+    if(outcome===false)status.textContent='Hasil belum masuk. Ringkas teks agar muat di editor.';
+    if(outcome==='cancelled')status.textContent='Teks sebelumnya tetap tersimpan. Anda bisa menyalin hasil ini.'});pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit&&!captionTrial)submit.disabled=false}
   else {
    clearResult();el('p','ID pekerjaan: '+id,result);
    status.textContent=r.status==='CANCELLED'?'Reservasi dibatalkan sebelum produksi.':r.status==='NOT_FOUND'?'Pekerjaan belum ditemukan. Jangan ulangi produksi sebelum status dipastikan.':r.status==='UNKNOWN'?'Status biaya/hasil belum pasti. Jangan ulangi produksi.':'Pekerjaan tercatat. Periksa kembali status tanpa membuat pekerjaan baru.';
    if(r.status==='RESERVED')button('Batalkan reservasi',result,()=>cancelUnclaimed(id,s,c,'TEXT'));
    button('Periksa status',result,async()=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op:'status',requestId:id}),id,s,c)}catch{if(active())status.textContent='Status belum dapat dipastikan.'}finally{busy=false}});
-   if(r.status==='CANCELLED'){pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit)submit.disabled=false}else{pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
+   if(r.status==='CANCELLED'){pending=null;pick.disabled=taskLocked;const submit=fields.querySelector('button[type=submit]');if(submit&&!captionTrial)submit.disabled=false}else{pending={id,skill:s,club:c};recoveryId.value=id;pick.disabled=true}
   }
  };
  function render(){
@@ -391,15 +414,26 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
    if(quoted&&!pending&&result.querySelector('[data-confirm]')){quoted=false;epoch++;clearResult();check.checked=false;status.textContent='Isi berubah. Periksa estimasi lagi.'}
   };
   form.onsubmit=async e=>{
-   e.preventDefault();if(!active()||busy||pending||!form.reportValidity())return;busy=true;quoteBtn.disabled=true;pick.disabled=true;const ticket=++epoch;quoted=false;status.textContent='Memeriksa estimasi…';clearResult();const input=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));const options=isMedia?(s.capability==='VIDEO'?{aspect:aspect.value,duration:6}:{aspect:aspect.value}):null;const brief={task:s.id,clubId:c,input,...(isMedia?{options}:{})};
+   e.preventDefault();if(!active()||busy||pending||form.hidden||!form.reportValidity())return;busy=true;quoteBtn.disabled=true;pick.disabled=true;const ticket=++epoch;quoted=false;status.textContent='Memeriksa estimasi…';clearResult();const input=Object.fromEntries(Object.entries(inputs).map(([k,v])=>[k,v.value.trim()]));const options=isMedia?(s.capability==='VIDEO'?{aspect:aspect.value,duration:6}:{aspect:aspect.value}):null;const brief={task:s.id,clubId:c,input,...(isMedia?{options}:{})};
    try{const q=await invoke({op:isMedia?'mediaQuote':'quote',...brief});if(!active()||ticket!==epoch)return;need(isMedia?validMediaQuote(q):validQuote(q));if(Object.entries(inputs).some(([k,v])=>v.value.trim()!==input[k])||isMedia&&aspect.value!==options.aspect){check.checked=false;status.textContent='Isi berubah. Periksa estimasi lagi.';return}
     if(captionTrial)need(q.quote.provider==='BANGUNWEB_TEXT'&&q.quote.model==='deepseek-v4.1-flash'&&q.quote.estimatedIdr===10&&q.quote.creditUnits===0);
     if(q.quote.provider==='BANGUNWEB_TEXT')need(s.id==='media.caption'&&['deepseek-v4.1-flash','glm-5.3-flash','gpt-6.2-sol','deepseek-v4-pro'].includes(q.quote.model));
-    quoted=true;status.textContent='Periksa biaya sebelum mengonfirmasi.';clearResult();if(q.quote.provider==='BANGUNWEB_TEXT')el('p','Bahan dikirim ke BangunWeb · '+q.quote.model+'. Hanya untuk bahan uji rekaan tanpa data pribadi.',result);el('p','Estimasi biaya penyedia '+money(q.quote.estimatedIdr)+'; bukan tagihan final.',result);el('p',q.quote.creditUnits>0?'Kredit promosi yang akan dicadangkan: '+q.quote.creditUnits+' kredit.':'Kredit promosi: 0 (tidak ada pengurangan).',result);el('p','Konfirmasi hanya jika brief dan jumlah kredit sudah benar.',result);
-    const run=button('Konfirmasi & hasilkan',result,async()=>{if(!active()||busy||pending||ticket!==epoch||pick.value!==s.id)return;if(!check.checked){status.textContent='Centang persetujuan pengiriman brief terlebih dahulu.';check.focus();return}if(Object.entries(inputs).some(([k,v])=>v.value.trim()!==input[k])||isMedia&&aspect.value!==options.aspect){status.textContent='Brief berubah. Periksa estimasi ulang.';clearResult();quoteBtn.focus();return}quoted=false;busy=true;run.disabled=true;quoteBtn.disabled=true;pick.disabled=true;const id=crypto.randomUUID();pending={id,skill:s.id,club:c};recoveryId.value=id;clearResult();el('p','ID pekerjaan: '+id,result);const recover=button('Periksa status',result,async()=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op:isMedia?'mediaStatus':'status',requestId:id}),id,s.id,c)}catch{if(active())status.textContent='Status belum dapat diperiksa. Jangan ulangi produksi.'}finally{busy=false}});status.textContent='Memproses pekerjaan…';
-     try{showStatus(await invoke({op:isMedia?'mediaRun':'run',...brief,quote:q.quote,requestId:id,confirmed:true}),id,s.id,c)}catch{if(active())status.textContent='Hasil belum dapat dipastikan. Gunakan Periksa status; jangan ulangi produksi.'}finally{busy=false;recover.disabled=false}
+    quoted=true;status.textContent='Periksa biaya sebelum mengonfirmasi.';clearResult();
+    if(captionTrial){
+     el('strong','Estimasi '+money(q.quote.estimatedIdr)+' · 0 kredit klub',result);
+     el('p','BangunWeb · '+q.quote.model+'. Biaya akhir mengikuti pemakaian. Hanya contoh latihan yang akan dikirim.',result);
+    }else{
+    if(q.quote.provider==='BANGUNWEB_TEXT')el('p','Bahan dikirim ke BangunWeb · '+q.quote.model+'. Hanya untuk bahan uji rekaan tanpa data pribadi.',result);el('p','Estimasi biaya penyedia '+money(q.quote.estimatedIdr)+'; bukan tagihan final.',result);el('p',q.quote.creditUnits>0?'Kredit promosi yang akan dicadangkan: '+q.quote.creditUnits+' kredit.':'Kredit promosi: 0 (tidak ada pengurangan).',result);el('p','Konfirmasi hanya jika brief dan jumlah kredit sudah benar.',result);
+    }
+    const run=button('Konfirmasi & hasilkan',result,async()=>{if(!active()||busy||pending||ticket!==epoch||pick.value!==s.id)return;if(!check.checked){status.textContent='Centang persetujuan pengiriman brief terlebih dahulu.';check.focus();return}if(Object.entries(inputs).some(([k,v])=>v.value.trim()!==input[k])||isMedia&&aspect.value!==options.aspect){status.textContent='Brief berubah. Periksa estimasi ulang.';clearResult();quoteBtn.focus();return}quoted=false;busy=true;run.disabled=true;quoteBtn.disabled=true;pick.disabled=true;const id=crypto.randomUUID();pending={id,skill:s.id,club:c};recoveryId.value=id;lockTrial(id);clearResult();el('p','ID pekerjaan: '+id,result);const recover=button('Periksa status',result,async()=>{if(!active()||busy)return;busy=true;try{showStatus(await invoke({op:isMedia?'mediaStatus':'status',requestId:id}),id,s.id,c)}catch{if(active())status.textContent='Status belum dapat diperiksa. Jangan ulangi produksi.'}finally{busy=false}});status.textContent='Memproses pekerjaan…';if(captionTrial)outputPane.scrollIntoView({block:'start',behavior:'instant'});
+     try{showStatus(await invoke({op:isMedia?'mediaRun':'run',...brief,quote:q.quote,requestId:id,confirmed:true}),id,s.id,c)}catch{if(active())status.textContent='Hasil belum pasti. Pilih Periksa status. Jangan kirim ulang.'}finally{busy=false;recover.disabled=false}
     });run.dataset.confirm='true';run.className='primary';run.focus({preventScroll:true});run.scrollIntoView({block:'nearest'});
-   }catch{if(active())status.textContent=captionTrial?'Estimasi belum tersedia. Pastikan Anda memakai akun pemilik uji dan klub aktif. Jika sudah pernah mengirim, periksa riwayat. Jika belum, cek pengaturan BangunWeb di server.':'Estimasi belum tersedia. Layanan mungkin belum aktif atau kebijakan belum lengkap.'}finally{busy=false;quoteBtn.disabled=false;pick.disabled=taskLocked||!!pending}
+   }catch{
+    if(active()){
+     status.textContent=captionTrial?'Estimasi belum tersedia. Contoh belum dikirim. Periksa akun pemilik dan klub aktif. Jika pernah menguji, buka riwayat produksi.':'Estimasi belum tersedia. Layanan mungkin belum aktif atau kebijakan belum lengkap.';
+     if(captionTrial){check.checked=false;recovery.open=true;status.scrollIntoView({block:'center',behavior:'instant'})}
+    }
+   }finally{busy=false;quoteBtn.disabled=form.hidden;pick.disabled=taskLocked||!!pending}
   };
  }
  pick.onchange=render;render();
