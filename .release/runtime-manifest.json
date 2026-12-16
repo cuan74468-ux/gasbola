@@ -278,8 +278,8 @@
     },
     {
       "path": "assets/brand/ring.js",
-      "blob": "9b7c8faed256532043fa4e61441daa01808ef136",
-      "bytes": 11944
+      "blob": "2eb43b47eea9c8a20b3d914772006167b0fa726d",
+      "bytes": 13844
     },
     {
       "path": "assets/brand/shell.css",
@@ -753,8 +753,8 @@
     },
     {
       "path": "sw.js",
-      "blob": "d1dd4cffe862ff706cf1d61fbc246379ad0d4758",
-      "bytes": 800
+      "blob": "6791062d73683bd234562ba30cd666805af9b7dc",
+      "bytes": 1017
     }
   ]
 }
