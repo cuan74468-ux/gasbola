@@ -133,3 +133,40 @@ body.brand-app .gb-maker button.gm-zoom{display:none!important}
  body.brand-app .gb-maker .gm-zoom canvas{width:78px;height:52px;object-fit:contain;display:block}
  body.brand-app .gb-maker .gm-form{gap:12px}
 }
+
+/* One working surface, including the empty Matchday flow. */
+.gb-maker[hidden],.gb-ai-workspace [hidden]{display:none!important}
+.gb-maker .gm-choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;padding:2px 18px 12px;background:#0c3025}
+.gb-maker .gm-choices button,body.brand-app .gb-maker .gm-choices button{font-size:14px!important;font-weight:650!important;min-height:44px!important;margin:0!important;padding:8px 4px!important;border:1px solid #527064!important;background:#1b4538!important;color:#f6fff7!important;border-radius:10px!important;box-shadow:none!important}
+.gb-maker .gm-choices button[aria-pressed=true],body.brand-app .gb-maker .gm-choices button[aria-pressed=true]{color:#0a3727!important;background:#d4f596!important;border-color:#d4f596!important}
+.gb-maker .gm-heading .gm-note{margin-top:6px;max-width:42ch}
+.gb-maker .gm-tip,.gb-maker .gm-assist,.gb-ai-workspace .gm-sample{border:1px solid var(--gm-line,#78988767);border-radius:12px;padding:14px;line-height:1.5;background:#51b58d0c;overflow-wrap:anywhere;margin:0}
+.gb-maker .gm-tip{font-size:14px;border-left:4px solid #31a573}
+.gb-maker .gm-assist{display:grid;gap:6px}
+.gb-maker .gm-assist .gm-secondary{margin-top:6px}
+.gb-maker .gm-assist strong::before{display:inline-block;content:'✦';margin-right:.5em;color:#34a076}
+.gm-caption-panel{scroll-margin-top:92px;width:100%;min-width:0;max-width:100%;container:gm-caption/inline-size}
+.gm-caption-panel .gb-ai-workspace-top button{justify-self:start;margin:4px 0 0}
+.gm-caption-panel .gm-sample p{margin:6px 0 10px;font-size:20px;font-weight:700}
+.gm-caption-panel .gb-ai-workspace-grid>*{min-width:0}
+@container gm-caption (max-width:760px){.gm-caption-panel .gb-ai-workspace-grid{grid-template-columns:minmax(0,1fr)}}
+@container maker (min-width:761px){
+ .gb-maker .gm-preview{position:sticky;top:88px}
+ .gb-maker[data-step=output] .gm-preview{position:static}
+}
+@container maker (max-width:760px){
+ .gb-maker .gm-choices{gap:4px;padding:0 10px 8px}
+ .gb-maker .gm-choices button,body.brand-app .gb-maker .gm-choices button{font-size:13px!important;padding:6px 2px!important}
+ body.brand-app .gb-maker button.gm-zoom{width:41%;min-height:112px;gap:5px;flex:0 0 41%;border-radius:12px!important}
+ body.brand-app .gb-maker .gm-zoom canvas{width:100%;height:clamp(96px,33cqw,164px);object-fit:contain}
+ .gb-maker .gm-heading .gm-note{font-size:13px}
+ .gb-maker .gm-form>.gm-actions{position:static;align-items:stretch;padding:6px 0 10px}
+ .gb-maker .gm-form>.gm-actions button{scroll-margin-bottom:calc(110px + env(safe-area-inset-bottom))}
+ .gm-entry,.gm-caption-panel{scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom))}
+ .gb-maker .gm-sheet canvas{max-height:48svh}
+}
+@container maker (max-width:300px){.gb-maker .gm-choices{grid-template-columns:1fr 1fr}}
+.gb-maker .gm-focused{grid-template-columns:1fr;justify-items:end;padding-block:10px}
+.gb-maker .gm-assist{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
+.gb-maker .gm-assist .gm-secondary{grid-column:2;grid-row:1/3}
+@container maker (max-width:960px){.gb-maker .gm-assist{grid-template-columns:1fr}.gb-maker .gm-assist .gm-secondary{grid-column:auto;grid-row:auto}}
