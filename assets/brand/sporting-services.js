@@ -112,8 +112,8 @@ function paint(canvas,m,image=null,background=null,practice=false){
 }
 function mount({root:host,rows,current,fresh,photo,share,practice=false,initialBackground=null}){
  host.replaceChildren();host.classList.add('gb-sporting-service');const el=(tag,t,parent=host)=>{const n=document.createElement(tag);if(t!==undefined)n.textContent=t;parent.append(n);return n};
- el('p','Pilih data resmi untuk membuat materi siap ditinjau, tanpa editor manual atau kredit AI.');if(rows.some(m=>m.kind==='player-announcement'))el('p','Perkenalan skuad, bukan pengumuman transfer atau prestasi baru. Pastikan pemain memberi izin publikasi identitas. Foto anggota privat tidak digunakan.');
- if(!rows.length){el('p','Belum ada data yang memenuhi syarat. Lengkapi data pada modul asal.');return}
+ el('p','Pilih catatan klub untuk mengisi poster, lalu periksa hasilnya sebelum mengunduh.');if(rows.some(m=>m.kind==='player-announcement'))el('p','Perkenalan skuad, bukan pengumuman transfer atau prestasi baru. Pastikan pemain memberi izin publikasi identitas. Foto anggota privat tidak digunakan.');
+ if(!rows.length){el('p','Buka Studio Kreatif dan pilih jenis karya untuk mulai dari draf kosong.');return}
  const label=el('label','Pilih data'),select=el('select',undefined,label);for(const m of rows){const o=el('option',m.selectionLabel?m.selectionLabel+' · '+m.detail:m.home?m.home+' '+m.marker+' '+m.away+' · '+m.detail:m.owner+' · '+m.detail,select);o.value=m.id}
  let usePhoto=null;if(photo&&!rows.some(m=>m.table)){const l=el('label',rows.some(m=>m.kind==='player-announcement')?'Sertakan logo klub berizin (bukan foto pemain)':'Sertakan foto profil atau logo klub tersimpan (jika berizin)');usePhoto=el('input',undefined,l);usePhoto.type='checkbox'}
  let bg=null,permission=null,chosen=initialBackground;

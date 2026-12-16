@@ -31,7 +31,7 @@ function presentPanel(page){
  if(!d.open){if(page)d.show();else d.showModal()}
  if(page){window.scrollTo(0,0);$('title').setAttribute('tabindex','-1');$('title').focus({preventScroll:true})}
 }
-function studioCanLeave(){if(!$('dialog').open)return true;if(!adminCanLeave())return false;if($('body').querySelector('.gb-layer-studio[data-cloud-busy=true]')){notice('Proyek cloud sedang diproses.');return false}return !$('body').querySelector('.gb-layer-studio[data-unsaved=true]')||confirm('Perubahan desain belum disimpan. Tutup tanpa menyimpan proyek?')}
+function studioCanLeave(){if(!$('dialog').open)return true;if(!adminCanLeave())return false;if($('body').querySelector('.gb-layer-studio[data-cloud-busy=true]')){notice('Proyek cloud sedang diproses.');return false}return !$('body').querySelector('.gb-layer-studio[data-unsaved=true],.gb-maker[data-unsaved=true]')||confirm('Perubahan desain belum disimpan. Tutup tanpa menyimpan proyek?')}
 function closeConfig(){if(busy){notice('Penyimpanan sedang berlangsung.');return}if(studioCanLeave())$('dialog').close()}
 $('dialog').addEventListener('close',()=>{const d=$('dialog');if(d.open)return;undockAdmin();const origin=configOrigin;d.classList.remove('gb-config-page','gb-admin-config');$('close').textContent='×';configOrigin=null;if(origin){locationObserver?.disconnect();if(tab===origin.tab){if(origin.focus?.isConnected)origin.focus.focus({preventScroll:true});window.scrollTo(0,origin.scroll)}}});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('dialog').open&&$('dialog').classList.contains('gb-config-page')){e.preventDefault();closeConfig()}});
@@ -176,6 +176,14 @@ function sportingServiceOpen(kind,initialBackground=null){
  configPanel({'player-card':'Kartu pemain',matchday:'Poster Matchday','match-result':'Poster hasil pertandingan',mabar:'Poster Open Mabar',lineup:'Starting Lineup',motm:'Man of the Match',standings:'Klasemen & statistik',recruitment:'Kampanye rekrutmen','player-announcement':'Perkenalan pemain'}[kind],'<section id="gbSportingService"></section>');
  const root=$('gbSportingService'),current=()=>root.isConnected&&$('dialog').open&&!leaving&&state===snapshot&&cid===scope&&state?.profile.uid===uid&&mediaEpoch===epoch&&sportingServiceIds(personal).includes(kind);
  const fresh=id=>{if(!current())throw Error('WORKSPACE_CHANGED');return sportingServiceModels(kind).find(m=>m.id===id)||null};
+ if(!rows.length){
+  const c=personal?null:club();
+  window.GBCreativeServices.mountWorkspace({host:root,current,onlyId:kind,
+   scope:{personal,owner:!personal&&can('OWNER'),readyOutputs:[kind]},
+   context:personal?{displayName:state.profile.name||''}:{name:c.name,main:c.jerseyPrimary,accent:c.jerseySecondary},
+   records:()=>[],caption:studioCaptionBridge(root,personal)});
+  return;
+ }
  window.GBSportingServices.mount({root,rows,current,fresh,initialBackground,photo:feature('media')?()=>readMedia(personal?'PROFILE':'CLUB',personal?'':scope):null,share:window.GBShare?.mount});
 }
 function localPlayerPhotoAllowed(){return !!(personalCreativeAllowed()&&feature('profileExists')&&!leaving&&window.GBPlayerPhotoPreparation&&window.GBPlayerPoster?.prepare)}
@@ -210,7 +218,7 @@ function creatorCreative(){
  const promotion=block('promotion','03','Rekrut pemain','Siapkan materi untuk mengajak anggota baru.',owner?(priv?unavailable('Buat materi rekrutmen'):btn('Buat materi rekrutmen','recruitment','',true)+btn('Poster rekrutmen','recruitPoster')):'<p>Materi rekrutmen dikelola Owner klub.</p>');
  const tactics=block('tactics','04','Susun taktik','Atur susunan pemain dan strategi.',btn('Papan taktik','tacticalBoard','',true)+btn('Buka kompetisi','creatorRoute','league'));
  const assets=block('asset','05','Identitas visual klub',clubCoverAvailable()?'Buat konsep banner dan jersey, lalu kelola aset privat melalui profil klub.':'Buat konsep banner dan jersey, lalu unduh desain. Aset jersey dapat diunggah melalui profil klub. Penyimpanan banner pada profil belum tersedia.',btn('Desain banner klub','creativeDesignStudio','cover')+btn('Konsep jersey','creativeDesignStudio','jersey')+btn('Aset jersey klub','viewClubJerseys')+(owner&&feature('media')?btn('Unggah logo klub','clubLogo'):'')+(owner&&feature('dynamicCms')?btn(priv?'Kelola draft & aset':'Kelola konten klub','clubCms'):'')+(aiPrepAvailable('library')?btn('Buka aset & dokumen','privateLibrary','',true):'<p>Gunakan aset lokal di Creative Studio.</p>'));
- const ai=block('ai','06','Bantuan AI',aiControlAllowed()?'Jelaskan kebutuhan Anda, tinjau hasil, lalu konfirmasi biaya.':'AI belum tersedia. Anda tetap bisa membuat desain sendiri.',aiProductionLink()+(studioAvailable()&&!originalMode?btn('Tulis pengumuman dengan AI','studioText','',true):'')+integrationTile('ai-club')+integrationTile('ai-bulletin')+integrationTile('ai-poster')+(aiPrepAvailable('visual')?btn('Buka studio gambar & video','visualBrief','',true):''));
+ const ai=block('ai','06','Bantuan AI',aiControlAllowed()?'Mulai dari contoh caption. Periksa estimasi sebelum mengirim.':'AI belum tersedia. Anda tetap bisa membuat desain sendiri.',(aiControlAllowed()&&owner?btn('Uji caption','aiProductionOpen','bw-caption-trial',true):'')+(studioAvailable()&&!originalMode?btn('Tulis pengumuman dengan AI','studioText','',true):'')+integrationTile('ai-club')+integrationTile('ai-bulletin')+integrationTile('ai-poster')+(aiPrepAvailable('visual')?btn('Buka studio gambar & video','visualBrief','',true):''));
  const quick='<section class="gb-creative-quick"><h2>Template editor lanjutan</h2><div class="gb-creative-quick-grid">'+[['matchday','Poster pertandingan'],['lineup','Susunan pemain'],['motm','Pemain terbaik'],['sponsor','Sponsor']].map(([kind,label])=>btn(label,'creativeDesignStudio',kind)).join('')+'</div><p>Pilih template, ganti teks atau foto, lalu unduh.</p></section>';return creatorPage('Studio kreatif',creativeOutcomeCatalog(false)+creativeArchiveAccess(false)+hero+localCreativeOutputs(false)+creativeDocumentOutputs(false)+quick+'<div class="gb-creative-catalog" aria-label="Alat produksi klub">'+design+publication+promotion+tactics+assets+ai+'</div>'+(originalMode?'</details>':''));
 }
 
@@ -239,9 +247,29 @@ function creativeOutcomeCatalog(personal=false){
  const switcher=!personal&&personalCreativeAllowed()?'<div class="gm-switch"><label>Ruang karya<select id="gbMakerScope"><option value="club">Klub</option><option value="personal">Pribadi</option></select></label>'+btn('Studio pribadi','personalCreativeStudio')+'</div>':'';
  return '<div class="gm-entry">'+switcher+'<section id="gbStudioMaker" data-creative-outcomes="true" aria-label="Ruang kerja kreatif"></section></div>';
 }
+// Reuse the caption composer beside the current draft. Switching views never discards the canvas or assets.
+function studioCaptionBridge(host,personal){
+ if(personal||!cid||!can('OWNER')||!aiControlAllowed())return null;
+ return async(alive,apply)=>{
+  if(!alive()||host.hidden||!can('OWNER')||!aiControlAllowed())return;
+  const scope=cid,target=document.createElement('section');
+  target.className='gm-caption-panel';host.after(target);host.hidden=true;
+  const current=()=>target.isConnected&&alive()&&scope===cid&&can('OWNER')&&aiControlAllowed();
+  const back=()=>{target.remove();if(host.isConnected){host.hidden=false;host.scrollIntoView({block:'start'})}};
+  target.textContent='Menyiapkan contoh caption…';target.scrollIntoView({block:'start'});
+  try{
+   const catalog=await window.GasbolaOriginalEntry.aiProduction({op:'catalog'});
+   if(!current())return back();
+   window.GBAIProduction.mount({root:target,catalog,task:'media.caption',captionTrial:true,clubId:scope,current,
+    invoke:body=>window.GasbolaOriginalEntry.aiProduction(body),onBack:back,
+    onApply:apply?values=>{if(!current()||!apply(values.caption))return false;back();return true}:null});
+  }catch(e){back();throw e}
+ };
+}
 function bindCreativeMaker(){
  const host=$('gbStudioMaker'),S=window.GBCreativeServices;
  if(!host||!originalMode||!S?.mountWorkspace||!state?.profile)return;
+ host.parentElement.querySelector('.gm-caption-panel')?.remove();host.hidden=false;
  const picker=$('gbMakerScope'),personal=personalCreativeMode()||picker?.value==='personal';
  const snapshot=state,who=state.profile.uid,selected=cid,owner=!personal&&!!cid&&can('OWNER');
  const revision=String(Number(host.dataset.binding||0)+1);host.dataset.binding=revision;
@@ -259,7 +287,7 @@ function bindCreativeMaker(){
  const context=personal?{displayName:p.name||'',position:p.position||'',demo:!!state.demo}:
   {name:c.name||'',city:c.city||'',sport:sport[c.sport]||'',clubProfile:[c.name,sport[c.sport],c.city].filter(Boolean).join(' · '),
    main:c.jerseyPrimary,accent:c.jerseySecondary,demo:!!state.demo};
- S.mountWorkspace({host,scope,context,current,records:id=>current()?sportingServiceModels(id):[],
+ S.mountWorkspace({host,scope,context,current,caption:studioCaptionBridge(host,personal),records:id=>current()?sportingServiceModels(id):[],
   launch:async(id,fields,files)=>{
    if(!current())throw Error('WORKSPACE_CHANGED');
    const item=S.list(scope).find(x=>x.id===id);
@@ -1654,6 +1682,8 @@ function attachAIProduction(container,task,initial,targets,active,refresh=()=>{}
 }
 async function aiProductionPanel(task=''){
  if(!aiControlAllowed())throw Error('FORBIDDEN');
+ const captionTrial=task==='bw-caption-trial';
+ if(captionTrial){if(!cid||!can('OWNER'))throw Error('FORBIDDEN');task='media.caption'}
  const snapshot=state,scope=cid,uid=state.profile.uid,epoch=mediaEpoch,context=aiDesignContext();
  configPanel('Produksi AI','<div id="gbAIWork">Memuat daftar pekerjaan…</div><div id="gbAIArtboard" hidden></div>');
  const host=$('gbAIWork'),art=$('gbAIArtboard');
@@ -1661,7 +1691,7 @@ async function aiProductionPanel(task=''){
  let canvas=null;
  const design=()=>{if(!current())throw Error('Workspace berubah.');if(!canvas){art.hidden=false;canvas=GBCreativeStudio.mount(art,{context,active:current})}return canvas};
  try{const payload=await window.GasbolaOriginalEntry.aiProduction({op:'catalog'});if(!current())return;
-  window.GBAIProduction.mount({root:host,catalog:payload,task,clubId:scope||null,current,invoke:body=>window.GasbolaOriginalEntry.aiProduction(body),profileName:context.player||'',clubName:context.club||'',onText:(key,value)=>design().insertText(key,value),onImage:file=>design().insertImage(file)});
+  window.GBAIProduction.mount({root:host,catalog:payload,task,captionTrial,clubId:scope||null,current,invoke:body=>window.GasbolaOriginalEntry.aiProduction(body),profileName:context.player||'',clubName:context.club||'',onText:(key,value)=>design().insertText(key,value),onImage:file=>design().insertImage(file)});
  }catch{if(current())host.textContent='Ruang AI belum dapat dimuat. Editor manual tetap tersedia.'}
 }
 
@@ -1682,7 +1712,11 @@ async function aiGatewayPanel(checked=false){
  const readiness=card('Peta kesiapan kemampuan AI',row('Teks berbasis brief pengguna',configured.length+' / '+eligible.length+' dikonfigurasi')+row('Teks berbasis data canonical',pending.filter(x=>x.capability==='TEXT').length+' menunggu adapter dan penerimaan')+row('Gambar & video',pending.filter(x=>x.capability!=='TEXT').length+' perlu pemeriksaan jalur media')+empty('Skill terdaftar bukan berarti siap produksi. Katalog model bukan bukti tarif, saldo atau kualitas hasil. Kredit promosi bukan pembayaran.')+btn('Uji konteks data · tanpa biaya','aiCanonicalPreviewOpen','',true)+btn('Kredit promosi','aiCreditOpen')+btn('Gambar & video','aiMediaControl')+btn('Catatan biaya','aiBillingOpen'));
  const presetEnabled=window.GASBOLA_SUPABASE_PREVIEW?.originalAIDefaultSetupCandidate===true;
  const preset=card('Rekomendasi GASBOLA · AIport V2',empty('Satu provider untuk seluruh AI. Preset awal 8 Desember 2026: 14 kemampuan teks, 4 gambar yang didukung adapter existing, dan 18 harga kredit. Produksi tetap nonaktif. API key dan konfigurasi production dipasang menjelang go-live.')+row('Batas biaya harian','Rp50.000 (media bagian dari batas ini: Rp30.000)')+row('Kuota','5 panggilan per pengguna/hari · 30 panggilan provider/hari')+row('Teks standard','1 kredit · referensi Rp500')+row('Teks profesional','4 kredit · referensi Rp2.000')+row('Gambar premium · GPT Image 2','8 kredit · referensi Rp4.000')+row('Gambar standard · Nano Banana 2.1','4 kredit · Rp2.000 · menunggu integrasi')+row('Video ekonomis · MiniMax H3 480p 4 detik','11 kredit · Rp5.500 · menunggu integrasi')+row('Video standard · MiniMax H3 720p 4 detik','13 kredit · Rp6.500 · menunggu integrasi')+empty('Rp500/kredit adalah referensi komersial, bukan saldo uang. Kredit promosi existing noncash. Markup 200% atas cadangan biaya; tarif harus diperiksa kembali sebelum aktivasi. Seedance tidak dimasukkan ke preset.')+(!presetEnabled?empty('Penyimpanan otomatis preset menunggu pemasangan backend dan kesiapan go-live.'):g.revision!==0?empty('Pengaturan sudah pernah disimpan. Preset tidak menimpa perubahan existing.'):!catalog?btn('Periksa koneksi sebelum menyimpan','aiGatewayProviderCheck'):catalog.models.includes('gemini-3.1-flash-lite')&&catalog.models.includes('gemini-3.7-flash')?btn('Simpan konfigurasi rekomendasi','aiDefaultSetupApply','',true):empty('Model rekomendasi belum tersedia dalam katalog akun. Tidak dapat menyimpan preset.')));
- adminPanel('aiGatewayOpen','Mesin produksi AI',setup+readiness+preset+card('Koneksi & kesiapan go-live',empty(catalog?'Katalog teks berhasil diperiksa. Harga dan model media masih perlu diverifikasi.':checkFailed?'Koneksi belum terverifikasi. Tidak ada generasi AI yang dijalankan.':'Belum diperiksa. Lewati dahulu sampai tahap pemasangan API key.')+btn('Periksa koneksi & model','aiGatewayProviderCheck')+btn('Kembali ke pusat integrasi','integrationControlOpen'))+steps+'<div id="gbBwAdminCheck"></div>'+btn('Segarkan status','aiGatewayOpen'));
+ const trial=card('Uji caption BangunWeb',row('Model','deepseek-v4.1-flash')+row('Batas uji','1 pengiriman · estimasi Rp10')+
+  empty(g.enabled?'Kebijakan uji terbuka untuk satu pemilik. Periksa estimasi untuk mengecek akses dan konfigurasi.':'Uji ditutup. Periksa pekerjaan sebelumnya di riwayat Studio.')+
+  (g.enabled?((cid&&can('OWNER')?btn('Uji caption BangunWeb','aiProductionOpen','bw-caption-trial',true):empty('Buka klub yang Anda miliki untuk menguji.'))+btn('Nonaktifkan produksi','aiGatewayDisable')):'')+
+  btn('Catatan biaya','aiBillingOpen')+btn('Kembali ke pusat integrasi','integrationControlOpen'));
+ adminPanel('aiGatewayOpen','Mesin produksi AI',(g.provider==='BANGUNWEB_TEXT'?trial:setup+readiness+preset+card('Koneksi & kesiapan go-live',empty(catalog?'Katalog teks berhasil diperiksa. Harga dan model media masih perlu diverifikasi.':checkFailed?'Koneksi belum terverifikasi. Tidak ada generasi AI yang dijalankan.':'Belum diperiksa. Lewati dahulu sampai tahap pemasangan API key.')+btn('Periksa koneksi & model','aiGatewayProviderCheck')+btn('Kembali ke pusat integrasi','integrationControlOpen'))+steps)+'<div id="gbBwAdminCheck"></div>'+btn('Segarkan status','aiGatewayOpen'));
  const bw=$('gbBwAdminCheck');
  if(bw)window.GBAIProduction?.mountBangunWeb?.({root:bw,services:window.GBCreativeServices?.services,invoke:body=>window.GasbolaOriginalEntry.aiProduction(body),
    current:()=>state===scope&&!leaving&&aiControlAllowed()&&$('dialog').open&&bw.isConnected});

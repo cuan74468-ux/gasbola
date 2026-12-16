@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "2aa062f61324933781b5e0d99f91bd8e5da2dde5",
-      "bytes": 10033
+      "blob": "43cd78dc3afc4a9eaf400a54a4399812c9363ffd",
+      "bytes": 10042
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "assets/brand/ai-workspace.css",
-      "blob": "ca70ddd45686d0125d8d40a147b4fe6366c62d1b",
-      "bytes": 17913
+      "blob": "c0e3a747103a9bc5f2dedc84d9a2e55411443910",
+      "bytes": 21140
     },
     {
       "path": "assets/brand/canonical-creative-documents.js",
@@ -63,8 +63,8 @@
     },
     {
       "path": "assets/brand/creative-services.js",
-      "blob": "db38960da9ef151b99485894b10fcb41a131bbd2",
-      "bytes": 37489
+      "blob": "81b6fd3a0786c0d45993cb46cb22dfd5698e335e",
+      "bytes": 41194
     },
     {
       "path": "assets/brand/creative-studio.css",
@@ -293,8 +293,8 @@
     },
     {
       "path": "assets/brand/sporting-services.js",
-      "blob": "0f3f71c63bdb48c4eb0fbe4a11522e7bc82a3a95",
-      "bytes": 19447
+      "blob": "5a4138f58b5dc4499a9e3479c2f510a458678913",
+      "bytes": 19444
     },
     {
       "path": "assets/brand/sports-tech-layout.css",
@@ -433,8 +433,8 @@
     },
     {
       "path": "assets/supabase/client.js",
-      "blob": "23bd0619c5d73f28e0dc8b39a8dcfb8d4ffdf2aa",
-      "bytes": 167290
+      "blob": "569fd629b9f7d1a9b8802e098cdad9cea54ce715",
+      "bytes": 167709
     },
     {
       "path": "assets/supabase/legacy-rpc-bridge.js",
@@ -663,13 +663,13 @@
     },
     {
       "path": "assets/v043b/ai-production.js",
-      "blob": "01156f8e95e9506dc2a0d09b7fc31b6eca074281",
-      "bytes": 49370
+      "blob": "f9c84ec1e02461420952bbcac746de6bc10c5459",
+      "bytes": 50664
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "7a7bb8aa006961c47cb9485e1f9af68330b5e1bd",
-      "bytes": 637795
+      "blob": "395217c617a894af6008cc06c2fd52526374b654",
+      "bytes": 640431
     },
     {
       "path": "assets/v043b/player-poster.js",
