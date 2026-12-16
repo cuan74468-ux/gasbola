@@ -58,3 +58,10 @@
 :is(.brand-auth,.brand-policy,.brand-public,.brand-admin,.brand-preview,.brand-offline){background:var(--bg-obsidian);color:var(--text-chrome)}
 .brand-policy main h1,.brand-offline h1,.brand-admin main>h1{font-size:var(--gb-page-title-size);font-weight:800}
 .brand-public.landing-reference .hero-actions a.google-cta{background:var(--gb-action);color:var(--gb-action-text);border-color:var(--gb-action);border-radius:var(--gb-control-radius)}
+
+/* Shared content rhythm; component-owned artwork and pitch geometry excluded. */
+:is(.brand-app #screen,.brand-admin main) :is(.card,.football-section,.admin-overview,.dynamic-cms)>:is(h2,h3){line-height:1.35;overflow-wrap:anywhere}
+:is(.brand-app #screen,.brand-admin main) :is(.card,.football-section,.admin-overview,.dynamic-cms)>:is(label,form){min-width:0;max-width:100%}
+:is(.brand-app #screen,.brand-admin main) :is(.card,.football-section,.admin-overview,.dynamic-cms)>label{margin-block:12px}
+:is(.brand-app #screen,.brand-admin main) :is(.card,.football-section,.admin-overview,.dynamic-cms)>:is(.actions,.buttons){gap:8px;flex-wrap:wrap;min-width:0}
+:is(.brand-app #screen,.brand-admin main) :is(.card,.football-section,.admin-overview,.dynamic-cms)>:is(.actions,.buttons)>button{max-width:100%;min-width:0}

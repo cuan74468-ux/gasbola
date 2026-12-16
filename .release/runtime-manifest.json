@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "dd9b46e4d3380bc16085926cdcb72f081b86fc27",
-      "bytes": 9952
+      "blob": "2aa062f61324933781b5e0d99f91bd8e5da2dde5",
+      "bytes": 10033
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -23,8 +23,8 @@
     },
     {
       "path": "assets/brand/ai-workspace.css",
-      "blob": "264a5e08250644d1cdb4b54dcd4bf309f7f1e403",
-      "bytes": 9026
+      "blob": "ca70ddd45686d0125d8d40a147b4fe6366c62d1b",
+      "bytes": 17913
     },
     {
       "path": "assets/brand/canonical-creative-documents.js",
@@ -63,8 +63,8 @@
     },
     {
       "path": "assets/brand/creative-services.js",
-      "blob": "118aa56347b6c9b003aa31a68cd0888dcbb6835c",
-      "bytes": 9170
+      "blob": "db38960da9ef151b99485894b10fcb41a131bbd2",
+      "bytes": 37489
     },
     {
       "path": "assets/brand/creative-studio.css",
@@ -73,8 +73,8 @@
     },
     {
       "path": "assets/brand/creative-studio.js",
-      "blob": "076b00bcf9745a74c49f96ed707549c4d15b0d84",
-      "bytes": 54683
+      "blob": "d22b3702b544b4e37e3dd717b3eb605bc0d82519",
+      "bytes": 55704
     },
     {
       "path": "assets/brand/creator-studio.css",
@@ -93,8 +93,8 @@
     },
     {
       "path": "assets/brand/design-system.css",
-      "blob": "a07afbc3996fd6634a6a6737382d74e62594e76b",
-      "bytes": 8956
+      "blob": "1532df2ee4d41f3fbae8ba4643324d287b2a5c76",
+      "bytes": 9777
     },
     {
       "path": "assets/brand/example-0.svg",
@@ -158,13 +158,13 @@
     },
     {
       "path": "assets/brand/guided-services.js",
-      "blob": "74495fa669e7ba11e268bc1bb248cc79795e0cad",
-      "bytes": 29163
+      "blob": "e9beebf3a5411edf0081e8764955e8617ec302c0",
+      "bytes": 29559
     },
     {
       "path": "assets/brand/jersey-service.js",
-      "blob": "b67cc1998b5b219206338f068fbb1a1f869d6307",
-      "bytes": 18955
+      "blob": "45228997b4c2a17efb12557683af831986d1e32d",
+      "bytes": 19401
     },
     {
       "path": "assets/brand/landing-fullscreen.css",
@@ -293,8 +293,8 @@
     },
     {
       "path": "assets/brand/sporting-services.js",
-      "blob": "e100fd6e14ec1804cae048ae0fda562746bd25da",
-      "bytes": 17605
+      "blob": "0f3f71c63bdb48c4eb0fbe4a11522e7bc82a3a95",
+      "bytes": 19447
     },
     {
       "path": "assets/brand/sports-tech-layout.css",
@@ -343,8 +343,8 @@
     },
     {
       "path": "assets/brand/workspace.css",
-      "blob": "acbbb76c67d65ef7068ba0cdccd4430b17c0fb9b",
-      "bytes": 48123
+      "blob": "5cd05c01c6513ab849cec02d5653dd7f5eccca5e",
+      "bytes": 49301
     },
     {
       "path": "assets/demo/cuan-hoki/crest.svg",
@@ -433,8 +433,8 @@
     },
     {
       "path": "assets/supabase/client.js",
-      "blob": "9b7067c046e4f19f01564f7227672e743e646b1d",
-      "bytes": 165539
+      "blob": "23bd0619c5d73f28e0dc8b39a8dcfb8d4ffdf2aa",
+      "bytes": 167290
     },
     {
       "path": "assets/supabase/legacy-rpc-bridge.js",
@@ -613,8 +613,8 @@
     },
     {
       "path": "assets/v038/admin.css",
-      "blob": "278f86449b9da91345e3f621e395d4eda6c6eddd",
-      "bytes": 3527
+      "blob": "e74da55a6c9176b086f8a5c3fd65199345413e79",
+      "bytes": 4366
     },
     {
       "path": "assets/v038/football.css",
@@ -628,8 +628,8 @@
     },
     {
       "path": "assets/v040/cms.css",
-      "blob": "e0bd8aa0cb2a2e73998fc27b49b9d70f74df9fe5",
-      "bytes": 4183
+      "blob": "7235348b57e3d185289850916d1487f7e3abb5f0",
+      "bytes": 4716
     },
     {
       "path": "assets/v040/cms.js",
@@ -663,13 +663,13 @@
     },
     {
       "path": "assets/v043b/ai-production.js",
-      "blob": "993998d6dfe49b667125ad0632f1872df6430e22",
-      "bytes": 33818
+      "blob": "01156f8e95e9506dc2a0d09b7fc31b6eca074281",
+      "bytes": 49370
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "caafad119f322a54011b2f97f62348bb224861db",
-      "bytes": 634658
+      "blob": "7a7bb8aa006961c47cb9485e1f9af68330b5e1bd",
+      "bytes": 637795
     },
     {
       "path": "assets/v043b/player-poster.js",
@@ -743,8 +743,8 @@
     },
     {
       "path": "ruang-pengelola-8e51c9a6d0f34b72.html",
-      "blob": "3e4e7f0c1c90a2f2c83b328f3be1d96d299f796e",
-      "bytes": 3091
+      "blob": "62298d3bd5857f10278f582391fc03003cff1ace",
+      "bytes": 3149
     },
     {
       "path": "supabase-preview.html",
