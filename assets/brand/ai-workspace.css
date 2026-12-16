@@ -170,3 +170,45 @@ body.brand-app .gb-maker button.gm-zoom{display:none!important}
 .gb-maker .gm-assist{grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:12px}
 .gb-maker .gm-assist .gm-secondary{grid-column:2;grid-row:1/3}
 @container maker (max-width:960px){.gb-maker .gm-assist{grid-template-columns:1fr}.gb-maker .gm-assist .gm-secondary{grid-column:auto;grid-row:auto}}
+
+/* Studio: keep the product picker separate from the three editing steps. */
+.gb-maker :is(.gm-heading,.gm-sheet,.gm-final),.gm-caption-panel .gb-ai-output{scroll-margin-top:96px}
+.gb-maker .gm-choices{grid-template-columns:.76fr .92fr 1.12fr 1.2fr;padding-bottom:14px;border-radius:0 0 15px 15px}
+.gb-maker .gm-ai-tag{display:inline-block;vertical-align:2px;margin-left:4px;border-radius:4px;padding:1px 3px;background:#d4f596;color:#0c3025;font-size:10px;font-weight:800;line-height:1.3}
+.gb-maker [aria-pressed=true] .gm-ai-tag{background:#0c3025;color:white}
+.gb-maker .gm-tabs{border-radius:0;background:none;margin:6px 0 12px;padding:0;gap:5px}
+.gb-maker .gm-tabs button,body.brand-app .gb-maker .gm-tabs button{margin:0!important;color:var(--gm-muted)!important;background:transparent!important;border:0!important;border-bottom:3px solid var(--gm-line)!important}
+.gb-maker .gm-tabs button[aria-pressed=true],body.brand-app .gb-maker .gm-tabs button[aria-pressed=true]{color:var(--gm-ink)!important;border-bottom-color:#249568!important;font-weight:800!important;background:#32af8012!important}
+.gb-maker .gm-focused{border-radius:13px}
+.gb-maker .gm-source{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;border-radius:12px;background:#76aa921f;padding:4px}
+.gb-maker .gm-source button,body.brand-app .gb-maker .gm-source button{min-height:44px!important;font-weight:650!important;padding:8px 4px!important;margin:0!important;box-shadow:none!important;border:0!important;color:var(--gm-ink)!important;background:none!important}
+.gb-maker .gm-source button[aria-pressed=true],body.brand-app .gb-maker .gm-source button[aria-pressed=true]{color:white!important;background:#12694c!important}
+.gb-maker .gm-error{font-size:13px;font-weight:650;color:var(--gm-ink);border-left:3px solid #de793a;padding-left:8px}
+.gb-maker [aria-invalid=true]{outline:2px solid #d57939;outline-offset:1px}
+.gb-maker .gm-assist{padding:12px;border-inline-start:4px solid #35a176}
+.gb-maker .gm-assist .gm-note{font-size:13px}
+.gb-maker .gm-actions>.gm-primary,.gb-maker .gm-actions>.gm-secondary{margin:0!important}
+.gb-maker .gm-final,.gm-caption-panel .gb-ai-output{scroll-margin-bottom:calc(100px + env(safe-area-inset-bottom))}
+.gm-caption-panel .gm-receipt{font-size:14px;line-height:1.6;overflow-wrap:anywhere;padding:12px;border-radius:10px;background:#63b99518}
+.gm-caption-panel .gb-ai-result>strong{display:block;font-size:20px;line-height:1.45}
+.gm-caption-panel .gb-ai-result textarea{width:100%;min-height:156px;resize:vertical;box-sizing:border-box}
+.gm-caption-panel summary{cursor:pointer;font-weight:650;padding:12px 0}
+@container maker (max-width:760px){
+ .gb-maker .gm-top:not(.gm-focused){grid-template-columns:minmax(0,1fr) auto;padding:10px 10px 8px}
+ .gb-maker .gm-top:not(.gm-focused) label{gap:3px}
+ .gb-maker .gm-top select{padding-inline:7px}
+ .gb-maker .gm-choices{padding:2px 9px 10px}
+ .gb-maker .gm-tabs{margin:2px 0 10px}
+ .gb-maker .gm-choices button,body.brand-app .gb-maker .gm-choices button{font-size:clamp(12px,4cqw,14px)!important}
+ .gb-maker .gm-form,.gb-maker .gm-sheet,.gb-maker .gm-final{padding:14px}
+ .gb-maker .gm-heading{padding-bottom:10px}
+ .gb-maker .gm-heading h2{font-size:clamp(19px,6cqw,23px)}
+ .gb-maker .gm-assist{gap:4px}
+ .gb-maker .gm-assist .gm-secondary{margin:4px 0 0!important}
+ .gb-maker .gm-sheet textarea{min-height:228px}
+ .gb-maker .gm-sheet canvas{max-height:44svh}
+}
+@container maker (max-width:288px){
+ .gb-maker .gm-choices{grid-template-columns:1fr 1fr}
+ .gb-maker .gm-top:not(.gm-focused){grid-template-columns:minmax(0,1fr)}
+}

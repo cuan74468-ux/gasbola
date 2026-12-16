@@ -191,8 +191,19 @@
 .brand-app #screen .gb-reference-score .gb-match-side{display:grid;justify-items:center;align-content:start;gap:8px;min-width:0}
 .brand-app #screen .gb-reference-score .gb-squad-name{font-size:.86rem;font-weight:700;gap:7px}
 .brand-app #screen .gb-reference-score .gb-squad-badge{border-radius:50%;width:42px;height:42px}
+/* Readability on dark pitch surfaces: team names/chips/standings on the dark scoreboard,
+   matchday reference and standings keep AA contrast (>=4.5:1) in both themes. Applies only to
+   ink already sitting on dark green; light-surface squad cards keep their own colour rules. */
+.brand-app #screen .gb-fixture-score :is(.gb-squad-name,.muted,small){color:var(--gb-on-pitch,#f7fffb)!important}
+.brand-app #screen .gb-matchday-team-chips .gb-squad-name{color:var(--gb-on-pitch,#f7fffb)!important}
+.brand-app #screen :is(.gb-standings,.gb-match-standings) .gb-squad-name{color:var(--text-chrome)!important}
 .brand-app #screen .gb-reference-score .score{align-self:center;background:#27352f;color:#f7fffb;border:0;border-radius:8px;padding:8px 12px;font-size:clamp(1.5rem,5vw,2rem)}
 .brand-app #screen .gb-reference-score .gb-match-side>button{width:auto;max-width:100%;min-height:40px;margin:0;padding:5px 9px;border-radius:20px;background:transparent;color:var(--text-chrome);border:1px solid var(--border-metallic);font-size:.76rem;white-space:normal;overflow-wrap:anywhere}
+/* Second surface missed by the first pass: the per-team activity heading inside a match card sits
+   on the themed card surface, so it must follow --text-chrome instead of the light-surface ink.
+   (The activity button in the live scoreboard already gets --text-chrome on --bg-surface: measured
+   14.27:1 dark / 16.07:1 light, so it must NOT be forced onto the pitch ink.) */
+.brand-app #screen .gb-match-team-events .gb-squad-name{color:var(--text-chrome)!important}
 .brand-app #screen .gb-official-match .gb-match-status[data-status="FINISHED"]{color:#fff;background:#197447;border-radius:6px;padding:4px 7px;font-size:.72rem;font-weight:700}
 .brand-app #dialog:has(.gb-reference-event-form):not(.gb-config-page)>header{background:var(--gb-event-team,#20513e);color:var(--gb-event-on-team,#fff);border-radius:10px 10px 0 0}
 .brand-app #dialog:has(.gb-reference-event-form):not(.gb-config-page)>header :is(h2,#close){color:var(--gb-event-on-team,#fff)}
@@ -263,6 +274,13 @@
 .brand-app #screen .gb-match-standings{background:var(--bg-surface);border:1px solid var(--border-metallic);border-radius:8px;padding:10px;min-width:0;box-shadow:none}
 .brand-app #screen .gb-fixture-list-actions{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
 .brand-app #screen .gb-plan-card-actions>button{min-height:44px;width:100%}
+/* Laga readiness checklist: tells the owner what a match card is still missing before scoring opens. */
+.brand-app #screen .gb-plan-progress{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 0;padding:0;list-style:none}
+.brand-app #screen .gb-plan-progress>li{display:flex;flex-direction:column;gap:2px;align-items:center;min-width:0;padding:5px 4px;border:1px solid var(--border-metallic);border-radius:6px;text-align:center;overflow-wrap:anywhere}
+.brand-app #screen .gb-plan-progress>li span{font-size:.68rem;line-height:1.15;color:var(--text-muted)}
+.brand-app #screen .gb-plan-progress>li strong{font-size:.74rem;line-height:1.2;font-weight:700;color:var(--text-chrome)}
+.brand-app #screen .gb-plan-progress>li[data-state=done] strong{color:var(--gb-success)}
+.brand-app #screen .gb-plan-progress>li[aria-current=step]{border-color:var(--gb-action);background:var(--bg-elevated)}
 @media(max-width:390px){.brand-app #screen .competition-preparation .gb-match-card.prep-fixture{padding:8px}}
 
 .brand-app #screen .gb-inline-match-clock{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px}
