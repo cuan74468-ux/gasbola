@@ -430,7 +430,7 @@ function mount({root:host,catalog,task,clubId,current,invoke,profileName='',club
     });run.dataset.confirm='true';run.className='primary';run.focus({preventScroll:true});run.scrollIntoView({block:'nearest'});
    }catch{
     if(active()){
-     status.textContent=captionTrial?'Estimasi belum tersedia. Contoh belum dikirim. Periksa akun pemilik dan klub aktif. Jika pernah menguji, buka riwayat produksi.':'Estimasi belum tersedia. Layanan mungkin belum aktif atau kebijakan belum lengkap.';
+     status.textContent=captionTrial?'Estimasi belum tersedia. Contoh belum dikirim. Uji mungkin ditutup. Kembali ke editor untuk melanjutkan tanpa AI atau periksa riwayat produksi.':'Estimasi belum tersedia. Layanan mungkin belum aktif atau kebijakan belum lengkap.';
      if(captionTrial){check.checked=false;recovery.open=true;status.scrollIntoView({block:'center',behavior:'instant'})}
     }
    }finally{busy=false;quoteBtn.disabled=form.hidden;pick.disabled=taskLocked||!!pending}
