@@ -224,6 +224,8 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    initial.fields[f.key]=f.choices&&!f.choices.includes(value)?hint:value.slice(0,f.max);
   }
   if(restore){
+   initial.needsSelection=true;
+   initial.edited=restore.edited===true||!!restore.writing;
    if(match&&restore.fields&&Object.keys(restore.fields).sort().join(',')==='body,end,subject'){
     restore={...restore,fields:{...restore.fields,opponent:'',kickoff:'',venue:''}};
    }
@@ -315,10 +317,11 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
   let pick=null;
   if(bound){
    const l=insert(form,'label',match?'Pilih pertandingan':'Pilih data resmi');pick=el(l,'select');
-   if(match&&restore)put(pick,'','Pilih kembali jadwal klub');
+   if(state.record&&!record())state.needsSelection=true;
+   if(state.needsSelection)put(pick,'',match?'Pilih kembali jadwal klub':'Pilih kembali data resmi');
    for(const r of rows)put(pick,r.id,[r.home,r.marker,r.away,r.selectionLabel||r.owner,r.detail].filter(Boolean).join(' · '));
-   if(!record())state.record=match&&restore?'':rows[0].id;pick.value=state.record;
-   pick.onchange=()=>{state.record=pick.value;pick.removeAttribute('aria-invalid');l.querySelector('.gm-error')?.remove();changed()};
+   if(!record())state.record=state.needsSelection?'':rows[0].id;pick.value=state.record;
+   pick.onchange=()=>{state.record=pick.value;state.needsSelection=!pick.value;pick.removeAttribute('aria-invalid');l.querySelector('.gm-error')?.remove();changed()};
    if(!match)insert(form,'p','Data mengikuti catatan klub. Perbaiki kesalahan di sumbernya.').className='gm-note';
   }
   if(official&&!rows.length&&!match){
@@ -374,8 +377,8 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    if(canvas){
     layoutFits=studioCanvas(canvas,id,state,assets,context,frame);
     info.textContent=clip?'Papan cerita tiga adegan. Periksa urutan sebelum membuat video.':jersey?'Konsep datar. Cocokkan motif, logo, posisi sponsor dan kedua sisi.':logo?'Lambang mengikuti inisial, bentuk, dan warna yang dipilih.':'Draf visual di perangkat. Periksa ejaan dan hak gambar.';
-    if(match&&bound&&(!r||!root.GBSportingServices)){
-     canvas.hidden=true;zoom.hidden=true;layoutFits=false;info.textContent='Pilih kembali pertandingan di langkah Isi.';
+    if(bound&&(!r||!root.GBSportingServices)){
+     canvas.hidden=true;zoom.hidden=true;layoutFits=false;info.textContent=match?'Pilih kembali pertandingan di langkah Isi.':'Pilih kembali data resmi di langkah Isi.';
      return;
     }
     canvas.hidden=false;if(zoom)zoom.hidden=false;
@@ -392,7 +395,7 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
      thumb.getContext('2d').drawImage(canvas,0,0,thumb.width,thumb.height);
     }
    }else{
-    writing.value=state.writing||content();info.textContent=state.writing?'Suntingan dipertahankan saat bahan berubah. Susun ulang untuk memakai bahan terbaru.':'Tinjau dan sunting teks. Perubahan hanya berlaku pada draf ini.';
+    writing.value=state.edited?state.writing:content();info.textContent=state.edited?'Suntingan dipertahankan saat bahan berubah. Susun ulang untuk memakai bahan terbaru.':'Tinjau dan sunting teks. Perubahan hanya berlaku pada draf ini.';
    }
   }
   const verified=el(final,'label','Saya sudah memeriksa isi dan izin penggunaan.','gm-confirm'),check=el(verified,'input');check.type='checkbox';
@@ -406,8 +409,11 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    download(new Blob([json],{type:'application/json'}),id+'-draf.json');pending.delete(id);updateDirty();
    message.textContent='Draf diunduh. Gambar dan persetujuan perlu dipilih kembali.'};
   function checkMatch(){
-   if(!match)return true;
-   const missing=bound?(record()?[]:[[pick,'Pilih pertandingan untuk poster ini.']]):
+   if(writing&&!writing.value.trim()){
+    go('review');writing.focus();message.textContent='Isi draf atau pilih Susun ulang dari bahan sebelum mengunduh.';return false;
+   }
+   if(!match&&!bound)return true;
+   const missing=bound?(record()?[]:[[pick,match?'Pilih pertandingan untuk poster ini.':'Pilih kembali data resmi untuk karya ini.']]):
     schema.filter(f=>f.required&&!state.fields[f.key].trim()).map(f=>[inputs[f.key],'Isi '+f.label.toLowerCase()+'.']);
    if(!missing.length)return true;
    go('work');
@@ -431,9 +437,32 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
   const bar=el(panel,'div',undefined,'gm-actions');
   const back=el(bar,'button','Ubah bahan','gm-secondary');back.onclick=()=>step('work');
   const done=el(bar,'button','Lanjut ke unduhan','gm-primary');done.onclick=()=>step('output');
+  if(writing||match&&!bound){
+   const copy=el(bar,'button',writing?'Salin teks':'Salin caption','gm-secondary');
+   copy.style.gridColumn='1 / -1';
+   copy.onclick=async()=>{
+    if(!alive()||!checkMatch())return;
+    const v=state.fields;
+    const text=writing?writing.value.trim():[
+     [context.name||'Tim kami',v.opponent.trim()].join(' vs '),
+     v.kickoff.trim(),v.venue.trim(),v.body.trim()
+    ].filter(Boolean).join('\n');
+    const value=(context.demo?'LATIHAN · DATA FIKTIF\n':'')+text;
+    const revision=turn;
+    try{
+     await navigator.clipboard.writeText(value);
+     if(alive()&&turn===revision)message.textContent='Teks disalin tanpa AI. Periksa lagi sebelum dibagikan.';
+    }catch{
+     if(!alive()||turn!==revision)return;
+     const fallback=el(panel,'textarea');fallback.readOnly=true;fallback.value=value;fallback.rows=5;
+     fallback.setAttribute('aria-label','Teks untuk disalin');fallback.onblur=()=>fallback.remove();
+     fallback.focus();fallback.select();message.textContent='Teks dipilih. Gunakan menu Salin.';
+    }
+   };
+  }
   if(writing){
-   writing.oninput=()=>{state.writing=writing.value;pending.add(id);updateDirty();turn++;check.checked=false;deliver.disabled=true};
-   const reset=el(panel,'button','Susun ulang dari bahan','gm-secondary');reset.onclick=()=>{if(!state.writing||confirm('Ganti suntingan dengan bahan terbaru?')){state.writing='';changed()}};
+   writing.oninput=()=>{state.edited=true;state.writing=writing.value;pending.add(id);updateDirty();turn++;check.checked=false;deliver.disabled=true};
+   const reset=el(panel,'button','Susun ulang dari bahan','gm-secondary');reset.onclick=()=>{if(!state.writing||confirm('Ganti suntingan dengan bahan terbaru?')){state.edited=false;state.writing='';changed()}};
   }
   if(clip){
    const controls=el(panel,'div',undefined,'gm-actions');
@@ -482,7 +511,7 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    if(!checkMatch())throw Error('MATCH_FIELDS');
    if(!alive()||loading||!layoutFits)throw Error();
    const revision=turn;
-   const fresh=()=>!record()||JSON.stringify(records(id).find(x=>x.id===state.record))===JSON.stringify(record());
+   const fresh=()=>!bound||!!record()&&JSON.stringify(records(id).find(x=>x.id===state.record))===JSON.stringify(record());
    if(!fresh())throw Error();
    const file=canvas?await new Promise(resolve=>canvas.toBlob(resolve,'image/png')):new Blob([(context.demo?'LATIHAN · DATA FIKTIF\n':'')+writing.value],{type:'text/plain'});
    if(!file?.size||!alive()||revision!==turn||loading||!fresh())throw Error();
@@ -505,8 +534,8 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    const assist=insert(form,'div');assist.className='gm-assist';
    if(match)form.insertBefore(assist,inputs.body.parentElement.nextSibling);
    else form.insertBefore(assist,head.nextSibling);
-   el(assist,'strong','Uji AI opsional · 1 caption');
-   el(assist,'p','Hanya contoh “Latihan hari Rabu”. Cek biaya sebelum mengirim. Isian Anda tetap di editor.','gm-note');
+   el(assist,'strong','Contoh AI untuk pemilik yang ditunjuk');
+   el(assist,'p','Uji terbatas memakai contoh “Latihan hari Rabu”. Untuk memakai isian sendiri, pilih Tinjau karya lalu Salin ' + (match?'caption':'teks') + ' tanpa AI.','gm-note');
    const request=el(assist,'button','Uji caption BangunWeb','gm-secondary');
    request.onclick=async()=>{
     if(!alive()||request.disabled||loading)return;
