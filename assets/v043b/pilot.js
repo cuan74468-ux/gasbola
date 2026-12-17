@@ -2867,21 +2867,29 @@ function squadEditor(id){
   const g=groups[active],emptyTeam=groups.findIndex(x=>!x.length);
   tabs.innerHTML=groups.map((a,i)=>'<button type="button" data-team="'+i+'" aria-pressed="'+(active===i)+'" aria-label="'+E(title(i))+' · '+a.length+' pemain">'+letter(i)+' <span>'+a.length+'/'+size+'</span></button>').join('');
   save.disabled=emptyTeam>=0;
-  info.textContent=save.disabled?'Pilih pemain untuk '+title(emptyTeam)+' sebelum menyimpan.':note||'Ketuk nama untuk menukar pemain. Ketuk tempat kosong untuk memindahkan pemain.';
+  save.style.display=save.disabled?'none':'';
+  info.textContent=save.disabled?title(emptyTeam)+' masih kosong. Setiap tim perlu satu pemain agar susunan bisa disimpan.':note||'Ketuk nama untuk menukar pemain. Ketuk tempat kosong untuk memindahkan pemain.';
   const row=(_,i)=>'<button type="button" data-slot="'+i+'"><b>'+(i<size?i+1:'C'+(i-size+1))+'</b>'+E(g[i]?name(g[i]):i<size?'+ Pilih pemain':'+ Tambah cadangan')+'</button>';
-  places.innerHTML='<h3>'+E(title(active))+' · '+size+' lawan '+size+'</h3>'+Array.from({length:size},row).join('')+(g.length>=size?'<strong>Cadangan</strong>'+g.slice(size).map((m,i)=>row(m,i+size)).join('')+row(null,g.length):'')+
-   (last?'<button type="button" data-undo>Urungkan perubahan</button>':'')+'<small>Perubahan tim mengatur ulang formasi tim terkait. Pemain dipilih dari peserta laga.</small>';
+  const undo=last?'<button type="button" data-undo>Urungkan perubahan</button>':'';
+  const help=emptyTeam<0?'':'<button type="button" data-fill="'+emptyTeam+'">Isi Tim '+letter(emptyTeam)+'</button>'+undo;
+  places.innerHTML=help+'<h3>'+E(title(active))+' · '+size+' lawan '+size+'</h3>'+Array.from({length:size},row).join('')+(g.length>=size?'<strong>Cadangan</strong>'+g.slice(size).map((m,i)=>row(m,i+size)).join('')+row(null,g.length):'')+
+   (emptyTeam<0?undo:'')+'<small>Perubahan tim mengatur ulang formasi tim terkait. Pemain dipilih dari peserta laga.</small>';
  }
  function choose(i){
   const g=groups[active],old=g[i];
-  slot=i;save.disabled=true;
+  if(g.length===pool.length){
+   info.textContent='Semua pemain sudah di tim ini. Pilih tim yang kosong untuk memindahkan pemain.';
+   places.querySelector('[data-fill]').focus();
+   return;
+  }
+  slot=i;save.disabled=true;save.style.display='none';
   info.textContent=old?'Tukar '+name(old)+' dengan pemain dari tim lain.':'Pindahkan pemain ke '+title(active)+'. Tim asalnya akan berkurang satu.';
   places.innerHTML='<button type="button" data-back>‹ Kembali ke tim</button><label>Cari pemain<input type="search" id="gbSquadSearch" autocomplete="off" placeholder="Nama atau nomor punggung"></label><div id="gbChoices"></div>';
   const search=$('gbSquadSearch');
   search.onkeydown=e=>{if(e.key==='Enter')e.preventDefault()};
   search.oninput=()=>{
    const q=search.value.trim().toLowerCase();
-   $('gbChoices').innerHTML=groups.map((a,j)=>j===active?'':a.map((m,k)=>name(m).toLowerCase().includes(q)?'<button type="button" data-from="'+j+'" data-index="'+k+'">'+E(name(m))+' · Tim '+letter(j)+'</button>':'').join('')).join('')||'<p>Tidak ditemukan. Coba nama lain atau hapus pencarian.</p>';
+   $('gbChoices').innerHTML=groups.map((a,j)=>j===active?'':a.map((m,k)=>name(m).toLowerCase().includes(q)?'<button type="button" data-from="'+j+'" data-index="'+k+'">'+E(name(m))+' · Tim '+letter(j)+'</button>':'').join('')).join('')||'<p>Nama atau nomor tidak ditemukan.</p><button type="button" data-clear>Hapus pencarian</button>';
   };
   search.oninput();search.focus();
  }
@@ -2889,6 +2897,8 @@ function squadEditor(id){
  places.onclick=e=>{
   const b=e.target.closest('button');if(!b||busy)return;
   const d=b.dataset;
+  if('fill' in d){active=Number(d.fill);render();choose(0);return}
+  if('clear' in d){const search=$('gbSquadSearch');search.value='';search.oninput();search.focus();return}
   if('slot' in d)return choose(Number(d.slot));
   if('undo' in d&&last){request=crypto.randomUUID();groups.splice(0,groups.length,...last);last=null;render('Perubahan terakhir dibatalkan.');return}
   if(slot===null)return;
@@ -2899,7 +2909,7 @@ function squadEditor(id){
    if(old){source[k]=old;target[pos]=next}else{source.splice(k,1);target.push(next)}
    render(name(next)+' masuk '+title(active)+(old?'. '+name(old)+' pindah ke tim '+letter(Number(d.from))+'.':'.'));
   }else render();
-  places.querySelector('[data-slot="'+pos+'"]')?.focus();
+  (places.querySelector('[data-fill]')||places.querySelector('[data-slot="'+pos+'"]'))?.focus();
  };
  render();
 }
