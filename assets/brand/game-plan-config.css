@@ -48,3 +48,13 @@ body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display
  .brand-app #dialog.gb-config-page #form select[name="position"] + .gb-seg{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
  .brand-app #dialog.gb-config-page #form select[name="position"] + .gb-seg button{min-height:44px}
 }
+
+.brand-app #dialog .gb-squad-picker{display:grid;gap:12px;min-width:0;width:100%;max-width:760px;margin-inline:auto;overflow-wrap:anywhere}
+.brand-app #dialog .gb-squad-picker :is(p,h3,label){margin:0}
+.brand-app #dialog .gb-squad-picker :is(select,input,button,summary){min-width:0;max-width:100%;min-height:44px}
+.brand-app #dialog .gb-squad-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.brand-app #dialog .gb-squad-counts span{padding:9px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-metallic);font-size:14px}
+.brand-app #dialog .gb-squad-counts b{float:right;margin-left:4px}
+.brand-app #dialog .gb-squad-picker .gb-squad-player{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:center;border-top:1px solid var(--border-metallic);padding-top:10px}
+.brand-app #dialog .gb-squad-player small{display:block;font-weight:400;margin-top:4px}
+.brand-app #dialog .gb-squad-picker .gb-squad-player[hidden]{display:none!important}

@@ -8,7 +8,7 @@
     },
     {
       "path": "app.html",
-      "blob": "0ac03df93dd0953909997ca2ffedd1a492833faf",
+      "blob": "5b2cb366602f2f8a15c367fa9d9ef7ebff033b2d",
       "bytes": 10008
     },
     {
@@ -153,8 +153,8 @@
     },
     {
       "path": "assets/brand/game-plan-config.css",
-      "blob": "cb32f58667cb36f2bc82a4f2990c6c7a5395282f",
-      "bytes": 6859
+      "blob": "9a21b17c62448e2408e67cd3fd9c2b33b8ea3328",
+      "bytes": 7885
     },
     {
       "path": "assets/brand/guided-services.js",
@@ -673,8 +673,8 @@
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "3c5bf8d3d63303ead5765de3e35179869f832677",
-      "bytes": 645473
+      "blob": "77c457e27b9aad96ba85d5ff5a781ca0d8260c88",
+      "bytes": 650579
     },
     {
       "path": "assets/v043b/player-poster.js",
