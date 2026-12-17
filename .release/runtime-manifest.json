@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "5b2cb366602f2f8a15c367fa9d9ef7ebff033b2d",
-      "bytes": 10008
+      "blob": "43632944e98a57a6b8b8e387a7dde9d33d64db3e",
+      "bytes": 10010
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -33,8 +33,8 @@
     },
     {
       "path": "assets/brand/club-gameplan.css",
-      "blob": "6847e4cea1bccc012283f4e86ed238b8f6697ed2",
-      "bytes": 33143
+      "blob": "a27972129689691190dd1c8eeebe06a988191b96",
+      "bytes": 37681
     },
     {
       "path": "assets/brand/club-placeholder.svg",
@@ -153,8 +153,8 @@
     },
     {
       "path": "assets/brand/game-plan-config.css",
-      "blob": "9a21b17c62448e2408e67cd3fd9c2b33b8ea3328",
-      "bytes": 7885
+      "blob": "bef3d475bb0c7ebffa5d21ac3c3697fe596b0d2c",
+      "bytes": 8734
     },
     {
       "path": "assets/brand/guided-services.js",
@@ -673,8 +673,8 @@
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "77c457e27b9aad96ba85d5ff5a781ca0d8260c88",
-      "bytes": 650579
+      "blob": "3a2db8909ad08ff6920dafddc26478435a15efdc",
+      "bytes": 662499
     },
     {
       "path": "assets/v043b/player-poster.js",
