@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "de8c460803f916b857270040a97012b2742d0d69",
-      "bytes": 10022
+      "blob": "b69a9f80d543bccdb2515320a8feab1608cdd970",
+      "bytes": 10011
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -153,8 +153,8 @@
     },
     {
       "path": "assets/brand/game-plan-config.css",
-      "blob": "46a0f3f87aacb670fab515e58614badd72770a96",
-      "bytes": 6592
+      "blob": "cb32f58667cb36f2bc82a4f2990c6c7a5395282f",
+      "bytes": 6859
     },
     {
       "path": "assets/brand/guided-services.js",
@@ -168,8 +168,8 @@
     },
     {
       "path": "assets/brand/landing-fullscreen.css",
-      "blob": "dcec800e5d1c475b28a18ebc396a77b8fc640d62",
-      "bytes": 8027
+      "blob": "36ad839a49c22bb23380094f2e07a674add53bf3",
+      "bytes": 10289
     },
     {
       "path": "assets/brand/landing-reference.css",
@@ -183,8 +183,8 @@
     },
     {
       "path": "assets/brand/local-auth.css",
-      "blob": "5817a6453136751b3d1976e1287b88bb1136b48f",
-      "bytes": 2168
+      "blob": "8fe5aa1c05c8191b25b4717df4bd7cc210ff6cef",
+      "bytes": 2597
     },
     {
       "path": "assets/brand/location-admin.js",
@@ -283,8 +283,8 @@
     },
     {
       "path": "assets/brand/ring.js",
-      "blob": "2eb43b47eea9c8a20b3d914772006167b0fa726d",
-      "bytes": 13844
+      "blob": "b249512c8d1e970c5d06a07327207dc8cd1c590c",
+      "bytes": 15028
     },
     {
       "path": "assets/brand/shell.css",
@@ -428,8 +428,8 @@
     },
     {
       "path": "assets/supabase/auth-entry.js",
-      "blob": "79c32ab2f9c8ba65b9555bb46150ac948b8a3712",
-      "bytes": 14055
+      "blob": "d56ff38b63d31597f8a3ac0560032f0b9bf7cfa6",
+      "bytes": 15389
     },
     {
       "path": "assets/supabase/build-first.js",
@@ -673,8 +673,8 @@
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "0f5c7be741022cf8d4e790c5fd11b7853e88214a",
-      "bytes": 642066
+      "blob": "7d2608f04b892f3c064d2fed2258cb7c3195337a",
+      "bytes": 645053
     },
     {
       "path": "assets/v043b/player-poster.js",
@@ -698,8 +698,8 @@
     },
     {
       "path": "auth.html",
-      "blob": "110902e506815d36cc029ee83e7667698465b1be",
-      "bytes": 5873
+      "blob": "f864e37476b9fafc12a793cadeaf9d4fe1a70fd6",
+      "bytes": 5991
     },
     {
       "path": "club.html",
@@ -713,8 +713,8 @@
     },
     {
       "path": "index.html",
-      "blob": "2e45379ffb9aebf69c6df0437dd2aa57dc215b88",
-      "bytes": 10998
+      "blob": "007e479b68efc3fa739b315b87c1c52481bc92aa",
+      "bytes": 10995
     },
     {
       "path": "legacy.html",
@@ -753,8 +753,8 @@
     },
     {
       "path": "supabase-preview.html",
-      "blob": "b7012342f077f0652bba580b879f358db14a9a53",
-      "bytes": 1154
+      "blob": "8861e7082e43f23af539d1f1dbf2265d79a43850",
+      "bytes": 1148
     },
     {
       "path": "sw.js",

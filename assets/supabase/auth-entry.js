@@ -27,7 +27,38 @@
   function signedOut(text) { google.hidden = false; google.disabled = !client || busy; if ($('googleLabel')) $('googleLabel').textContent = 'Masuk dengan Google'; status(text); }
   function toAuth(error = false, switchAccount = false) { const target = new URL('auth.html', location.href); if (error) target.searchParams.set('error', 'login_failed'); if (switchAccount) target.searchParams.set('switch', '1'); location.replace(target.href); }
   function enter(user) { if (!verified(user)) throw Error('IDENTITY_REQUIRED'); google.hidden = true; if (!callback) status('Membuka GASBOLA…'); location.replace(gate.destination(cfg, sessionStorage)); }
+  function mask(show=false) {
+    if ($('showPassword')) $('showPassword').checked = show;
+    for (const field of [local.password, local.confirm]) if (field) field.type = show ? 'text' : 'password';
+  }
+  function clearIssue() {
+    const issue = $('localIssue');
+    if (!issue) return;
+    const field = issue.previousElementSibling;
+    field?.removeAttribute('aria-invalid');
+    field?.removeAttribute('aria-describedby');
+    issue.remove();
+    if ($('status')?.textContent === issue.textContent) status('');
+  }
+  function invalid(field, text) {
+    clearIssue();
+    status(text);
+    if (!field?.after) return;
+    const issue = document.createElement('small');
+    issue.id = 'localIssue';
+    issue.textContent = text;
+    field.after(issue);
+    field.setAttribute('aria-invalid','true');
+    field.setAttribute('aria-describedby',issue.id);
+    field.focus();
+  }
   function setMode(next) {
+    clearIssue();
+    mask();
+    if (next !== mode) {
+      if (local.password) local.password.value = '';
+      if (local.confirm) local.confirm.value = '';
+    }
     mode = next;
     if (!local.form) return;
     local.form.dataset.mode = next;
@@ -84,9 +115,10 @@
     if (event) event.preventDefault();
     if (!client || busy) return;
     const email = (local.email?.value || '').trim(), password = local.password?.value || '', confirm = local.confirm?.value || '';
-    if (!emailPattern.test(email)) { status('Masukkan alamat email yang valid.'); local.email?.focus(); return; }
-    if (password.length < 8) { status('Kata sandi minimal 8 karakter.'); local.password?.focus(); return; }
-    if (mode !== 'signin' && password !== confirm) { status('Ulangi kata sandi dengan isian yang sama.'); local.confirm?.focus(); return; }
+    if (!emailPattern.test(email)) { invalid(local.email, 'Masukkan alamat email yang valid.'); return; }
+    if (password.length < 8) { invalid(local.password, 'Kata sandi minimal 8 karakter.'); return; }
+    if (mode !== 'signin' && password !== confirm) { invalid(local.confirm, 'Ulangi kata sandi dengan isian yang sama.'); return; }
+    clearIssue(); mask();
     const method = mode === 'recovery' ? 'updateUser' : mode === 'signup' ? 'signUp' : 'signInWithPassword';
     if (typeof client.auth?.[method] !== 'function') { status('Layanan masuk belum siap. Muat ulang halaman lalu coba lagi.'); return; }
     busy = true; lockLocal(true);
@@ -107,7 +139,7 @@
       } else {
         const result = await client.auth.signInWithPassword(withCaptcha({ email, password }));
         if (result.error) throw result.error;
-        if (!verified(result.data?.user)) { await client.auth.signOut(); status('Email belum dikonfirmasi. Buka tautan konfirmasi di kotak masuk Anda untuk tautan konfirmasi.'); }
+        if (!verified(result.data?.user)) { await client.auth.signOut(); status('Email belum dikonfirmasi. Buka email dari GASBOLA, lalu tekan tautan konfirmasi.'); }
         else { enter(result.data.user); return; }
       }
     } catch (error) { status(message(error)); resetTurnstile(); }
@@ -116,8 +148,9 @@
   async function requestReset() {
     if (!client || busy) return;
     const email = (local.email?.value || '').trim();
-    if (!emailPattern.test(email)) { status('Isi alamat email dulu, lalu tekan Lupa kata sandi.'); local.email?.focus(); return; }
+    if (!emailPattern.test(email)) { invalid(local.email, 'Isi alamat email dulu, lalu tekan Lupa kata sandi.'); return; }
     if (typeof client.auth?.resetPasswordForEmail !== 'function') { status('Pemulihan kata sandi belum tersedia. Hubungi pengelola GASBOLA.'); return; }
+    clearIssue(); mask();
     const target = new URL('supabase-preview.html', location.href);
     target.searchParams.set('recover', '1');
     busy = true; lockLocal(true); status('Mengirim tautan pemulihan…');
@@ -131,6 +164,11 @@
   function wireLocal() {
     if (callback || !local.form) return;
     setMode('signin');
+    $('showPassword')?.addEventListener('change', event => mask(event.target.checked));
+    local.form.addEventListener('input', event => {
+      if (event.target.getAttribute('aria-invalid') === 'true') clearIssue();
+    });
+    window.addEventListener?.('pagehide', () => mask());
     mountTurnstile();
     local.form.addEventListener('submit', submit);
     if (local.forgot) local.forgot.addEventListener('click', event => { event.preventDefault(); requestReset(); });
