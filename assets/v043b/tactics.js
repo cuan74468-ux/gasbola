@@ -80,4 +80,42 @@ function exportBoard(share=false){const c=document.createElement('canvas');c.wid
 $('tExport').onclick=()=>exportBoard();$('tShare').onclick=()=>exportBoard(true);
  options();applyTemplate('balanced');
 }
+// The landing page reuses the board with an empty roster and a local PNG export.
+function publicBoard(trigger,dialog){
+ const panel=dialog.querySelector('#tryWorkspace');
+ function download(canvas,filename){
+  const hint=panel.querySelector('#tHint');
+  canvas.toBlob(blob=>{
+   if(!blob){hint.textContent='Gambar belum siap. Coba unduh lagi.';return}
+   const link=document.createElement('a'),url=URL.createObjectURL(blob);
+   link.download=filename;link.href=url;document.body.append(link);
+   link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),60000);
+   hint.textContent='Unduhan dimulai. Periksa folder unduhan Anda.';
+  },'image/png');
+ }
+ trigger.hidden=false;
+ trigger.onclick=()=>{
+  if(!panel.querySelector('#tField')){
+   open({sport:'FUTSAL',saveCanvas:download,openPanel:(_,html)=>{
+    panel.innerHTML=html;
+    panel.querySelector('#tRoster').closest('label').hidden=true;
+    panel.querySelector('#tShare').hidden=true;
+    panel.querySelector('.tactic-lead').textContent='Langsung coba tanpa akun. Pilih permainan, geser pemain, lalu unduh gambar.';
+    panel.querySelector('#tExport').textContent='Unduh PNG';
+    panel.querySelector('#tSave').textContent='Simpan sementara';
+    panel.querySelector('#tReset').textContent='Atur ulang';
+    panel.querySelector('#tApplyName').textContent='Pakai nama dan nomor';
+    panel.querySelector('#tTemplate').closest('label').firstChild.textContent='Gaya bermain';
+    panel.querySelector('#tPlayerSettings').before(panel.querySelector('.tactic-actions'));
+   }});
+  }
+  dialog.showModal();
+ };
+ dialog.querySelector('#tryClose').onclick=()=>dialog.close();
+ dialog.addEventListener('close',()=>trigger.focus({preventScroll:true}));
+}
+if(typeof document!=='undefined'){
+ const trigger=document.getElementById('tryTactics'),dialog=document.getElementById('tryBoard');
+ if(trigger&&dialog)publicBoard(trigger,dialog);
+}
 const api={preset,formation,formats,scenarios,open};if(typeof module==='object'&&module.exports)module.exports=api;else root.GBTactics=api})(globalThis);

@@ -8,8 +8,8 @@
     },
     {
       "path": "app.html",
-      "blob": "b69a9f80d543bccdb2515320a8feab1608cdd970",
-      "bytes": 10011
+      "blob": "0ac03df93dd0953909997ca2ffedd1a492833faf",
+      "bytes": 10008
     },
     {
       "path": "assets/brand/account-loading.css",
@@ -168,8 +168,8 @@
     },
     {
       "path": "assets/brand/landing-fullscreen.css",
-      "blob": "36ad839a49c22bb23380094f2e07a674add53bf3",
-      "bytes": 10289
+      "blob": "46316600e1708a12279b83c5b83025cc526412a8",
+      "bytes": 14386
     },
     {
       "path": "assets/brand/landing-reference.css",
@@ -673,8 +673,8 @@
     },
     {
       "path": "assets/v043b/pilot.js",
-      "blob": "7d2608f04b892f3c064d2fed2258cb7c3195337a",
-      "bytes": 645053
+      "blob": "3c5bf8d3d63303ead5765de3e35179869f832677",
+      "bytes": 645473
     },
     {
       "path": "assets/v043b/player-poster.js",
@@ -693,8 +693,8 @@
     },
     {
       "path": "assets/v043b/tactics.js",
-      "blob": "b51cd701ed34dc9dd7019c8759cffc5d58131d4b",
-      "bytes": 16830
+      "blob": "3d3835195dab799459b37f05f79bb7eef6d0aa84",
+      "bytes": 18724
     },
     {
       "path": "auth.html",
@@ -713,8 +713,8 @@
     },
     {
       "path": "index.html",
-      "blob": "007e479b68efc3fa739b315b87c1c52481bc92aa",
-      "bytes": 10995
+      "blob": "594edbade7c46a6a768ba0a8d14f5f219ae95c48",
+      "bytes": 11545
     },
     {
       "path": "legacy.html",
