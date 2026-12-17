@@ -18,3 +18,7 @@
 .brand-auth .gb-local-turnstile iframe{max-width:100%}
 .brand-auth .gb-local-link{display:block;box-sizing:border-box;min-height:44px;padding:11px 4px;font-size:13px;text-align:center;color:var(--gb-action);text-decoration:underline;background:none;border:0}
 .brand-auth .gb-local-hint{margin:0;font-size:11px;line-height:1.5;color:var(--text-muted)}
+.brand-auth .gb-show-password{display:flex;align-items:center;gap:9px;min-height:44px;cursor:pointer;font-size:14px}
+.brand-auth .gb-show-password input[type=checkbox]{appearance:auto;width:20px;height:20px;margin:0;accent-color:#087d50}
+.brand-auth #localIssue{font-size:14px;line-height:1.45;font-weight:600;color:inherit}
+.brand-auth .gb-local-field input[aria-invalid=true]{border-color:#dc5737;box-shadow:0 0 0 1px #dc5737}

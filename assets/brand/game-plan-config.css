@@ -44,3 +44,7 @@ body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display
 .gb-config-rail{background:var(--gb-chrome);border-color:var(--gb-chrome-line);border-inline-start:3px solid #10b981}
 .gb-config-live dd{font-variant-numeric:tabular-nums}
 .gb-config-actions{box-shadow:none;border-radius:var(--gb-panel-radius)}
+@media(max-width:560px){
+ .brand-app #dialog.gb-config-page #form select[name="position"] + .gb-seg{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .brand-app #dialog.gb-config-page #form select[name="position"] + .gb-seg button{min-height:44px}
+}
