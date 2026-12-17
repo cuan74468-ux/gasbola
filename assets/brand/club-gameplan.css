@@ -294,3 +294,38 @@
 #gbBulkRoster .gb-bulk-roster-list{max-height:260px;overflow:auto;overscroll-behavior:contain}
 #gbBulkRoster textarea{width:100%;box-sizing:border-box;resize:vertical}
 #gbBulkStatus{overflow-wrap:anywhere}
+
+/* Wizard "Siapkan laga": satu aksi utama per langkah, teks harian, sasaran sentuh >=44px. */
+.brand-app #dialog .gb-plan-wizard{display:grid;gap:10px;min-width:0}
+.brand-app #dialog .gb-plan-wizard-progress{margin:0;font-size:.86rem;font-weight:700;color:var(--text-chrome)}
+.brand-app #dialog .gb-plan-wizard-progress strong{color:var(--gb-action)}
+.brand-app #dialog .gb-plan-wizard-steps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.brand-app #dialog .gb-plan-wizard-steps>li{display:flex;min-width:0;margin:0;padding:0}
+.brand-app #dialog .gb-plan-wizard-steps>li>button{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-areas:'index name' 'index value';gap:0 8px;align-items:center;width:100%;min-height:52px!important;height:auto;padding:8px 10px!important;text-align:left;border-radius:8px!important;white-space:normal!important;overflow-wrap:anywhere;font-size:.8rem;line-height:1.25}
+.brand-app #dialog .gb-plan-wizard-steps>li>button .gb-plan-wizard-index{grid-area:index;display:grid;place-items:center;width:26px;height:26px;border-radius:50%;border:1.5px solid var(--border-metallic);font-weight:800;font-size:.8rem}
+.brand-app #dialog .gb-plan-wizard-steps>li>button .gb-plan-wizard-name{grid-area:name;font-weight:700;color:var(--text-chrome)}
+.brand-app #dialog .gb-plan-wizard-steps>li>button strong{grid-area:value;font-size:.76rem;font-weight:600;color:var(--text-muted)}
+.brand-app #dialog .gb-plan-wizard-steps>li[data-state=done]>button .gb-plan-wizard-index{border-color:var(--gb-action);color:var(--gb-action)}
+.brand-app #dialog .gb-plan-wizard-steps>li[data-state=stale]>button{border-color:var(--gb-warning)!important}
+.brand-app #dialog .gb-plan-wizard-steps>li[data-state=stale]>button strong{color:var(--gb-warning)}
+.brand-app #dialog .gb-plan-wizard-steps>li[aria-current=step]>button{border-color:var(--gb-action)!important;border-width:2px!important;background:var(--bg-elevated)!important}
+.brand-app #dialog .gb-plan-wizard-pane{display:grid;gap:10px;min-width:0;padding:12px;border:1.5px solid var(--border-metallic);border-left:3px solid var(--gb-action);border-radius:8px;background:var(--bg-surface)}
+.brand-app #dialog .gb-plan-wizard-pane[hidden]{display:none}
+.brand-app #dialog .gb-plan-wizard-title{margin:0;font-size:1.02rem;line-height:1.2;color:var(--text-chrome)}
+.brand-app #dialog .gb-plan-wizard-desc{margin:0;font-size:.86rem;line-height:1.4;color:var(--text-muted)}
+.brand-app #dialog .gb-plan-wizard-actions{display:grid;gap:8px}
+.brand-app #dialog .gb-plan-wizard-actions>button{width:100%;min-height:48px!important;height:auto;padding:10px 12px!important;border-radius:8px!important;white-space:normal!important;overflow-wrap:anywhere;line-height:1.3}
+.brand-app #dialog .gb-plan-wizard-more{display:grid;gap:6px}
+.brand-app #dialog .gb-plan-wizard-more>button{width:100%;min-height:44px!important;height:auto;white-space:normal!important;overflow-wrap:anywhere;line-height:1.3;background:transparent!important;border:1.5px dashed var(--border-metallic)!important;box-shadow:none!important;color:var(--text-chrome)}
+.brand-app #dialog .gb-plan-wizard-form{display:grid;gap:10px;min-width:0}
+.brand-app #dialog .gb-plan-wizard-size{display:grid;gap:4px;font-size:.84rem;font-weight:700;color:var(--text-chrome)}
+.brand-app #dialog .gb-plan-wizard-teams{display:grid;gap:8px;min-width:0}
+.brand-app #dialog .gb-plan-wizard-team{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;align-items:end;min-width:0}
+.brand-app #dialog .gb-plan-wizard-team>label{display:grid;gap:4px;min-width:0;font-size:.8rem;font-weight:700;color:var(--text-muted)}
+.brand-app #dialog .gb-plan-wizard-team input[type=color]{width:100%;min-height:44px;padding:0;border-radius:6px}
+.brand-app #dialog :is(.gb-plan-wizard-note,.gb-plan-wizard-missing){margin:0;font-size:.82rem;line-height:1.4;color:var(--text-muted)}
+.brand-app #dialog .gb-plan-wizard-error{margin:0;padding:8px 10px;border:1.5px solid var(--gb-error);border-radius:6px;color:var(--gb-error);font-size:.85rem;font-weight:700}
+.brand-app #dialog .gb-plan-wizard-error[hidden]{display:none}
+.brand-app #dialog .gb-plan-wizard-missing{display:grid;gap:6px;padding-left:18px}
+.brand-app #dialog .gb-plan-wizard-missing li>strong{display:block;color:var(--text-chrome)}
+@media(max-width:390px){.brand-app #dialog .gb-plan-wizard-steps{grid-template-columns:minmax(0,1fr)}.brand-app #dialog .gb-plan-wizard-team{grid-template-columns:minmax(0,1fr) 76px}}

@@ -55,6 +55,15 @@ body.brand-app #dialog.gb-config-page[open]{position:relative;inset:auto;display
 .brand-app #dialog .gb-squad-counts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
 .brand-app #dialog .gb-squad-counts span{padding:9px;border-radius:10px;background:var(--bg-elevated);border:1px solid var(--border-metallic);font-size:14px}
 .brand-app #dialog .gb-squad-counts b{float:right;margin-left:4px}
-.brand-app #dialog .gb-squad-picker .gb-squad-player{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:8px;align-items:center;border-top:1px solid var(--border-metallic);padding-top:10px}
-.brand-app #dialog .gb-squad-player small{display:block;font-weight:400;margin-top:4px}
-.brand-app #dialog .gb-squad-picker .gb-squad-player[hidden]{display:none!important}
+
+.brand-app #dialog #gbBoard{--paper:#fff;--ink:#103d31;--line:#78998d;color:var(--ink);background:var(--paper);border-radius:14px;padding:10px;box-sizing:border-box;gap:8px}
+html[data-theme=dark] .brand-app #dialog #gbBoard{--paper:#102923;--ink:#effff7;--line:#8cb5a3}
+#gbBoard :is(#gbTeams,#gbPlaces,#gbChoices){display:grid;gap:5px;min-width:0;grid-template-columns:minmax(0,1fr)}
+#gbBoard #gbTeams{grid-template-columns:repeat(4,minmax(0,1fr))}
+.brand-app #dialog #gbBoard :is(h3,p,label,small,strong){color:var(--ink);opacity:1}
+.brand-app #dialog #gbBoard :is(button,input){background:var(--paper);color:var(--ink);border:1px solid var(--line);margin:0;padding:6px;width:100%;min-width:44px;white-space:normal;overflow-wrap:anywhere;font-size:15px;border-radius:10px;box-sizing:border-box}
+.brand-app #dialog #gbBoard button[aria-pressed=true]{background:#006042;color:#fff;border-color:#006042}
+#gbBoard #gbTeams span{display:block;font-size:13px;color:inherit}
+.brand-app #dialog #gbBoard #gbPlaces button{display:flex;align-items:center;justify-content:flex-start;text-align:left;gap:10px}
+#gbBoard [data-slot] b{min-width:26px;text-align:center}
+#gbBoard :focus-visible{outline:2px solid var(--ink);outline-offset:1px}
