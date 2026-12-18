@@ -30,3 +30,44 @@
 #editionNews li { padding:10px 0; border-bottom:1px solid #d9e0da; }
 #posterStatus:empty { display:none; }
 .bulletin-share { width:100%; margin-top:6px; }
+
+/* [U-026-A] Nama tim di kartu laga (tema gelap): teks terang agar kontras >= 4.5:1.
+   Sebelum: warna #102c23 di atas permukaan gelap #202522 = 1.04:1 (gagal WCAG AA).
+   Sesudah: warna #f2f6f3 (--text-chrome gelap) di atas #202522 = 15.31:1.
+   Hanya tema gelap; tema terang tetap #102c23 di atas #fff = 14.93:1.
+   Tidak menyentuh markup, event handler, authorization, atau guard. */
+:root[data-theme=dark] .brand-app #screen .prep-fixture .gb-squad-name{color:#f2f6f3!important}
+
+/* [U-026-B] Panduan alur pencatatan skor di kartu laga.
+   Gating TIDAK diubah: tombol dan pencatatan skor tetap dikendalikan logika JS yang sudah ada.
+   Berkas ini hanya menata tampilan pesan status dan empty state. */
+
+/* Pesan status: lebih terbaca, dan tetap informatif saat semua langkah sudah siap. */
+.brand-app #screen .prep-fixture .gb-match-state{
+  margin:8px 0 0;
+  font-size:.84rem;
+  line-height:1.45;
+  color:var(--text-chrome)
+}
+.brand-app #screen .prep-fixture:has(.gb-plan-progress) .gb-match-state{
+  color:var(--text-muted);
+  font-size:.78rem
+}
+
+/* Empty state: belum ada susunan tim sama sekali (indikator langkah belum tampil).
+   Dibuat sebagai kotak penuntun agar jelas ini langkah berikutnya, bukan sekadar keterangan. */
+.brand-app #screen .prep-fixture:not(:has(.gb-plan-progress)) .gb-match-state{
+  display:block;
+  padding:10px 12px;
+  border:1px dashed var(--border-metallic);
+  border-inline-start:3px solid var(--gb-action);
+  border-radius:8px;
+  background:var(--bg-elevated);
+  color:var(--text-chrome);
+  font-size:.84rem;
+  font-weight:650;
+  line-height:1.45
+}
+
+/* Tombol aksi kartu tetap ramah sentuh. */
+.brand-app #screen .prep-fixture .gb-plan-card-actions>button{min-height:44px}
