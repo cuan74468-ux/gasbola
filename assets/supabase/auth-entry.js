@@ -1,6 +1,29 @@
 /* Single canonical entry: Google OAuth/PKCE, email+password, password recovery. No legacy transport or preview workspace. */
 'use strict';
 (()=>{
+  /* [Fase 3b] Kata sandi umum: statis, offline, tanpa layanan berbayar. */
+  const WEAK_PASSWORDS = new Set((
+    '123456 12345678 123456789 1234567890 1234567 12345 1234 123 111111 11111111 ' +
+    '000000 654321 666666 777777 7777777 888888 999999 121212 112233 123123 ' +
+    '123321 159753 147258 131313 696969 6969 1111 2222 3333 5555 555555 123qwe ' +
+    'password password1 password12 password123 pass passw0rd p@ssw0rd p@ssword ' +
+    'qwerty qwerty123 qwertyuiop qwerty1234 qazwsx 1qaz2wsx zxcvbnm zxcvbn asdfgh ' +
+    'asdfghjkl asdf1234 abc123 abcd1234 letmein letmein123 welcome welcome1 ' +
+    'welcome123 admin admin123 admin1234 administrator root toor guest changeme ' +
+    'secret secret123 default master monkey dragon sunshine princess flower ' +
+    'michael jennifer jordan andrew daniel robert thomas charlie jessica ashley ' +
+    'michelle amanda nicole matthew joshua taylor harley batman superman starwars ' +
+    'pokemon naruto goku liverpool arsenal chelsea barcelona madrid juventus ' +
+    'football soccer football1 soccer1 sepakbola futsal minisoccer goal gol ' +
+    'messi ronaldo neymar brazil persib persija garuda timnas bolasepak ' +
+    'indonesia indonesia1 jakarta bandung surabaya medan semarang makassar ' +
+    'lubuklinggau palembang bengkulu jambi lampung rahasia rahasia123 sayang ' +
+    'cintaku sayangku aku1234 aku123456 bismillah bismillah123 allah allahu ' +
+    'gasbola gasbola123 bolalen baksolen linggau linggauai ngulik umkm umkm123 ' +
+    '010203 123456a a123456 zxcv1234 qwe12345 1q2w3e4r ' +
+    '1q2w3e4r5t q1w2e3r4 iloveyou iloveyou1 lovely123 myspace1 linkedin1'
+  ).split(/\s+/));
+
   const $ = id => document.getElementById(id),
     callback = !!$('oauthCallback'),
     status = text => { const node = $(callback ? 'notice' : 'status'); if (node) node.textContent = text; },
@@ -117,6 +140,9 @@
     const email = (local.email?.value || '').trim(), password = local.password?.value || '', confirm = local.confirm?.value || '';
     if (!emailPattern.test(email)) { invalid(local.email, 'Masukkan alamat email yang valid.'); return; }
     if (password.length < 8) { invalid(local.password, 'Kata sandi minimal 8 karakter.'); return; }
+    /* [Fase 3b] Cegah kata sandi umum. Hanya saat daftar/ganti sandi, bukan login. */
+    if (mode !== 'signin' && WEAK_PASSWORDS.has(password.toLowerCase())) { invalid(local.password, 'Kata sandi ini terlalu umum dan mudah ditebak. Pilih kata sandi lain.'); return; }
+    if (mode !== 'signin' && email && password.toLowerCase() === email.split('@')[0].toLowerCase()) { invalid(local.password, 'Kata sandi tidak boleh sama dengan nama email Anda.'); return; }
     if (mode !== 'signin' && password !== confirm) { invalid(local.confirm, 'Ulangi kata sandi dengan isian yang sama.'); return; }
     clearIssue(); mask();
     const method = mode === 'recovery' ? 'updateUser' : mode === 'signup' ? 'signUp' : 'signInWithPassword';
