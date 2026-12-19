@@ -978,8 +978,7 @@ function starterModule(t){
  return '<h1>'+E(title)+'</h1>'+card('Siapkan klub Anda',empty(desc)+empty('Buat identitas klub untuk memulai.')+starterClubAction('Buat klub saya',true,t))+
  (t==='creative'?card('Mulai sekarang',btn('Buka Creative Studio','creativeDesignStudio','',true)+btn('Profil pemain','gotoProfile')+btn('Papan taktik','tacticalBoard')+integrationTile('ai-player')+integrationTile('ai-poster')):'')+
  (t==='business'?card('Program usaha klub',businessCategories.map(([,label])=>row(label,'Rencana penawaran')).join('')+integrationTile('qris')+integrationTile('ticketing')):'')+
- (t==='finance'?card('Saldo kas tercatat','<h2>Rp0</h2>'+empty('Belum ada klub dan transaksi.')+empty('Tagihan belum lunas: Rp0')):'')+
- (t==='league'?card('Formasi',empty('Coba papan taktik sebelum membuat klub.')+btn('Papan taktik','tacticalBoard')):'');
+ (t==='finance'?card('Saldo kas tercatat','<h2>Rp0</h2>'+empty('Belum ada klub dan transaksi.')+empty('Tagihan belum lunas: Rp0')):'');
 }
 function dashboardIdentity(){
  const p=state.profile,art=feature('media')?avatar('PROFILE','',p.name):'<span class="avatar">'+E(String(p.name||'GB').trim().split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase())+'</span>',owner=!!(cid&&can('OWNER')),starter=starterWorkspace();
@@ -1061,9 +1060,9 @@ function dashboardIcon(name){
 function dashboardBuildHero(){
  const incomplete=setupProfileRequired(),pending=state.myMemberships.some(m=>m.status==='PENDING');
  const title=pending?'Pengajuan sedang diperiksa':incomplete?'Mau mulai dari mana?':'Buat atau gabung klub';
- const guide=pending?'Tunggu persetujuan pengurus. Anda bisa melihat statusnya di menu Tim.':incomplete?'Coba papan taktik sekarang. Lengkapi profil saat Anda ingin membuat atau bergabung dengan klub.':'Punya kode dari pengurus? Gunakan kode itu untuk bergabung. Jika Anda pengurus klub baru, pilih Buat klub saya.';
+ const guide=pending?'Tunggu persetujuan pengurus. Anda bisa melihat statusnya di menu Tim.':incomplete?'Lengkapi profil saat Anda ingin membuat atau bergabung dengan klub.':'Punya kode dari pengurus? Gunakan kode itu untuk bergabung. Jika Anda pengurus klub baru, pilih Buat klub saya.';
  const primary=pending?dashboardAction('Lihat status klub','gotoTeam','',true):dashboardAction(incomplete?'Lengkapi profil terlebih dahulu':'Buat klub saya','request','',!incomplete);
- const other=pending?dashboardAction('Buat klub saya','request'):incomplete?dashboardAction('Coba papan taktik','tacticalBoard','',true):dashboardAction('Gabung dengan kode','joinCode');
+ const other=pending?dashboardAction('Buat klub saya','request'):dashboardAction('Gabung dengan kode','joinCode');
  return '<section class="gb-command-card gb-command-agenda gb-dash-hero" data-home-state="BUILD" aria-label="Mulai membangun klub"><div class="gb-dash-kicker"><span>LANGKAH AWAL</span></div><h2>'+title+'</h2><p>'+guide+'</p><div class="gb-dash-hero-actions">'+(incomplete&&!pending?other+primary:primary+other)+'</div><div class="gb-dash-hero-foot">Klub baru bersifat privat. Anda bisa menambah pemain nanti.</div></section>';
 }
 function dashboardBuildTools(preparing=false){
