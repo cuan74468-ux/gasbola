@@ -4,9 +4,9 @@ const uid=v=>typeof v==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const exact=(x,ks)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).length===ks.length&&ks.every(k=>Object.hasOwn(x,k));
 const sports={FOOTBALL:'Sepak bola',FUTSAL:'Futsal',MINI_SOCCER:'Mini soccer'};
 const status=$('clubStatus'),content=$('clubContent'),photos=$('clubPhotos');
-function unavailable(){content.hidden=true;photos.replaceChildren();status.hidden=false;status.textContent='Profil klub tidak tersedia.'}
+function unavailable(reason){content.hidden=true;photos.replaceChildren();status.hidden=false;status.textContent=reason==='link'?'Tautan profil klub tidak lengkap atau tidak sah. Minta tautan resmi dari pengurus klub, atau kembali ke beranda untuk mencari klub.':'Profil klub ini belum dipublikasikan, atau tidak dapat dimuat saat ini. Jika Anda pengurus klub, aktifkan publikasi klub di Pengaturan klub.';const back=document.createElement('a');back.href='./';back.textContent='Kembali ke beranda';back.style.cssText='display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-weight:650';status.append(document.createElement('br'),back)}
 const ids=new URL(location.href).searchParams.getAll('club');
-if(cfg?.originalPublicClubCandidate!==true||cfg.enabled!==true||ids.length!==1||!uid(ids[0])||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.projectUrl)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg.publishableKey)){unavailable();return}
+if(cfg?.originalPublicClubCandidate!==true||cfg.enabled!==true||ids.length!==1||!uid(ids[0])||!/^https:\/\/[a-z0-9]+\.supabase\.co$/.test(cfg.projectUrl)||!/^sb_publishable_[A-Za-z0-9_-]+$/.test(cfg.publishableKey)){unavailable('link');return}
 const club=ids[0].toLowerCase();
 function validPhoto(x){if(!exact(x,['id','caption','jpeg'])||!uid(x.id)||typeof x.caption!=='string'||x.caption.length>160||typeof x.jpeg!=='string'||x.jpeg.length>133336||!/^[A-Za-z0-9+/]+={0,2}$/.test(x.jpeg))return false;try{const b=atob(x.jpeg);return b.length>=20&&b.length<=100000&&b.charCodeAt(0)===255&&b.charCodeAt(1)===216&&b.charCodeAt(b.length-2)===255&&b.charCodeAt(b.length-1)===217}catch{return false}}
 let epoch=0;
