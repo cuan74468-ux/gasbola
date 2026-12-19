@@ -151,3 +151,10 @@
  :root[data-gb-visual="sports-tech-v1"]:not([data-theme=dark]) .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page]{color:var(--gb-visual-primary)}
  :root[data-gb-visual="sports-tech-v1"] .brand-app #nav.gb-dash-mobile-nav button[data-tab][aria-current=page] :is(svg,.gb-nav-label){color:inherit}
 }
+
+/* [U-027] Halaman masuk tanpa banner: satu kolom terpusat, tombol tema di baris merek. */
+:root[data-gb-visual="sports-tech-v1"] .brand-auth.site-page>main{grid-template-columns:minmax(0,1fr);grid-template-areas:"form" "actions";max-width:540px;gap:12px}
+:root[data-gb-visual="sports-tech-v1"] .brand-auth .gb-auth-brand{justify-content:space-between;width:100%}
+:root[data-gb-visual="sports-tech-v1"] .brand-auth .gb-auth-brand .gb-auth-brand-id{display:flex;align-items:center;gap:10px;min-width:0}
+:root[data-gb-visual="sports-tech-v1"] .brand-auth .gb-auth-brand .auth-theme-host{display:flex;align-items:center;gap:6px;flex:none}
+@media(max-width:767px){:root[data-gb-visual="sports-tech-v1"] .brand-auth.site-page>main{grid-template-columns:minmax(0,1fr);grid-template-areas:"form" "actions"}}
