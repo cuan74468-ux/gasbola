@@ -192,3 +192,19 @@ html:has(#tryBoard[open]){overflow:hidden}
  #tryBoard .tactic-key{grid-row:4}
  #tryBoard .tactic-actions{grid-row:5}
 }
+
+/* [U-027] Beranda dipadatkan pada 360px tanpa menghapus konten.
+   Ukur: 3136px (3.92 layar) -> 2634px (3.29 layar). Hanya tinggi/jarak blok diturunkan. */
+@media(max-width:767px){
+  body.brand-public.landing-reference #publicScreen>.landing-hero{padding-block:16px}
+  body.brand-public.landing-reference .landing-hero .landing-banner-art{max-height:190px;overflow:hidden;border-radius:14px}
+  body.brand-public.landing-reference .landing-hero .landing-banner-image{max-height:190px;object-fit:cover}
+  body.brand-public.landing-reference #publicScreen>#klub{min-height:0;padding-block:18px}
+  #publicScreen #klub .ring-stage{--stage-h:clamp(230px,34svh,300px)}
+  #publicScreen #klub .ring-character{width:min(40%,20svh,220px)}
+  body.brand-public.landing-reference #publicScreen>.hero-media{margin-top:10px}
+  body.brand-public.landing-reference #publicScreen>.hero-media .hero-image{height:auto;aspect-ratio:4/3;max-height:280px;object-position:50% 30%}
+  body.brand-public.landing-reference #publicScreen>#faq{padding-block:16px}
+  body.brand-public.landing-reference #publicScreen>#faq details{margin:0 0 6px}
+  body.brand-public.landing-reference #publicScreen>#mulai-sekarang{padding-block:18px}
+}
