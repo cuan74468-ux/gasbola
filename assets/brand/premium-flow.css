@@ -1,0 +1,379 @@
+/* GASBOLA — Premium Flow v1
+   Lapisan polesan tampilan + alur yang dimuat PALING AKHIR (setelah sports-tech-layout.css).
+   Tujuan: halaman lebih ringkas (kurang scroll ke bawah) dan terasa lebih profesional.
+   Aturan:
+   - Hanya presentasi. Tidak ada perubahan data, peran, RPC, atau logika.
+   - Aktif hanya di bawah html[data-gb-visual="sports-tech-v1"] (atribut yang sudah dipakai app & login).
+   - Warna chrome (header, rail, bottom nav) dan geometri yang dikunci tes browser TIDAK diubah.
+   - Mengikuti token yang ada (theme.css / design-system.css); mode gelap ikut otomatis. */
+
+:root[data-gb-visual="sports-tech-v1"] {
+  --pf-r-lg: 16px;
+  --pf-r-md: 12px;
+  --pf-line: color-mix(in srgb, var(--border-metallic) 80%, transparent);
+  --pf-shadow-1: 0 1px 2px rgb(12 33 24 / 6%), 0 4px 14px rgb(12 33 24 / 6%);
+  --pf-shadow-2: 0 2px 4px rgb(12 33 24 / 8%), 0 14px 30px rgb(12 33 24 / 14%);
+  --pf-ring: 0 0 0 3px color-mix(in srgb, var(--gb-action) 30%, transparent);
+  --pf-gap: 12px;
+  --pf-ease: cubic-bezier(.2, .7, .2, 1);
+}
+:root[data-gb-visual="sports-tech-v1"][data-theme="dark"] {
+  --pf-shadow-1: 0 1px 2px rgb(0 0 0 / 28%), 0 4px 14px rgb(0 0 0 / 24%);
+  --pf-shadow-2: 0 2px 4px rgb(0 0 0 / 34%), 0 14px 30px rgb(0 0 0 / 40%);
+}
+
+/* ---------- 1. Ritme halaman: lebih rapat, tidak sempit ---------- */
+:root[data-gb-visual="sports-tech-v1"] { scroll-padding-top: 12px; }
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen h2 { scroll-margin-top: 84px; }
+
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen > h1 {
+  margin: 0 0 10px;
+  font-size: clamp(22px, 2.2vw, 28px);
+  line-height: 1.15;
+  letter-spacing: -.035em;
+}
+
+/* Konteks klub + peran: satu baris ramping, bukan blok tinggi. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen > .workspace-context {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 0;
+  margin: 0 0 10px;
+  padding: 7px 12px;
+  border: 1px solid var(--pf-line);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  font-size: 12.5px;
+  font-weight: 650;
+  line-height: 1.3;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen > .workspace-context > span:first-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .workspace-role {
+  flex: none;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--gb-action) 14%, transparent);
+  color: var(--text-chrome);
+  font-size: 11.5px;
+  font-weight: 750;
+}
+
+/* Kartu: satu bahasa permukaan di semua halaman. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .card {
+  border: 1px solid var(--pf-line);
+  border-radius: var(--pf-r-lg);
+  background: var(--bg-surface);
+  box-shadow: var(--pf-shadow-1);
+  padding: clamp(12px, 2.4vw, 18px);
+  margin-block: 0 var(--pf-gap);
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .card > h2 {
+  margin: 0 0 10px;
+  font-size: var(--gb-section-title-size);
+  line-height: 1.25;
+  letter-spacing: -.02em;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .card > p {
+  margin: 0 0 8px;
+  line-height: 1.5;
+}
+/* Tidak ada kartu di dalam kartu. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .card .card {
+  box-shadow: none;
+  background: var(--bg-elevated);
+  border-radius: var(--pf-r-md);
+}
+
+/* Baris daftar: pemisah halus, bukan kotak berat. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .row {
+  padding-block: 10px;
+  border-radius: 0;
+  border-bottom: 1px solid var(--pf-line);
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen .row:last-child { border-bottom: 0; }
+
+/* Angka rapi sejajar (skor, saldo, statistik). */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen :is(.score, .cash-total, .money-grid strong, .gb-dash-metric strong, table td, table th) {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Paginasi daftar: ringkas satu baris. */
+:root[data-gb-visual="sports-tech-v1"] .brand-app .gb-pagination {
+  justify-content: space-between;
+  min-height: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--pf-line);
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app .gb-pagination button {
+  border-radius: 999px;
+  min-height: 40px;
+  padding-inline: 14px;
+}
+
+/* ---------- 2. Interaksi: transisi halus, fokus jelas ---------- */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-gb-visual="sports-tech-v1"] .brand-app :is(#screen, #dialog) :is(button, a, summary, .card) {
+    transition: box-shadow .18s var(--pf-ease), border-color .18s var(--pf-ease), background-color .18s var(--pf-ease), transform .12s var(--pf-ease);
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen :is(.gb-dash-module, .gb-module, .gb-dash-action):not(:disabled):hover {
+    box-shadow: var(--pf-shadow-1);
+  }
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app :is(#screen, #dialog, #nav, .site-header) :is(button, a, summary, input, select, textarea):focus-visible {
+  outline: 2px solid var(--gb-action);
+  outline-offset: 2px;
+  box-shadow: var(--pf-ring);
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #notice {
+  border-radius: 14px;
+  box-shadow: var(--pf-shadow-2);
+}
+
+/* Indikator tab aktif pada navigasi (warna latar nav tidak diubah). */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  pointer-events: none;
+  top: 0;
+  left: 28%;
+  right: 28%;
+  height: 3px;
+  border-radius: 0 0 3px 3px;
+  background: var(--gb-action);
+}
+@media (min-width: 768px) {
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #nav button[data-tab][aria-current="page"]::before {
+    top: 22%;
+    bottom: 22%;
+    left: 0;
+    right: auto;
+    width: 3px;
+    height: auto;
+    border-radius: 0 3px 3px 0;
+    background: #a8f4c7; /* rail desktop memakai latar forest gelap */
+  }
+}
+
+/* ---------- 3. Dashboard: lebih sedikit scroll di ponsel ---------- */
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page="home"] .gb-dash-greeting { margin-bottom: 8px; }
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page="home"] .gb-dash-greeting h1 {
+  font-size: clamp(22px, 2.6vw, 32px);
+  line-height: 1.15;
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app #screen[data-page="home"] :is(.gb-dash-operations, .gb-dash-module-section, .gb-dash-community, .gb-dash-growth, .gb-dash-season) {
+  border-radius: var(--pf-r-lg);
+  box-shadow: var(--pf-shadow-1);
+}
+
+@media (max-width: 767px) {
+  /* Modul: dua baris yang digeser ke samping, bukan daftar panjang ke bawah. */
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-module-grid {
+    display: grid;
+    grid-auto-flow: column;
+    grid-template-columns: none;
+    grid-template-rows: repeat(2, minmax(44px, auto));
+    grid-auto-columns: minmax(150px, 62%);
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scroll-snap-type: x proximity;
+    padding-bottom: 6px;
+    scrollbar-width: none;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-module-grid::-webkit-scrollbar { display: none; }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-module-grid > * { scroll-snap-align: start; }
+
+  /* Jelajahi komunitas: satu baris chip yang digeser. */
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-community > div {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-community > div::-webkit-scrollbar { display: none; }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen .gb-dash-community > div > button {
+    flex: 0 0 auto;
+    width: auto;
+    padding-inline: 14px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  /* Tab Jadwal / sub-tab: satu baris yang digeser, tidak membungkus jadi dua-tiga baris. */
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen > :is(.schedule-tabs, .subtabs) {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen > :is(.schedule-tabs, .subtabs)::-webkit-scrollbar { display: none; }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen > :is(.schedule-tabs, .subtabs) > button {
+    flex: 1 0 auto;
+    white-space: nowrap;
+  }
+
+  /* Footer di dalam ruang kerja dibuat setipis mungkin; tautan Privasi tetap ada. */
+  :root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(> #nav:not([hidden])) > .site-footer {
+    margin-top: 4px;
+    min-height: 0;
+    padding-block: 2px;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app .app:has(> #nav:not([hidden])) > .site-footer .footer-brand { display: none; }
+}
+
+/* ---------- 4. Layar lebar: manfaatkan lebar, kurangi tumpukan vertikal ---------- */
+@media (min-width: 1100px) {
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page="finance"], [data-page="settings"], [data-page="creator"], [data-page="members"], [data-page="league"]) {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 var(--pf-gap);
+    align-items: start;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page="finance"], [data-page="settings"], [data-page="creator"], [data-page="members"], [data-page="league"]) > * {
+    grid-column: 1 / -1;
+    min-width: 0;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app #screen:is([data-page="finance"], [data-page="settings"], [data-page="creator"], [data-page="members"], [data-page="league"]) > .card:not(:has(table, .table, .prep-table, .pitch, .gb-business-flow, .gb-page-list, form)) {
+    grid-column: auto;
+  }
+}
+
+/* ---------- 5. Dialog: bottom sheet di ponsel ---------- */
+@media (max-width: 767px) {
+  :root[data-gb-visual="sports-tech-v1"] .brand-app dialog:not(.gb-config-page):not(.gb-admin-inline) {
+    width: 100%;
+    max-width: none;
+    margin: auto 0 0;
+    max-height: 92dvh;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-shadow: 0 -10px 40px rgb(0 0 0 / 28%);
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app dialog:not(.gb-config-page):not(.gb-admin-inline) > header::before {
+    content: "";
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    width: 38px;
+    height: 4px;
+    translate: -50% 0;
+    border-radius: 4px;
+    background: var(--border-metallic);
+    pointer-events: none;
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-app dialog:not(.gb-config-page):not(.gb-admin-inline) > header {
+    position: sticky;
+    top: 0;
+    padding-top: 16px;
+  }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: no-preference) {
+  :root[data-gb-visual="sports-tech-v1"] .brand-app dialog[open]:not(.gb-config-page):not(.gb-admin-inline) {
+    animation: pf-sheet-up .22s var(--pf-ease);
+  }
+  @keyframes pf-sheet-up { from { transform: translateY(24px); opacity: .6; } to { transform: none; opacity: 1; } }
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-app dialog::backdrop { backdrop-filter: blur(2px); }
+
+/* ---------- 6. Halaman masuk: kartu login di atas, promosi di bawah ---------- */
+:root[data-gb-visual="sports-tech-v1"] .brand-auth .login-card {
+  border-radius: 20px;
+  box-shadow: var(--pf-shadow-2);
+}
+:root[data-gb-visual="sports-tech-v1"] .brand-auth :is(input, button, summary):focus-visible {
+  outline: 2px solid var(--gb-action);
+  outline-offset: 2px;
+  box-shadow: var(--pf-ring);
+}
+@media (max-width: 767px) {
+  /* Tombol masuk harus langsung terlihat tanpa scroll; panel promosi pindah ke bawah kartu. */
+  :root[data-gb-visual="sports-tech-v1"] .brand-auth.site-page > main {
+    grid-template-areas: "form" "actions" "art";
+  }
+  :root[data-gb-visual="sports-tech-v1"] .brand-auth .gb-sports-auth-hero { margin-top: 4px; }
+}
+
+/* ---------- 7. Dock "Ke atas" + "Bagian halaman" (dibuat premium-flow.js) ---------- */
+.gb-pf-dock {
+  position: fixed;
+  right: max(12px, env(safe-area-inset-right, 0px));
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 20;
+  display: grid;
+  gap: 8px;
+  justify-items: end;
+}
+.gb-pf-dock[hidden], .gb-pf-sheet[hidden] { display: none; }
+.gb-pf-btn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 1px solid var(--border-metallic);
+  border-radius: 999px;
+  background: var(--bg-surface);
+  color: var(--text-chrome);
+  box-shadow: var(--pf-shadow-2, 0 6px 18px rgb(0 0 0 / 22%));
+  cursor: pointer;
+}
+.gb-pf-btn svg { width: 20px; height: 20px; }
+.gb-pf-btn:focus-visible { outline: 2px solid var(--gb-action); outline-offset: 2px; }
+.gb-pf-btn[hidden] { display: none; }
+.gb-pf-sheet {
+  display: grid;
+  gap: 2px;
+  min-width: min(260px, calc(100vw - 24px));
+  max-width: min(320px, calc(100vw - 24px));
+  max-height: min(52dvh, 360px);
+  overflow-y: auto;
+  padding: 8px;
+  border: 1px solid var(--border-metallic);
+  border-radius: 16px;
+  background: var(--bg-surface);
+  color: var(--text-chrome);
+  box-shadow: var(--pf-shadow-2, 0 10px 30px rgb(0 0 0 / 28%));
+}
+.gb-pf-sheet > strong {
+  padding: 6px 10px 4px;
+  font-size: 11.5px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+.gb-pf-sheet button {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 650;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gb-pf-sheet button:hover { background: var(--bg-elevated); }
+.gb-pf-sheet button:focus-visible { outline: 2px solid var(--gb-action); outline-offset: -2px; }
+@media (min-width: 768px) {
+  .gb-pf-dock { bottom: 76px; right: 20px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gb-pf-dock, .gb-pf-btn, .gb-pf-sheet { transition: none; animation: none; }
+}
