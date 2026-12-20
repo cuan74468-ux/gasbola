@@ -536,7 +536,7 @@ function mountWorkspace({host,scope,context={},current,launch,records,edit,onlyI
    else form.insertBefore(assist,head.nextSibling);
    el(assist,'strong','Contoh AI untuk pemilik yang ditunjuk');
    el(assist,'p','Uji terbatas memakai contoh “Latihan hari Rabu”. Untuk memakai isian sendiri, pilih Tinjau karya lalu Salin ' + (match?'caption':'teks') + ' tanpa AI.','gm-note');
-   const request=el(assist,'button','Uji caption BangunWeb','gm-secondary');
+   const request=el(assist,'button','Uji caption AI','gm-secondary');
    request.onclick=async()=>{
     if(!alive()||request.disabled||loading)return;
     request.disabled=true;
